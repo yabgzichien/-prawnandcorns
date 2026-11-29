@@ -39,7 +39,7 @@ export function PlansWidget({ size }: { size: WidgetSize }) {
                 <li key={session.id} className="flex items-center justify-between gap-3 px-2 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-[0.92rem] font-semibold">{session.title}</p>
-                    <p className="t-caption">{session.start.slice(0, 10)}, {session.start.slice(11, 16)}–{session.end.slice(11, 16)}</p>
+                    <p className="t-caption">{session.start.slice(0, 10)}, {session.start.slice(11, 16)} to {session.end.slice(11, 16)}</p>
                   </div>
                   <button type="button" onClick={() => removeStudySession(session.id)} aria-label={`Remove saved study session for ${session.title}`} className="press btn btn-sm btn-plain shrink-0"><X size={15} /> Remove</button>
                 </li>

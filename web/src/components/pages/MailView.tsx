@@ -102,7 +102,7 @@ export function MailView() {
               <textarea id="body" value={body} onChange={(e) => setOverride((o) => ({ subject: o?.subject ?? subject, body: e.target.value }))} rows={14} className="w-full flex-1 resize-y rounded-xl bg-surface-2 p-4 text-[0.93rem] leading-[1.55] outline-none ring-1 ring-sep focus:ring-2 focus:ring-accent" />
               <div className="mt-4 flex flex-wrap gap-2">
                 <a href={mailtoHref(draft)} className="press btn btn-primary"><ExternalLink size={16} /> Open in mail app</a>
-                <button onClick={async () => { try { await navigator.clipboard.writeText(`To: ${draft.to.email}\nSubject: ${subject}\n\n${body}`); setCopied(true); setTimeout(() => setCopied(false), 1500); showToast("Draft copied"); } catch { showToast("Couldn't copy — select the text instead"); } }} className="press btn btn-plain">{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy"}</button>
+                <button onClick={async () => { try { await navigator.clipboard.writeText(`To: ${draft.to.email}\nSubject: ${subject}\n\n${body}`); setCopied(true); setTimeout(() => setCopied(false), 1500); showToast("Draft copied"); } catch { showToast("Couldn't copy. Select the text instead."); } }} className="press btn btn-plain">{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy"}</button>
                 {edited && <button onClick={() => setEdited(false)} className="press btn btn-plain"><RefreshCw size={16} /> Regenerate</button>}
               </div>
             </>

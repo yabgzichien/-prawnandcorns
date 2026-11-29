@@ -38,7 +38,7 @@ test("a cancelled lesson, excluded from busy blocks, leaves time available", () 
 
 test("vague Wednesday evening meeting is a clearly labelled, conservative assumption", () => {
   const res = proposal("Help me plan this week, meeting on Wednesday evening");
-  assert.ok(res.assumptions.some((a) => a.includes("18:00–21:00")));
+  assert.ok(res.assumptions.some((a) => a.includes("18:00 to 21:00")));
   assert.ok(res.blocked.some((b) => b.label.includes("assumed") && b.start.startsWith("2026-11-25T18:00")));
   assert.deepEqual(validateStudySessions(res.sessions, tasks, [...classes, ...res.blocked], [], now), []);
 });

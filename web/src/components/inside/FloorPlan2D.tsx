@@ -1,8 +1,23 @@
 "use client";
 
-import { centroid, levelOutline, type Interior, type Pt } from "@/lib/data/interiors";
+import { centroid, levelOutline, type Interior, type Pt, type WallStyle } from "@/lib/data/interiors";
 import { FLOOR, SELECTED } from "./colors";
 import { labelText } from "./labels";
+
+const RUN_COLOR: Record<WallStyle, string> = {
+  wall: "#525c55",
+  brick: "#a85a40",
+  noticeboard: "#31543b",
+  "building-sign": "#26364c",
+  "lift-metal": "#8999a2",
+  "lift-trim": "#4d565c",
+  "men-sign": "#26364c",
+  "women-sign": "#26364c",
+  glass: "#4c96ad",
+  redFascia: "#c8372d",
+  signboard: "#d9a226",
+  planter: "#4f8a42",
+};
 
 /**
  * A flat plan of one floor: the fallback where WebGL is missing, and the "Plan" view. The room list beside it is the
@@ -37,13 +52,31 @@ export function FloorPlan2D({ interior, level, selected, onSelect, dark }: { int
           style={{ cursor: "pointer" }}
         />
       ))}
+      {(lv.wallRuns ?? []).filter(r => !r.y).map((r, i) => (
+        <line
+          key={`wr-${i}`}
+          x1={r.a[0]}
+          y1={r.a[1]}
+          x2={r.b[0]}
+          y2={r.b[1]}
+          stroke={RUN_COLOR[r.style]}
+          strokeWidth={r.style === "planter" ? 0.85 : r.style === "glass" ? 0.28 : 0.4}
+          strokeLinecap="round"
+          strokeOpacity={r.style === "glass" ? 0.85 : 0.92}
+        />
+      ))}
+      {[...(lv.perimeterColumns ?? []), ...(lv.facadeColumns ?? [])].map(([x, z]) => (
+        <circle key={`${x},${z}`} cx={x} cy={z} r={0.48} fill={ink} opacity={0.65} pointerEvents="none" />
+      ))}
       {lv.spaces
         .filter((s) => !s.minor && s.kind !== "corridor" && (!crowded || !s.walled || s.id === selected))
         .map((s) => {
           const [x, z] = centroid(s.shape);
+          const labelZ = s.id === "D6-G-restrooms" ? Math.max(...s.shape.map(([, localZ]) => localZ)) + 0.9 : z;
+          const label = s.id === "D6-G-store" ? "3E" : labelText(s);
           return (
-            <text key={s.id} x={x} y={z} textAnchor="middle" dominantBaseline="middle" fontSize={lv.spaces.some((s) => s.label) ? 1.3 : s.walled ? 1.5 : 1.3} fontWeight={s.walled ? 700 : 500} fill={ink} style={{ pointerEvents: "none" }}>
-              {labelText(s)}
+            <text key={s.id} x={x} y={labelZ} textAnchor="middle" dominantBaseline="middle" fontSize={s.id === "D6-G-men" || s.id === "D6-G-women" ? 0.66 : lv.spaces.some((s) => s.label) ? 1.3 : s.walled ? 1.5 : 1.3} fontWeight={s.walled ? 700 : 500} fill={ink} style={{ pointerEvents: "none" }}>
+              {label}
             </text>
           );
         })}

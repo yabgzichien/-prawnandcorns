@@ -39,10 +39,11 @@ Without `GEMINI_API_KEY` the agent runs in offline demo mode (steps 1 to 6 of th
 - **AskA:** tickets your student submits appear here. Mark them in progress, schedule a technician or resolve them, and Compass shows the update.
 - **Campus Email:** the student's mailbox as a webmail screen: a searchable inbox (All or Unread), a reading pane, and a New message window that writes an email into the inbox as someone else. Mail from scenario events arrives live and unread, opening a message marks it read, and the arrow keys (or J and K) move through the list. On a phone the list and the reading pane take turns. Messages come from the mock mail system; typed ones stay in this browser and are labelled as such.
 
-## The twelve scenarios
+## The thirteen scenarios
 
 | Console button | What Compass should do |
 | --- | --- |
+| Add a Monday make-up class at 14:00 | After a confirmed study plan, ask Recover my day; two study sessions conflict and can be moved with approval. |
 | Move Tuesday's CST1103 lecture to A1-210 | Notes the room change from AC. Timetable shows the old room. |
 | Extend the Lab 6 report deadline to Friday | Moodle change and Dr. Lim's email agree. Moves a now stale study session, adds a reminder. |
 | Cancel Friday's ENG1101 lecture, add a Thursday make-up | Notes both. If a study session sits in the make-up slot, proposes moving it. |

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ───────────────────────────────────────────────────────────
-   XMUM Compass — design tokens
+   XMUM Compass : design tokens
    Light-only. Semantic colours are chosen so text
    on the matching tinted fill stays above WCAG AA.
    ─────────────────────────────────────────────────────────── */
@@ -105,8 +105,10 @@ body {
 
 /* Desktop navigation narrows to an icon rail while the page takes up the space. */
 .app-main { max-width: 1240px; container-type: inline-size; }
-.sidebar-toggle { top: 50%; right: -18px; transform: translateY(-50%); }
-.sidebar-toggle:active { transform: translateY(-50%) scale(0.97); }
+.sidebar-toggle { top: calc(50% - 22px); right: -22px; z-index: 2; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.sidebar-toggle svg { transition: transform 120ms ease-out; pointer-events: none; }
+.sidebar-toggle:active svg { transform: scale(0.88); }
+@media (prefers-reduced-motion: reduce) { .sidebar-toggle svg { transition: none; } }
 @media (min-width: 1024px) {
   .app-shell { padding-left: 272px; transition: padding-left 300ms ease; }
   .app-sidebar { transition: width 300ms ease; }
@@ -174,8 +176,7 @@ body {
 .home-header-mascot { display: none; position: absolute; z-index: 1; bottom: 15px; right: 18%; width: 180px; height: 156px; background: url("/brand/corn-graduate.png") center bottom / contain no-repeat; pointer-events: none; }
 .home-customise { margin-left: auto; z-index: 2; border: 1px solid var(--sep); background: var(--surface); box-shadow: var(--shadow-sm); }
 .home-search { position: relative; z-index: 3; border-radius: 999px; padding: 6px 8px 6px 20px; }
-.home-search .rail { display: none; position: absolute; left: 12px; right: 12px; top: calc(100% + 5px); margin: 0; padding: 8px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-md); }
-.home-search:focus-within .rail { display: flex; }
+.home-quick-tasks { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 20px; }
 .home-ask-button { min-width: 92px; }
 .today-overview { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .today-overview-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
@@ -221,9 +222,9 @@ body {
 .home-widget[data-widget="clubs"] li > div { flex: 1; }
 .club-row-icon { background: var(--accent-soft); color: var(--accent); }
 @media (min-width: 1200px) {
-  .app-shell { padding-left: 190px; }
-  .app-sidebar { width: 166px; }
-  .sidebar-brand { gap: 6px; padding-inline: 2px; }
+  .app-shell { padding-left: 232px; }
+  .app-sidebar { width: 208px; }
+  .sidebar-brand { gap: 8px; padding-inline: 6px; }
   .sidebar-brand > span > span:first-child { font-size: .89rem; }
   .sidebar-brand > span > span:last-child { display: none; }
   .sidebar-nav { flex: none; }

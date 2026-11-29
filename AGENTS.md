@@ -6,7 +6,7 @@ Keep the existing generated `web/AGENTS.md` Next.js instructions intact and read
 ## Product and copy
 
 - `XMUM Compass` is the name already present in the original frontend repository. Treat it as a working name unless the team confirms the final brand.
-- Do not use decorative middle-dot separators or typographic bullet glyphs in UI text, generated answers, demo content, metadata, messages, calendar exports, or project-owned documentation. Prefer natural sentences, colons, commas, or regular Markdown hyphen lists. See `docs/ux/UX_GUIDELINES.md`.
+- Do not use decorative middle-dot separators, typographic bullet glyphs or long dashes in UI text, generated answers, demo content, metadata, messages, calendar exports, or project-owned documentation. Prefer natural sentences, colons, commas, or regular Markdown hyphen lists. See `docs/ux/UX_GUIDELINES.md`.
 - Never make text sound more human merely by replacing a character. Review grammar and meaning after editing.
 - Keep fictional student and academic data clearly labelled. Never claim real Moodle, academic system, payment or email access.
 

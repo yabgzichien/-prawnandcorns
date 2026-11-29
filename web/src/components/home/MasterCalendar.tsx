@@ -172,7 +172,7 @@ function NextClass() {
           <span className={`mt-2 h-12 w-1.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden />
           <div>
             <h2 className="t-title !text-[1.9rem]">{course.title}</h2>
-            <p className="t-sub mt-1">{next.kind}, {timeOf(start)}–{timeOf(end)} in {next.room}{room ? `, ${PLACE_BY_ID[room.place].name}` : ""}</p>
+            <p className="t-sub mt-1">{next.kind}, {timeOf(start)} to {timeOf(end)} in {next.room}{room ? `, ${PLACE_BY_ID[room.place].name}` : ""}</p>
           </div>
         </div>
       </div>

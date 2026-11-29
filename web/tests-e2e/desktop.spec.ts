@@ -56,3 +56,27 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   await expect(assistant.getByText("What about next week?")).toBeVisible();
   expect(requested).toEqual(["gemini-4-hydrogen", "gemini-2.5-flash"]);
 });
+
+test("sidebar toggle responds to edge clicks and keyboard without moving on pointer down", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/", { waitUntil: "networkidle" });
+  for (let i=0;i<6;i++) {
+    const expanded = i % 2 === 0;
+    const t = page.getByRole("button", { name: expanded ? "Collapse sidebar" : "Expand sidebar" });
+    const box = await t.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x+box!.width/2,box!.y+(i%2===0?4:box!.height-4));
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    const pressed = await t.boundingBox();
+    expect(Math.abs(pressed!.y-box!.y)).toBeLessThan(1);
+    await page.mouse.up();
+    await expect(t).toHaveCount(0);
+    await expect(page.getByRole("button", { name: expanded?"Expand sidebar":"Collapse sidebar" })).toHaveAttribute("aria-expanded", String(!expanded));
+    await page.waitForTimeout(320);
+  }
+  const t = page.getByRole("button", { name: "Collapse sidebar" });
+  await t.focus();
+  await t.press("Space");
+  await expect(page.getByRole("button",{name:"Expand sidebar"})).toBeFocused();
+});

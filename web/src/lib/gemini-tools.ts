@@ -1,3 +1,4 @@
+import { smartGap, recoverDay } from "./intelligence.ts";
 import { readingFromArgs } from "./plans/parse.ts";
 import { ASSIGNMENTS } from "./data/academics.ts";
 import { DEPARTMENTS } from "./data/life.ts";
@@ -74,6 +75,16 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
 
   return async function executeDemoTool(name: string, args: Record<string, unknown>): Promise<GeminiToolResult> {
     switch (name) {
+      case "evaluate_smart_gap":
+      case "propose_day_recovery": {
+        const sources = { classes: ctx.data.classes, assignments: ctx.data.assignments, studySessions: context.studySessions, personalEvents: context.personalEvents, bookings: context.library.bookings, submitted: context.submitted, now: ctx.now };
+        if (name === "evaluate_smart_gap") {
+          const result = smartGap(prompt, sources);
+          return { value: { ...result, source: "fictional_demo", saved: false }, summary: `${result.minutes} free minutes; ${result.options.filter(o => o.fits).length} estimated options fit`, card: { kind: "smart-gap", result } };
+        }
+        const result = recoverDay(sources);
+        return { value: { ...result, source: "fictional_demo", saved: false }, summary: `${result.conflicts.length} affected commitments; ${result.proposal.fixes.length} proposed moves, not saved`, card: { kind: "day-recovery", result } };
+      }
       case "get_demo_assignments": {
         const tasks = tasksFrom(ctx.data.assignments, context.submitted);
         return { value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks }, summary: `Read ${tasks.length} fictional assignments` };

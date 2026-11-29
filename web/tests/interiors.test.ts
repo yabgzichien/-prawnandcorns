@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CONFIRMED_INTERIOR_ROOMS,
+  D6_TOUR_EXTERIOR,
+  D6_TOUR_GF,
+  D6_TOUR_1F,
+  D6_TOUR_2F,
   edgeDistance,
   findSpace,
   hasInterior,
@@ -13,7 +17,7 @@ import {
   type Space,
 } from "../src/lib/data/interiors.ts";
 import { LIBRARY_ROOMS } from "../src/lib/library/rooms.ts";
-import { ROOM_BY_CODE, searchCampus } from "../src/lib/data/campus.ts";
+import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus } from "../src/lib/data/campus.ts";
 
 /** Sutherland-Hodgman: the part of `subject` inside the convex polygon `clip`. */
 function clipPolygon(subject: Pt[], clip: Pt[]): Pt[] {
@@ -235,13 +239,26 @@ test("all 43 library rooms are in A3, on their level and wing", () => {
   assert.ok(a3.levels.find((l) => l.short === "3")!.holes.length > 0, "the atrium is open on level 3");
 });
 
-test("D6 has 4, 5 and 7 stalls on its three levels plus a convenience store; LY3 has 9 stalls and a mart", () => {
+test("D6 has 4, 5 and 7 stalls on its three levels plus 3E Convenience Store on GF, restrooms, lift and wash basins; LY3 has 9 stalls and a mart", () => {
   const d6 = INTERIOR_BY_PLACE.CANTEEN;
+  assert.equal(PLACE_BY_ID.CANTEEN.floors, 3);
   assert.deepEqual(d6.levels.map((l) => l.short), ["G", "1", "2"]);
   const stalls = d6.levels.map((l) => l.spaces.filter((s) => s.kind === "food" && s.walled).length);
   assert.deepEqual(stalls, [4, 5, 7]);
-  assert.equal(d6.levels.flatMap((l) => l.spaces).filter((s) => s.kind === "shop").length, 1);
-  assert.equal(stalls.reduce((a, b) => a + b, 0) + 1, 17, "17 lots including the convenience store");
+  assert.equal(stalls.reduce((a, b) => a + b, 0), 16, "16 food stalls across three floors");
+  const gfShops = d6.levels[0].spaces.filter((s) => s.kind === "shop");
+  assert.equal(gfShops.length, 1);
+  assert.equal(gfShops[0].name, "3E Convenience Store");
+  assert.ok(!gfShops[0].assumed, "3E Convenience Store on GF is confirmed by on-site walkthrough");
+  const gfNames = d6.levels[0].spaces.map((s) => s.name);
+  for (const name of ["Restrooms", "Lift", "Wash basin, west", "Wash basin, east", "Outdoor seating"]) {
+    assert.ok(gfNames.includes(name), `GF includes ${name}`);
+  }
+  assert.equal(stalls.reduce((a, b) => a + b, 0) + gfShops.length, 17, "17 tenant lots total");
+  assert.match(d6.summary, /17/);
+  assert.match(d6.summary, /3E Convenience Store/);
+  assert.equal(d6.tourUrl, D6_TOUR_EXTERIOR);
+  assert.deepEqual(d6.levels.map((l) => l.tourUrl), [D6_TOUR_GF, D6_TOUR_1F, D6_TOUR_2F]);
   const ly3 = INTERIOR_BY_PLACE.LY3;
   assert.equal(ly3.levels[1].spaces.filter((s) => s.kind === "food" && s.walled).length, 9);
   assert.ok(ly3.levels[0].spaces.some((s) => s.name === "Unmanned Mart"));

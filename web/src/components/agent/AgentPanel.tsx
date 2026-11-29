@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowUp, Check, ChevronDown, ImagePlus, Loader2, Mic, MicOff, Shield, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, CalendarClock, CalendarDays, Check, ChevronDown, Clock, ListTodo, ImagePlus, Loader2, Mic, MicOff, Shield, Sparkles, Square, X } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, SUGGESTIONS, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
 import { runGeminiAgent } from "@/lib/gemini-client";
@@ -22,7 +22,7 @@ import {
   speechRecognitionConstructor, supportsOnDeviceSpeech, type DictationSession,
 } from "@/lib/voice-dictation";
 
-type ToolRow = { id: string; tool: string; input: string; status: "running" | "done"; output?: string };
+type ToolRow = { id: string; tool: string; input: string; status: "running" | "done"; output?: string; elapsedMs?: number };
 type AgentMsg = { id: number; role: "agent"; plan: string[]; step: number; tools: ToolRow[]; text: string; cards: AgentCard[]; done: boolean };
 type UserMsg = { id: number; role: "user"; text: string };
 type Msg = UserMsg | AgentMsg;
@@ -59,6 +59,7 @@ export function AgentPanel() {
   const eventDecisions = useDecisions();
   const campus = useCampus();
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [moreTasks, setMoreTasks] = useState(false);
   const [input, setInput] = useState("");
   // An attached poster or screenshot. Held in memory only, never saved.
   const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
@@ -290,7 +291,7 @@ export function AgentPanel() {
         switch (ev.type) {
           case "plan": patchAgent(aid, (m) => ({ ...m, plan: ev.steps })); break;
           case "step": patchAgent(aid, (m) => ({ ...m, step: ev.index })); break;
-          case "tool": patchAgent(aid, (m) => ({ ...m, tools: m.tools.some((t) => t.id === ev.id) ? m.tools.map((t) => (t.id === ev.id ? { ...t, status: ev.status, output: ev.output } : t)) : [...m.tools, { id: ev.id, tool: ev.tool, input: ev.input, status: ev.status, output: ev.output }] })); break;
+          case "tool": patchAgent(aid, (m) => ({ ...m, tools: m.tools.some((t) => t.id === ev.id) ? m.tools.map((t) => (t.id === ev.id ? { ...t, status: ev.status, output: ev.output, elapsedMs: ev.elapsedMs } : t)) : [...m.tools, { id: ev.id, tool: ev.tool, input: ev.input, status: ev.status, output: ev.output, elapsedMs: ev.elapsedMs }] })); break;
           case "text": patchAgent(aid, (m) => ({ ...m, text: prefix + ev.text })); break;
           case "card":
             if (ev.card.kind === "layout") setWidgets(ev.card.after); // applied immediately, always undoable
@@ -342,7 +343,17 @@ export function AgentPanel() {
 
   useEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (!el) return;
+    const last = msgs.at(-1);
+    // Keep the answer's headline visible when an interactive card arrives.
+    // The user can scroll down for details; never jump to the card's footer.
+    const response = last?.role === "agent" && last.cards.some(c => c.kind !== "suggest")
+      ? el.querySelector<HTMLElement>(`[data-agent-response="${last.id}"]`) : null;
+    if (response) {
+      el.scrollTo({ top: el.scrollTop + response.getBoundingClientRect().top - el.getBoundingClientRect().top - 8, behavior: "instant" });
+    } else {
+      el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
+    }
   }, [msgs]);
 
   const stop = () => { abort.current?.abort(); setRunning(false); };
@@ -357,7 +368,7 @@ export function AgentPanel() {
   const undoLayout = (before: WidgetPref[]) => { setWidgets(before); showToast("Dashboard restored"); };
 
   return (
-    <Sheet open={agentOpen} onClose={dismiss} label="Compass assistant">
+    <Sheet open={agentOpen} onClose={dismiss} label="Compass assistant" wide>
       <header className="flex shrink-0 items-center gap-3 px-5 pb-3 pt-3 lg:pt-5">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-accent-fg"><Sparkles size={19} strokeWidth={2.4} /></span>
         <div className="min-w-0 flex-1">
@@ -371,7 +382,7 @@ export function AgentPanel() {
       <div className="flex flex-wrap items-center gap-2 px-5 pb-3 text-[0.8rem]" role="group" aria-label="Assistant model mode">
         <button type="button" onClick={() => setMode("gemini")} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
         <button type="button" onClick={() => setMode("demo")} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
-        {geminiConfigured === "missing" && <span className="t-caption">Gemini needs a server API key</span>}
+        {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
         {geminiConfigured === "checking" && <span className="t-caption">Checking model…</span>}
       </div>
       {geminiConfigured === "ready" && mode === "gemini" && (
@@ -393,16 +404,16 @@ export function AgentPanel() {
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 pb-4" aria-live="polite">
         {msgs.length === 0 ? (
-          <div className="pt-4">
-            <h3 className="t-title !text-[1.7rem]">Hi {STUDENT.first}.<br /><span className="text-label-2">What do you need?</span></h3>
-            <p className="t-sub mt-3">I can check your timetable, find rooms, track deadlines, explain fees, match you with clubs, draft emails to the right office and reshape your dashboard.</p>
-            <ul className="mt-5 flex flex-col gap-2">
-              {SUGGESTIONS.map((s, i) => (
-                <motion.li key={s} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: 0.05 * i }}>
-                  <button onClick={() => run(s)} className="press w-full rounded-2xl bg-surface px-4 py-3 text-left text-[0.95rem] font-medium tracking-[-0.01em]">{s}</button>
-                </motion.li>
+          <div className="mx-auto w-full max-w-lg pt-8 sm:pt-14">
+            <h3 className="t-title !text-[1.8rem]">What&apos;s next, {STUDENT.first}?</h3>
+            <p className="t-sub mt-2">Your campus, schedule and plans.</p>
+            <div role="group" aria-label="Quick tasks" className="mt-7 grid grid-cols-2 gap-2">
+              {([{ icon: Clock, label: "Plan a break", prompt: SUGGESTIONS[0] }, { icon: CalendarClock, label: "Recover my day", prompt: SUGGESTIONS[1] }, { icon: CalendarDays, label: "Plan my week", prompt: SUGGESTIONS[2] }, { icon: ListTodo, label: "Upcoming deadlines", prompt: SUGGESTIONS[3] }]).map(({icon: Icon, label, prompt}) => (
+                <button key={label} type="button" onClick={() => run(prompt)} className="press flex min-w-0 flex-col items-start gap-3 rounded-xl border border-sep bg-surface p-3.5 text-left text-[0.88rem] font-medium hover:bg-surface-2"><Icon size={20} className="text-accent" />{label}</button>
               ))}
-            </ul>
+              {moreTasks && SUGGESTIONS.slice(4).map(s => <button key={s} type="button" onClick={() => run(s)} className="press col-span-2 rounded-xl bg-surface px-3 py-2.5 text-left text-sm">{s}</button>)}
+            </div>
+            <button type="button" onClick={() => setMoreTasks(x => !x)} aria-expanded={moreTasks} className="press mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-label-2">{moreTasks ? "Fewer tasks" : "More tasks"}<ChevronDown size={15} className={moreTasks ? "rotate-180" : ""}/></button>
           </div>
         ) : (
           <div className="flex flex-col gap-4 pt-2">
@@ -430,7 +441,7 @@ export function AgentPanel() {
         {pictureError && <p role="alert" className="mb-2 px-2 text-[0.77rem] text-red">{pictureError}</p>}
         <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { attachPicture(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="flex items-center gap-2 rounded-full bg-surface py-1.5 pl-5 pr-1.5 shadow-sm ring-1 ring-sep focus-within:ring-2 focus-within:ring-accent">
-          <input ref={messageInput} value={input} onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); attachPicture(f); } }} onChange={(e) => { setInput(e.target.value); setDictationMessage(null); }} readOnly={dictation === "starting" || dictation === "listening" || dictation === "stopping"} placeholder="Ask about classes, fees, rooms…" aria-label="Message Compass" aria-describedby="voice-dictation-hint" autoFocus className="min-w-0 flex-1 bg-transparent py-2 text-[1rem] outline-none placeholder:text-label-3" />
+          <input ref={messageInput} value={input} onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); attachPicture(f); } }} onChange={(e) => { setInput(e.target.value); setDictationMessage(null); }} readOnly={dictation === "starting" || dictation === "listening" || dictation === "stopping"} placeholder="Ask anything about campus…" aria-label="Message Compass" aria-describedby="voice-dictation-hint" autoFocus className="min-w-0 flex-1 bg-transparent py-2 text-[1rem] outline-none placeholder:text-label-3" />
           <button type="button" onClick={() => fileInput.current?.click()} disabled={running} aria-label="Attach an event poster or screenshot" title="Attach an event poster or screenshot" className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-label disabled:opacity-40"><ImagePlus size={18} /></button>
           <button
             type="button"
@@ -475,7 +486,7 @@ export function AgentPanel() {
             : dictation === "stopping" ? "Finishing your transcript..."
             : dictationMessage ?? (speechMode === "on-device"
               ? "On-device English speech selected. Review the recognized text before pressing Send."
-              : "Voice dictation uses your browser's speech service, which may process audio online. Review the text before pressing Send.")}
+              : "Demo data only. Voice dictation may process audio online.")}
         </p>
       </form>
     </Sheet>
@@ -483,24 +494,33 @@ export function AgentPanel() {
 }
 
 function AgentBubble({ m, onNavigate, onUndo, onSuggest }: { m: AgentMsg; onNavigate: () => void; onUndo: (b: WidgetPref[]) => void; onSuggest: (p: string) => void }) {
-  const [open, setOpen] = useState(true);
-  // collapse the working once the answer has arrived
-  useEffect(() => { if (m.done && m.text) { const t = setTimeout(() => setOpen(false), 900); return () => clearTimeout(t); } }, [m.done, m.text]);
+  const [open, setOpen] = useState(false);
   const suggest = m.cards.find((c): c is Extract<AgentCard, { kind: "suggest" }> => c.kind === "suggest");
   const working = !m.done && !m.text;
 
   return (
-    <motion.div layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="mr-4 flex flex-col gap-3">
-      {(m.plan.length > 0 || m.tools.length > 0) && (
-        <div className="overflow-hidden rounded-2xl bg-surface-2 ring-1 ring-sep">
-          <button onClick={() => setOpen(!open)} aria-expanded={open} className="press-row flex w-full min-h-[40px] items-center gap-2 px-3.5 text-left text-[0.8rem] font-semibold text-label-2">
+    <motion.div data-agent-response={m.id} layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="flex min-w-0 flex-col gap-3">
+      {working && <div role="status" className="flex items-center gap-2 py-2 text-sm text-label-2"><Loader2 size={15} className="animate-spin" /> Checking your plans...</div>}
+
+      {m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && <AgentText value={m.text} />}
+
+      {m.cards.map((c, i) => c.kind === "suggest" ? null : (
+        <motion.div key={i} initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={SPRING}>
+          <AgentCardView card={c} onNavigate={onNavigate} onUndoLayout={c.kind === "layout" ? () => onUndo(c.before) : undefined} />
+        </motion.div>
+      ))}
+
+      {!working && (m.plan.length > 0 || m.tools.length > 0) && (
+        <div className="overflow-hidden rounded-xl">
+          <button onClick={() => setOpen(!open)} aria-expanded={open} className="press-row flex w-full min-h-[44px] items-center gap-2 px-1 text-left text-[0.8rem] font-medium text-label-2">
             {working ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} className="text-green" strokeWidth={3} />}
-            <span className="flex-1">{working ? "Working…" : `Worked through ${m.tools.length} step${m.tools.length === 1 ? "" : "s"}`}</span>
+            <span className="flex-1">{working ? "Working…" : `Execution trace: ${m.tools.filter(t => t.status === "done").length} tool calls completed`}</span>
             <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .25s" }} />
           </button>
           <AnimatePresence initial={false}>
             {open && (
               <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} className="overflow-hidden">
+                <p className="px-3.5 pb-1 text-xs text-label-3">Planned steps are separate from executed tool results. No university systems are accessed.</p>
                 <ol className="space-y-1 px-3.5 pb-2.5">
                   {m.plan.map((p, i) => (
                     <li key={p} className="flex items-center gap-2 text-[0.82rem]" style={{ color: i <= m.step ? "var(--label)" : "var(--label-3)" }}>
@@ -512,11 +532,11 @@ function AgentBubble({ m, onNavigate, onUndo, onSuggest }: { m: AgentMsg; onNavi
                   ))}
                 </ol>
                 {m.tools.length > 0 && (
-                  <ul className="space-y-1.5 border-t border-sep px-3.5 py-2.5">
+                  <ul aria-label="Actual tool execution results" className="space-y-2 border-t border-sep px-3.5 py-2.5">
                     {m.tools.map((t) => (
                       <motion.li key={t.id} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={SPRING_FAST} className="flex items-start gap-2 font-mono text-[0.72rem] leading-5">
                         <span className="mt-0.5 shrink-0">{t.status === "running" ? <Loader2 size={12} className="animate-spin text-accent" /> : <Check size={12} className="text-green" strokeWidth={3} />}</span>
-                        <span className="min-w-0 text-label-2"><span className="font-semibold text-label">{t.tool}</span>({t.input}){t.output && <span className="block truncate text-label-3">→ {t.output}</span>}</span>
+                        <span className="min-w-0 break-words text-label-2"><span className="font-semibold text-label">{t.tool}</span><span className="block">Source / input: {t.input}</span>{t.output && <span className="block text-label-3">Result: {t.output}</span>}{t.elapsedMs !== undefined && <span className="block text-label-3">Tool runtime: {t.elapsedMs < 1 ? "<1" : t.elapsedMs} ms</span>}</span>
                       </motion.li>
                     ))}
                   </ul>
@@ -526,14 +546,6 @@ function AgentBubble({ m, onNavigate, onUndo, onSuggest }: { m: AgentMsg; onNavi
           </AnimatePresence>
         </div>
       )}
-
-      {m.text && <AgentText value={m.text} />}
-
-      {m.cards.map((c, i) => c.kind === "suggest" ? null : (
-        <motion.div key={i} initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={SPRING}>
-          <AgentCardView card={c} onNavigate={onNavigate} onUndoLayout={c.kind === "layout" ? () => onUndo(c.before) : undefined} />
-        </motion.div>
-      ))}
 
       {suggest && (
         <div className="flex flex-wrap gap-2">

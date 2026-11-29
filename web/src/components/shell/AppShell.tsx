@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Sidebar (desktop): a heavier material separates structure from content */}
       <aside className="app-sidebar glass-thick fixed inset-y-3 left-3 z-30 hidden w-[248px] flex-col rounded-[28px] p-3 lg:flex" aria-label="Primary">
-        <button type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} className="sidebar-toggle press absolute grid h-11 w-9 place-items-center rounded-full border border-sep bg-surface text-accent shadow-md" title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
+        <button type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} className="sidebar-toggle absolute grid h-11 w-11 place-items-center rounded-full border border-sep bg-surface text-accent shadow-md" title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
           {sidebarCollapsed ? <ChevronRight size={19} /> : <ChevronLeft size={19} />}
         </button>
         <Link href="/" aria-label="XMUM Compass home" className="sidebar-brand press mb-3 flex items-center gap-3 rounded-2xl px-3 py-3">
@@ -85,17 +85,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           {NAV.map(({ href, label, icon: Icon }) => {
             const on = active(path, href);
             return (
-              <Link key={href} href={href} aria-label={label} title={sidebarCollapsed ? label : undefined} aria-current={on ? "page" : undefined} className="press relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[0.95rem] font-medium tracking-[-0.006em]" style={{ color: on ? "var(--accent)" : "var(--label)" }}>
+              <Link key={href} href={href} aria-label={label} title={sidebarCollapsed ? label : undefined} aria-current={on ? "page" : undefined} className="press relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[0.9rem] font-medium tracking-[-0.006em]" style={{ color: on ? "var(--accent)" : "var(--label)" }}>
                 {on && <motion.span layoutId="nav-pill" transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="absolute inset-0 rounded-xl bg-accent-soft" />}
-                <Icon size={19} strokeWidth={on ? 2.4 : 1.9} className="relative" />
-                <span className="relative">{label}</span>
+                <Icon size={19} strokeWidth={on ? 2.4 : 1.9} className="relative shrink-0" />
+                <span className="relative whitespace-nowrap">{label}</span>
               </Link>
             );
           })}
         </nav>
-        <button onClick={() => openAgent()} aria-label="Ask Compass" title={sidebarCollapsed ? "Ask Compass" : undefined} className="sidebar-ask press mt-2 flex min-h-[48px] items-center gap-3 rounded-2xl bg-accent px-4 text-accent-fg">
-          <Sparkles size={18} strokeWidth={2.4} />
-          <span className="flex-1 text-left font-semibold tracking-[-0.01em]">Ask Compass</span>
+        <button onClick={() => openAgent()} aria-label="Ask Compass" title={sidebarCollapsed ? "Ask Compass" : undefined} className="sidebar-ask press mt-2 flex min-h-[44px] items-center gap-3 rounded-xl bg-accent px-3 text-accent-fg">
+          <Sparkles size={19} strokeWidth={2.2} className="shrink-0" />
+          <span className="flex-1 whitespace-nowrap text-left text-[0.9rem] font-medium">Ask Compass</span>
           <kbd className="rounded-md bg-white/20 px-1.5 py-0.5 font-mono text-[0.7rem]">⌘K</kbd>
         </button>
         <button onClick={resetDemo} className="sidebar-reset press mt-2 flex min-h-[36px] items-center justify-center gap-2 rounded-xl text-[0.8rem] font-semibold text-label-2"><RotateCcw size={14} /> Reset demo</button>

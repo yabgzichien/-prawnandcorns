@@ -402,6 +402,7 @@ export default function CampusScene({
             makeDefault
             enableDamping
             enabled={interactive}
+            zoomToCursor
             minDistance={6}
             maxDistance={420}
             maxPolarAngle={1.3}

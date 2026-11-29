@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, Check, Copy, ExternalLink, Mail, Pencil, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Copy, ExternalLink, Mail, Pencil, Undo2 } from "lucide-react";
+import { extraHardBlocks } from "@/lib/intelligence";
 import { checkFix, type FixCheck } from "@/lib/updates/validate";
 import type { Fix, UpdatesProposal } from "@/lib/updates/types";
 import { classBlocksFrom, tasksFrom } from "@/lib/planning-demo";
@@ -39,7 +40,7 @@ const fromLocal = (v: string) => `${v}:00+08:00`;
  * Each row can be unticked or edited, and a single Undo restores the plan as it was.
  */
 export function UpdatesCard({ card }: { card: { proposal: UpdatesProposal } }) {
-  const { studySessions, reminders, personalEvents, submitted, applyUpdates, undoLastApply, lastApply, showToast } = useApp();
+  const { studySessions, reminders, personalEvents, submitted, bookings, applyUpdates, undoLastApply, lastApply, showToast } = useApp();
   const { data, changes } = useCampus();
   const { proposal } = card;
   const [selected, setSelected] = useState<Set<string>>(() => new Set(proposal.fixes.filter((f) => f.type !== "ask_question").map((f) => f.id)));
@@ -53,9 +54,9 @@ export function UpdatesCard({ card }: { card: { proposal: UpdatesProposal } }) {
   const effective = useMemo(() => proposal.fixes.map((f): Fix => ({ ...f, ...(edits[f.id] ?? {}) } as Fix)), [proposal.fixes, edits]);
   const plan = useMemo(() => ({ studySessions, reminders, personalEvents }), [studySessions, reminders, personalEvents]);
   const ctx = useMemo(() => ({
-    now: asMalaysiaIso(DEMO_NOW.getTime()), tasks: tasksFrom(data.assignments, submitted), classBlocks: classBlocksFrom(data.classes),
+    now: asMalaysiaIso(DEMO_NOW.getTime()), tasks: tasksFrom(data.assignments, submitted), classBlocks: [...classBlocksFrom(data.classes), ...extraHardBlocks(bookings)],
     changeIds: new Set(changes.map((c) => c.id)),
-  }), [data, submitted, changes]);
+  }), [data, submitted, changes, bookings]);
   const reviewing = status.kind === "review";
   const checks = useMemo(() => new Map<string, FixCheck>(effective.map((f) => [f.id, reviewing ? checkFix(f, plan, ctx) : { ok: true } as FixCheck])), [effective, plan, ctx, reviewing]);
   const chosen = effective.filter((f) => selected.has(f.id) && f.type !== "ask_question");
@@ -84,14 +85,23 @@ export function UpdatesCard({ card }: { card: { proposal: UpdatesProposal } }) {
   const row = (f: Fix) => {
     const check = checks.get(f.id);
     const bad = check && !check.ok ? check.error : "";
+    const original = f.type === "move_study_session" ? studySessions.find(s => s.id === f.sessionId) : undefined;
     return (
       <li key={f.id} className="py-3">
         <div className="flex items-start gap-3">
           <input type="checkbox" checked={selected.has(f.id)} onChange={() => toggle(f.id)} aria-label={title(f, studySessions)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" />
           <div className="min-w-0 flex-1">
-            <p className="break-words text-[0.9rem] font-semibold leading-snug">{title(f, studySessions)}</p>
-            <p className="t-caption mt-0.5 break-words">{f.reason}</p>
-            <p className="mt-1 flex flex-wrap items-center gap-1.5"><Pill tone="blue">from {f.source}</Pill>{f.warning && <Pill tone="orange">{f.warning}</Pill>}</p>
+            {f.type === "move_study_session" && original ? <>
+              <p className="break-words text-[0.9rem] font-semibold leading-snug">{original.title}</p>
+              <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 text-xs">
+                <div className="min-w-0 rounded-lg bg-surface-2 p-2"><p className="text-label-2">Before</p><p className="mt-1 font-medium tabular-nums">{range(original.start, original.end)}</p></div>
+                <ArrowRight size={14} className="text-label-2"/>
+                <div className="min-w-0 rounded-lg bg-surface-2 p-2"><p className="text-label-2">Proposed</p><p className="mt-1 font-semibold tabular-nums text-accent">{range(f.start, f.end)}</p></div>
+              </div>
+            </> : <p className="break-words text-[0.9rem] font-semibold leading-snug">{title(f, studySessions)}</p>}
+            <p className="t-caption mt-1 break-words">{f.reason}</p>
+            <details className="mt-1 text-xs text-label-2"><summary className="cursor-pointer">Source</summary><p className="mt-1">{f.source}</p></details>
+            {f.warning && <p className="mt-1"><Pill tone="orange">{f.warning}</Pill></p>}
             {editing === f.id && (
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {f.type === "add_reminder" ? (

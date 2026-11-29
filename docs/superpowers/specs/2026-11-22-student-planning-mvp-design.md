@@ -9,8 +9,8 @@ The competition prototype currently showcases a capable-looking dashboard, but t
 - Use only the existing fictional timetable, assignment deadlines, and demo date (Monday 23 November 2026).
 - For requests to plan a week or study for deadlines, propose up to three 60-minute sessions for pending assignments before their deadlines. As an MVP heuristic, pick the two closest deadlines and one additional high-weight task; explicitly list others as not included.
 - Prefer starting study within the two days before each deadline where possible, rather than filling every available Monday slot. Search earlier slots as a fallback when needed.
-- Use pure application code to check lesson and already-confirmed study blocks. Cancelled lessons are not busy time. Sessions must never overlap and must stay within an explicit 09:00–21:00 MYT study window.
-- Surface assumptions (especially vague meetings). A mentioned “Wednesday evening” blocks Wednesday 18:00–21:00 for the proposal only; do not pretend the time was provided.
+- Use pure application code to check lesson and already-confirmed study blocks. Cancelled lessons are not busy time. Sessions must never overlap and must stay within an explicit 09:00 to 21:00 MYT study window.
+- Surface assumptions (especially vague meetings). A mentioned “Wednesday evening” blocks Wednesday 18:00 to 21:00 for the proposal only; do not pretend the time was provided.
 - Display a reviewable proposal in the existing agent panel. Students may adjust start/end times or reject it. Validate edits and recheck conflicts at confirmation.
 - Store confirmed sessions in browser-local demo state, surviving reload, and show them on the home dashboard.
 - Cover core logic with unit tests and show the distinction between the demo rule-based planner and a real LLM.

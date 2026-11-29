@@ -4,6 +4,7 @@ import { animate, useMotionValue, useMotionValueEvent, type AnimationPlaybackCon
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOUNDS, CAMPUS_BOUNDARY, GEO, type EN } from "@/lib/data/campus-geo";
 import { PLACES, footprintOf, placeCenter, placeRadius, type Place, type PlaceKind } from "@/lib/data/campus";
+import { LAKE_FOOTBRIDGE } from "@/lib/campus-trip";
 import { rubberband } from "@/lib/hooks";
 
 /* World → SVG: x = east (m), y = −north (m). All geometry is in metres; the <g> carries a scale in px/m. */
@@ -38,6 +39,8 @@ const Static = memo(function Static() {
       {GEO.parking.map((r, i) => <polygon key={"k" + i} points={P(r)} fill="var(--map-road)" />)}
       {GEO.roads.map((l, i) => <path key={"r" + i} d={D(l)} fill="none" stroke="var(--map-road)" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />)}
       {GEO.paths.map((l, i) => <path key={"f" + i} d={D(l)} fill="none" stroke="var(--map-path)" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />)}
+      <path d={D(LAKE_FOOTBRIDGE)} fill="none" stroke="var(--map-ground)" strokeWidth={7} strokeLinecap="round" />
+      <path data-lake-bridge="true" d={D(LAKE_FOOTBRIDGE)} fill="none" stroke="var(--accent)" strokeWidth={3.5} strokeLinecap="round" />
       {GEO.hedges.map((l, i) => <path key={"h" + i} d={D(l)} fill="none" stroke="color-mix(in srgb, var(--green) 40%, var(--map-grass))" strokeWidth={1.6} />)}
       {GEO.tracks.map((r, i) => <polygon key={"t" + i} points={P(r)} fill="color-mix(in srgb, var(--red) 38%, var(--map-grass))" />)}
       {GEO.pitches.map((p, i) => <polygon key={"c" + i} points={P(p.ring)} fill={p.sport === "soccer" || p.sport === "" ? "color-mix(in srgb, var(--green) 45%, var(--map-grass))" : "color-mix(in srgb, var(--accent) 30%, var(--map-road))"} stroke="color-mix(in srgb, var(--label) 30%, transparent)" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />)}
@@ -47,7 +50,7 @@ const Static = memo(function Static() {
 });
 
 export type CanvasHandle = {
-  focus: (center: EN, radius: number, inset?: { right?: number; bottom?: number }) => void;
+  focus: (center: EN, radius: number, inset?: { right?: number; bottom?: number; top?: number }) => void;
   zoomBy: (f: number) => void;
   reset: () => void;
 };
@@ -80,7 +83,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
 
   const stopAnims = () => { anims.current.forEach((a) => a.stop()); anims.current = []; };
 
-  // The scene transform and world-anchored labels/pins are written straight to the DOM — no React render per frame.
+  // The scene transform and world-anchored labels/pins are written straight to the DOM : no React render per frame.
   const paint = useCallback(() => {
     const s = sc.get(), x = tx.get(), y = ty.get();
     g.current?.setAttribute("transform", `matrix(${s} 0 0 ${s} ${x} ${y})`);
@@ -138,9 +141,9 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     focus(center, radius, inset = {}) {
       touched.current = true;
       const { w, h } = size.current;
-      const vw = w - (inset.right ?? 0), vh = h - (inset.bottom ?? 0);
+      const vw = Math.max(1,w - (inset.right ?? 0)), vh = Math.max(1,h - (inset.bottom ?? 0) - (inset.top ?? 0));
       const s = Math.min(MAX_PX * 0.8, Math.max(MIN_PX, Math.min(vw, vh) / (radius * 3.4)));
-      springTo(vw / 2 - center[0] * s, vh / 2 - -center[1] * s, s, 0.75);
+      springTo(vw / 2 - center[0] * s, (inset.top ?? 0) + vh / 2 + center[1] * s, s, 0.75);
     },
     zoomBy(f) {
       touched.current = true;

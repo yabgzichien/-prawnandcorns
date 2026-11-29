@@ -2,7 +2,7 @@
 
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, Reorder, useDragControls } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, CalendarDays, GripVertical, RotateCcw, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowUp, CalendarClock, CalendarDays, Clock, ListTodo, GripVertical, RotateCcw, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useApp, WIDGET_META, DEFAULT_WIDGETS, type WidgetPref } from "@/lib/state";
 import { STUDENT } from "@/lib/data/academics";
 import { dayLong, dateShort, DEMO_NOW } from "@/lib/time";
@@ -70,15 +70,15 @@ export function HomeView() {
       >
         <div className="flex items-center gap-3">
           <Search size={20} className="text-label-2" />
-          <input value={ask} onChange={(e) => setAsk(e.target.value)} aria-label="Ask Compass" placeholder="Ask Compass…  e.g. “When is my next class?”, “Find a room in A3”" className="min-w-0 flex-1 bg-transparent py-3 text-[1.05rem] tracking-[-0.01em] outline-none placeholder:text-label-3" />
+          <input value={ask} onChange={(e) => setAsk(e.target.value)} aria-label="Ask Compass" placeholder="What do you need?" className="min-w-0 flex-1 bg-transparent py-3 text-[1.05rem] tracking-[-0.01em] outline-none placeholder:text-label-3" />
           <button className="press btn btn-primary home-ask-button"><Sparkles size={17} /> <span>Ask</span><ArrowUp size={16} className="sm:hidden" /></button>
         </div>
-        <div className="rail -mx-1 mt-1 flex gap-2 overflow-x-auto px-1 pb-2 pt-1">
-          {SUGGESTIONS.map((s) => (
-            <button type="button" key={s} onClick={() => openAgent(s)} className="press shrink-0 rounded-full bg-surface-2 px-3.5 py-1.5 text-[0.82rem] font-medium text-label-2 ring-1 ring-sep">{s}</button>
-          ))}
-        </div>
       </motion.form>
+      <div className="home-quick-tasks" role="group" aria-label="Campus quick actions">
+        {([{label:"Plan a break",icon:Clock},{label:"Recover my day",icon:CalendarClock},{label:"Plan my week",icon:CalendarDays},{label:"Deadlines",icon:ListTodo}]).map(({label,icon:Icon},i)=>(
+          <button type="button" key={label} onClick={()=>openAgent(SUGGESTIONS[i])} className="press inline-flex min-h-10 items-center gap-2 rounded-xl bg-surface px-3 text-[0.82rem] font-medium text-label ring-1 ring-sep"><Icon size={16} className="text-accent shrink-0"/>{label}</button>
+        ))}
+      </div>
 
       <div className="home-grid flex flex-col gap-4" style={{ opacity: hydrated ? 1 : 0.999 }}>
         {calendar && (
@@ -190,6 +190,12 @@ function DashboardGrid({ cards, desktop, editing, resize }: { cards: WidgetPref[
 function SizeSelect({ card, onResize }: { card: WidgetPref; onResize: (id: WidgetId, size: WidgetSize) => void }) {
   return (
     <select className="home-card-size" aria-label={`Resize ${WIDGET_META[card.id].title}`} value={card.size ?? "standard"}
+      onKeyDown={(e) => {
+        // Native select Home/End behavior differs across desktop browsers.
+        if (e.key !== "Home" && e.key !== "End") return;
+        e.preventDefault();
+        onResize(card.id, e.key === "Home" ? WIDGET_SIZES[0] : WIDGET_SIZES[WIDGET_SIZES.length - 1]);
+      }}
       onChange={(e) => onResize(card.id, e.currentTarget.value as WidgetSize)}>
       {WIDGET_SIZES.map((size) => <option key={size} value={size}>{size[0].toUpperCase() + size.slice(1)}</option>)}
     </select>

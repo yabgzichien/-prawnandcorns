@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { asMalaysiaIso, tryConfirmStudyPlan, type BusyBlock, type StudySession } from "./planning";
 import { classBlocksFrom, sanitizeDemoStudySessions, tasksFrom } from "./planning-demo";
+import { extraHardBlocks } from "./intelligence";
 import { applyFixes } from "./updates/apply";
 import { isMyIso, type Fix, type PersonalEvent, type Reminder } from "./updates/types";
 import { checkBooking, checkCancel, bookingId, sanitizeBookings, SLOTS, type LibraryBooking } from "./library/policy";
@@ -437,7 +438,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const result = applyFixes(before, fixes, {
         now: asMalaysiaIso(DEMO_NOW.getTime()),
         tasks: tasksFrom(campus.data.assignments, state.submitted),
-        classBlocks: classBlocksFrom(campus.data.classes),
+        classBlocks: [...classBlocksFrom(campus.data.classes), ...extraHardBlocks(state.bookings)],
         changeIds: new Set(campus.changes.map((c) => c.id)),
       });
       if (!result.ok) return result;
