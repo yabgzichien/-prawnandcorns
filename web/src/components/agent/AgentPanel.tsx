@@ -10,6 +10,7 @@ import { useApp, type WidgetPref } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
+
 import { Sheet } from "@/components/ui/Sheet";
 import { SPRING, SPRING_FAST } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
@@ -54,7 +55,7 @@ function AgentText({ value }: { value: string }) {
   </div>;
 }
 
-export function AgentPanel() {
+export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const { agentOpen, closeAgent, agentSeed, widgets, submitted, studySessions, reminders, personalEvents, bookings, eventApplications, setWidgets, showToast } = useApp();
   const eventDecisions = useDecisions();
   const campus = useCampus();
@@ -124,7 +125,7 @@ export function AgentPanel() {
   // The assistant stays mounted while hidden, so explicitly release the mic
   // rather than relying on unmount cleanup when a sheet is dismissed.
   useEffect(() => {
-    if (!agentOpen) {
+    if (!agentOpen && !inline) {
       onDeviceRequest.current++;
       // Close the microphone promptly even when another part of the app
       // dismisses the panel. Defer UI cleanup to avoid cascading renders.
@@ -143,7 +144,7 @@ export function AgentPanel() {
       });
       return () => { active = false; };
     }
-  }, [agentOpen]);
+  }, [agentOpen, inline]);
 
   const tryOnDeviceSpeech = async () => {
     const id = ++onDeviceRequest.current;
@@ -365,21 +366,25 @@ export function AgentPanel() {
     closeAgent();
   };
 
+  useEffect(() => {
+    if (inline && agentOpen) { messageInput.current?.focus(); closeAgent(); }
+  }, [inline, agentOpen, closeAgent]);
+
   const undoLayout = (before: WidgetPref[]) => { setWidgets(before); showToast("Dashboard restored"); };
 
-  return (
-    <Sheet open={agentOpen} onClose={dismiss} label="Compass assistant" wide>
-      <header className="flex shrink-0 items-center gap-3 px-5 pb-3 pt-3 lg:pt-5">
+  const content = (
+    <>
+      <header className={`flex shrink-0 items-center gap-3 px-5 pb-3 pt-3 lg:pt-5 ${inline ? "today-agent-header" : ""}`}>
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-accent-fg"><Sparkles size={19} strokeWidth={2.4} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="t-headline">Compass</h2>
+          <h2 className="t-headline">{inline ? "Ask Compass" : "Compass"}</h2>
           <p className="t-caption flex items-center gap-1"><Shield size={12} /> {mode === "gemini" && geminiConfigured === "ready" ? `${model} (demo data)` : "Offline demo mode (fictional data)"}</p>
         </div>
         {msgs.length > 0 && <button onClick={() => { stop(); setMsgs([]); }} className="press btn btn-sm btn-plain">Clear</button>}
-        <button onClick={dismiss} aria-label="Close assistant" className="press grid h-9 w-9 place-items-center rounded-full bg-surface-3 text-label-2"><X size={17} /></button>
+        {!inline && <button onClick={dismiss} aria-label="Close assistant" className="press grid h-9 w-9 place-items-center rounded-full bg-surface-3 text-label-2"><X size={17} /></button>}
       </header>
 
-      <div className="flex flex-wrap items-center gap-2 px-5 pb-3 text-[0.8rem]" role="group" aria-label="Assistant model mode">
+      <div className={`flex flex-wrap items-center gap-2 px-5 pb-3 text-[0.8rem] ${inline && geminiConfigured === "missing" ? "today-agent-model-divider" : ""}`} role="group" aria-label="Assistant model mode">
         <button type="button" onClick={() => setMode("gemini")} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
         <button type="button" onClick={() => setMode("demo")} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
         {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
@@ -404,8 +409,8 @@ export function AgentPanel() {
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 pb-4" aria-live="polite">
         {msgs.length === 0 ? (
-          <div className="mx-auto w-full max-w-lg pt-8 sm:pt-14">
-            <h3 className="t-title !text-[1.8rem]">What&apos;s next, {STUDENT.first}?</h3>
+          <div className={`mx-auto w-full max-w-lg ${inline ? "pt-2" : "pt-8 sm:pt-14"}`}>
+            <h3 className={`t-title !text-[1.8rem] ${inline ? "today-agent-greeting" : ""}`}>What&apos;s next, {STUDENT.first}?</h3>
             <p className="t-sub mt-2">Your campus, schedule and plans.</p>
             <div role="group" aria-label="Quick tasks" className="mt-7 grid grid-cols-2 gap-2">
               {([{ icon: Clock, label: "Plan a break", prompt: SUGGESTIONS[0] }, { icon: CalendarClock, label: "Recover my day", prompt: SUGGESTIONS[1] }, { icon: CalendarDays, label: "Plan my week", prompt: SUGGESTIONS[2] }, { icon: ListTodo, label: "Upcoming deadlines", prompt: SUGGESTIONS[3] }]).map(({icon: Icon, label, prompt}) => (
@@ -441,7 +446,7 @@ export function AgentPanel() {
         {pictureError && <p role="alert" className="mb-2 px-2 text-[0.77rem] text-red">{pictureError}</p>}
         <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { attachPicture(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="flex items-center gap-2 rounded-full bg-surface py-1.5 pl-5 pr-1.5 shadow-sm ring-1 ring-sep focus-within:ring-2 focus-within:ring-accent">
-          <input ref={messageInput} value={input} onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); attachPicture(f); } }} onChange={(e) => { setInput(e.target.value); setDictationMessage(null); }} readOnly={dictation === "starting" || dictation === "listening" || dictation === "stopping"} placeholder="Ask anything about campus…" aria-label="Message Compass" aria-describedby="voice-dictation-hint" autoFocus className="min-w-0 flex-1 bg-transparent py-2 text-[1rem] outline-none placeholder:text-label-3" />
+          <input ref={messageInput} value={input} onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); attachPicture(f); } }} onChange={(e) => { setInput(e.target.value); setDictationMessage(null); }} readOnly={dictation === "starting" || dictation === "listening" || dictation === "stopping"} placeholder="Ask anything about campus…" aria-label="Message Compass" aria-describedby="voice-dictation-hint" autoFocus={!inline} className="min-w-0 flex-1 bg-transparent py-2 text-[1rem] outline-none placeholder:text-label-3" />
           <button type="button" onClick={() => fileInput.current?.click()} disabled={running} aria-label="Attach an event poster or screenshot" title="Attach an event poster or screenshot" className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-label disabled:opacity-40"><ImagePlus size={18} /></button>
           <button
             type="button"
@@ -489,8 +494,9 @@ export function AgentPanel() {
               : "Demo data only. Voice dictation may process audio online.")}
         </p>
       </form>
-    </Sheet>
+    </>
   );
+  return inline ? <aside id="today-chat" aria-label="Compass assistant" className="today-agent">{content}</aside> : <Sheet open={agentOpen} onClose={dismiss} label="Compass assistant" wide>{content}</Sheet>;
 }
 
 function AgentBubble({ m, onNavigate, onUndo, onSuggest }: { m: AgentMsg; onNavigate: () => void; onUndo: (b: WidgetPref[]) => void; onSuggest: (p: string) => void }) {

@@ -400,3 +400,19 @@ Acceptance: four primary prompts visible initially, more available; tool evidenc
 ## D6 geometry refresh integration
 
 30 November 2026. Reuse the latest native D6 source instead of embedding an independent HTML or loading a separate GLB so selectable locations, 2D plans and 3D geometry remain consistent. Preserve A-block outlines and inspection camera behavior when resolving overlapping changes. Verify geometric constraints, floor switching and location selection; model dimensions are approximate.
+
+### Student Hub dropdown spring, 30 Nov 2026
+
+Animate the bordered frame with measured height keyframes. Scaling the workspace would stretch its text, and animating a wrapper around a stationary border would hide the overshoot. Check that the border peaks about 8 px past its resting height and settles once in 300 ms on open and switch. Interrupted switches should continue from the displayed height. Reduced motion should jump directly to the measured height.
+
+### Student Hub reveal from the header, 30 Nov 2026
+
+This replaces the bottom-edge overshoot above. Clip the incoming and outgoing surfaces at the section bar and translate them independently, so the same reveal works between equal-height sections. Keep the bar stationary. Check 12 px of downward travel, a 20 ms first-row delay, overlapping exits, replay on return visits and immediate reduced-motion selection.
+
+### Today workspace and site navigation, 30 Nov 2026
+
+Use the existing assistant inline on Today so the dashboard stays interactive while reading a reply. Keep its sheet on other pages. Put navigation in normal document flow and keep the compact mobile menu. Use the saved non-calendar card order, with the default summary trio before the calendar. Check equal summary dimensions, calendar navigation and width, saved preferences, chat replies and destination links at desktop and phone sizes.
+
+### 30 Nov 2026, adjustable Today columns
+
+A bounded separator gives students continuous control over chat width while reading calendar events. Fixed width presets would limit that adjustment. Keep the existing phone stack and use the dashboard's measured width for card and calendar layout. Acceptance checks cover pointer capture during dragging, arrow keys, reset, equal summary tracks, calendar event fit and the existing chat and customization flows.

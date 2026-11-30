@@ -189,7 +189,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
           </button>
 
       {/* Search + layers */}
-      <div className={`pointer-events-none absolute left-3 right-[64px] top-3 z-10 flex flex-col gap-2`}>
+      <div data-hub-first-row="" className={`pointer-events-none absolute left-3 right-[64px] top-3 z-10 flex flex-col gap-2`}>
         <div className="pointer-events-auto relative max-w-[460px]">
           <label className="glass-thick flex items-center gap-2 rounded-full py-1 pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-accent">
             <Search size={18} className="text-label-2" />

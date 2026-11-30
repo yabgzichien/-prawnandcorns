@@ -103,7 +103,7 @@ Presenter console (a separate window, no student navigation, never linked from t
 | `/demo/mail` | Webmail screen: inbox list with search and an Unread filter, reading pane, New message window (custom emails are treated as untrusted). Read state lives in `compass:mail-read:v1` (console-owned, cleared by Reset scenario). Helpers in `web/src/lib/mail/` |
 | `/demo/student-portal`, `/demo/student-portal/account-status`, `/demo/student-portal/files`, `/demo/student-portal/documents/[id]` | Mock student portal: Dashboard, Account Status ledger, Download File, a printable document page. Read the fictional ledger |
 
-The console is styled as a pseudo university e-services portal (dark sidebar, top bar, breadcrumbs, white cards) at the user's request. It uses **no real logo, crest, name or link** and says "Demo console, fictional data" on every page. The original spec said it must not resemble a real site; a revision note in the spec records the change. Keep both properties: layout feel yes, impersonation no.
+The console is styled as a pseudo university e-services portal (dark top navigation, presenter controls, breadcrumbs, white cards) at the user's request. It uses **no real logo, crest, name or link** and says "Demo console, fictional data" on every page. The original spec said it must not resemble a real site; a revision note in the spec records the change. Keep both properties: layout feel yes, impersonation no.
 
 ---
 
@@ -394,6 +394,125 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 30 Nov 2026, remove the Ask Compass header wash
+
+Removed the header gradient from globals.css. Verified the plain white header in desktop Chrome on localhost:3000. The CSS diff check passed. Playwright Chromium installation failed and the E2E server could not start alongside the running dev server. Other browsers were unverified.
+
+### 30 Nov 2026, verify live Ask Compass styling
+
+Moved the Today panel rules into globals.css and applied their classes in AgentPanel.tsx. Verified the divider, ink wash, serif greeting and outlined white panel with lower shadow in the user's Chrome tab on localhost:3000 after a hard reload. Playwright Chromium installation failed DNS resolution and the E2E server could not start alongside the active dev server. Other browsers and devices were unverified.
+
+### 30 Nov 2026, restore the Ask Compass stylesheet
+
+- The Next dev log reported a missing `AgentPanel.module.css` after an interrupted edit. Added the missing module and wired its header class in `AgentPanel.tsx`. Reused the divider, header gradients, greeting font, border and shadow from the earlier production assets without changing panel spacing or chat logic.
+- Copy check and `git diff --check` passed. The shell could not connect to port 3000. Browser verification stopped when the Windows browser tool could not identify the URL of the existing Chrome tab. Playwright's Chromium download failed DNS resolution. The dev build, E2E suite and appearance in the user's tab remain unverified.
+
+### 30 Nov 2026, Ask Compass panel styling
+
+- Updated `AgentPanel.tsx` and `globals.css` on Today. Added a muted divider below Gemini unavailable, an ink-blue wash inside the header, Newsreader for the greeting, and a stronger blue-grey border and lower shadow on the white panel.
+- Copy check and production build passed. Unit checks had 300 passes and one skip. Lint had zero errors and two existing warnings. Headless Google Chrome 158 checked the panel styles, layout and offline chat at 390 and 1440 px using production assets and a mocked agent status.
+- Playwright's Chromium download failed DNS resolution. The end-to-end suite on installed Chrome stopped at the first failure when an existing calendar test timed out waiting for the old Collapse sidebar button. Other browsers, physical devices and the external Newsreader font download were unverified.
+
+### 30 Nov 2026, shorter Master Calendar
+
+- CalendarGrid.tsx sizes each hour to its own events and compresses empty hours. globals.css removes the desktop calendar height minimum.
+- Copy, calendar component lint and TypeScript checks passed. Attempted Chromium installation and the e2e suite. The browser run exited unsuccessfully. Visual appearance is unverified.
+
+
+### 30 Nov 2026, correct desktop panel placement
+
+- AppShell and globals.css give the Today route a dedicated dashboard wrapper and explicitly place all three desktop columns. Production build passed. Installed Chrome rendered the built HTML and CSS at 1536 px with an extra grid child and the page scrolled. The 399 px chat and 1077 px dashboard stayed side by side. Live automated interaction was not verified. The user confirmed the visible result.
+
+
+### 30 Nov 2026, resizable Today workspace
+
+- Updated AppShell, TodayDivider, HomeView, AgentPanel, CalendarGrid and globals.css. The desktop split supports dragging, arrows and reset. Summary cards wrap and events use compact spacing in narrow calendars. Removed duplicate heading shortcuts and the navigation launcher. Updated UX decisions and desktop and intelligence browser checks.
+- Copy check and production build passed. Lint reported zero errors and two warnings. Unit suite reported 300 passed and one skipped. Headless installed Google Chrome passed five focused checks with production files served through Playwright request interception: 1024, 1280 and 1600 px dragging, keyboard reset, calendar event fit, 390 px stacking, chat, customization and navigation.
+- The Chromium download failed DNS resolution and the regular browser run could not reach localhost. The full live-server suite, other browser engines and physical devices remain unverified.
+
+
+### 30 Nov 2026, top navigation and side-by-side Today workspace
+
+- Updated AppShell, PortalShell, AgentPanel, HomeView and globals.css. Student and console destinations use top navigation. Today keeps the existing assistant inline, stacks on phones and retains the assistant sheet elsewhere.
+- Updated widget-layout, widgets, MasterCalendar and CalendarGrid. New layouts show Upcoming, Class changes and My plans before the calendar. Saved visibility and ordering take precedence. The calendar chooses its week and month layout from its own width and measures wrapped event labels to fit timed slots.
+- Updated UX decisions, widget-layout unit expectations and desktop browser assertions. Copy check passed. Unit tests reported 300 passed and one skipped. Lint reported zero errors and two existing warnings. Production build passed.
+- Headless Google Chrome 158 exercised production HTML and assets through Playwright request routing with demo responses. Checked student and console navigation, calendar views, chat replies, expanded cards and a saved visibility change at 320 and 1440 px. Also checked keyboard chat focus, the Mail assistant sheet, horizontal overflow and timed event label fit at 320, 390, 1024 and 1440 px. The desktop summary boxes had equal dimensions.
+- Standard E2E did not complete. Chromium download DNS failed and another development server held the Next dev lock. Localhost access timed out. Several older browser specs still assume a sidebar, a calendar-only default or a modal Today assistant. Live-server navigation, physical devices and other browser engines remain unverified.
+
+
+### 30 Nov 2026, Today and Mail assistant card hover
+
+- Updated globals.css to give outer widget and mail cards a resting shadow, a stronger border and shadow on fine-pointer hover, and a 2.5 px lift over 150 ms when motion is enabled.
+- Headless Chrome verified the lift, stable border width, stationary neighbor, sustained hover over contents and return to rest on Master calendar and the mail request card. Reduced motion changed only color and shadow. Touch emulation retained the resting style.
+- Production build passed. Copy and unit checks passed (300 passed, one skipped), and lint had two existing warnings. The full E2E run had failures and the repeat run was stopped after the targeted checks. Physical devices were unverified.
+
+### 30 Nov 2026, Today card information buttons
+
+- Updated CardInfo, MasterCalendar, TodoPanel, HeadsUp and the timewatch browser checks. Calendar and semester notes open from an icon aligned with the final content row, without reserving a footer row.
+- On the initial version, copy and build passed, with 300 unit tests passing and one skipped. Repository lint flagged the existing hover-probe.cjs and three warnings. The Chromium download failed and one Chrome run could not reach the test server. The replacement Chrome suite and final verification were stopped at user request. Final layout and device checks are unverified.
+
+### 30 Nov 2026, Student Hub slides out beneath its section bar
+
+- Updated StudentHubView.tsx, globals.css, ui/kit.tsx, map/MapView.tsx and docs/ux/DECISIONS.md. The panel meets the section bar, slides down 12 px in 180 ms and clips at the bar while opening. Outgoing content slides up concurrently. The first row has a 20 ms delay, including the map toolbar. The Hub skips the shared stagger entrance inside its reveal. Removed automatic vertical scrolling on selection.
+- At 1366 by 768, normal-speed headless Chrome measured 12 px of travel, zero vertical header movement, zero gap and a 20 ms first-row delay on Finance, Courses and the return to Finance. Both switch transitions overlapped. With reduced motion all three had zero travel and no first-row animation.
+- Production build and copy check passed. Unit tests had 300 passes and one skip. Lint reported two existing warnings. All 114 E2E tests passed with installed Google Chrome after the bundled Chromium download failed. Physical devices and other browser engines were unverified.
+
+### 30 Nov 2026, Student Hub dropdown bottom-edge bounce
+
+- Updated StudentHubView.tsx and globals.css so the existing Motion height value drives the actual bordered panel. Opening and switching use a 300 ms measured-height animation with one 8 px overshoot. Content resizing uses the existing ease. Section crossfades, navigation layout motion, and spotlight styling are preserved. Recorded the decision in docs/ux/DECISIONS.md.
+- In headless Google Chrome 158 at normal speed, sampled viewport coordinates at 1440 by 1800 showed a 7.95 px bottom-edge overshoot on first Finance open and 7.84 to 8 px on switches to Assignments and Courses. An interrupted switch settled on the final selection. First-open elapsed time includes mounting the workspace.
+- Copy and production build passed. Unit tests had 300 passes and one skip. Lint had two existing warnings. All 114 browser tests passed against the production build with installed Chrome. Playwright Chromium download failed DNS resolution. Other browsers and physical devices were unverified.
+
+### 30 Nov 2026, softer Student Hub spotlight
+
+- Reduced the shared spotlight opacity in `web/src/app/globals.css` from 1 to 0.7 for both fill and edge. Card motion is unchanged.
+- Headless Google Chrome timed out loading the local Hub. Playwright Chromium installation failed DNS resolution and E2E stopped at browser launch. Live appearance is unverified.
+
+### 30 Nov 2026, clearer Today card borders
+
+- Updated `web/src/app/globals.css` to tint each Today widget's existing 1px border with 28% of the theme accent.
+- Ran `git diff --check` successfully. Playwright's Chromium download failed DNS resolution. Retried the E2E suite against the existing localhost server and stopped after the first missing-browser failure. Desktop and mobile appearance remain unverified.
+
+### 30 Nov 2026, restore Student Hub card pop
+
+- Reuse the previous spring entrance and lift on desktop and increase the shared spotlight fill and edge opacity. Check that the grid stays still for touch and reduced motion.
+- Updated StudentHubView.tsx and globals.css. Headless Google Chrome on the production build showed 1.045 scale, 8px lift, full spotlight opacity, and no transform under reduced motion. Physical touch was unverified.
+- Copy and build passed, 300 unit tests passed and one skipped. Lint reported two existing warnings. Chromium download failed DNS resolution and the full E2E server encountered the existing dev server lock.
+
+### 30 Nov 2026, Student Hub cursor spotlight
+
+- Use a shared pointer position across the overview grid so adjacent cards respond in gaps. Independent tile hover effects would switch abruptly. Check gap lighting, exit fade, keyboard focus, touch and reduced motion.
+
+### 30 Nov 2026, Student Hub dropdown motion
+
+- Decision: animate one measured detail area and overlap outgoing and incoming sections. A sequential close and open would delay the selected section. Check the first expansion, interrupted switches between unequal heights, compact label weight and reduced motion at desktop and phone widths.
+
+- Updated StudentHubView.tsx and globals.css. Motion retargets the visible height over 220 ms. Incoming content settles upward by 4 px while the previous section fades out. Compact Newsreader labels use weight 700. Previously visited persistent sections retain their state until the grid returns.
+- Chrome 158 headless at 1280 and 390 px showed intermediate first-opening heights and reached the measured content height. Four selections 45 ms apart ended on Assignments at exactly 1006 and 1338 px respectively. At 390 px with reduced motion the first frame was already at the full height.
+- Copy check and production build passed. Unit tests had 300 passes and one skip. Lint had two existing warnings and the final component lint passed. Playwright's Chromium download failed DNS resolution. An existing dev-server lock blocked the default browser suite. A production run using installed Chrome stopped after 11 passes when the campus console workflow timed out. That run overlapped a rebuild. Other browsers and physical phones remain unverified.
+
+### 30 Nov 2026, refresh stale localhost Hub styles
+
+- Reordered the Newsreader declaration in globals.css to trigger a stylesheet rebuild. Verified that the localhost Assignments button computed Abril Fatface before the rebuild and Newsreader after refreshing the in-app browser. Font asset loading in other browsers was not checked.
+
+### 30 Nov 2026, Newsreader for compact Hub buttons
+
+- Updated the compact button font family in web/src/app/globals.css to Newsreader at the existing regular weight. Git diff whitespace checks passed. After the Chromium installation attempt, Playwright still lacked the browser executable, so visual verification is pending.
+
+### 30 Nov 2026, regular weight for compact Hub buttons
+
+- Set the compact button font weight in web/src/app/globals.css to 400. Confirmed the rule still specifies Abril Fatface. After the Chromium install attempt, Playwright could not launch its browser, so the appearance is unverified.
+
+### 30 Nov 2026, playful Student Hub expansion and compact button labels
+
+- Updated web/src/app/globals.css to use Abril Fatface on the compact section buttons, give the active icon a short hop and tilt, and add a small pop as the detail panel opens.
+- The stylesheet parsed, both new animations were checked for reduced-motion gating, and the copy check passed. Playwright could not launch after the Chromium download failed, so the visual result remains unverified.
+
+### 30 Nov 2026, Student Hub card expansion
+
+- Updated StudentHubView.tsx and globals.css so the detail panel opens to its content height over 200 ms with ease-out, opens immediately with reduced motion, and uses Abril Fatface for its section headings.
+- TypeScript and git diff --check passed. Playwright could not launch Chromium against the existing development server. Its browser download failed DNS resolution, so desktop and mobile rendering remain unverified.
 
 ### 30 Nov 2026, committed local HeadsUp opacity tweak and merged origin/main
 

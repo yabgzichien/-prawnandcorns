@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, type HTMLMotionProps } from "motion/react";
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { SPRING } from "@/lib/hooks";
 import type { Tone } from "@/lib/data/academics";
 
@@ -67,9 +67,12 @@ export function CardTitle({ icon, title, action }: { icon?: ReactNode; title: st
 }
 
 /** Staggered arrival for lists of blocks. Spring, no overshoot. */
+export const SkipStaggerEntrance = createContext(false);
+
 export function Stagger({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const skipEntrance = useContext(SkipStaggerEntrance);
   return (
-    <motion.div className={className} initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045 } } }}>
+    <motion.div data-stagger="" className={className} initial={skipEntrance ? false : "hidden"} animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045 } } }}>
       {children}
     </motion.div>
   );

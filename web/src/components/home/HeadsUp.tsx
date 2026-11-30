@@ -13,6 +13,7 @@ import { useCampus } from "@/lib/sync/CampusProvider";
 import { markedHereOnly, MOODLE_NOT_SUBMITTED } from "@/lib/sync/view";
 import { COURSE_BY_ID } from "@/lib/data/academics";
 import { DEMO_NOW, dueLabel } from "@/lib/time";
+import { CardInfo } from "./CardInfo";
 import { CardTitle } from "@/components/ui/kit";
 
 export const ALERTS_SEEN_KEY = "compass:time-alerts-seen:v1";
@@ -69,7 +70,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
   const urgent = items.filter((a) => a.level === "urgent").length;
 
   return (
-    <div>
+    <div className="relative">
       <CardTitle
         icon={<AlarmClock size={18} className="text-accent" />}
         title={WIDGET_META.attention.title}
@@ -77,7 +78,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
       />
 
       {hydrated && (
-        <ul className="mt-3 grid grid-cols-1 gap-2" aria-label="Deadline and exam alerts">
+        <ul className={`mt-3 grid grid-cols-1 gap-2 ${items.length <= limit ? "[&>li:last-child]:pr-8" : ""}`} aria-label="Deadline and exam alerts">
           <AnimatePresence initial={false}>
             {shown.map((a) => {
               const I = KIND_ICON[a.kind];
@@ -107,7 +108,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
           {all ? "Show fewer" : "View all"} <ChevronDown size={15} className={all ? "rotate-180" : ""} />
         </button>
       )}
-      {(size !== "compact" || all) && <p className="t-caption mt-2"><strong>{status.label}.</strong> {status.detail} {phase && <>{phase.detail} <button type="button" onClick={() => hide(phase)} className="text-accent">Dismiss semester alert</button> </>}Demo semester dates and exam timetable. Deadlines from {data.live.includes("moodle") ? "Moodle (demo sync)" : "the demo data"}.</p>}
+      <CardInfo label="Semester and deadline information"><strong>{status.label}.</strong> {status.detail} {phase && <>{phase.detail} <button type="button" onClick={() => hide(phase)} className="text-accent">Dismiss semester alert</button> </>}Demo semester dates and exam timetable. Deadlines from {data.live.includes("moodle") ? "Moodle (demo sync)" : "the demo data"}.</CardInfo>
     </div>
   );
 }

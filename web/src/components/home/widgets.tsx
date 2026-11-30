@@ -18,7 +18,8 @@ const money = (n: number, currency = "RM") => `${currency} ${n.toLocaleString("e
 
 function AlertsWidget({ size }: { size: WidgetSize }) {
   const { data } = useCampus();
-  const notices = size === "wide" ? data.notices : data.notices.slice(0, size === "compact" ? 1 : 4);
+  const [all, setAll] = useState(false);
+  const notices = all || size === "wide" ? data.notices : data.notices.slice(0, size === "compact" ? 1 : 4);
   return (
     <>
       <CardTitle icon={<AlertTriangle size={18} className="text-orange" />} title={`Class changes (${data.notices.length})`} />
@@ -30,11 +31,12 @@ function AlertsWidget({ size }: { size: WidgetSize }) {
             </span>
             <div className="min-w-0">
               <p className="text-[0.95rem] font-semibold leading-snug tracking-[-0.01em]">{n.title}</p>
-              {size !== "compact" && <p className={`t-caption mt-0.5 ${size === "wide" ? "" : "line-clamp-2"}`}>{n.body}</p>}
+              {(all || size !== "compact") && <p className={`t-caption mt-0.5 ${size === "wide" ? "" : "line-clamp-2"}`}>{n.body}</p>}
             </div>
           </li>
         ))}
       </ul>
+      {size === "compact" && data.notices.length > 0 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="press mt-2 text-sm font-semibold text-accent">{all ? "Show fewer" : "View all"}</button>}
     </>
   );
 }

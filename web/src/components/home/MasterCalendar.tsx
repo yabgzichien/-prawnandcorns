@@ -5,14 +5,15 @@ import { PLACE_BY_ID, ROOM_BY_CODE } from "@/lib/data/campus";
 import { upcomingClasses } from "@/lib/schedule";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { Fragment, useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useRef, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, BookOpen, Bookmark, CalendarDays, CalendarRange, CheckSquare, ChevronLeft, ChevronRight, GraduationCap, Hourglass, Plus, Users, Wallet, type LucideIcon } from "lucide-react";
 import { daysFrom, groupTimeline, isPast, monthLabel, monthStartOf, timeText, weekStartOf, type DayGroup, type TimelineItem } from "@/lib/calendar/timeline";
 import { addDays, dateLabel } from "@/lib/events/checks";
 import { ymd } from "@/lib/library/policy";
 import { draftFromEvent, draftFromReminder, draftFromTodo, emptyDraft, hourAfter, type EntryDraft } from "@/lib/plans/entries";
-import { ItemTarget, MonthGrid, TodoCheck, useNarrow, WeekGrid, type CalendarActions, type EntryRef } from "./CalendarGrid";
+import { ItemTarget, MonthGrid, TodoCheck, WeekGrid, type CalendarActions, type EntryRef } from "./CalendarGrid";
+import { CardInfo } from "./CardInfo";
 import { TodoPanel } from "./TodoPanel";
 import { useTimeline } from "./useTimeline";
 import { SPRING } from "@/lib/hooks";
@@ -45,7 +46,17 @@ export function MasterCalendar() {
   const { personalEvents, reminders, todos, saveEntry, deleteEntry, setTodoDone } = useApp();
   const items = useTimeline();
   const reduce = useReducedMotion();
-  const narrow = useNarrow();
+  const calendarRoot = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const root = calendarRoot.current;
+    if (!root) return;
+    const measure = () => setNarrow(root.clientWidth < 700);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
   const inBrowser = useInBrowser();
   const [view, setView] = useState<View>("week");
   const [anchor, setAnchor] = useState(TODAY);
@@ -73,7 +84,7 @@ export function MasterCalendar() {
   const addDate = view === "week" && !days.includes(TODAY) ? days[0] : TODAY;
 
   return (
-    <div className="flex min-h-0 flex-col">
+    <div ref={calendarRoot} className="flex min-h-0 min-w-0 flex-col">
       <CardTitle
         icon={<CalendarDays size={19} className="text-accent" />}
         title="Master calendar"
@@ -115,11 +126,13 @@ export function MasterCalendar() {
         </>
       )}
 
-      <TodoPanel onEdit={openEdit} />
+      <div className="relative">
+        <TodoPanel onEdit={openEdit} />
 
-      <p className="t-caption mt-2 [overflow-wrap:anywhere]">
-        Demo data in Malaysia time. Classes show this week only, because the demo timetable covers one week. Entries marked saved in this browser are yours: you can add, change and remove them, and they stay on this device. Nothing here is sent to the university.
-      </p>
+        <CardInfo label="Master calendar information">
+          Demo data in Malaysia time. Classes show this week only, because the demo timetable covers one week. Entries marked saved in this browser are yours: you can add, change and remove them, and they stay on this device. Nothing here is sent to the university.
+        </CardInfo>
+      </div>
       </div>
 
       {inBrowser && createPortal(

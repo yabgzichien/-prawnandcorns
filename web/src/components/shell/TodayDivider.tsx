@@ -1,0 +1,49 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+export function TodayDivider() {
+  const handle = useRef<HTMLDivElement>(null);
+  const offset = useRef(0);
+  const [range, setRange] = useState({ width: 304, max: 304 });
+  useEffect(() => {
+    const root = handle.current!.parentElement!;
+    const chat = root.querySelector<HTMLElement>("#today-chat")!;
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(root);
+      const available = root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      setRange({ width: chat.offsetWidth, max: Math.max(304, available - 504) });
+    });
+    observer.observe(root);
+    observer.observe(chat);
+    return () => { observer.disconnect(); root.style.removeProperty("--chat-width"); };
+  }, []);
+  function resize(width?: number) {
+    const style = handle.current!.parentElement!.style;
+    if (width === undefined) style.removeProperty("--chat-width");
+    else style.setProperty("--chat-width", Math.min(range.max, Math.max(304, width)) + "px");
+  }
+  const hint = "Drag or use the arrow keys to resize. Double-click or press Enter to reset.";
+  return <div ref={handle} role="separator" aria-label="Ask Compass width" aria-controls="today-chat"
+    aria-orientation="vertical" aria-valuemin={304} aria-valuemax={range.max} aria-valuenow={range.width}
+    aria-valuetext={range.width + " pixels"} aria-describedby="today-resize-help" title={hint} tabIndex={0} className="today-divider"
+    onPointerDown={e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      offset.current = e.clientX - e.currentTarget.previousElementSibling!.getBoundingClientRect().width;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }}
+    onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(e.clientX - offset.current); }}
+    onDoubleClick={() => resize()}
+    onKeyDown={e => {
+      switch (e.key) {
+        case "ArrowLeft": resize(range.width - 16); break;
+        case "ArrowRight": resize(range.width + 16); break;
+        case "Home": resize(304); break;
+        case "End": resize(range.max); break;
+        case "Enter": resize(); break;
+        default: return;
+      }
+      e.preventDefault();
+    }}
+  ><span id="today-resize-help" className="sr-only">{hint}</span></div>;
+}

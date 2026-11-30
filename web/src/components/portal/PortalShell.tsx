@@ -38,9 +38,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <p className="text-[0.72rem]">Demo console</p>
         </div>
       </div>
-      <nav aria-label="Console sections" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      <nav aria-label="Console sections" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 lg:flex lg:flex-wrap lg:gap-x-3">
         {NAV.map((group) => (
-          <div key={group.section} className="mt-3">
+          <div key={group.section} className="mt-3 lg:flex lg:flex-wrap lg:items-center">
             <p className="px-3 pb-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-[#6d6f87]">{group.section}</p>
             {group.items.map(({ href, label, hint, icon: Icon }) => {
               const on = active(href);
@@ -61,15 +61,15 @@ export function PortalShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div style={PORTAL_VARS} className="min-h-dvh bg-[var(--p-bg)] text-[var(--p-ink)] lg:pl-[264px]">
+    <div style={PORTAL_VARS} className="min-h-dvh bg-[var(--p-bg)] text-[var(--p-ink)] ">
       <a href="#portal-main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] lg:block">{sidebar}</aside>
+      <aside className="relative z-30 hidden lg:block">{sidebar}</aside>
 
       <AnimatePresence>
         {open && (
           <>
             <motion.button aria-label="Close menu" key="scrim" className="fixed inset-0 z-40 bg-black/40 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
-            <motion.aside key="drawer" role="dialog" aria-modal="true" aria-label="Console menu" className="fixed inset-y-0 left-0 z-50 w-[272px] max-w-[86vw] lg:hidden" initial={{ x: "-104%" }} animate={{ x: 0 }} exit={{ x: "-104%" }} transition={{ type: "spring", bounce: 0, duration: 0.4 }}>
+            <motion.aside key="drawer" role="dialog" aria-modal="true" aria-label="Console menu" className="fixed inset-x-0 top-0 z-50 max-h-[85dvh] overflow-y-auto lg:hidden" initial={{ y: "-104%" }} animate={{ y: 0 }} exit={{ y: "-104%" }} transition={{ type: "spring", bounce: 0, duration: 0.4 }}>
               {sidebar}
               <button onClick={() => setOpen(false)} aria-label="Close menu" className="absolute right-3 top-4 grid h-9 w-9 place-items-center rounded-full bg-[#2b2b40] text-white"><X size={17} /></button>
             </motion.aside>

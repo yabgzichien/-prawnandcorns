@@ -2,13 +2,12 @@
 
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, Reorder, useDragControls } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, CalendarClock, CalendarDays, Clock, ListTodo, GripVertical, RotateCcw, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { CalendarDays, GripVertical, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useApp, WIDGET_META, DEFAULT_WIDGETS, type WidgetPref } from "@/lib/state";
 import { STUDENT } from "@/lib/data/academics";
 import { dayLong, dateShort, DEMO_NOW } from "@/lib/time";
 import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { packWidgets, WIDGET_SIZES, type WidgetId, type WidgetSize } from "@/lib/widget-layout";
-import { SUGGESTIONS } from "@/lib/agent";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/kit";
 import { WIDGETS } from "./widgets";
@@ -32,7 +31,6 @@ function WidgetArt({ id }: { id: WidgetId }) {
 export function HomeView() {
   const { widgets, openAgent, setWidgets, hydrated } = useApp();
   const [customise, setCustomise] = useState(false);
-  const [ask, setAsk] = useState("");
   const [greeting, setGreeting] = useState("Good afternoon");
   useEffect(() => {
     const updateGreeting = () => {
@@ -47,6 +45,8 @@ export function HomeView() {
   const visible = useMemo(() => widgets.filter((w) => !w.hidden), [widgets]);
   const calendar = visible.find((w) => w.id === "calendar");
   const cards = useMemo(() => visible.filter((w) => w.id !== "calendar"), [visible]);
+  const firstRegular = cards.findIndex(w => !["attention", "alerts", "plans"].includes(w.id));
+  const split = firstRegular < 0 ? cards.length : firstRegular;
   const resize = (id: WidgetId, size: WidgetSize) => setWidgets(widgets.map((w) => w.id === id ? { ...w, size } : w));
 
   return (
@@ -61,33 +61,15 @@ export function HomeView() {
         <button onClick={() => setCustomise(true)} className="press btn btn-plain home-customise"><SlidersHorizontal size={17} /> Customise</button>
       </header>
 
-      {/* The agent is the front door, not a side feature. */}
-      <motion.form
-        initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={SPRING}
-        onSubmit={(e) => { e.preventDefault(); if (ask.trim()) { openAgent(ask.trim()); setAsk(""); } else openAgent(); }}
-        className="home-search card mb-6 p-2 pl-5"
-        style={{ boxShadow: "var(--shadow-md)" }}
-      >
-        <div className="flex items-center gap-3">
-          <Search size={20} className="text-label-2" />
-          <input value={ask} onChange={(e) => setAsk(e.target.value)} aria-label="Ask Compass" placeholder="What do you need?" className="min-w-0 flex-1 bg-transparent py-3 text-[1.05rem] tracking-[-0.01em] outline-none placeholder:text-label-3" />
-          <button className="press btn btn-primary home-ask-button"><Sparkles size={17} /> <span>Ask</span><ArrowUp size={16} className="sm:hidden" /></button>
-        </div>
-      </motion.form>
-      <div className="home-quick-tasks" role="group" aria-label="Campus quick actions">
-        {([{label:"Plan a break",icon:Clock},{label:"Recover my day",icon:CalendarClock},{label:"Plan my week",icon:CalendarDays},{label:"Deadlines",icon:ListTodo}]).map(({label,icon:Icon},i)=>(
-          <button type="button" key={label} onClick={()=>openAgent(SUGGESTIONS[i])} className="press inline-flex min-h-10 items-center gap-2 rounded-xl bg-surface px-3 text-[0.82rem] font-medium text-label ring-1 ring-sep"><Icon size={16} className="text-accent shrink-0"/>{label}</button>
-        ))}
-      </div>
-
       <div className="home-grid flex flex-col gap-4" style={{ opacity: hydrated ? 1 : 0.999 }}>
+        <DashboardGrid cards={cards.slice(0, split)} summary desktop={desktop} editing={customise && desktop} resize={resize} />
         {calendar && (
           <section aria-label={WIDGET_META.calendar.title} data-widget="calendar" className="home-widget card p-5">
             <WidgetArt id="calendar" />
             {WIDGETS.calendar("standard")}
           </section>
         )}
-        <DashboardGrid cards={cards} desktop={desktop} editing={customise && desktop} resize={resize} />
+        <DashboardGrid cards={cards.slice(split)} desktop={desktop} editing={customise && desktop} resize={resize} />
       </div>
 
       {visible.length === 0 && (
@@ -104,7 +86,7 @@ export function HomeView() {
   );
 }
 
-function DashboardGrid({ cards, desktop, editing, resize }: { cards: WidgetPref[]; desktop: boolean; editing: boolean; resize: (id: WidgetId, size: WidgetSize) => void }) {
+function DashboardGrid({ cards, summary = false, desktop, editing, resize }: { cards: WidgetPref[]; summary?: boolean; desktop: boolean; editing: boolean; resize: (id: WidgetId, size: WidgetSize) => void }) {
   const grid = useRef<HTMLDivElement>(null);
   const focused = useRef<HTMLElement | null>(null);
   const reduce = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -112,7 +94,7 @@ function DashboardGrid({ cards, desktop, editing, resize }: { cards: WidgetPref[
 
   useLayoutEffect(() => {
     const root = grid.current;
-    if (!root || !desktop) return;
+    if (!root || !desktop || summary) return;
     let previous = "";
     const measure = () => {
       const heights: Partial<Record<WidgetId, number>> = {};
@@ -131,7 +113,7 @@ function DashboardGrid({ cards, desktop, editing, resize }: { cards: WidgetPref[
     observer.observe(root);
     for (const card of root.children) observer.observe(card);
     return () => observer.disconnect();
-  }, [cards, desktop]);
+  }, [cards, desktop, summary]);
 
   useLayoutEffect(() => {
     if (document.activeElement === document.body && focused.current?.isConnected) {
@@ -140,7 +122,7 @@ function DashboardGrid({ cards, desktop, editing, resize }: { cards: WidgetPref[
     focused.current = null;
   });
 
-  const packed = desktop && measurements.width >= 640 + measurements.gap;
+  const packed = !summary && desktop && measurements.width >= 640 + measurements.gap;
   const positions = packed
     ? packWidgets(cards, measurements.heights, measurements.gap).map(({ card, column, span, top, height }) => ({
         card,
@@ -150,10 +132,10 @@ function DashboardGrid({ cards, desktop, editing, resize }: { cards: WidgetPref[
 
   return (
     <LayoutGroup>
-      <div ref={grid} className="home-card-grid grid items-start gap-4" data-packed={packed || undefined} hidden={cards.length === 0}>
+      <div ref={grid} className={summary ? "today-summary" : "home-card-grid grid items-start gap-4"} data-packed={packed || undefined} hidden={cards.length === 0}>
         <AnimatePresence mode="popLayout" initial={false}>
           {positions.map(({ card, style }) => {
-            const size = desktop ? card.size ?? "standard" : "standard";
+            const size = (desktop ? card.size : undefined) ?? (["attention", "alerts", "plans"].includes(card.id) ? "compact" : "standard");
             return (
               <motion.section
                 key={card.id}
@@ -189,7 +171,7 @@ function DashboardGrid({ cards, desktop, editing, resize }: { cards: WidgetPref[
 
 function SizeSelect({ card, onResize }: { card: WidgetPref; onResize: (id: WidgetId, size: WidgetSize) => void }) {
   return (
-    <select className="home-card-size" aria-label={`Resize ${WIDGET_META[card.id].title}`} value={card.size ?? "standard"}
+    <select className="home-card-size" aria-label={`Resize ${WIDGET_META[card.id].title}`} value={card.size ?? (["attention", "alerts", "plans"].includes(card.id) ? "compact" : "standard")}
       onKeyDown={(e) => {
         // Native select Home/End behavior differs across desktop browsers.
         if (e.key !== "Home" && e.key !== "End") return;
@@ -216,7 +198,7 @@ function CustomiseSheet({ open, onClose, widgets, setWidgets, resize, onAsk }: {
         <button ref={done} onClick={onClose} className="press btn btn-sm btn-primary">Done</button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-        <p className="t-sub mb-4">The calendar stays first. Drag cards to reorder or switch off what you don&rsquo;t need.{resize && " Choose a size for each visible card."} Or describe what you want.</p>
+        <p className="t-sub mb-4">Drag cards to reorder or switch off what you don&rsquo;t need.{resize && " Choose a size for each visible card."} Or describe what you want.</p>
 
         <form onSubmit={(e) => { e.preventDefault(); if (prompt.trim()) onAsk(prompt.trim()); }} className="mb-5 flex items-center gap-2 rounded-full bg-surface py-1 pl-4 pr-1 ring-1 ring-sep focus-within:ring-2 focus-within:ring-accent">
           <Sparkles size={17} className="text-accent" />

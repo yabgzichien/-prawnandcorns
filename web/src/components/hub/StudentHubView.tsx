@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
 import { BookOpen, CalendarDays, Shapes, CalendarRange, CheckSquare, ChevronDown, Landmark, Library, LifeBuoy, MapPin, Users, X } from "lucide-react";
@@ -14,7 +14,7 @@ import { EventsView } from "@/components/events/EventsView";
 import { ElectivesView } from "@/components/electives/ElectivesView";
 import { TimetableView } from "@/components/pages/TimetableView";
 import { MapView } from "@/components/map/MapView";
-import { DemoBadge, featureTitleStyle } from "@/components/ui/kit";
+import { DemoBadge, featureTitleStyle, SkipStaggerEntrance } from "@/components/ui/kit";
 import { SPRING } from "@/lib/hooks";
 
 const SECTIONS = [
@@ -38,11 +38,74 @@ export function StudentHubView() {
   const params = useSearchParams();
   const reduceMotion = useReducedMotion();
   const selected = isSection(params.get("section")) ? params.get("section") as HubSection : null;
-  const anchorRef = useRef<HTMLDivElement>(null);
+
   const navRef = useRef<HTMLElement>(null);
   const [navHeight, setNavHeight] = useState(0);
   const open = selected !== null;
 
+  const gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const media = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const hide = () => { delete grid.dataset.lit; };
+    const move = (event: PointerEvent) => {
+      if (!media.matches || event.pointerType !== "mouse") return hide();
+      for (const tile of grid.querySelectorAll<HTMLElement>(".hub-tile")) {
+        const rect = tile.getBoundingClientRect();
+        tile.style.setProperty("--spot-x", (event.clientX - rect.left) + "px");
+        tile.style.setProperty("--spot-y", (event.clientY - rect.top) + "px");
+      }
+      grid.dataset.lit = "";
+    };
+    grid.addEventListener("pointermove", move);
+    grid.addEventListener("pointerdown", move);
+    grid.addEventListener("pointerleave", hide);
+    grid.addEventListener("pointercancel", hide);
+    media.addEventListener("change", hide);
+    return () => {
+      grid.removeEventListener("pointermove", move);
+      grid.removeEventListener("pointerdown", move);
+      grid.removeEventListener("pointerleave", hide);
+      grid.removeEventListener("pointercancel", hide);
+      media.removeEventListener("change", hide);
+    };
+  }, [open]);
+
+  const contentRef = useRef<HTMLDivElement>(null);
+  const panelHeight = useMotionValue(0);
+  const [visited, setVisited] = useState<HubSection[]>([]);
+  const [lastSelected, setLastSelected] = useState(selected);
+  if (selected !== lastSelected) {
+    setLastSelected(selected);
+    if (!selected) setVisited([]);
+    else if (lastSelected && !visited.includes(lastSelected)) setVisited([...visited, lastSelected]);
+  }
+
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (!content) {
+      panelHeight.jump(0);
+      return;
+    }
+    const frame = content.parentElement!;
+    let lastTarget = -1;
+    const measure = () => {
+      const target = content.offsetHeight;
+      if (lastTarget === target) return;
+      lastTarget = target;
+      frame.style.overflow = reduceMotion ? "visible" : "clip";
+      if (reduceMotion) panelHeight.jump(target);
+      else animate(panelHeight, target, {
+        duration: 0.18, ease: [0.2, 0.8, 0.25, 1],
+        onComplete: () => { frame.style.overflow = "visible"; },
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    return () => { observer.disconnect(); panelHeight.stop(); };
+  }, [selected, reduceMotion, panelHeight]);
   // Things that stick inside a section sit below the bar, so publish its height.
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -54,21 +117,26 @@ export function StudentHubView() {
     return () => observer.disconnect();
   }, [open]);
 
-  // Start each section from the top, and keep its button in view in the narrow scrolling row.
+  // Keep the selected button in view in the narrow scrolling row.
   useEffect(() => {
-    const anchor = anchorRef.current;
     const nav = navRef.current;
     const active = nav?.querySelector<HTMLElement>(".is-selected");
-    if (!anchor || !nav || !active) return;
+    if (!nav || !active) return;
     const behavior = reduceMotion ? "auto" : "smooth";
-    nav.scrollTo({ left: active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2 });
-    window.scrollTo({ top: anchor.getBoundingClientRect().top + window.scrollY, behavior });
+    nav.scrollTo({ behavior, left: active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2 });
   }, [selected, reduceMotion]);
 
   const select = (id: HubSection | null) => {
     const next = new URLSearchParams(window.location.search);
     if (id) next.set("section", id); else next.delete("section");
     window.history.pushState(null, "", `${window.location.pathname}${next.size ? `?${next}` : ""}`);
+  };
+
+  const views = {
+    timetable: <TimetableView />, assignments: <AssignmentsView />, map: <MapView embedded />,
+    courses: <CoursesView />, clubs: <ClubsView />, finance: <FinanceView />,
+    library: <LibraryView key={params.toString()} />, events: <EventsView />,
+    helpdesk: <HelpDeskView />, electives: <ElectivesView />,
   };
 
   return (
@@ -88,12 +156,15 @@ export function StudentHubView() {
 
       {selected ? (
         <>
-          <div ref={anchorRef} aria-hidden />
           <nav ref={navRef} className="hub-nav" aria-label="Student hub sections">
             {SECTIONS.map(({ id, title, icon: Icon }) => {
               const active = selected === id;
               return (
-                <button
+                <motion.button
+                  layout={reduceMotion ? false : "position"}
+                  initial={reduceMotion || active ? false : { y: 3 }}
+                  animate={{ y: 0 }}
+                  transition={{ duration: 0.18, ease: "easeOut" }}
                   key={id}
                   type="button"
                   onClick={() => select(active ? null : id)}
@@ -104,7 +175,7 @@ export function StudentHubView() {
                 >
                   <Icon aria-hidden />
                   {title}
-                </button>
+                </motion.button>
               );
             })}
           </nav>
@@ -113,50 +184,61 @@ export function StudentHubView() {
             key="hub-content"
             aria-live="polite"
             aria-label={`${SECTIONS.find((section) => section.id === selected)?.title} details`}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={SPRING}
-            className="hub-content-panel"
+            style={{ height: panelHeight }}
+            className="relative"
           >
-            <div hidden={selected !== "timetable"}><TimetableView /></div>
-            <div hidden={selected !== "assignments"}><AssignmentsView /></div>
-            <div hidden={selected !== "map"}><MapView embedded /></div>
-            <div hidden={selected !== "courses"}><CoursesView /></div>
-            <div hidden={selected !== "clubs"}><ClubsView /></div>
-            <div hidden={selected !== "finance"}><FinanceView /></div>
-            {selected === "library" && <LibraryView key={params.toString()} />}
-            {selected === "events" && <EventsView />}
-            {selected === "helpdesk" && <HelpDeskView />}
-            {selected === "electives" && <ElectivesView />}
+            <div ref={contentRef} className="relative">
+              {SECTIONS.map(({ id }) => {
+                const active = selected === id;
+                const keepMounted = visited.includes(id) && ["timetable", "assignments", "map", "courses", "clubs", "finance"].includes(id);
+
+                return (
+                  <div key={id} inert={!active} aria-hidden={!active} className={active ? undefined : "hub-outgoing"}>
+                    <AnimatePresence>
+                      {(active || keepMounted) && (
+                        <motion.div
+                          className="hub-content-panel hub-content-inner"
+                          initial={reduceMotion ? false : { visibility: active ? "visible" : "hidden", opacity: 0.5, y: -12 }}
+                          animate={active ? { visibility: "visible", opacity: 1, y: 0 } : { opacity: 0, y: reduceMotion ? 0 : -12, transitionEnd: { visibility: "hidden" } }}
+                          exit={{ opacity: 0, y: reduceMotion ? 0 : -12 }}
+                          transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.2, 0.8, 0.25, 1] }}
+                        >
+                          <SkipStaggerEntrance.Provider value={true}>{views[id]}</SkipStaggerEntrance.Provider>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
           </motion.section>
         </>
       ) : (
         <>
-          <motion.div layout className="hub-grid" aria-label="Student hub sections">
+          <div ref={gridRef} className="hub-grid" aria-label="Student hub sections">
             {SECTIONS.map(({ id, title, description, icon: Icon, tone }) => (
               <motion.button
-                layout
+                initial={{ opacity: 0, scale: 0.88, y: 24 }}
+                whileInView={{ opacity: 1, scale: 1, y: 0 }}
+                whileHover={{ scale: 1.045, y: -8 }}
+                whileFocus={{ scale: 1.045, y: -8 }}
+                viewport={{ once: true, amount: 0.6 }}
+                transition={SPRING}
                 key={id}
                 type="button"
                 onClick={() => select(id)}
                 aria-expanded={false}
-                className={`hub-tile press hub-tile-${tone}`}
-                initial={reduceMotion ? false : { opacity: 0, scale: 0.88, y: 24 }}
-                whileInView={{ opacity: 1, scale: 1, y: 0 }}
-                whileHover={reduceMotion ? undefined : { scale: 1.045, y: -8, boxShadow: "0 22px 48px rgb(33 63 104 / 0.14)" }}
-                whileFocus={reduceMotion ? undefined : { scale: 1.045, y: -8, boxShadow: "0 22px 48px rgb(33 63 104 / 0.14)" }}
-                viewport={{ once: true, amount: 0.6 }}
-                transition={reduceMotion ? { duration: 0 } : SPRING}
+                className={`hub-tile hub-tile-${tone}`}
               >
-                <motion.span layout className="hub-tile-icon"><Icon aria-hidden /></motion.span>
-                <motion.span layout className="hub-tile-copy">
+                <span className="hub-tile-icon"><Icon aria-hidden /></span>
+                <span className="hub-tile-copy">
                   <span className="hub-tile-title" style={{ fontFamily: '"Abril Fatface", Georgia, serif', fontWeight: 700, letterSpacing: "0.01em", WebkitTextStroke: "0.25px currentColor" }}>{title}</span>
                   <span className="hub-tile-summary">{description}</span>
-                </motion.span>
-                <motion.span layout className="hub-tile-chevron" aria-hidden><ChevronDown /></motion.span>
+                </span>
+                <span className="hub-tile-chevron" aria-hidden><ChevronDown /></span>
               </motion.button>
             ))}
-          </motion.div>
+          </div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-5 flex items-center gap-2 px-1 text-sm text-label-2">
             Select a tile to open its details.
           </motion.p>

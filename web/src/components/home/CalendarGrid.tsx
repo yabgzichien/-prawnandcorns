@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { dateLabel } from "@/lib/events/checks";
 import { hourRange, isPast, itemsOnDate, layoutDay, monthWeeks, stripItems, timeText, type TimelineItem } from "@/lib/calendar/timeline";
@@ -16,14 +16,6 @@ const dayName = (date: string) => dateLabel(date).split(" ")[0];
 const dayNumber = (date: string) => Number(date.slice(8, 10));
 const minutesOf = (d: Date) => Number(timeOf(d).slice(0, 2)) * 60 + Number(timeOf(d).slice(3, 5));
 
-/** True on a phone-width screen. The server and the first paint say false, so nothing mismatches. */
-export function useNarrow(): boolean {
-  return useSyncExternalStore(
-    (fn) => { const q = window.matchMedia("(max-width: 639px)"); q.addEventListener("change", fn); return () => q.removeEventListener("change", fn); },
-    () => window.matchMedia("(max-width: 639px)").matches,
-    () => false,
-  );
-}
 
 const sayItem = (i: TimelineItem) => `${i.label}: ${i.title}, ${timeText(i)}${i.stateLabel ? `, ${i.stateLabel}` : ""}${i.saved ? ", saved in this browser" : ""}`;
 
@@ -74,17 +66,48 @@ function DayHead({ date, today, narrow }: { date: string; today: string; narrow:
 
 /** A day column of hours. Blocks are links to the page that owns the item. */
 export function WeekGrid({ items, days, today, narrow, actions }: { items: readonly TimelineItem[]; days: string[]; today: string; narrow: boolean; actions: CalendarActions }) {
-  const rowHeight = narrow ? 34 : 28;
+  const detailHour = narrow ? 34 : 28;
+  const grid = useRef<HTMLDivElement>(null);
+  const [hourHeights, setHourHeights] = useState<number[]>([]);
+  useEffect(() => {
+    const labels = grid.current?.querySelectorAll<HTMLElement>("[data-duration]");
+    if (!labels) return;
+    const measure = () => {
+      const needed = Array<number>(24).fill(22);
+      for (const label of labels) {
+        const style = getComputedStyle(label.parentElement!);
+        const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        const height = label.offsetHeight + padding + 2;
+        const duration = Number(label.dataset.duration);
+        const start = Number(label.dataset.start);
+        const scale = Math.ceil(height * 60 / duration);
+        for (let hour = Math.floor(start / 60); hour < (start + duration) / 60; hour++) {
+          needed[hour] = Math.max(needed[hour], scale);
+        }
+      }
+      setHourHeights(needed);
+    };
+    const observer = new ResizeObserver(measure);
+    labels.forEach(label => observer.observe(label));
+    measure();
+    return () => observer.disconnect();
+  }, [narrow, days, items]);
   const perDay = days.map((d) => itemsOnDate(items, d));
   const laid = perDay.map((list) => layoutDay(list));
   const { from, to } = hourRange(laid.flat());
   const hours = Array.from({ length: to - from }, (_, i) => from + i);
+  const offsets = [0];
+  for (const hour of hours) offsets.push(offsets[offsets.length - 1] + (hourHeights[hour] ?? 22));
+  const position = (minute: number) => {
+    const index = Math.floor(minute / 60) - from;
+    return offsets[index] + (minute % 60) / 60 * (hourHeights[index + from] ?? 22);
+  };
   const cols = `${narrow ? 34 : 46}px repeat(${days.length}, minmax(0,1fr))`;
   const nowMin = minutesOf(DEMO_NOW);
   const hasStrip = perDay.some((list) => stripItems(list).length > 0);
 
   return (
-    <div role="group" aria-label={`Week grid, ${dateLabel(days[0])} to ${dateLabel(days[days.length - 1])}`}>
+    <div ref={grid} role="group" aria-label={`Week grid, ${dateLabel(days[0])} to ${dateLabel(days[days.length - 1])}`}>
       <div className="grid" style={{ gridTemplateColumns: cols }}>
         <div />
         {days.map((d) => <DayHead key={d} date={d} today={today} narrow={narrow} />)}
@@ -99,7 +122,7 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
                 const toneKey = item.state === "overdue" ? "red" : item.tone;
                 const t = toneClass[toneKey];
                 const prefix = item.kind === "deadline" || (item.kind === "todo" && !item.allDay) ? `Due ${item.start.slice(11, 16)} ` : "";
-                const text = <span className={`line-clamp-2 [overflow-wrap:anywhere] ${item.done ? "line-through" : ""}`}>{prefix}{item.title}</span>;
+                const text = <span className={`[overflow-wrap:anywhere] ${item.done ? "line-through" : ""}`}>{prefix}{item.title}</span>;
                 const box = `press block rounded-md px-1 py-0.5 text-[0.66rem] font-semibold leading-tight sm:text-[0.72rem] ${t.bg} ${t.fg}`;
                 const edge = { borderLeft: `3px solid ${TONE_VAR[toneKey]}` };
                 return (
@@ -120,9 +143,9 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
         </div>
       )}
 
-      <div className="relative grid border-t border-sep/50" style={{ gridTemplateColumns: cols, height: (to - from) * rowHeight }}>
+      <div className="relative grid border-t border-sep/50" style={{ gridTemplateColumns: cols, height: offsets[hours.length] }}>
         <div className="relative" aria-hidden>
-          {hours.map((h, i) => i > 0 && <span key={h} className="tnum t-caption absolute right-1.5 -translate-y-1/2 text-[0.62rem] sm:text-[0.72rem]" style={{ top: i * rowHeight }}>{String(h).padStart(2, "0")}:00</span>)}
+          {hours.map((h, i) => i > 0 && <span key={h} className="tnum t-caption absolute right-1.5 -translate-y-1/2 text-[0.62rem] sm:text-[0.72rem]" style={{ top: offsets[i] }}>{String(h).padStart(2, "0")}:00</span>)}
         </div>
         {days.map((d, di) => (
           <ul
@@ -133,30 +156,34 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
             onClick={(e) => {
               if ((e.target as HTMLElement).closest("a, button")) return;
               const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-              const minutes = Math.min(23 * 60 + 30, Math.max(0, Math.floor(((from * 60) + (y / rowHeight) * 60) / 30) * 30));
+              const index = Math.max(0, offsets.slice(1).findIndex(bottom => y < bottom));
+              const minutes = hours[index] * 60 + (y >= (offsets[index] + offsets[index + 1]) / 2 ? 30 : 0);
               actions.onCreate(d, `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
             }}
           >
-            {hours.map((h, i) => i > 0 && <li aria-hidden key={h} className="absolute inset-x-0 border-t border-sep/50" style={{ top: i * rowHeight }} />)}
+            {hours.map((h, i) => i > 0 && <li aria-hidden key={h} className="absolute inset-x-0 border-t border-sep/50" style={{ top: offsets[i] }} />)}
             {d === today && nowMin >= from * 60 && nowMin <= to * 60 && (
-              <li aria-label={`Now, ${timeOf(DEMO_NOW)}`} className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: ((nowMin - from * 60) / 60) * rowHeight }}>
+              <li aria-label={`Now, ${timeOf(DEMO_NOW)}`} className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: position(nowMin) }}>
                 <span aria-hidden className="-ml-1 h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--red)" }} />
                 <span aria-hidden className="h-px flex-1" style={{ background: "var(--red)" }} />
               </li>
             )}
             {laid[di].map((b) => {
               const t = toneClass[b.item.tone];
-              const top = ((b.startMin - from * 60) / 60) * rowHeight;
-              const height = Math.max(((b.endMin - b.startMin) / 60) * rowHeight, 22);
+              const top = position(b.startMin);
+              const height = Math.max(position(b.endMin) - top, 22);
               const w = 100 / b.lanes;
               const cancelled = b.item.state === "cancelled";
-              const tall = height >= 44;
+              const duration = Math.max(1, b.endMin - b.startMin);
+              const tall = duration * detailHour / 60 >= 44;
               return (
                 <li key={b.item.id} className="absolute" style={{ top: top + 1, height: height - 2, left: `calc(${b.lane * w}% + 1px)`, width: `calc(${w}% - 2px)`, opacity: isPast(b.item, DEMO_NOW) ? 0.55 : 1 }}>
-                  <ItemTarget item={b.item} actions={actions} className={`press block h-full overflow-hidden rounded-lg px-1 py-0.5 text-[0.66rem] leading-tight sm:px-1.5 sm:py-1 sm:text-[0.72rem] ${t.bg} ${t.fg}`} style={{ borderLeft: `3px solid ${TONE_VAR[b.item.tone]}`, outline: cancelled ? "2px solid var(--red)" : undefined, outlineOffset: -2 }}>
-                    <span className={`block truncate font-bold ${cancelled ? "line-through" : ""}`}>{b.item.title}</span>
-                    {b.item.stateLabel && tall && <span className="block truncate font-bold" style={{ color: b.item.state === "cancelled" ? "var(--red)" : undefined }}>{b.item.stateLabel}</span>}
-                    {tall && <span className="line-clamp-2 block opacity-80 [overflow-wrap:anywhere]">{b.item.detail}</span>}
+                  <ItemTarget item={b.item} actions={actions} className={`press block h-full overflow-hidden rounded-lg leading-tight ${narrow ? "px-1 py-0.5 text-[0.66rem]" : "px-1.5 py-1 text-[0.72rem]"} ${t.bg} ${t.fg}`} style={{ borderLeft: `3px solid ${TONE_VAR[b.item.tone]}`, outline: cancelled ? "2px solid var(--red)" : undefined, outlineOffset: -2 }}>
+                    <span className="block [overflow-wrap:anywhere]" data-duration={duration} data-start={b.startMin}>
+                    <span className={`block break-words font-bold ${cancelled ? "line-through" : ""}`}>{b.item.title}</span>
+                    {b.item.stateLabel && tall && <span className="block font-bold" style={{ color: b.item.state === "cancelled" ? "var(--red)" : undefined }}>{b.item.stateLabel}</span>}
+                    {tall && <span className="block opacity-80 [overflow-wrap:anywhere]">{b.item.detail}</span>}
+                    </span>
                   </ItemTarget>
                 </li>
               );
@@ -206,7 +233,7 @@ export function MonthGrid({ items, anchor, today, narrow, onOpenDay }: { items: 
                     <span className="min-w-0 space-y-0.5" aria-hidden>
                       {shown.map((i) => {
                         const t = toneClass[i.state === "overdue" ? "red" : i.tone];
-                        return <span key={i.id} className={`block truncate rounded px-1 text-[0.68rem] font-semibold leading-[1.35] ${t.bg} ${t.fg} ${i.state === "cancelled" ? "line-through" : ""}`}>{i.title}</span>;
+                        return <span key={i.id} className={`block break-words rounded px-1 text-[0.68rem] font-semibold leading-[1.35] ${t.bg} ${t.fg} ${i.state === "cancelled" ? "line-through" : ""}`}>{i.title}</span>;
                       })}
                       {more > 0 && <span className="block px-1 text-[0.68rem] font-semibold text-label-2">+{more} more</span>}
                     </span>

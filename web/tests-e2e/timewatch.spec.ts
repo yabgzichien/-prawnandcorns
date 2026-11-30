@@ -35,6 +35,8 @@ async function openDemo(page: Page) {
 test("Home shows the semester week and deadline and exam alerts, and hiding one lasts until its next tier", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   const card = page.getByRole("region", { name: "Upcoming" });
+  await expect(card.getByText("Week 10 of 14.")).toBeHidden();
+  await card.getByText("Semester and deadline information").locator("..").press("Enter");
   await expect(card.getByText("Week 10 of 14.")).toBeVisible();
   await expect(card.getByText(/Revision week starts Mon 28 Dec/)).toBeVisible();
   await expect(card.getByText("Lab 6: Loops & Arrays", { exact: true })).toBeVisible();
@@ -202,6 +204,7 @@ test("Heads-up and My plans start switched off and appear on Today only when swi
   await page.getByRole("button", { name: "Customise" }).click();
   await page.getByRole("switch", { name: "Show Upcoming" }).click();
   await page.getByRole("dialog", { name: "Customise dashboard" }).getByRole("button", { name: "Done" }).click();
+  await page.getByRole("region", { name: "Upcoming" }).locator("summary").click();
   await expect(page.getByRole("region", { name: "Upcoming" }).getByText("Week 10 of 14.")).toBeVisible();
   // the cards fill the row and never sit on top of each other
   const boxes = await page.locator(".home-widget").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { id: (e as HTMLElement).dataset.widget, top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }));
