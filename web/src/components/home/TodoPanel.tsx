@@ -60,8 +60,8 @@ export function TodoPanel({ onEdit }: { onEdit: (ref: EntryRef) => void }) {
       </form>
       {error && <p role="alert" className="mt-1 text-[0.85rem] font-semibold text-red">{error}</p>}
 
-      {hydrated && open.length === 0 && <p className="t-sub mt-3 has-[+ul:empty:last-child]:pr-7">Nothing to do. Add one above, or tell Compass, for example &ldquo;remind me to print my lab report tomorrow&rdquo;.</p>}
-      <ul className="mt-2 empty:hidden">
+      {hydrated && open.length === 0 && <p className="t-sub mt-3">No open to-dos.</p>}
+      <ul className="mt-2">
         <AnimatePresence initial={false}>{open.map(row)}</AnimatePresence>
       </ul>
 

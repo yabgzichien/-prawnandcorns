@@ -3,7 +3,7 @@
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
-import { BookOpen, CalendarDays, Shapes, CalendarRange, CheckSquare, ChevronDown, Landmark, Library, LifeBuoy, MapPin, Users, X } from "lucide-react";
+import { BookOpen, CalendarDays, Shapes, CalendarRange, CheckSquare, ChevronRight, Landmark, Library, LifeBuoy, MapPin, Users, X } from "lucide-react";
 import { AssignmentsView } from "@/components/pages/AssignmentsView";
 import { ClubsView } from "@/components/pages/ClubsView";
 import { CoursesView } from "@/components/pages/CoursesView";
@@ -14,7 +14,7 @@ import { EventsView } from "@/components/events/EventsView";
 import { ElectivesView } from "@/components/electives/ElectivesView";
 import { TimetableView } from "@/components/pages/TimetableView";
 import { MapView } from "@/components/map/MapView";
-import { DemoBadge, featureTitleStyle, SkipStaggerEntrance } from "@/components/ui/kit";
+import { DemoBadge, SkipStaggerEntrance } from "@/components/ui/kit";
 import { SPRING } from "@/lib/hooks";
 
 const SECTIONS = [
@@ -164,11 +164,11 @@ export function StudentHubView() {
 
   return (
     <div className="hub-page" style={{ "--hub-nav-cover": `${open ? navHeight : 0}px` } as CSSProperties}>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4 pt-1 sm:mb-8">
-        <div>
-          <div className="mb-2 flex items-center gap-3"><p className="t-eyebrow">Your campus, in one place</p><DemoBadge /></div>
-          <h1 className="t-display" style={featureTitleStyle}>Student hub</h1>
-          <p className="t-sub mt-2 max-w-2xl">Choose a section to bring its full workspace into focus.</p>
+      <header className="workspace-header">
+        <div className="workspace-header-copy">
+          <div className="mb-2 flex flex-wrap items-center gap-2"><p className="t-eyebrow">Your campus, in one place</p><DemoBadge /></div>
+          <h1 className="workspace-title">Student hub</h1>
+          <p className="t-sub mt-2 max-w-2xl">Choose a campus service.</p>
         </div>
         {selected && (
           <button onClick={() => select(null)} className="press btn btn-plain" aria-label="Collapse selected section">
@@ -241,10 +241,9 @@ export function StudentHubView() {
           <div ref={gridRef} className="hub-grid" aria-label="Student hub sections">
             {SECTIONS.map(({ id, title, description, icon: Icon, tone }) => (
               <motion.button
-                initial={{ opacity: 0, scale: 0.88, y: 24 }}
+                initial={false}
                 whileInView={{ opacity: 1, scale: 1, y: 0 }}
-                whileHover={{ scale: 1.045, y: -8 }}
-                whileFocus={{ scale: 1.045, y: -8 }}
+                whileHover={reduceMotion ? undefined : { scale: 1.005 }}
                 viewport={{ once: true, amount: 0.6 }}
                 transition={SPRING}
                 key={id}
@@ -255,16 +254,13 @@ export function StudentHubView() {
               >
                 <span className="hub-tile-icon"><Icon aria-hidden /></span>
                 <span className="hub-tile-copy">
-                  <span className="hub-tile-title" style={{ fontFamily: '"Abril Fatface", Georgia, serif', fontWeight: 700, letterSpacing: "0.01em", WebkitTextStroke: "0.25px currentColor" }}>{title}</span>
+                  <span className="hub-tile-title">{title}</span>
                   <span className="hub-tile-summary">{description}</span>
                 </span>
-                <span className="hub-tile-chevron" aria-hidden><ChevronDown /></span>
+                <span className="hub-tile-chevron" aria-hidden><ChevronRight /></span>
               </motion.button>
             ))}
           </div>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-5 flex items-center gap-2 px-1 text-sm text-label-2">
-            Select a tile to open its details.
-          </motion.p>
         </>
       )}
     </div>

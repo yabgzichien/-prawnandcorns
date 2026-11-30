@@ -249,6 +249,7 @@ test("Phase 3: streaming Stop and Retry recovery, Shift+Enter newlines, attachme
   await expect(composer).toHaveValue("Line one\nLine two");
 
   // Attachment preview displays size and privacy note; raw image is never persisted
+  await assistant.getByRole("button", { name: "Explore tools" }).click();
   const fileChooserPromise = page.waitForEvent("filechooser");
   await assistant.getByRole("button", { name: "Attach an event poster or screenshot" }).click();
   const chooser = await fileChooserPromise;
@@ -313,7 +314,8 @@ test("Phase 4 & resilience: Clear memory, Temporary chat, corrupted storage reco
   await expect(mobileHistory).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 
-  await mobileHistory.getByRole("button", { name: "Temporary chat" }).click();
+  await mobileHistory.getByRole("button", { name: "Close conversation history" }).click();
+  await assistant.getByRole("button", { name: "Temporary chat" }).click();
   await expect(assistant).toContainText("Not saved");
   await composer.fill("what are the clubs that I join");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
@@ -328,8 +330,9 @@ test("Phase 4 & resilience: Clear memory, Temporary chat, corrupted storage reco
   // Reset demo clears saved conversation history
   await assistant.getByRole("button", { name: "Close assistant" }).click();
   await expect(assistant).toBeHidden();
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("link", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Reset demo" }).click();
+  await page.getByRole("button", { name: "Confirm reset" }).click();
 
   // Dismiss first-run onboarding sheet if Reset demo re-opened it before opening Compass
   const skipOnboarding = page.getByRole("button", { name: "Skip for now" });

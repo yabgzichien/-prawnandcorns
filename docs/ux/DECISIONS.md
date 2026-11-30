@@ -554,3 +554,65 @@ A bounded separator gives students continuous control over chat width while read
 Use one conversation component in the existing Today panel and in the assistant sheet. A sheet-only layout would remove the resizable workspace, and maintaining two chat implementations would split conversation behavior. Keep the full-screen control, history, Explore tools and Daily Briefing. Keep calendar details available within the width-aware grid, and put both booking views in the animated Hub section while preserving existing links.
 
 Acceptance checks cover the Today split and chat, full-screen return and history, light and dark themes, calendar detail openings, and both booking links.
+
+## UX-ADR-026: Today focus and compact daily briefing
+
+30 November 2026. Treat Today as a student daily workspace rather than a report.
+
+**Evidence:** The current 1440x900 desktop briefing was about 309px tall, with calendar beginning at y=620; the 390x844 mobile briefing was about 677px tall, with calendar beginning at y=1058. The visible fallback text repeats dates, next commitments and deadlines already represented in structured fields. Reference patterns: [Tiimo](https://mobbin.com/screens/ba0d1fd1-f9dd-4d60-8ad2-5b475604091a) groups short tasks by time, [Amie](https://mobbin.com/screens/7314f0f2-23dd-47d0-938f-ead2b2505b1b) uses calendar time blocks and separate action controls. CCC Connect's DashboardScreen at local origin/main 7b382ea places next serving first, shortcuts second, and context in separate sections. Adapt the hierarchy, not its brand or religious content.
+
+**Decision:** Compared shrinking existing copy (poor readability) and removing the briefing (loses agent value), choose a compact next-commitment focus row, numeric metrics, concise deadline and change lines, and optional expanded explanation. Keep the existing default week calendar, editor, widget preferences, approval gates and all detailed information. Remove artwork behind the calendar and reduce header decoration on narrow screens. Generate AI prose only when details are requested, preserving the deterministic default and cached results.
+
+**Acceptance:** The calendar appears materially earlier on a phone; all priority information is available without reading prose; conflicts and cancellations remain visible; details and all existing actions remain discoverable; no new dependencies or data changes. Test 320px, 390px, tablet, desktop, dark mode and keyboard activation. Do not use the existing fixture text as a reason to preserve paragraph-heavy presentation.
+
+## UX-ADR-027: A visual, approval-gated focus suggestion on Today
+
+**Decision:** Present one deterministic study suggestion as a segmented time strip rather than another narrative report. Use current commitments, routine protections, study hours and deadline buffer. Allocate a default 60-minute focus block within the student's preferred limits, leave other time unallocated, and reserve a transition allowance before the next commitment. Do not infer a lunch appointment or assignment completion time.
+
+**Acceptance:** The suggested block never overlaps the current schedule. Preview and dismissal do not write anything. The approval sheet revalidates against current data and saves only the study session through the existing confirmation gate. Saved status survives reload and prevents repeated suggestions. Animation respects reduced motion. The review sheet renders in a body portal so navigation cannot intercept its buttons.
+
+## UX-ADR-028: Today V3 clarity and focus
+
+30 November 2026. Prefer quiet semantic surfaces to background illustration; preserve the Compass brand and user widget preferences. Theme preference is independent of demo reset, with System as default and explicit Light/Dark overrides. Use one global resolved theme rather than per-component overrides. Default to a daily agenda; keep Week and Month as accessible alternate views. Keep prior saved custom layout order instead of silently changing it. Separate schedule updates from explanation: compact rows show outcomes, individual disclosures retain original details, and AI prose is available on explicit request. Keep the calculated suggestion and approval gate. Group deadline urgency without hiding late-submission or Moodle status warnings. No new dependencies or remote data.
+
+Acceptance: theme persists across navigation and reload; System responds to OS changes; no widget art behind text; agenda, week and month keep all editor/detail actions; update details remain individually accessible; plan confirmation is unchanged; verify mobile, tablet, desktop, dark and light, keyboard controls and regression.
+
+### ADR-028 follow-up: selective campus illustrations
+
+1 December 2026. User approved restoring existing campus artwork only for secondary widgets. Use right-bottom placement and a gradient mask, with light-mode opacity 7% for Fees and Degree progress, 12% for Clubs, and 6% for Find a room. Dark mode halves these values; explicit appearance selection overrides system preference. Keep calendar, briefing, changes, upcoming and plans free of artwork. Decorative spans are hidden from assistive technology and cannot intercept clicks. Supersedes the earlier blanket artwork removal decision.
+
+### ADR-028 follow-up: quiet widget editing and compact calendar forms
+
+1 December 2026. Use a brief outline entrance instead of perpetual iOS-style wobbling for large, text-rich widgets. Keep the dashboard geometry stable, show dashed edit outlines and explicit drag handles, support Up and Down keys for ordering non-calendar widgets, and respect reduced motion. The existing calendar-first ordering and stored widget preferences remain unchanged. For calendar entry editing, opt into a content-sized centered desktop modal and compact mobile sheet; preserve the full-height default for other Sheet consumers. Inline title validation and explicit non-submit tab buttons keep the form predictable.
+
+### ADR-028 follow-up: mobile-first navigation and conversation controls
+
+1 December 2026. Reference the ChatGPT conversation screenshots on Mobbin (fa707eb9-8ecd-48e1-b94d-647c03a08bc6, fc303bbc-5d5f-4ffc-b3ce-065abc9693bc) and Claude (f5b26318-4345-4c49-a0bd-a031edacb3a8), adapting quiet controls rather than copying their appearance. Keep Temporary Chat alongside view controls, preserve history actions, unify picture attachment and campus actions in the existing native tools popover, keep microphone and send independent, and use full-width text input above controls. No new file formats or voice capabilities. On narrow screens, consolidate appearance/customise in Today settings and collapse quick actions by default. Move floating Ask into the existing mobile navigation to prevent covering content. Retain semantic navigation labels. Desktop layout and data approval behavior remain intact.
+
+### ADR-028 follow-up: adaptive PWA foundation
+
+1 December 2026. Reference CCC Connect origin/main b9b4c8a (manifest, wideNavigation.ts, useNavigationStyle.ts and pwaInstallation.ts). Reuse Compass's own mascot artwork, not CCC's logo. Generate regular, maskable and Apple touch icons, use a standalone manifest and a non-intrusive install entry. Align shell, assistant and Sheet navigation breakpoint at 1024px; default to icon rail from 1024 to 1279px and expanded sidebar from 1280px, with manual override. Mobile/tablet use existing bottom navigation; do not assume device identity from user agent. Keep content-specific breakpoints separate where appropriate. Safe-area spacing protects navigation. The service worker caches only public offline fallback assets and never caches chat, API, campus records or app HTML/JS. Full offline functionality and push notifications are not in this scope.
+
+### ADR-028 follow-up: shared design foundations and compact hub
+
+1 December 2026. Adopt a documented shared scale and a compact workspace header instead of styling each feature independently. Preserve existing colors and accessible semantics. Compact hub rows keep the section names and descriptions, using less height than promotional tiles. Larger screens retain the grid. Do not change data or task behavior. First audit geometry at five widths, then validate section access and selected navigation after the layout change. Geometry is not usability certification.
+
+### ADR-028 follow-up: compact briefing and goal review
+
+1 December 2026. Keep deadlines and conflicts visible, but move secondary briefing actions behind a disclosure on narrow screens, with the schedule and conflict resolution always available. Compress repeated spacing and the suggested-plan summary. For goal review, display time rows first and expose editable fields on demand; preserve deadline assumptions, rationale, validation and explicit approval. A static low-contrast campus pattern replaces continuously animated decoration across routes. Acceptance: measurable height reduction at 390px, no hidden confirmation or conflict, editable goal sessions and saved state still work, and no background animation.
+
+### ADR-028 follow-up: CCC-style anchored navigation and goal review states
+
+1 December 2026. User requested CCC Connect bottom navigation as reference. Inspected origin/main b9b4c8a BottomNav.tsx, BottomNav.css, scroll-collapse hook and main content padding. Ported fixed bottom geometry, safe-area offset, capsule material, selected indicator, 44px minimum targets and 96px content clearance. Adapted four tabs to five Compass destinations and retained Compass palette. Deliberately omit scroll-collapse and landscape right-side relocation so compact navigation stays at the bottom; desktop rail/sidebar remains unchanged. Native browser chrome and physical PWA safe areas require hardware validation.
+
+Goal review separates initial required input from review. After a plan is available, duration and deadline fields are collapsed behind Change duration or deadline. Show actual planned time, session count and any remaining effort; retain individual editing, deadline source/adjustment disclosure, default window summary, full assumptions, validation and approval. No planner or persistence behavior changed.
+
+### ADR-028 follow-up: route-only bottom navigation and main integration
+
+1 December 2026. User requested closer adherence to CCC Connect and separate Ask/More behaviors. Port CCC four-slot capsule, explicit light/dark glass RGBA, outline, selection, icon and label geometry. Today, Hub, Mail and More are links; Ask opens the existing assistant from a 52px floating button above the mobile nav. More is a page with connections, appearance, installation and explicit demo-reset confirmation. Keep fixed bottom positioning rather than CCC scroll collapse or right-side landscape relocation. Reserve bottom content clearance; intermediate scroll positions may still pass underneath the FAB.
+
+Integrate origin/main 316a3ac by fast-forwarding this worktree's branch and replaying the backed-up working changes. Preserve the explicitly reviewed sidebar, mobile navigation, Today-first agenda and independent assistant rather than upstream top navigation and embedded resizable Today chat. Retain compatible upstream default widget visibility, adaptive calendar row heights, Bookings consolidation and Hub workspace behavior. Tests asserting superseded layouts were revised to assert the approved behaviors, not deleted silently. Retain the integration stash for review. No push or merge to main.
+
+### ADR-028 follow-up: mobile Today controls and mail draft review
+
+1 December 2026. For compact Today, choose briefing-first reading order rather than a fixed second composer or another floating search control. Keep the global Ask FAB; place the inline Ask and shortcuts immediately below the briefing, with desktop retaining its existing search-first order. Use an anchored single-level settings disclosure with direct theme choices and Customise; outside click, Escape and keyboard access close or operate it without a nested selector. Mail is a departmental draft assistant, not the presenter mailbox. Keep the same deterministic routing and editable draft state; on narrow screens use a deliberate review step, with office directory collapsed by default and no large empty draft pane. Desktop retains parallel editing and preview when a draft exists. Never send from Compass, preserve AskA routing and keep recipient/source visible. Verify theme, dismissal, focus, reading order, edit preservation, mailto contents and narrow/large-text layout.

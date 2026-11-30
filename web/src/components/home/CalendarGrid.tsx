@@ -60,14 +60,14 @@ function DayHead({ date, today, narrow }: { date: string; today: string; narrow:
   return (
     <p className="pb-1.5 text-center" aria-label={`${dateLabel(date)}${isToday ? ", today" : ""}`}>
       <span className="t-eyebrow block">{narrow ? dayName(date) : dayName(date).toUpperCase()}</span>
-      <span className={`tnum mx-auto mt-0.5 grid h-7 w-7 place-items-center rounded-full text-[0.9rem] font-semibold ${isToday ? "text-white" : "text-label"}`} style={isToday ? { background: "var(--accent)" } : undefined}>{dayNumber(date)}</span>
+      <span className={`tnum mx-auto mt-0.5 grid h-7 w-7 place-items-center rounded-full text-[0.9rem] font-semibold ${isToday ? "text-accent-fg" : "text-label"}`} style={isToday ? { background: "var(--accent)" } : undefined}>{dayNumber(date)}</span>
     </p>
   );
 }
 
 /** A day column of hours. Blocks are links to the page that owns the item. */
 export function WeekGrid({ items, days, today, narrow, actions }: { items: readonly TimelineItem[]; days: string[]; today: string; narrow: boolean; actions: CalendarActions }) {
-  const detailHour = narrow ? 34 : 28;
+  const detailHour = narrow ? 44 : 40;
   const grid = useRef<HTMLDivElement>(null);
   const [hourHeights, setHourHeights] = useState<number[]>([]);
   useEffect(() => {
@@ -124,14 +124,14 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
                 const t = toneClass[toneKey];
                 const prefix = item.kind === "deadline" || (item.kind === "todo" && !item.allDay) ? `Due ${item.start.slice(11, 16)} ` : "";
                 const text = <span className={`[overflow-wrap:anywhere] ${item.done ? "line-through" : ""}`}>{prefix}{item.title}</span>;
-                const box = `press block rounded-md px-1 py-0.5 text-[0.66rem] font-semibold leading-tight sm:text-[0.72rem] ${t.bg} ${t.fg}`;
+                const box = `press block rounded-md px-1 py-0.5 text-[0.66rem] font-semibold leading-tight sm:text-[0.79rem] ${t.bg} ${t.fg}`;
                 const edge = { borderLeft: `3px solid ${TONE_VAR[toneKey]}` };
                 return (
                   <li key={item.id} style={{ opacity: item.done ? 0.55 : 1 }}>
                     {item.kind === "todo" ? (
                       <div className={`flex items-start rounded-md ${t.bg} ${t.fg}`} style={edge}>
                         <TodoCheck item={item} actions={actions} size={14} />
-                        <ItemTarget item={item} actions={actions} className="press block min-w-0 flex-1 py-1 pr-1 text-[0.66rem] font-semibold leading-tight sm:text-[0.72rem]">{text}</ItemTarget>
+                        <ItemTarget item={item} actions={actions} className="press block min-w-0 flex-1 py-1 pr-1 text-[0.66rem] font-semibold leading-tight sm:text-[0.79rem]">{text}</ItemTarget>
                       </div>
                     ) : (
                       <ItemTarget item={item} actions={actions} className={box} style={edge}>{text}</ItemTarget>
@@ -146,7 +146,7 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
 
       <div className="relative grid border-t border-sep/50" style={{ gridTemplateColumns: cols, height: offsets[hours.length] }}>
         <div className="relative" aria-hidden>
-          {hours.map((h, i) => i > 0 && <span key={h} className="tnum t-caption absolute right-1.5 -translate-y-1/2 text-[0.62rem] sm:text-[0.72rem]" style={{ top: offsets[i] }}>{String(h).padStart(2, "0")}:00</span>)}
+          {hours.map((h, i) => i > 0 && <span key={h} className="tnum t-caption absolute right-1.5 -translate-y-1/2 text-[0.62rem] sm:text-[0.79rem]" style={{ top: offsets[i] }}>{String(h).padStart(2, "0")}:00</span>)}
         </div>
         {days.map((d, di) => (
           <ul
@@ -178,8 +178,8 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
               const duration = Math.max(1, b.endMin - b.startMin);
               const tall = duration * detailHour / 60 >= 44;
               return (
-                <li key={b.item.id} className="absolute" style={{ top: top + 1, height: height - 2, left: `calc(${b.lane * w}% + 1px)`, width: `calc(${w}% - 2px)`, opacity: isPast(b.item, DEMO_NOW) ? 0.55 : 1 }}>
-                  <ItemTarget item={b.item} actions={actions} className={`press block h-full overflow-hidden rounded-lg leading-tight ${narrow ? "px-1 py-0.5 text-[0.66rem]" : "px-1.5 py-1 text-[0.72rem]"} ${t.bg} ${t.fg}`} style={{ borderLeft: `3px solid ${TONE_VAR[b.item.tone]}`, outline: cancelled ? "2px solid var(--red)" : undefined, outlineOffset: -2 }}>
+                <li key={b.item.id} className="absolute" style={{ top: top + 1, height: height - 2, left: `calc(${b.lane * w}% + 1px)`, width: `calc(${w}% - 2px)`, opacity: isPast(b.item, DEMO_NOW) ? 0.82 : 1 }}>
+                  <ItemTarget item={b.item} actions={actions} className={`press block h-full overflow-hidden rounded-lg leading-tight ${narrow ? "px-1 py-0.5 text-[0.66rem]" : "px-1.5 py-1 text-[0.79rem]"} ${t.bg} ${t.fg}`} style={{ borderLeft: `3px solid ${TONE_VAR[b.item.tone]}`, outline: cancelled ? "2px solid var(--red)" : undefined, outlineOffset: -2 }}>
                     <span className="block [overflow-wrap:anywhere]" data-duration={duration} data-start={b.startMin}>
                     <span className={`block break-words font-bold ${cancelled ? "line-through" : ""}`}>{b.item.title}</span>
                     {b.item.stateLabel && tall && <span className="block font-bold" style={{ color: b.item.state === "cancelled" ? "var(--red)" : undefined }}>{b.item.stateLabel}</span>}
@@ -221,10 +221,10 @@ export function MonthGrid({ items, anchor, today, narrow, onOpenDay }: { items: 
                   type="button"
                   onClick={() => onOpenDay(d)}
                   aria-label={`${dateLabel(d)}, ${list.length === 0 ? "nothing scheduled" : `${list.length} ${list.length === 1 ? "item" : "items"}`}. Open this week`}
-                  className={`press-row flex min-h-[44px] min-w-0 flex-col items-stretch gap-0.5 p-1 text-left sm:min-h-[58px] ${di > 0 ? "border-l border-sep/50" : ""}`}
+                  className={`press-row flex min-h-[44px] min-w-0 flex-col items-stretch gap-0.5 p-1 text-left sm:min-h-[78px] ${di > 0 ? "border-l border-sep/50" : ""}`}
                   style={{ opacity: inMonth ? 1 : 0.45 }}
                 >
-                  <span className={`tnum grid h-6 w-6 place-items-center self-center rounded-full text-[0.8rem] font-semibold sm:self-start ${isToday ? "text-white" : "text-label"}`} style={isToday ? { background: "var(--accent)" } : undefined}>{dayNumber(d)}</span>
+                  <span className={`tnum grid h-6 w-6 place-items-center self-center rounded-full text-[0.8rem] font-semibold sm:self-start ${isToday ? "text-accent-fg" : "text-label"}`} style={isToday ? { background: "var(--accent)" } : undefined}>{dayNumber(d)}</span>
                   {narrow ? (
                     <span className="flex flex-wrap justify-center gap-0.5" aria-hidden>
                       {shown.map((i) => <span key={i.id} className={`h-1.5 w-1.5 rounded-full ${i.state === "cancelled" || i.state === "overdue" ? "bg-red" : toneClass[i.tone].dot}`} />)}

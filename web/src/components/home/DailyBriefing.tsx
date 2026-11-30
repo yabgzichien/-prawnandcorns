@@ -10,9 +10,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
-  Compass,
   Footprints,
-  Info,
   Sparkles,
 } from "lucide-react";
 import { campusRequest } from "@/lib/agent-tools/request";
@@ -20,7 +18,9 @@ import { buildDailyBriefing, type BriefingAction } from "@/lib/briefing";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { DEMO_NOW } from "@/lib/time";
-import { Pill } from "@/components/ui/kit";
+import { suggestTodayPlan } from "@/lib/today-plan";
+import { NoticeRow } from "./NoticeRows";
+import { SuggestedPlan } from "./SuggestedPlan";
 
 type CachedAiSummary = {
   fingerprint: string;
@@ -49,9 +49,11 @@ function checkGeminiConfigured(): Promise<boolean> {
 
 export function DailyBriefing() {
   const router = useRouter();
-  const { studySessions, personalEvents, reminders, todos, bookings, submitted, widgets, setWidgets, openAgent, hydrated } = useApp();
+  const { studySessions, personalEvents, reminders, todos, bookings, submitted, preferences, widgets, setWidgets, openAgent, hydrated } = useApp();
   const campus = useCampus();
   const [expanded, setExpanded] = useState(false);
+  const [updatesOpen, setUpdatesOpen] = useState(false);
+  const [aiRequested, setAiRequested] = useState(false);
   const [aiSummary, setAiSummary] = useState<CachedAiSummary | null>(null);
   const [aiStatus, setAiStatus] = useState<"idle" | "loading" | "ready" | "offline">("idle");
   const lastFetchedFingerprint = useRef<string | null>(null);
@@ -75,6 +77,10 @@ export function DailyBriefing() {
     [campus.data.classes, campus.data.assignments, campus.data.notices, campus.data.live, campus.changes.length, studySessions, personalEvents, todos, bookings, submitted],
   );
 
+  const suggestedPlan = useMemo(() => suggestTodayPlan(briefing, {
+    classes: campus.data.classes, assignments: campus.data.assignments, studySessions, personalEvents, bookings, submitted, now: DEMO_NOW,
+  }, preferences), [briefing, campus.data.classes, campus.data.assignments, studySessions, personalEvents, bookings, submitted, preferences]);
+
   useEffect(() => {
     reqCtxRef.current = campusRequest({
       submitted,
@@ -97,7 +103,7 @@ export function DailyBriefing() {
   });
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !expanded || !aiRequested) return;
     const cached = aiSummaryCache.get(briefing.fingerprint);
     if (cached) {
       queueMicrotask(() => {
@@ -161,8 +167,9 @@ export function DailyBriefing() {
     return () => {
       active = false;
       controller.abort();
+      if (lastFetchedFingerprint.current === briefing.fingerprint) lastFetchedFingerprint.current = null;
     };
-  }, [hydrated, briefing.fingerprint]);
+  }, [hydrated, expanded, aiRequested, briefing.fingerprint]);
 
   const handleAction = (action: BriefingAction) => {
     if (action.id === "view-plan") {
@@ -185,215 +192,127 @@ export function DailyBriefing() {
     if (action.prompt) openAgent(action.prompt);
   };
 
+  const todayNotices = campus.data.notices.filter(n => campus.data.classes.some(c => c.noticeId === n.id && c.day === (new Date(DEMO_NOW.getTime() + 8 * 3600_000).getUTCDay() + 6) % 7 && c.status !== "normal"));
   const showingAi = aiStatus === "ready" && aiSummary?.fingerprint === briefing.fingerprint;
 
   return (
-    <section aria-label="Daily briefing" className="home-briefing card mb-5 min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
-              <Compass size={16} />
-            </span>
-            <h2 className="t-headline [overflow-wrap:anywhere]">Daily briefing</h2>
-            <Pill tone={showingAi ? "blue" : "teal"} className="max-w-full whitespace-normal text-left">
-              {showingAi ? "Gemini insight" : "Deterministic brief"}
-            </Pill>
-          </div>
-          <p className="t-caption mt-1 [overflow-wrap:anywhere]">{briefing.dateLabel}, {briefing.semesterLabel}</p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          className="press btn btn-sm btn-plain max-w-full shrink-0 whitespace-normal text-left"
-        >
+    <section aria-label="Daily briefing" className="home-briefing card mb-4 min-w-0 max-w-full p-4 sm:p-5">
+      <div className="briefing-heading mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <h2 className="shared-card-title">Daily briefing</h2>
+        <button type="button" onClick={() => { setExpanded((v) => !v); setAiRequested(false); }} aria-expanded={expanded}
+          className="press briefing-details-trigger shrink-0 text-label-2">
           {expanded ? "Hide details" : "Why & details"}
           <ChevronDown size={14} className={expanded ? "rotate-180 transition-transform" : "transition-transform"} />
         </button>
       </div>
-
-      {/* Key metrics row */}
-      <div className="mt-3 flex min-w-0 flex-wrap gap-2" role="list" aria-label="Today at a glance">
-        <span role="listitem" className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 text-[0.84rem] font-semibold [overflow-wrap:anywhere]">
-          <CalendarDays size={15} className="shrink-0 text-accent" aria-hidden="true" />
-          <span className="tnum">{briefing.metrics.classesToday}</span> active class{briefing.metrics.classesToday === 1 ? "" : "es"} today
-          {briefing.metrics.cancelledToday > 0 && (
-            <span className="text-orange">({briefing.metrics.cancelledToday} cancelled)</span>
+      <div className="today-briefing-layout">
+        <div role="group" aria-label="Next commitment" className="today-focus min-w-0 rounded-2xl bg-accent-soft p-3.5 sm:p-4">
+          {briefing.nextCommitment ? (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="t-caption font-semibold text-accent">{briefing.nextCommitment.kindLabel}</span>
+                <CalendarClock size={17} className="shrink-0 text-accent" aria-hidden />
+              </div>
+              <div className="mt-2 flex min-w-0 items-baseline gap-2.5">
+                <span className="tnum shrink-0 text-[1.9rem] font-semibold leading-none tracking-tight">{briefing.nextCommitment.start}</span>
+                <p className="min-w-0 text-[0.94rem] font-semibold leading-snug [overflow-wrap:anywhere]">{briefing.nextCommitment.label}</p>
+              </div>
+              <div className="today-next-meta mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.78rem] text-label-2">
+                {briefing.nextCommitment.room && <span>{briefing.nextCommitment.room}</span>}
+                <span>Until {briefing.nextCommitment.end}</span>
+                {briefing.nextCommitment.departure && <span className="inline-flex items-center gap-1"><Footprints size={13} aria-hidden />Leave by <strong className="text-label">{briefing.nextCommitment.departure.leaveAt}</strong></span>}
+              </div>
+            </>
+          ) : (
+            <div className="flex items-start gap-3">
+              <CheckCircle2 size={22} className="shrink-0 text-accent" aria-hidden />
+              <div><p className="font-semibold">No upcoming commitments today</p><p className="t-caption mt-1">Check your deadlines or plan your free time.</p></div>
+            </div>
           )}
-        </span>
-        <span
-          role="listitem"
-          className={`inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl px-3 py-1.5 text-[0.84rem] font-semibold [overflow-wrap:anywhere] ${
-            briefing.metrics.urgentDeadlines > 0 ? "bg-orange-soft text-orange" : "bg-surface-2 text-label"
-          }`}
-        >
-          <Clock size={15} className="shrink-0" aria-hidden="true" />
-          <span className="tnum">{briefing.metrics.urgentDeadlines}</span> urgent deadline{briefing.metrics.urgentDeadlines === 1 ? "" : "s"}
-        </span>
-        <span role="listitem" className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 text-[0.84rem] font-semibold [overflow-wrap:anywhere]">
-          <Sparkles size={15} className="shrink-0 text-green" aria-hidden="true" />
-          {briefing.metrics.bestFreeSlotMinutes > 0
-            ? `${briefing.metrics.bestFreeSlotMinutes}-min free slot`
-            : "No long free slot"}
-        </span>
-        {briefing.metrics.conflictsCount > 0 && (
-          <span role="listitem" className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-red-soft px-3 py-1.5 text-[0.84rem] font-semibold text-red [overflow-wrap:anywhere]">
-            <AlertTriangle size={15} className="shrink-0" aria-hidden="true" />
-            <span className="tnum">{briefing.metrics.conflictsCount}</span> conflict{briefing.metrics.conflictsCount === 1 ? "" : "s"}
-          </span>
-        )}
-      </div>
-
-      {/* Primary concise briefing text */}
-      <div className="mt-3 min-w-0 rounded-2xl bg-surface-2 px-3.5 py-3">
-        {showingAi ? (
-          <p className="text-[0.94rem] leading-relaxed text-label [overflow-wrap:anywhere]">{aiSummary.summary}</p>
-        ) : (
-          <div className="space-y-1">
-            <p className="text-[0.94rem] font-medium leading-relaxed text-label [overflow-wrap:anywhere]">{briefing.fallbackHeadline}</p>
-            <p className="text-[0.88rem] leading-relaxed text-label-2 [overflow-wrap:anywhere]">{briefing.fallbackRecommendation}</p>
+        </div>
+        <div className="min-w-0">
+          <div className="today-metrics grid grid-cols-3 divide-x divide-sep" role="list" aria-label="Today at a glance">
+            <div role="listitem" className="min-w-0 px-2 first:pl-0">
+              <CalendarDays size={15} className="mb-1 text-accent" aria-hidden />
+              <span className="tnum block text-[1.55rem] font-semibold leading-tight">{briefing.metrics.classesToday}</span>
+              <span className="block text-[0.75rem] leading-tight text-label-2">Active class{briefing.metrics.classesToday === 1 ? "" : "es"} today</span>
+            </div>
+            <div role="listitem" className="min-w-0 px-2">
+              <Clock size={15} className="mb-1 text-orange" aria-hidden />
+              <span className={`tnum block text-[1.55rem] font-semibold leading-tight ${briefing.metrics.urgentDeadlines ? "text-orange" : ""}`}>{briefing.metrics.urgentDeadlines}</span>
+              <span className="block text-[0.75rem] leading-tight text-label-2">Urgent deadline{briefing.metrics.urgentDeadlines === 1 ? "" : "s"}</span>
+            </div>
+            <div role="listitem" className="min-w-0 px-2 last:pr-0">
+              <Sparkles size={15} className="mb-1 text-green" aria-hidden />
+              <span className="tnum block text-[1.55rem] font-semibold leading-tight">{briefing.metrics.bestFreeSlotMinutes}<wbr /><span className="ml-0.5 text-xs font-medium">min</span></span>
+              <span className="block text-[0.75rem] leading-tight text-label-2">Best free slot</span>
+            </div>
           </div>
-        )}
-
-        {(briefing.nextCommitment || briefing.nextDeadline) && (
-          <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-sep pt-2.5 text-[0.82rem] text-label-2">
-            {briefing.nextCommitment && (
-              <span className="inline-flex max-w-full items-start gap-1.5 font-medium text-label [overflow-wrap:anywhere]">
-                <CalendarClock size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-                <span>
-                  {briefing.nextCommitment.kindLabel}: {briefing.nextCommitment.label} at {briefing.nextCommitment.start}
-                  {briefing.nextCommitment.room ? ` (${briefing.nextCommitment.room})` : ""}
-                </span>
-              </span>
-            )}
+          <div className="briefing-deadlines mt-3 space-y-1.5 border-t border-sep pt-2.5 text-[0.82rem]">
             {briefing.nextClass && briefing.nextCommitment?.kind !== "class" && (
-              <span className="inline-flex max-w-full items-start gap-1.5 font-medium text-label [overflow-wrap:anywhere]">
-                <CalendarDays size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-                <span>
-                  Next class: {briefing.nextClass.label} at {briefing.nextClass.start}
-                  {briefing.nextClass.room ? ` (${briefing.nextClass.room})` : ""}
-                </span>
-              </span>
+              <div role="group" aria-label="Next class" className="flex min-w-0 items-start gap-2"><CalendarDays size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden /><div className="min-w-0 flex-1"><span className="t-caption block">Next class</span><span className="font-medium [overflow-wrap:anywhere]">{briefing.nextClass.label}</span></div><span className="tnum shrink-0 text-label-2">{briefing.nextClass.start}</span></div>
             )}
             {briefing.nextDeadline && (
-              <span className="inline-flex max-w-full items-start gap-1.5 [overflow-wrap:anywhere]">
-                <Clock size={14} className="mt-0.5 shrink-0 text-orange" aria-hidden="true" />
-                <span>
-                  Next deadline: <strong className="text-label">{briefing.nextDeadline.title}</strong> ({briefing.nextDeadline.dueLabel})
-                </span>
-              </span>
-            )}
-            {briefing.nextCommitment?.departure && (
-              <span className="inline-flex max-w-full items-start gap-1.5 [overflow-wrap:anywhere]">
-                <Footprints size={14} className="mt-0.5 shrink-0 text-teal" aria-hidden="true" />
-                <span>
-                  Leave by <strong className="text-label">{briefing.nextCommitment.departure.leaveAt}</strong> (est. {briefing.nextCommitment.departure.walkMinutes} min walk from {briefing.nextCommitment.departure.from})
-                </span>
-              </span>
+              <div role="group" aria-label="Next deadline" className="flex min-w-0 items-start gap-2"><Clock size={15} className="mt-0.5 shrink-0 text-orange" aria-hidden /><div className="min-w-0 flex-1"><span className="t-caption block">Next deadline</span><span className="font-medium [overflow-wrap:anywhere]">{briefing.nextDeadline.title}</span></div><span className="max-w-[40%] text-right text-[0.75rem] text-label-2">{briefing.nextDeadline.dueLabel}</span></div>
             )}
           </div>
-        )}
+        </div>
       </div>
-
-      {/* Actionable recommendations */}
-      <div className="mt-3 flex min-w-0 flex-wrap gap-2" role="group" aria-label="Briefing actions">
-        {briefing.actions.map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            onClick={() => handleAction(action)}
-            className={`press btn btn-sm max-w-full whitespace-normal text-left ${
-              action.id === "resolve-conflict"
-                ? "bg-red-soft text-red"
-                : action.id === "find-study"
-                  ? "btn-primary"
-                  : action.id === "view-plan"
-                    ? "btn-tint"
-                    : "btn-plain"
-            }`}
-          >
-            {action.label}
-            {action.id === "find-study" && <ArrowRight size={14} className="shrink-0" aria-hidden="true" />}
+      {(briefing.metrics.cancelledToday > 0 || briefing.metrics.conflictsCount > 0 || briefing.changesToday.length > 0) && (
+        <button type="button" onClick={() => setUpdatesOpen(v => !v)} aria-expanded={updatesOpen} className="briefing-updates press mt-3 flex min-h-10 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface-2 px-3 py-2 text-left text-[0.8rem]">
+          <AlertTriangle size={15} className="shrink-0 text-orange" aria-hidden />
+          {briefing.metrics.cancelledToday > 0 && <span className="font-medium text-orange">{briefing.metrics.cancelledToday} cancelled class{briefing.metrics.cancelledToday === 1 ? "" : "es"}</span>}
+          {briefing.metrics.conflictsCount > 0 && <span className="font-semibold text-red">{briefing.metrics.conflictsCount} schedule conflict{briefing.metrics.conflictsCount === 1 ? "" : "s"}</span>}
+          {briefing.changesToday.length > 0 && <span className="text-label-2">{briefing.changesToday.length} update{briefing.changesToday.length === 1 ? "" : "s"}</span>}
+          <ChevronDown size={14} className={`ml-auto shrink-0 text-label-2 transition-transform ${updatesOpen ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+      )}
+      {updatesOpen && <section aria-label="Schedule updates" className="mt-2 divide-y divide-sep px-1">
+        {todayNotices.map(n => <NoticeRow key={n.id} notice={n} classes={campus.data.classes} />)}
+        {briefing.changesToday.filter(c => !todayNotices.some(n => n.courseId && campus.data.classes.some(x => x.noticeId === n.id && c.title.startsWith(x.courseId.toUpperCase())))).map(c => <details key={c.title} className="group py-2">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium"><span className="min-w-0 flex-1">{c.title}</span><ChevronDown size={15} className="shrink-0 text-label-2 group-open:rotate-180" aria-hidden /></summary>
+          <p className="mt-2 text-sm text-label-2">{c.detail}</p>
+        </details>)}
+        {briefing.conflicts.map((c, i) => <div key={i} className="py-2"><p className="text-sm font-semibold text-red">{c.label} overlaps {c.withLabel}</p><p className="text-xs text-label-2">{c.resolution}</p></div>)}
+      </section>}
+      <div className="today-brief-actions" role="group" aria-label="Briefing actions">
+        {briefing.actions.filter(a => a.id === "view-plan" || a.id === "resolve-conflict").map(action => (
+          <button key={action.id} type="button" onClick={() => handleAction(action)} className={`press briefing-action ${action.id === "resolve-conflict" ? "text-red" : "text-accent"}`}>
+            {action.label}{action.id === "view-plan" && <ArrowRight size={14} aria-hidden />}
           </button>
         ))}
+        <details className="briefing-more-actions group">
+          <summary className="press briefing-action cursor-pointer text-label-2">More <ChevronDown size={13} aria-hidden /></summary>
+          <div className="briefing-extra-actions">
+            {briefing.actions.filter(a => a.id === "ask-compass" || (a.id === "find-study" && !suggestedPlan)).map(action => (
+              <button key={action.id} type="button" onClick={() => handleAction(action)} className="press btn btn-sm btn-plain">{action.label}</button>
+            ))}
+          </div>
+        </details>
       </div>
 
-      {/* Expandable deterministic rationale & details */}
-      {expanded && (
-        <div className="mt-4 space-y-3 border-t border-sep pt-3 text-[0.86rem]">
-          {briefing.urgentTask && (
-            <div className="rounded-xl bg-surface-2 p-3">
-              <p className="t-eyebrow">Most urgent academic task</p>
-              <p className="mt-1 font-semibold text-label">
-                {briefing.urgentTask.title} ({briefing.urgentTask.courseCode}, {briefing.urgentTask.weight}%)
-              </p>
-              <p className="t-caption mt-0.5">Due: {briefing.urgentTask.dueLabel}</p>
-              <p className="t-caption mt-1 flex items-start gap-1.5">
-                <Info size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-                <span>Why shown: {briefing.urgentTask.why}</span>
-              </p>
-              {briefing.urgentTask.markedHereOnly && (
-                <p className="mt-1 text-[0.8rem] font-semibold text-orange">
-                  Marked done in Compass only. Moodle still shows it open.
-                </p>
-              )}
-            </div>
-          )}
+      <SuggestedPlan plan={suggestedPlan} />
 
-          {briefing.freeOpportunity && (
-            <div className="rounded-xl bg-surface-2 p-3">
-              <p className="t-eyebrow">Free-time opportunity</p>
-              <p className="mt-1 font-semibold text-label">{briefing.freeOpportunity.suggestion}</p>
-              <p className="t-caption mt-1 flex items-start gap-1.5">
-                <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-green" aria-hidden="true" />
-                <span>Why shown: {briefing.freeOpportunity.why}</span>
-              </p>
-            </div>
-          )}
-
-          {briefing.changesToday.length > 0 && (
-            <div className="rounded-xl bg-surface-2 p-3">
-              <p className="t-eyebrow">Relevant changes today</p>
-              <ul className="mt-1.5 space-y-1.5">
-                {briefing.changesToday.map((c) => (
-                  <li key={c.title}>
-                    <p className="font-semibold text-label">{c.title}</p>
-                    <p className="t-caption">{c.detail}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {briefing.conflicts.length > 0 && (
-            <div className="rounded-xl bg-red-soft p-3 text-red">
-              <p className="t-eyebrow !text-red">Schedule conflicts today</p>
-              <ul className="mt-1.5 space-y-1">
-                {briefing.conflicts.map((c, idx) => (
-                  <li key={`${c.label}-${idx}`}>
-                    <p className="font-semibold">{c.label} overlaps {c.withLabel}</p>
-                    <p className="text-[0.8rem]">{c.resolution}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {briefing.campusEventSoon && (
-            <div className="rounded-xl bg-surface-2 p-3">
-              <p className="t-eyebrow">Upcoming campus event</p>
-              <p className="mt-1 font-semibold text-label">{briefing.campusEventSoon.title}</p>
-              <p className="t-caption">{briefing.campusEventSoon.when} at {briefing.campusEventSoon.where}</p>
-            </div>
-          )}
-
-          <p className="t-caption">
-            {briefing.sourcesSummary} Nothing modifies your schedule automatically.
-          </p>
+      {expanded && <section aria-label="Briefing details" className="mt-3 divide-y divide-sep border-t border-sep">
+        {briefing.urgentTask && <details className="group py-2">
+          <summary className="flex cursor-pointer list-none items-center gap-2"><Clock size={16} className="shrink-0 text-orange" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-xs text-label-2">Most urgent academic task</span><strong className="block text-sm">{briefing.urgentTask.title}</strong></span><ChevronDown size={16} className="shrink-0 text-label-2 group-open:rotate-180" aria-hidden /></summary>
+          <div className="mt-2 rounded-xl bg-surface-2 p-3 text-sm"><p>{briefing.urgentTask.courseCode}, {briefing.urgentTask.weight}% of course</p><p className="font-semibold">Due {briefing.urgentTask.dueLabel}</p><p className="mt-1 text-label-2">{briefing.urgentTask.why}</p>{briefing.urgentTask.markedHereOnly && <p className="mt-1 text-orange">Marked done in Compass only. Moodle still shows it open.</p>}</div>
+        </details>}
+        {briefing.freeOpportunity && <details className="group py-2">
+          <summary className="flex cursor-pointer list-none items-center gap-2"><Sparkles size={16} className="shrink-0 text-teal" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-xs text-label-2">Free-time opportunity</span><strong className="block text-sm">{briefing.freeOpportunity.start} to {briefing.freeOpportunity.end}</strong></span><span className="text-sm font-medium">{briefing.freeOpportunity.minutes}m</span><ChevronDown size={16} className="shrink-0 text-label-2 group-open:rotate-180" aria-hidden /></summary>
+          <p className="mt-2 text-sm text-label-2">{briefing.freeOpportunity.why}</p>
+        </details>}
+        {briefing.nextCommitment?.departure && <details className="group py-2">
+          <summary className="flex cursor-pointer list-none items-center gap-2"><Footprints size={16} className="shrink-0 text-accent" aria-hidden /><span className="flex-1 text-sm font-medium">Leave by {briefing.nextCommitment.departure.leaveAt}</span><ChevronDown size={16} className="text-label-2 group-open:rotate-180" aria-hidden /></summary><p className="mt-2 text-sm text-label-2">{briefing.nextCommitment.departure.note}</p>
+        </details>}
+        {briefing.changesToday.length > 0 && <button type="button" className="press flex w-full items-center gap-2 py-3 text-left text-sm font-medium" onClick={() => setUpdatesOpen(true)}><CalendarDays size={16} className="text-accent" aria-hidden /><span className="flex-1">Relevant changes today</span><span>{briefing.changesToday.length}</span><ArrowRight size={15} aria-hidden /></button>}
+        {briefing.campusEventSoon && <details className="group py-2"><summary className="flex cursor-pointer list-none items-center gap-2 text-sm"><CalendarDays size={16} className="text-accent" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-xs text-label-2">Upcoming campus event</span><strong>{briefing.campusEventSoon.title}</strong></span><ChevronDown size={16} aria-hidden /></summary><p className="mt-2 text-sm text-label-2">{briefing.campusEventSoon.when} at {briefing.campusEventSoon.where}</p></details>}
+        <div className="py-2">
+          <button type="button" className="press flex w-full items-center gap-2 py-1 text-left text-sm font-medium text-accent" aria-expanded={aiRequested} onClick={() => setAiRequested(v => !v)}><Sparkles size={16} aria-hidden /><span className="flex-1">{aiRequested ? "Hide AI explanation" : "Explain with AI"}</span><ChevronDown size={16} aria-hidden /></button>
+          {aiRequested && <div className="mt-2 rounded-xl bg-surface-2 p-3 text-sm" aria-live="polite"><p className="t-caption font-semibold">{showingAi ? "Gemini insight" : aiStatus === "loading" ? "Preparing AI insight" : "Deterministic brief"}</p>{showingAi ? <p className="mt-1 leading-relaxed">{aiSummary.summary}</p> : <p className="mt-1 leading-relaxed text-label-2">{briefing.fallbackRecommendation}</p>}</div>}
         </div>
-      )}
+        <details className="py-2"><summary className="cursor-pointer text-xs text-label-2">Data sources</summary><p className="mt-1 text-xs text-label-2">{briefing.sourcesSummary} Nothing modifies your schedule automatically.</p></details>
+      </section>}
     </section>
   );
 }

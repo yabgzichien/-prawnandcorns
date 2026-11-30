@@ -16,18 +16,24 @@ test("P0.2 daily briefing prioritises today's commitments, explains why, and upd
 
   const briefing = page.getByRole("region", { name: "Daily briefing" });
   await expect(briefing).toBeVisible();
-  await expect(briefing).toContainText("2 active classes today");
-  await expect(briefing).toContainText("(1 cancelled)");
-  await expect(briefing).toContainText("urgent deadline");
-  await expect(briefing).toContainText("160-min free slot");
-  await expect(briefing).toContainText("Next class: ENG1101 Lecture at 16:00");
-  await expect(briefing).toContainText("Next deadline: Lab 6: Loops & Arrays");
-  await expect(briefing).toContainText("Leave by");
+  const metrics = briefing.getByRole("list", { name: "Today at a glance" });
+  await expect(metrics.getByRole("listitem").filter({ hasText: "Active classes today" })).toContainText("2");
+  await expect(briefing).toContainText("1 cancelled class");
+  await expect(metrics).toContainText("Urgent deadlines");
+  await expect(metrics.getByRole("listitem").filter({ hasText: "Best free slot" })).toContainText("160");
+  const next = briefing.getByRole("group", { name: "Next commitment" });
+  await expect(next).toContainText("Next class");
+  await expect(next).toContainText("ENG1101 Lecture");
+  await expect(next).toContainText("16:00");
+  await expect(briefing.getByRole("group", { name: "Next deadline" })).toContainText("Lab 6: Loops & Arrays");
+  await expect(next).toContainText("Leave by");
+  await expect(briefing.getByText("Most urgent academic task")).toHaveCount(0);
 
   await briefing.getByRole("button", { name: "Why & details" }).click();
   await expect(briefing).toContainText("Most urgent academic task");
   await expect(briefing).toContainText("Relevant changes today");
-  await expect(briefing).toContainText("MAT1101 Tutorial");
+  await briefing.getByRole("button", { name: /Relevant changes today/ }).click();
+  await expect(briefing.getByRole("region", { name: "Schedule updates" })).toContainText("MAT1101 Tutorial");
 
   await briefing.getByRole("button", { name: "View today's plan" }).click();
   const cal = page.getByRole("region", { name: "Master calendar" });
@@ -85,6 +91,7 @@ test("P0.3 + cross-feature integration: briefing -> club event what-if -> leave 
   // 1. Daily Briefing surfaces Lab 6 and offers Ask Compass
   const briefing = page.getByRole("region", { name: "Daily briefing" });
   await expect(briefing).toContainText("Lab 6: Loops & Arrays");
+  await briefing.locator(".briefing-more-actions summary").click();
   await briefing.getByRole("button", { name: "Open assistant" }).click();
 
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
@@ -143,10 +150,12 @@ test("Gemini failure falls back gracefully and P0 UI fits narrow 375px mobile vi
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Service unavailable" }) });
     }
   });
+  let briefingRequests = 0;
   await page.route("**/api/briefing", async (route) => {
     if (route.request().method() === "GET") {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: true, model: "gemini-2.5-flash", data: "fictional_demo" }) });
     } else {
+      briefingRequests++;
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Unavailable" }) });
     }
   });
@@ -155,7 +164,15 @@ test("Gemini failure falls back gracefully and P0 UI fits narrow 375px mobile vi
   await page.goto("/", { waitUntil: "networkidle" });
 
   const briefing = page.getByRole("region", { name: "Daily briefing" });
+  await expect(briefing).toBeVisible();
+  expect(briefingRequests).toBe(0);
+  await expect(briefing.getByText("Deterministic brief")).toHaveCount(0);
+  await briefing.getByRole("button", { name: "Why & details" }).click();
+  expect(briefingRequests).toBe(0);
+  await briefing.getByRole("button", { name: "Explain with AI" }).click();
+  await expect.poll(() => briefingRequests).toBe(1);
   await expect(briefing).toContainText("Deterministic brief");
+  await briefing.getByRole("button", { name: "Hide details" }).click();
   expect(await briefing.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
   await page.getByRole("button", { name: "Ask Compass" }).click();

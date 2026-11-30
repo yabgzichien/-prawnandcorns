@@ -663,7 +663,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "step", index: 2 };
         if (!goal) {
           const what = reading.missing.map((m) => (m === "effort" ? "how long it will take" : "the deadline"));
-          yield* say(`I read this as **${reading.title || "a goal"}**${reading.deadline ? `, due ${dateLabel(reading.deadline.slice(0, 10))} at ${reading.deadline.slice(11, 16)}` : ""}. ${reading.notes[0] ? `${reading.notes[0]} ` : ""}I still need ${what.join(" and ")}. Choose ${what.length === 1 ? "it" : "them"} on the card and I will plan it. **Nothing is saved.**`, signal);
+          yield* say(`Choose ${what.join(" and ")} below to review your study plan.`, signal);
           yield { type: "card", card: { kind: "goal-plan", reading } };
           break;
         }
