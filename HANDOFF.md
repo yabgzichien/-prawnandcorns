@@ -63,7 +63,7 @@ Handbook rule 7: projects must not access, collect, disclose or include any Pers
 cd /Users/yang/Project/XMUMAI_Comp/prawnsandcorns/.claude/worktrees/campus-connectors/web
 npm ci                      # already done in the worktree
 npm run dev -- -p 3457      # Compass at /, presenter console at /demo
-npm test                    # copy-style check + node:test unit tests (124 tests, 1 skipped)
+npm test                    # copy-style check + node:test unit tests (310 tests, 1 skipped as of 30 Nov 2026)
 npm run lint
 npx tsc --noEmit
 npm run build
@@ -125,12 +125,12 @@ Compass pretends to be connected to four university systems. It syncs from them,
 
 ### 5.3 Two agent modes
 
-- **Scripted (offline) mode**: `web/src/lib/agent.ts` `runAgent`, a generator of events (plan, step, tool, text, card). Runs in the browser, needs no network or key. UI label: "Offline demo mode (fictional data)". Intents (detected by `detectIntent`, order matters): sync review, library room booking, hostel fault (AskA), study plan, layout, email, room, ge, next, class, deadlines, fees, clubs, schedule, help. The agent panel falls back to this mode automatically, with a visible note, if Gemini errors.
+- **Scripted (offline) mode**: `web/src/lib/agent.ts` `runAgent`, a generator of events (plan, step, tool, text, card). Runs in the browser, needs no network or key. UI label: "Offline demo mode (fictional data)". Intents (detected by `detectIntent`, order matters): sync review, my library bookings (what the student already booked, or cancelling; `parseBookingsQuestion` in `lib/library/mine.ts`, ignores dashboard layout commands), library room booking, hostel fault (AskA), study plan, layout, email, room, ge, next, class, deadlines, fees, clubs, schedule, help. The agent panel falls back to this mode automatically, with a visible note, if Gemini errors.
 - **Gemini mode**: server route `web/src/app/api/agent/route.ts` calls `lib/gemini-agent.ts` `runGeminiToolLoop` (Google generateContent function calling). Limits: **7 turns, 14 tool calls** (David's were 4 and 8; a full review is about five sequential steps), 30 s primary and 40 s fallback timeout, body limit 40 KB. Only allowlisted tools run (`ALLOWED_TOOLS` from `TOOL_DECLARATIONS`). Client adapter `lib/gemini-client.ts`. Origin checks in `agent-origin.ts`; remote requests are blocked unless `GEMINI_ENABLE_REMOTE=true`.
 
 ### 5.4 Agent tools (declared in `gemini-agent.ts`, executed in `gemini-tools.ts` `createDemoExecutor`)
 
-Reading: `get_demo_assignments`, `get_demo_timetable`, `get_demo_finance`, `find_demo_room` (David's names were kept; they now read connected data), `get_recent_changes`, `read_notice`.
+Reading: `get_my_library_bookings` (the student's saved library bookings and whether each can still be cancelled; never cancels), `get_demo_assignments`, `get_demo_timetable`, `get_demo_finance`, `find_demo_room` (David's names were kept; they now read connected data), `get_recent_changes`, `read_notice`.
 Thinking: `extract_notice` (a second, stricter Gemini call: JSON-only, temperature 0, a response schema; falls back to a hand-written expected answer stored with each invented email in `lib/data/inbox.ts`), `detect_conflicts` (plain code in `lib/conflicts.ts`).
 Documents: `find_finance_documents` (finds invoices, receipts or the statement from the fictional ledger; needs Finance connected; never sends anything).
 Proposing (none of these save anything): `propose_study_plan` (David's deterministic planner, `lib/planning.ts`), `propose_updates` (typed fixes, below), `draft_email`, `prepare_aska_ticket`, `find_library_rooms`.
@@ -166,6 +166,7 @@ The demo must never depend on the internet. Everything except the second Gemini 
 - `plan.ts`: schematic floor plan geometry, **not to scale**, labelled so in the UI. `client.ts`: the adapter to the mock API.
 - UI: `LibraryView.tsx` (day tabs, room-type tabs, slot chips, rules, My bookings with cancel, a warning when a slot overlaps a class or study session), `RoomLocator.tsx` (**the map pull-out**: the existing `CampusCanvas` focused on block A3 plus the floor plan with the room and wing lit up). Deep link: `/hub?section=library&room=N205&date=2026-11-25&slot=0`.
 - Bookings live in app state (`lib/state.tsx` `bookLibraryRoom`, `cancelLibraryBooking`), saved in `xmum-compass:v1`, shown on Home, undoable by toast. **Saved in this browser only; nothing is sent to a real library.**
+- The assistant can answer "what did I book, when and where" (`mine.ts`, card `my-bookings`, `components/agent/MyBookingsCard.tsx`, Gemini tool `get_my_library_bookings`). Cancelling is two taps by the student on that card. Card kinds returned by Gemini are whitelisted in `lib/gemini-client.ts`: add any new card kind there too.
 - If the console closes a room the student booked, My bookings flags it and offers "Find another room".
 
 ### 6.2 AskA help desk (`lib/aska.ts`, `components/helpdesk/`)
@@ -276,7 +277,7 @@ The closing line for judges: every record is invented, every action is proposed 
 - World and mock: `lib/world/*`, `app/api/mock/**`, `lib/data/*` (invented data, `inbox.ts` has the expected answers).
 - Sync: `lib/sync/*`, `lib/connectors/*`.
 - State: `lib/state.tsx`.
-- Library and AskA: `lib/library/*`, `lib/aska.ts`, `components/library/*`, `components/helpdesk/*`, `components/agent/{AskaCard,RoomsCard,UpdatesCard,Cards,AgentPanel}.tsx`.
+- Library and AskA: `lib/library/*`, `lib/aska.ts`, `components/library/*`, `components/helpdesk/*`, `components/agent/{AskaCard,RoomsCard,MyBookingsCard,UpdatesCard,Cards,AgentPanel}.tsx`, `lib/library/mine.ts`.
 - Portal: `components/portal/*`, `app/demo/**`.
 - Club events: `lib/events/` (`types`, `catalogue`, `checks`, `decisions`, `application`, `request`, `seed`, `slip`, `storage`, `summary`), `components/events/` (`EventsView`, `EventApplicationSheet`, `useEventData`, `shared`), `components/agent/EventCard.tsx`, `components/portal/EcaDeskPage.tsx`, `app/demo/eca/page.tsx`. Tests: `tests/events.test.ts`, `tests-e2e/events.spec.ts`.
 - Docs: `docs/CAMPUS_CONNECTORS_DEMO.md` (how it works and a stage script), the spec in `docs/superpowers/specs/`, `docs/ux/*` (copy and UX rules), this file.
@@ -394,6 +395,25 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 30 Nov 2026, master calendar events open a detail popup
+
+- Problem: clicking a class, deadline, exam, fee or campus event in the master calendar navigated away to that page.
+- Change: those items are now buttons that open `EventPopup` (`web/src/components/home/EventPopup.tsx`): a centred glass card (bottom sheet on phones) with the kind, title, state pill, time and date, and detail, plus Close and an "Open ..." link to the old page. Entries the student wrote still open the editor directly. Escape, scrim click and the close button dismiss it, focus is trapped and returned, and reduced motion falls back to a fade. `CalendarGrid.tsx` gained `onOpen` in `CalendarActions`; `MasterCalendar.tsx` holds the state.
+- Tests: `web/tests-e2e/calendar.spec.ts` now finds these items as buttons, and the fee test checks the popup, Escape, then the link to Finance.
+- Verified: `tsc --noEmit`, `npm run lint` (no errors), `npm run check:copy`, `npm test` (309 passed, 1 skipped) and `npm run build` pass. Full Playwright run on Chromium: 112 passed, 3 failed with trace-file ENOENT errors, all 3 passed when rerun alone. Looked at the popup in the built-in browser on desktop.
+- Not verified: phone width, dark mode and other browsers were not looked at.
+
+### 30 Nov 2026, the assistant can read and help cancel the student's library bookings
+
+- Problem: asked "what is the time that I book the room" or "I booked a room just now but I forgot what time and where", the Gemini assistant ran `find_library_rooms` (a new-booking search) or no tool, then said it could not see bookings. The bookings were already sent to the server as context, but no tool read them.
+- New `web/src/lib/library/mine.ts`: `describeBookings` (room, where, date, time, upcoming or happening now or finished, can it still be cancelled and until when), `bookingsAnswer` (plain offline text) and `parseBookingsQuestion` (asks about an existing booking, or cancel; "can I book", "I want to book" and class cancellations are not matched).
+- New Gemini tool `get_my_library_bookings` (declaration and system prompt in `gemini-agent.ts`, executor in `gemini-tools.ts`). Read only: it never cancels. `find_library_rooms` now says it is for NEW bookings only. New offline intent `mybookings` in `agent.ts`, checked before `booking`.
+- New card `my-bookings` and `components/agent/MyBookingsCard.tsx`. It reads the live saved bookings, so a cancel shows at once. Cancel is the student's own two taps (Cancel booking, then Yes, cancel; Keep it backs out) and goes through the existing `cancelLibraryBooking`, so the 15 minute rule still applies. The card says bookings are saved in this browser only, and the answer says bookings made on the library's own site are not visible.
+- Cap fix: `sanitizeBookings` kept only the first 6 bookings, so newer ones could be dropped on reload. The cap is now `MAX_SAVED_BOOKINGS` (60). This is not a long history: with the fixed demo clock, one slot per day and three days ahead, at most three bookings exist at once, and a cancelled booking is removed, not kept.
+- Review fixes: the Gemini card whitelist in `lib/gemini-client.ts` would have dropped the new card, so `my-bookings` is added there. Layout commands such as "Hide my bookings" (the `plans` widget has that alias) are excluded from the bookings intent, with tests.
+- Ran: `npm run check:copy` passed; `npm test` 309 tests, 308 pass, 0 fail, 1 skipped (8 new in `tests/my-bookings.test.ts`); `npx tsc --noEmit` clean; `npm run lint` 0 errors, 2 existing warnings; `npm run build` passed. Full `npm run test:e2e` (Chromium, offline Demo mode): 115 passed in 6.0 minutes, including the new test (book via the assistant, ask "what is the time that I book the room" and the longer sentence, Keep it, then cancel; storage checked after each step). Unit tests after the review fixes: 310 tests, 309 pass, 1 skipped.
+- Unverified: the full e2e suite was not rerun. A live localhost check was attempted on 30 Nov 2026 (dev server on port 3470, key from the ignored web/.env.local, GEMINI_ENABLE_REMOTE=false, synthetic prompts and one invented booking): all 6 calls to POST /api/agent returned HTTP 429 from Google (quota exceeded), so no tool choice was observed. The temporary server was stopped. Whether the live model picks `get_my_library_bookings` for those two sentences is untested; the tool, declaration and prompt are covered only by unit tests of the executor. Safari and real devices not tried. The assistant cannot rebook or move a booking in one step: the student cancels, then asks for a new room.
 
 ### 30 Nov 2026, competition feature integration approved for main
 
