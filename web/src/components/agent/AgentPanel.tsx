@@ -5,7 +5,7 @@ import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, use
 import { usePathname } from "next/navigation";
 import {
   AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown,
-  Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Mic, MicOff,
+  Copy, Eraser, EyeOff, Plus, Loader2, Maximize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, RotateCcw, Shield, Sparkles, Square, X,
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
@@ -105,23 +105,20 @@ function AgentText({ value }: { value: string }) {
   </div>;
 }
 
-export function AgentPanel({ inline = false }: { inline?: boolean }) {
+export function AgentPanel() {
   const {
     agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
     personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast,
   } = useApp();
   const eventDecisions = useDecisions();
   const campus = useCampus();
-  const desktop = useMediaQuery("(min-width: 900px)");
+  const desktop = useMediaQuery("(min-width: 1024px)");
 
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [activeConv, setActiveConv] = useState<ConversationRecord>(() => createConversation(STUDENT.id));
   const [restoredIds, setRestoredIds] = useState<Set<string>>(() => new Set());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [layoutMode, setLayoutMode] = useState<AssistantLayoutMode>("side");
-  const [todayFullscreen, setTodayFullscreen] = useState(false);
-  const isInline = inline && !todayFullscreen;
-  const isOpen = agentOpen || inline;
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
@@ -217,7 +214,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       const savedMode = chatHistoryStore.getLayoutMode(STUDENT.id);
       if (savedMode === "fullscreen") {
         setLayoutMode("fullscreen");
-        if (typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches) {
+        if (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches) {
           setHistoryOpen(true);
         }
       }
@@ -306,7 +303,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
   // Release mic when panel closes
   useEffect(() => {
-    if (!isOpen) {
+    if (!agentOpen) {
       onDeviceRequest.current++;
       speech.current?.cancel();
       speech.current = null;
@@ -323,7 +320,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       });
       return () => { active = false; };
     }
-  }, [isOpen]);
+  }, [agentOpen]);
 
   // Auto-grow composer textarea
   useEffect(() => {
@@ -331,7 +328,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
-  }, [input, agentOpen, isInline]);
+  }, [input, agentOpen]);
 
   const tryOnDeviceSpeech = async () => {
     const id = ++onDeviceRequest.current;
@@ -745,13 +742,6 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   }, [agentOpen, agentSeed, run]);
 
   useEffect(() => {
-    if (inline && agentOpen) {
-      messageInput.current?.focus();
-      closeAgent();
-    }
-  }, [inline, agentOpen, closeAgent]);
-
-  useEffect(() => {
     const el = scroller.current;
     if (!el || !nearBottomRef.current) return;
     const last = msgs.at(-1);
@@ -995,9 +985,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
   // Keyboard shortcuts when assistant dialog is open
   useEffect(() => {
-    if (!isOpen) return;
+    if (!agentOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (isInline && !messageInput.current?.closest("aside")?.contains(document.activeElement)) return;
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
         newChat();
@@ -1007,36 +996,29 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       } else if (e.key === "Escape" && editingMsgId !== null) {
         e.preventDefault();
         setEditingMsgId(null);
-      } else if (e.key === "Escape" && historyOpen && (isInline || !desktop)) {
+      } else if (e.key === "Escape" && historyOpen && !desktop) {
         e.preventDefault();
         setHistoryOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat]);
+  }, [agentOpen, desktop, editingMsgId, historyOpen, newChat]);
 
   const dismiss = () => {
     cancelDictation();
     setDictationError(null);
     setDictationMessage(null);
-    if (isInline || todayFullscreen) setHistoryOpen(false);
-    setTodayFullscreen(false);
     closeAgent();
   };
 
   const switchLayoutMode = useCallback((nextMode: AssistantLayoutMode) => {
-    if (inline) {
-      setTodayFullscreen(nextMode === "fullscreen");
-      setHistoryOpen(nextMode === "fullscreen");
-      return;
-    }
     setLayoutMode(nextMode);
     chatHistoryStore.setLayoutMode(STUDENT.id, nextMode);
     if (desktop) {
       setHistoryOpen(nextMode === "fullscreen");
     }
-  }, [desktop, inline]);
+  }, [desktop]);
 
   const handleSelectAction = useCallback((action: { mode: "run" | "prefill"; prompt: string; prefillHint?: string }) => {
     if (action.mode === "run") {
@@ -1110,60 +1092,69 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const lastAgentMsg = lastAgentIndex >= 0 ? (msgs[lastAgentIndex] as PersistedAgentMessage) : undefined;
   const derivedSuggestions = deriveFollowUpSuggestions(lastAgentMsg, memoryView);
 
-  const isFullscreenDesktop = desktop && (inline ? todayFullscreen : layoutMode === "fullscreen");
+  const isFullscreenDesktop = desktop && layoutMode === "fullscreen";
   const panelWidthClass = isFullscreenDesktop
     ? undefined
     : historyOpen
       ? "w-[min(840px,calc(100vw-24px))]"
       : "w-[560px]";
 
-  const content = (
+  return (
+    <Sheet
+      open={agentOpen}
+      onClose={dismiss}
+      label="Compass assistant"
+      wide
+      expanded={isFullscreenDesktop}
+      edgeToEdgeOnMobile
+      panelWidthClass={panelWidthClass}
+      surfaceClassName="compass-assistant-surface"
+    >
       <div
-        data-assistant-mode={isInline ? "inline" : desktop ? (isFullscreenDesktop ? "fullscreen" : "side") : "mobile-fullscreen"}
-        className="relative flex min-h-0 flex-1 overflow-hidden rounded-[inherit]"
+        data-assistant-mode={desktop ? layoutMode : "mobile-fullscreen"}
+        className="relative flex min-h-0 flex-1 overflow-hidden"
       >
         {historyOpen && (
           <ConversationHistoryPanel
             conversations={conversations}
             activeId={activeConv.id}
             isTemporary={Boolean(activeConv.temporary)}
-            mobileOverlay={isInline || !desktop}
+            mobileOverlay={!desktop}
             wide={isFullscreenDesktop}
             onSelect={selectConversation}
             onRename={renameConversation}
             onTogglePin={togglePinConversation}
             onToggleArchive={toggleArchiveConversation}
             onDelete={deleteConversationById}
-            onStartTemporary={() => newChat({ temporary: true })}
             onClose={() => setHistoryOpen(false)}
           />
         )}
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <header className={`flex shrink-0 items-center gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 lg:pt-5 ${isInline ? "today-agent-header" : ""}`}>
+          <header className="chat-header flex shrink-0 items-center gap-1 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:gap-2 sm:px-5 lg:pt-4">
             <button
               type="button"
               onClick={() => setHistoryOpen((v) => !v)}
               aria-label="Toggle conversation history"
               aria-expanded={historyOpen}
               title="Toggle conversation history (Ctrl/Cmd+Shift+H)"
-              className={`press relative grid h-9 w-9 shrink-0 place-items-center rounded-xl ${historyOpen ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2 ring-1 ring-sep"}`}
+              className="chat-icon press relative grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2"
             >
               <PanelLeft size={17} />
               {!historyOpen && conversations.filter((c) => !c.archived).length > 0 && (
                 <span className="sr-only"> ({conversations.filter((c) => !c.archived).length} saved)</span>
               )}
             </button>
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-fg">
+            <span className="hidden h-8 w-6 shrink-0 place-items-center text-accent lg:grid" aria-hidden="true">
               <Sparkles size={17} strokeWidth={2.4} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <h2 className="t-headline truncate">
-                  {activeConv.temporary ? "Temporary chat" : isInline ? "Ask Compass" : msgs.length > 0 ? activeConv.title : "Compass"}
+                <h2 className="truncate text-base font-semibold">
+                  {activeConv.temporary ? "Temporary chat" : msgs.length > 0 ? activeConv.title : "Compass"}
                 </h2>
                 {activeConv.temporary && (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-orange-soft px-2 py-0.5 text-[0.68rem] font-semibold text-orange">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[0.7rem] font-medium text-orange">
                     <EyeOff size={10} aria-hidden="true" /> Not saved
                   </span>
                 )}
@@ -1182,24 +1173,26 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 type="button"
                 onClick={() => newChat({ temporary: false })}
                 title="New chat (Ctrl/Cmd+Shift+O)"
-                aria-label="New chat"
-                className="press btn btn-sm btn-plain shrink-0"
+                className="chat-icon press inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-label-2" aria-label="New chat"
               >
-                <RotateCcw size={13} aria-hidden="true" /> {!isInline && "New chat"}
+                <Plus size={19} aria-hidden="true" /> <span className="hidden xl:inline">New chat</span>
               </button>
             )}
+            <button type="button" onClick={() => { newChat({ temporary: !activeConv.temporary }); if (!desktop) setHistoryOpen(false); }} aria-label="Temporary chat" aria-pressed={Boolean(activeConv.temporary)} title={activeConv.temporary ? "Exit temporary chat and start a new chat" : "Start a temporary chat (not saved in history)"} className={`chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-lg ${activeConv.temporary ? "bg-orange-soft text-orange" : "text-label-2"}`}>
+              <EyeOff size={18} aria-hidden="true" />
+            </button>
             {desktop && (
-              isFullscreenDesktop ? (
+              layoutMode === "fullscreen" ? (
                 <button
                   type="button"
                   onClick={() => switchLayoutMode("side")}
                   aria-label="Return to side panel"
                   aria-pressed={true}
                   title="Return to side panel mode"
-                  className="press btn btn-sm btn-tint shrink-0"
+                  className="chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2"
                 >
                   <PanelRight size={14} aria-hidden="true" />
-                  <span>Side panel</span>
+                  <span className="sr-only">Side panel</span>
                 </button>
               ) : (
                 <button
@@ -1208,24 +1201,24 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   aria-label="Full screen"
                   aria-pressed={false}
                   title="Open full-screen workspace"
-                  className="press btn btn-sm btn-plain shrink-0"
+                  className="chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2"
                 >
                   <Maximize2 size={14} aria-hidden="true" />
-                  {!isInline && <span>Full screen</span>}
+                  <span className="sr-only">Full screen</span>
                 </button>
               )
             )}
-            {!isInline && <button onClick={dismiss} aria-label="Close assistant" className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3 text-label-2">
+            <button onClick={dismiss} aria-label="Close assistant" className="chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2">
               <X size={17} />
-            </button>}
+            </button>
           </header>
 
-          <div className={`flex shrink-0 flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5 ${isInline && geminiConfigured === "missing" ? "today-agent-model-divider" : ""}`} role="group" aria-label="Assistant model mode">
+          <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5" role="group" aria-label="Assistant model mode">
             <button type="button" onClick={() => setMode("gemini")} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
             <button type="button" onClick={() => setMode("demo")} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
             {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
             {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
-            <button type="button" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen} className="press btn btn-sm btn-plain ml-auto">What can Compass do?</button>
+            <button type="button" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen} className="chat-icon press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
           </div>
 
           {geminiConfigured === "ready" && mode === "gemini" && (
@@ -1303,8 +1296,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 <RoutineEditor />
               </div>}
               {msgs.length === 0 ? (
-                <div className={`mx-auto w-full ${isInline ? "max-w-lg pt-2" : `pt-8 sm:pt-14 ${isFullscreenDesktop ? "max-w-2xl" : "max-w-lg"}`}`}>
-                  <h3 className={`t-title ${isInline ? "today-agent-greeting !text-[1.8rem]" : "!text-[1.75rem]"}`}>What&apos;s next, {STUDENT.first}?</h3>
+                <div className={`mx-auto w-full pt-8 sm:pt-14 ${isFullscreenDesktop ? "max-w-2xl" : "max-w-lg"}`}>
+                  <h3 className="t-title !text-[1.75rem]">What&apos;s next, {STUDENT.first}?</h3>
                   <p className="t-sub mt-1.5 text-[0.9rem]">
                     {activeConv.temporary
                       ? "Temporary chat: messages and memory stay in this window only and will not appear in History."
@@ -1324,18 +1317,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                       </button>
                     ))}
                   </div>
-                  <div className="mt-3 flex items-center">
-                    <button
-                      type="button"
-                      popoverTarget={toolsPopoverId}
-                      aria-expanded={toolsOpen}
-                      aria-controls={toolsPopoverId}
-                      className="press inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8rem] font-medium text-label-2 transition-colors hover:bg-surface-2 hover:text-label"
-                    >
-                      <LayoutGrid size={15} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Explore tools</span>
-                    </button>
-                  </div>
+
                 </div>
               ) : (
                 <div className={`mx-auto flex w-full flex-col gap-4 pt-2 ${isFullscreenDesktop ? "max-w-4xl" : "max-w-3xl"}`}>
@@ -1444,7 +1426,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
           <span role="status" className="sr-only">{copyStatusText}</span>
 
-          <form onSubmit={(e) => { e.preventDefault(); void run(input); }} className="shrink-0 border-t border-sep p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <form onSubmit={(e) => { e.preventDefault(); void run(input); }} className="chat-footer shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={isFullscreenDesktop ? "mx-auto w-full max-w-4xl" : "w-full"}>
             {picture && (
               <div className="mb-2 flex items-center gap-3 rounded-2xl bg-surface px-2.5 py-2 ring-1 ring-sep" aria-label="Attached picture">
@@ -1474,7 +1456,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               </div>
             )}
             <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { attachPicture(e.target.files?.[0]); e.target.value = ""; }} />
-            <div className="flex items-end gap-2 rounded-[24px] bg-surface py-1.5 pl-4 pr-1.5 shadow-sm ring-1 ring-sep focus-within:ring-2 focus-within:ring-accent">
+            <div className="chat-composer rounded-[24px] bg-surface px-3 pb-1.5 pt-2 ring-1 ring-sep">
               <textarea
                 ref={messageInput}
                 rows={1}
@@ -1495,27 +1477,17 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   }
                 }}
                 readOnly={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
-                placeholder={desktop ? "Ask anything about campus... (Shift+Enter for new line)" : "Ask anything about campus..."}
+                placeholder="Ask anything about campus..."
                 aria-label="Message Compass"
                 aria-describedby="voice-dictation-hint"
-                autoFocus={!isInline}
-                className="max-h-36 min-w-0 flex-1 resize-none bg-transparent py-2 text-[1rem] leading-snug outline-none placeholder:text-label-3"
+                autoFocus={desktop}
+                className="chat-input block max-h-36 w-full min-w-0 resize-none bg-transparent px-1 py-2 text-[1rem] leading-snug placeholder:text-label-3"
               />
-              {msgs.length > 0 && (
-                <button
-                  type="button"
-                  popoverTarget={toolsPopoverId}
-                  disabled={running}
-                  aria-label="Explore tools"
-                  title="Explore tools"
-                  aria-expanded={toolsOpen}
-                  aria-controls={toolsPopoverId}
-                  className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-label disabled:opacity-40"
-                >
-                  <LayoutGrid size={18} strokeWidth={1.75} aria-hidden="true" />
+              <div className="flex items-center gap-1">
+                <button type="button" popoverTarget={toolsPopoverId} disabled={running} aria-label="Explore tools" title="Add a picture or explore tools" aria-expanded={toolsOpen} aria-controls={toolsPopoverId} className="chat-icon press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-2 text-label-2 disabled:opacity-40">
+                  <Plus size={21} strokeWidth={1.8} aria-hidden="true" /><span className="text-xs font-medium">Tools</span>
                 </button>
-              )}
-              <button type="button" onClick={() => fileInput.current?.click()} disabled={running} aria-label="Attach an event poster or screenshot" title="Attach an event poster or screenshot" className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-label disabled:opacity-40"><ImagePlus size={18} /></button>
+                <span className="flex-1" />
               <button
                 type="button"
                 onClick={toggleDictation}
@@ -1523,7 +1495,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 aria-label={dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "Stop voice dictation" : dictation === "unsupported" ? "Voice dictation unavailable" : "Start voice dictation"}
                 aria-pressed={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
                 title={dictation === "unsupported" ? "Voice recognition isn't supported in this browser" : dictation === "listening" || dictation === "starting" ? "Stop listening" : "Dictate a message"}
-                className={`press grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "bg-red-soft text-red" : "bg-surface-2 text-label"}`}
+                className={`chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "bg-red-soft text-red" : "text-label-2"}`}
               >
                 {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <Loader2 size={18} className="animate-spin" /> : dictation === "starting" || dictation === "listening" ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}
               </button>
@@ -1532,6 +1504,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               ) : (
                 <button type="submit" aria-label="Send" disabled={(!input.trim() && !picture) || dictation === "starting" || dictation === "listening" || dictation === "stopping"} className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-accent-fg disabled:opacity-30"><ArrowUp size={19} strokeWidth={2.6} /></button>
               )}
+              </div>
             </div>
             {dictationError && <p role="alert" className="mt-2 px-2 text-[0.77rem] text-red">{dictationError}</p>}
             {dictationErrorCode === "network" && speechMode === "browser" && (
@@ -1564,30 +1537,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             </div>
           </form>
         </div>
-        <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} />
+        <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} onAttach={() => fileInput.current?.click()} />
       </div>
-  );
-
-  return (
-    <>
-      {inline && (
-        <aside id="today-chat" aria-label="Compass assistant" aria-hidden={!isInline || undefined} className="today-agent">
-          {isInline && content}
-        </aside>
-      )}
-      {!isInline && <Sheet
-        open={inline ? todayFullscreen : agentOpen}
-        onClose={dismiss}
-        label="Compass assistant"
-        wide
-        expanded={isFullscreenDesktop}
-        edgeToEdgeOnMobile
-        panelWidthClass={panelWidthClass}
-        surfaceClassName="compass-assistant-surface"
-      >
-        {content}
-      </Sheet>}
-    </>
+    </Sheet>
   );
 }
 

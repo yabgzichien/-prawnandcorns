@@ -21,6 +21,7 @@ export function Sheet({
   edgeToEdgeOnMobile = false,
   panelWidthClass,
   surfaceClassName,
+  fitContent = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -32,8 +33,10 @@ export function Sheet({
   edgeToEdgeOnMobile?: boolean;
   panelWidthClass?: string;
   surfaceClassName?: string;
+  /** Short forms use a content-sized modal on desktop and a compact sheet on mobile. */
+  fitContent?: boolean;
 }) {
-  const desktop = useMediaQuery("(min-width: 900px)");
+  const desktop = useMediaQuery("(min-width: 1024px)");
   const controls = useDragControls();
   const dialogRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -61,7 +64,7 @@ export function Sheet({
   }, [open]);
 
   const showScrim = !desktop || modalOnDesktop || (desktop && expanded);
-  const off = desktop ? { x: "108%", y: 0 } : { x: 0, y: "104%" };
+  const off = desktop ? (fitContent ? { opacity: 0, scale: 0.98 } : { x: "108%", y: 0 }) : { x: 0, y: "104%" };
 
   const restoreFocus = () => {
     // Another dialog opened while this one closed (for example the assistant after the first-run sheet): leave focus there.
@@ -136,13 +139,15 @@ export function Sheet({
               desktop
                 ? expanded
                   ? "inset-2 rounded-[24px] sm:inset-3"
-                  : `bottom-3 right-3 top-3 rounded-[28px] ${panelWidthClass ?? (wide ? "w-[560px]" : "w-[440px]")}`
+                  : fitContent
+                    ? `inset-0 m-auto h-fit max-h-[calc(100dvh-32px)] max-w-[calc(100vw-32px)] rounded-2xl ${panelWidthClass ?? "w-[460px]"}`
+                    : `bottom-3 right-3 top-3 rounded-[28px] ${panelWidthClass ?? (wide ? "w-[560px]" : "w-[440px]")}`
                 : edgeToEdgeOnMobile
                   ? "inset-0 h-[100dvh] w-full rounded-none"
-                  : "inset-x-0 bottom-0 max-h-[92dvh] min-h-[50dvh] rounded-t-[28px]"
+                  : `inset-x-0 bottom-0 max-h-[92dvh] ${fitContent ? "" : "min-h-[50dvh]"} rounded-t-[28px]`
             }${surfaceClassName ? ` ${surfaceClassName}` : ""}`}
             initial={off}
-            animate={{ x: 0, y: 0 }}
+            animate={{ x: 0, y: 0, opacity: 1, scale: 1 }}
             exit={off}
             transition={{ type: "spring", bounce: 0, duration: 0.5 }}
             drag={desktop || edgeToEdgeOnMobile ? false : "y"}

@@ -57,6 +57,12 @@ test("the Thursday request becomes a plan the student approves, and it differs f
   expect((await stored(page, "goals")) ?? []).toHaveLength(0);
   await card.getByRole("button", { name: "3 hours", exact: true }).click();
   await expect(card.getByRole("button", { name: "Approve and save" })).toBeVisible();
+  await expect(card.getByText("Study time planned", { exact: true })).toBeVisible();
+  await expect(card.getByLabel("Deadline", { exact: true })).toBeHidden();
+  await card.getByRole("button", { name: "Change duration or deadline" }).click();
+  await expect(card.getByLabel("Deadline", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Hide plan settings" }).click();
+  for (const summary of await card.getByText("Edit time & details", { exact: true }).all()) await summary.click();
   const starts = await card.locator('input[type="datetime-local"]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
   expect(starts.length).toBeGreaterThanOrEqual(3); // the deadline field, then a start and an end for each session
   await card.getByText("How I decided").click();

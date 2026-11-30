@@ -40,7 +40,7 @@ test("all eight pages reflow at 200% text size without horizontal page scrolling
 
 test("study plan can be edited, validated, saved, reloaded and removed", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Ask Compass" }).click();
+  await page.getByRole("button", {name:"Ask Compass", exact:true}).click();
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week. I have a meeting on Wednesday evening.");
@@ -75,7 +75,7 @@ test("study plan can be edited, validated, saved, reloaded and removed", async (
 
 test("storage failure does not claim the plan was saved", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Ask Compass" }).click();
+  await page.getByRole("button", {name:"Ask Compass", exact:true}).click();
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week. I have a meeting on Wednesday evening.");
@@ -95,7 +95,7 @@ test("storage failure does not claim the plan was saved", async ({ page }) => {
 
 test("rejecting a plan never creates a saved Home schedule", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Ask Compass" }).click();
+  await page.getByRole("button", {name:"Ask Compass", exact:true}).click();
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week. I have a meeting on Wednesday evening.");
@@ -126,7 +126,7 @@ test("connecting Moodle asks for consent, never a password, and only connects af
 
 test("modal keeps keyboard focus inside and returns it to the launcher on Escape", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  const launcher = page.getByRole("button", { name: "Ask Compass" });
+  const launcher = page.getByRole("button", {name:"Ask Compass", exact:true});
   await launcher.click();
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
   await expect(dialog).toBeVisible();
