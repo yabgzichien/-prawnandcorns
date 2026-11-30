@@ -232,6 +232,7 @@ test("asking what I booked reads the saved booking, and cancelling takes the stu
   await expect(mine).toBeVisible({ timeout: 15000 });
   await expect(mine.getByText(/Tue 24 Nov, 15:00 to 17:00/)).toBeVisible();
   await expect(mine.getByText("Upcoming", { exact: true }).last()).toBeVisible();
+  await expect(mine.getByText("Cancel by 15:15 (Malaysia time).", { exact: true })).toBeVisible();
   await expect(dialog.getByText(/saved in this browser/).first()).toBeVisible();
 
   // the first tap only asks; nothing is cancelled until the second
@@ -242,5 +243,32 @@ test("asking what I booked reads the saved booking, and cancelling takes the stu
   await mine.getByRole("button", { name: "Cancel booking" }).click();
   await mine.getByRole("button", { name: "Confirm cancel" }).click();
   await expect(mine.locator("li").getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(mine.getByText("Cancel by 15:15 (Malaysia time).", { exact: true })).toHaveCount(0);
   expect(await bookings()).toEqual([]);
+});
+
+test("booking cards explain the cancellation cutoff for each booking without offering expired actions", async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await context.addInitScript(() => {
+    const key = "xmum-compass:v1";
+    const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
+    saved.bookings = [
+      { roomId: "N205", date: "2026-11-23", slot: 2 },
+      { roomId: "N201", date: "2026-11-24", slot: 3 },
+      { roomId: "N202", date: "2026-11-22", slot: 0 },
+    ];
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  const dialog = await askCompass(page, "Show my library bookings");
+  const card = dialog.getByRole("region", { name: "Your library room bookings" });
+  const expired = card.locator("li").filter({ hasText: "N205" });
+  const future = card.locator("li").filter({ hasText: "N201" });
+  const completed = card.locator("li").filter({ hasText: "N202" });
+  await expect(expired.getByText("Cancellation closed at 13:15 (Malaysia time).", { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(expired.getByRole("button", { name: "Cancel booking" })).toHaveCount(0);
+  await expect(future.getByText("Cancel by 15:15 (Malaysia time).", { exact: true })).toBeVisible();
+  await expect(future.getByRole("button", { name: "Cancel booking" })).toBeVisible();
+  await expect(completed.getByText("Cancellation closed at 09:15 (Malaysia time).", { exact: true })).toBeVisible();
+  await expect(completed.getByRole("button", { name: "Cancel booking" })).toHaveCount(0);
+  expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

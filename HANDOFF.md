@@ -398,6 +398,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ## 15. Change log (newest first, add an entry for every change)
 
 
+### 30 Nov 2026, clarify library booking cancellation cutoff
+
+- In BookingsCard.tsx, display the exact cancellation deadline beside each non-cancelled booking, using the shared cancelDeadline policy and Malaysia time formatter. Distinguish available cancellation from elapsed cutoff, omit redundant cutoff information for cancelled rows, and guard the confirmation control with canCancel. Existing two-step cancellation and state validation remain unchanged. Chose concise inline copy instead of another modal or badge, to keep the narrow card readable.
+- Added a millisecond-after-cutoff assertion in tests/library.test.ts and browser assertions in tests-e2e/library.spec.ts for upcoming, expired in-progress, completed and cancelled bookings, two-step cancellation, and 320px card overflow.
+- Verification: copy check and 387 unit tests passed (1 skipped), TypeScript passed, lint had 0 errors and 2 existing warnings, production build passed, and all 11 library Chromium E2E tests passed (49.2s) on the isolated offline preview at http://127.0.0.1:3472/ (configured:false). The previous committed PR #3 version passed 139/139 full Chromium tests and five live Gemini requests; those full checks were not rerun for this display-only change. Safari, Firefox, real devices and visual inspection remain unverified. Local edits only; no commit, push or merge.
+
+
 ### 30 Nov 2026, integrate P0 conversation workspace with upstream agent abilities
 
 - Checkpointed the 70-file Antigravity worktree as local commit 219c5ed, then integrated origin/main at ee9c670 in feat/compass-p0-intelligence. No change to the main checkout, D6 worktrees, API key or remote branches.

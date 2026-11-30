@@ -71,6 +71,7 @@ test("a booking can be cancelled until 15 minutes after it starts", () => {
   assert.equal(cancelDeadline(b).toISOString(), "2026-11-23T05:15:00.000Z");
   assert.ok(checkCancel(b, new Date("2026-11-23T13:14:59+08:00")).ok);
   assert.ok(checkCancel(b, new Date("2026-11-23T13:15:00+08:00")).ok);
+  assert.equal(checkCancel(b, new Date("2026-11-23T13:15:00.001+08:00")).ok, false);
   const late = checkCancel(b, new Date("2026-11-23T13:20:00+08:00"));
   assert.ok(!late.ok && /15 minutes after they start/.test(late.error));
   assert.ok(checkCancel({ ...b, date: "2026-11-24" }, NOW).ok);

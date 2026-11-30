@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, CalendarClock, MapPin } from "lucide-react";
 import { getMyLibraryBookings, type BookingFilter, type BookingViewStatus, type MyLibraryBookingsResult } from "@/lib/library/bookings";
 import { useApp } from "@/lib/state";
-import { DEMO_NOW } from "@/lib/time";
+import { DEMO_NOW, timeOf } from "@/lib/time";
+import { cancelDeadline } from "@/lib/library/policy";
 import { getTriggeredEvents } from "@/lib/world/storage";
 import { Pill } from "@/components/ui/kit";
 
@@ -149,6 +150,13 @@ export function BookingsCard({ result, onNavigate, historical }: { result: MyLib
                     {item.dateLabel}, {item.startTime} to {item.endTime}
                   </p>
                   <p className="t-caption">{item.location}</p>
+                  {item.status !== "cancelled" && (
+                    <p className="t-caption">
+                      {item.canCancel
+                        ? `Cancel by ${timeOf(cancelDeadline(item))} (Malaysia time).`
+                        : `Cancellation closed at ${timeOf(cancelDeadline(item))} (Malaysia time).`}
+                    </p>
+                  )}
                 </div>
 
                 {item.status !== "cancelled" && item.status !== "completed" && (
@@ -165,7 +173,7 @@ export function BookingsCard({ result, onNavigate, historical }: { result: MyLib
                         Cancel booking
                       </button>
                     )}
-                    {confirming && (
+                    {confirming && item.canCancel && (
                       <div className="flex items-center gap-1.5" role="group" aria-label={`Confirm cancelling ${item.roomId}`}>
                         <button
                           type="button"
