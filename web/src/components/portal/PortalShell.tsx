@@ -48,7 +48,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined} className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 text-[0.9rem] font-medium transition-colors ${on ? "bg-[#2b2b40] text-white" : "hover:bg-[#262638] hover:text-white"}`}>
                   <Icon size={18} className={on ? "text-[#5aa2ff]" : ""} />
                   <span className="min-w-0 flex-1"><span className="block truncate">{label}</span></span>
-                  {href === "/demo" && triggered.length > 0 && <span className="rounded-full bg-[var(--p-primary)] px-2 py-0.5 text-[0.7rem] font-semibold text-white" aria-label={`${triggered.length} events triggered`}>{triggered.length}</span>}
+                  {href === "/demo" && triggered.length > 0 && <span className="rounded-full bg-[var(--p-primary)] px-2 py-0.5 text-[0.7rem] font-semibold text-white" aria-label={`${triggered.length} event${triggered.length === 1 ? "" : "s"} triggered`}>{triggered.length}</span>}
                   <span className="sr-only">{hint}</span>
                 </Link>
               );

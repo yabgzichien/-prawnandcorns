@@ -20,6 +20,7 @@ type Why = {
  * university record, only the student's own plan.
  */
 export type Fix =
+  | (Why & { type: "add_study_session"; sessionId: string; taskId: string; title: string; start: string; end: string })
   | (Why & { type: "move_study_session"; sessionId: string; start: string; end: string })
   | (Why & { type: "remove_study_session"; sessionId: string })
   | (Why & { type: "add_reminder"; title: string; at: string; ref?: string })
@@ -28,7 +29,7 @@ export type Fix =
   | (Why & { type: "ask_question"; question: string; changeId?: string; quote?: string; /** who a draft email would go to, when the answer is theirs to give */ to?: { name: string; email: string } });
 
 export type FixType = Fix["type"];
-export const FIX_TYPES: readonly FixType[] = ["move_study_session", "remove_study_session", "add_reminder", "add_calendar_event", "acknowledge", "ask_question"];
+export const FIX_TYPES: readonly FixType[] = ["add_study_session", "move_study_session", "remove_study_session", "add_reminder", "add_calendar_event", "acknowledge", "ask_question"];
 
 /** What the approval card shows. Nothing is saved until the student approves. */
 export type UpdatesProposal = {

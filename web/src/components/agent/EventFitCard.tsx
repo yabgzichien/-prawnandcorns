@@ -25,7 +25,7 @@ const WARN_ICON: Record<FitWarning["kind"], typeof Clock> = { near: Clock, deadl
 
 const field = "min-w-0 w-full rounded-xl bg-surface-2 px-3 py-2 text-[0.92rem] ring-1 ring-sep outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
-export function EventFitCard({ card }: { card: Card }) {
+export function EventFitCard({ card, historical }: { card: Card; historical?: boolean }) {
   const { studySessions, personalEvents, bookings, addPersonalEvent } = useApp();
   const { data } = useCampus();
   const [f, setF] = useState<EventFields>(card.reading.fields);
@@ -100,7 +100,7 @@ export function EventFitCard({ card }: { card: Card }) {
         </button>
         <button disabled={!ev} onClick={() => ev && download(`${id}.ics`, eventICS(ev))} className="press btn btn-sm btn-tint max-w-full py-1.5 text-left disabled:opacity-40"><Download size={15} /> Calendar file</button>
       </div>
-      <p className="t-caption px-3.5 pb-3">Checked by Compass against your demo timetable, plans and bookings. Nothing is booked or registered.</p>
+      <p className="t-caption px-3.5 pb-3">{historical ? "Historical snapshot recalculated against your current plans." : "Checked by Compass against your demo timetable, plans and bookings."} Nothing is booked or registered.</p>
     </div>
   );
 }

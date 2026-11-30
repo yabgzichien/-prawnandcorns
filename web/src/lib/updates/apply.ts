@@ -22,6 +22,10 @@ export function applyFixes(start: PlanState, fixes: readonly Fix[], ctx: FixCont
     const check = checkFix(fix, plan, ctx);
     if (!check.ok) return { ok: false, error: `${describeFix(fix)}: ${check.error} Nothing was saved.` };
     switch (fix.type) {
+      case "add_study_session":
+        plan = { ...plan, studySessions: [...plan.studySessions, { id: fix.sessionId, taskId: fix.taskId, title: fix.title, start: fix.start, end: fix.end }] };
+        parts.push("scheduled a study session");
+        break;
       case "move_study_session":
         plan = { ...plan, studySessions: plan.studySessions.map((s): StudySession => (s.id === fix.sessionId ? { ...s, start: fix.start, end: fix.end } : s)) };
         parts.push("moved a study session");

@@ -67,7 +67,7 @@ export function ClubsView() {
                       aria-pressed={on}
                       className={`press btn btn-sm mt-4 ${on ? "btn-plain" : c.recruiting ? "btn-primary" : "btn-tint"}`}
                     >
-                      {on ? <><Check size={15} strokeWidth={3} /> Joined</> : <><Plus size={15} strokeWidth={3} /> {c.recruiting ? "Join" : "Join waitlist"}</>}
+                      {on ? <><Check size={15} strokeWidth={3} /> {c.recruiting ? "Interest saved" : "Waitlisted"}</> : <><Plus size={15} strokeWidth={3} /> {c.recruiting ? "Join" : "Join waitlist"}</>}
                     </button>
                   </motion.article>
                 );

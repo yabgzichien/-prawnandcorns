@@ -70,7 +70,8 @@ export function busyOn(date: string, s: FitSources): Busy[] {
   return out.sort((a, b) => a.start.localeCompare(b.start));
 }
 
-const hoursPhrase = (mins: number) => mins < 60 ? `${mins} minutes` : mins < 60 * 36 ? `${Math.round(mins / 60)} hours` : `${Math.round(mins / 1440)} days`;
+const unitPhrase = (value: number, unit: string) => `${value} ${unit}${value === 1 ? "" : "s"}`;
+const hoursPhrase = (mins: number) => mins < 60 ? unitPhrase(mins, "minute") : mins < 60 * 36 ? unitPhrase(Math.round(mins / 60), "hour") : unitPhrase(Math.round(mins / 1440), "day");
 
 export function checkEventFit(f: Pick<EventFields, "date" | "start" | "end">, s: FitSources = {}): FitResult {
   const now = s.now ?? DEMO_NOW;

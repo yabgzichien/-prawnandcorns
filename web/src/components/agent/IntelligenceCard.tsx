@@ -4,30 +4,76 @@ import Link from "next/link";
 import { useState } from "react";
 import { Clock, MapPin, CheckCircle, AlertTriangle, ArrowRight, ChevronDown, Utensils, BookOpen, Coffee } from "lucide-react";
 import type { AgentCard } from "@/lib/agent";
+import type { CardResolutionState } from "@/lib/chat-history/types";
 import type { GapResult } from "@/lib/intelligence";
 import { timeOf, dateShort } from "@/lib/time";
 import { Pill } from "@/components/ui/kit";
 import { UpdatesCard } from "./UpdatesCard";
 
 type Card = Extract<AgentCard, { kind: "smart-gap" | "day-recovery" }>;
-export function IntelligenceCard({ card, onNavigate }: { card: Card; onNavigate: () => void }) {
-  if (card.kind === "smart-gap") return <GapCard result={card.result} onNavigate={onNavigate} />;
+export function IntelligenceCard({
+  card,
+  onNavigate,
+  historical,
+  cardState,
+  onCardStateChange,
+  scheduleChanged,
+  onRecheck,
+}: {
+  card: Card;
+  onNavigate: () => void;
+  historical?: boolean;
+  cardState?: CardResolutionState;
+  onCardStateChange?: (state: CardResolutionState | null) => void;
+  scheduleChanged?: boolean;
+  onRecheck?: () => void;
+}) {
+  if (card.kind === "smart-gap") {
+    return (
+      <GapCard
+        result={card.result}
+        onNavigate={onNavigate}
+        historical={historical}
+        scheduleChanged={scheduleChanged}
+        onRecheck={onRecheck}
+      />
+    );
+  }
   const { result } = card;
   const unresolved = result.conflicts.filter(c => !c.resolution.startsWith("Suggested "));
   return <section className="space-y-3" aria-label="Adaptive day recovery">
     <div>
-      <p className="text-xs font-medium text-label-2">{dateShort(new Date(result.date+"T12:00:00+08:00"))}</p>
+      <p className="text-xs font-medium text-label-2">{dateShort(new Date(result.date+"T12:00:00+08:00"))}{historical ? " (historical check, revalidated live)" : ""}</p>
       <h3 className="mt-1 text-xl font-semibold">{result.conflicts.length ? `${result.proposal.fixes.length} study sessions can be moved` : "Your day is on track"}</h3>
       <p className="t-caption mt-1">{result.conflicts.length} affected commitments. {result.proposal.fixes.length} proposed study moves.</p>
     </div>
-    {result.proposal.fixes.length > 0 && <UpdatesCard card={{ proposal: result.proposal }} />}
+    {result.proposal.fixes.length > 0 && (
+      <UpdatesCard
+        card={{ proposal: result.proposal }}
+        historical={historical}
+        cardState={cardState}
+        onCardStateChange={onCardStateChange}
+      />
+    )}
     {unresolved.length > 0 && <div className="rounded-xl bg-surface p-3"><h4 className="flex items-center gap-2 text-sm font-semibold"><AlertTriangle size={16} className="text-orange"/> Needs your attention</h4>{unresolved.map((c,i) => <div key={i} className="mt-2 text-sm"><p className="font-medium">{c.label}</p><p className="t-caption">Clashes with {c.with}. {c.resolution}</p></div>)}
       <Link href="/hub?section=library" onClick={onNavigate} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent">Review library bookings <ArrowRight size={14}/></Link>
     </div>}
   </section>;
 }
 
-function GapCard({ result, onNavigate }: { result: GapResult; onNavigate: () => void }) {
+function GapCard({
+  result,
+  onNavigate,
+  historical,
+  scheduleChanged,
+  onRecheck,
+}: {
+  result: GapResult;
+  onNavigate: () => void;
+  historical?: boolean;
+  scheduleChanged?: boolean;
+  onRecheck?: () => void;
+}) {
   const [budget, setBudget] = useState(result.minutes);
   const [selected, setSelected] = useState(0);
   const max = result.availableMinutes ?? result.minutes;
@@ -39,7 +85,17 @@ function GapCard({ result, onNavigate }: { result: GapResult; onNavigate: () => 
   const icons = [Utensils, BookOpen, Coffee];
   return <section className="space-y-4" aria-label="Smart gap planner">
     <div>
-      <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-semibold">Smart gap planner</h3><Pill tone="blue">Estimates</Pill></div>
+      <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-semibold">Smart gap planner</h3><Pill tone="blue">{historical ? "Historical estimate" : "Estimates"}</Pill></div>
+      {historical && scheduleChanged && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-orange-soft px-3 py-2 text-[0.78rem] text-orange" role="status">
+          <span>Your schedule changed since this check.</span>
+          {onRecheck && (
+            <button type="button" onClick={onRecheck} className="press font-semibold underline underline-offset-2">
+              Recheck now
+            </button>
+          )}
+        </div>
+      )}
       <div className="mt-3 flex items-baseline gap-2"><Clock size={19} className="self-center text-accent"/><p className="text-2xl font-semibold tabular-nums">{budget} minutes free</p></div>
       <p className="t-caption mt-1">Until {timeOf(until)}. {result.origin ? `${result.originExplicit ? "From" : "Assumed start:"} ${result.origin}` : "Starting location unknown"}.</p>
       {result.next && <p className="mt-1 text-sm">Next: {result.next.label}, {timeOf(new Date(result.next.start))}{result.next.room ? ` at ${result.next.room}` : ""}</p>}
