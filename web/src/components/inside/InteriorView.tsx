@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Box, ExternalLink, Info, Map as MapIcon, Tag, X } from "lucide-react";
+import { ArrowLeft, Box, ExternalLink, Info, Map as MapIcon, Move, Orbit, RotateCcw, Tag, X } from "lucide-react";
 import { canUseWebGL } from "@/components/map3d/webgl";
 import { ROOM_BY_CODE } from "@/lib/data/campus";
 import { CORNER_LABEL, centroid, findSpace, INTERIOR_BY_PLACE, INTERIORS, TOUR_URL, type Space } from "@/lib/data/interiors";
@@ -13,6 +13,7 @@ import { SPRING_FAST, useMediaQuery } from "@/lib/hooks";
 import { KIND_LABEL } from "./colors";
 import { FloorPlan2D } from "./FloorPlan2D";
 import type { Focus } from "./InteriorScene";
+import { inspectionDistance } from "./inspection";
 
 // three.js for the inside view loads only when it is opened.
 const InteriorScene = dynamic(() => import("./InteriorScene"), {
@@ -57,6 +58,7 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
   const [level, setLevel] = useState(opening?.level ?? 0);
   const [selected, setSelected] = useState<string | null>(opening?.space.id ?? null);
   const [labels, setLabels] = useState(true);
+  const [navigation, setNavigation] = useState<"rotate" | "pan">("rotate");
   const webgl = useWebGL();
   // keyboard focus moves into the viewer when it opens (so Escape and Tab work here) and goes back where it was on close
   const back = useRef<HTMLButtonElement>(null);
@@ -71,11 +73,12 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
   const [mode, setMode] = useState<"3d" | "plan">("3d");
   const show3d = webgl && !failed && mode === "3d";
   const lv = interior.levels[level];
+  const tourHref = lv.tourUrl ?? interior.tourUrl ?? TOUR_URL;
   const y = level * interior.storey;
   const [focus, setFocus] = useState<Focus>(() => {
     if (opening) {
       const [x, z] = centroid(opening.space.shape);
-      return { x, y: opening.level * opening.interior.storey, z, dist: 52, key: `open-${opening.space.id}` };
+      return { x, y: opening.level * opening.interior.storey, z, dist: inspectionDistance(opening.space.shape), key: `open-${opening.space.id}` };
     }
     return { x: 0, y: 0, z: 0, keep: true, key: `start-${initialPlace}` };
   });
@@ -96,7 +99,7 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
       const s = lv.spaces.find((x) => x.id === id);
       if (!s) return;
       const [x, z] = centroid(s.shape);
-      setFocus({ x, y, z, dist: 44, key: `room-${id}-${Date.now()}` });
+      setFocus({ x, y: y + 0.5, z, dist: inspectionDistance(s.shape), key: `room-${id}-${Date.now()}` });
     },
     [lv, y],
   );
@@ -152,6 +155,7 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
             focus={focus}
             dark={dark}
             labels={labels}
+            navigation={navigation}
             onSelect={(id) => pick(id, false)}
             onFail={() => setFailed(true)}
             clipTop={desktop ? 112 : 136}
@@ -216,6 +220,21 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
           </button>
         )}
       </div>
+
+      {show3d && (
+        <div className={`absolute z-10 flex items-center gap-1 ${desktop ? "bottom-3 right-[420px]" : "bottom-[calc(44%+3.5rem)] right-3"}`}>
+          <div role="group" aria-label="3D navigation" className="glass flex rounded-full p-0.5">
+            {([{ mode: "rotate", label: "Rotate", Icon: Orbit }, { mode: "pan", label: "Pan", Icon: Move }] as const).map(({mode: m, label, Icon}) => (
+              <button key={m} type="button" aria-pressed={navigation === m} onClick={() => setNavigation(m)} className="press flex h-10 items-center gap-1 rounded-full px-3 text-xs font-semibold" style={{ background: navigation === m ? "var(--accent)" : undefined, color: navigation === m ? "var(--accent-fg)" : "var(--label)" }}><Icon size={15}/>{label}</button>
+            ))}
+          </div>
+          <button type="button" aria-label="Reset 3D view" title="Reset 3D view" onClick={() => {
+            const outline = lv.footprint;
+            const mid = (v: number[]) => (Math.min(...v)+Math.max(...v))/2;
+            setFocus({ x: outline ? mid(outline.map(p=>p[0])) : 0, y, z: outline ? mid(outline.map(p=>p[1])) : 0, overview: true, key: `overview-${Date.now()}` });
+          }} className="press glass grid h-11 w-11 place-items-center rounded-full"><RotateCcw size={17}/></button>
+        </div>
+      )}
 
       {/* the floor's rooms */}
       <aside
@@ -284,12 +303,12 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
           <div className="mt-5 rounded-2xl bg-surface p-3.5">
             <p className="flex items-start gap-1.5 text-[0.82rem] font-semibold text-orange"><Info size={15} className="mt-0.5 shrink-0" /> Approximate layout, confirm on arrival</p>
             <p className="t-caption mt-1">{interior.summary} Drawn from: {interior.sources.join("; ")}. Not a surveyed floor plan.</p>
-            <a href={TOUR_URL} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[0.85rem] font-semibold text-accent underline-offset-2 hover:underline">
-              Open the official virtual tour <ExternalLink size={13} />
+            <a href={tourHref} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[0.85rem] font-semibold text-accent underline-offset-2 hover:underline">
+              {lv.tourUrl ? `Open ${lv.label} in the official virtual tour` : "Open the official virtual tour"} <ExternalLink size={13} />
             </a>
           </div>
           {!webgl || failed ? <p className="t-caption mt-3">3D isn&rsquo;t available in this browser, so this is the flat plan.</p> : null}
-          {show3d && <p className="t-caption mt-3">Drag to turn, pinch or scroll to zoom, tap a room to select it. The label FRONT marks the front of the building.</p>}
+          {show3d && <p className="t-caption mt-3">Choose Rotate or Pan, then drag. Scroll over a detail to zoom in. On touchscreens, use two fingers to pinch or move. Select an area from the list to focus it. Reset restores the floor overview.</p>}
         </div>
       </aside>
 

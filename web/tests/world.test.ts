@@ -62,7 +62,8 @@ test("events never reuse an existing id and only point at records that exist", (
       if (effect.op === "postFee") assert.ok(base.fees.some((f) => f.id === effect.feeId));
     }
   }
-  assert.equal(new Set(SCENARIO_EVENTS.map((e) => e.id)).size, 12);
+  assert.equal(new Set(SCENARIO_EVENTS.map((e) => e.id)).size, SCENARIO_EVENTS.length);
+  assert.equal(buildWorld(["recovery-monday-makeup"]).classes.find(c => c.id === "c-recovery-demo")?.start, "14:00");
 });
 
 test("triggered events are stored in order, once, and reset clears them", () => {

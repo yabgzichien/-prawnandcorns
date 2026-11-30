@@ -93,7 +93,7 @@ export function FinanceView() {
               </li>
             ))}
           </ul>
-          <p className="t-caption mt-3 px-1">Need an extension, receipt or refund? The Finance Office decides — Compass can draft the email, you send it.</p>
+          <p className="t-caption mt-3 px-1">Need an extension, receipt or refund? The Finance Office decides. Compass can draft the email for you to send.</p>
         </Item>
       </Stagger>
     </div>

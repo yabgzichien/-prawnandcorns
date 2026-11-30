@@ -24,7 +24,7 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
     if (!entry || typeof entry !== "object") continue;
     const row = entry as Record<string, unknown>;
     if (typeof row.tool === "string" && typeof row.id === "string") yield {
-      type: "tool", id: row.id, tool: row.tool, input: "fictional demo data", status: "done", output: typeof row.output === "string" ? row.output : undefined,
+      type: "tool", id: row.id, tool: row.tool, input: typeof row.input === "string" ? row.input : "Fictional demo data", status: "done", output: typeof row.output === "string" ? row.output : undefined, elapsedMs: typeof row.elapsedMs === "number" ? row.elapsedMs : undefined,
     };
   }
   const cards = Array.isArray(result.cards) ? result.cards as AgentCard[] : [];
@@ -33,7 +33,7 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
     text: presentGeminiAnswer(result.text, cards, typeof result.model === "string" ? result.model : "Gemini", typeof result.fallbackFrom === "string" ? result.fallbackFrom : undefined),
   };
   for (const card of cards) {
-    if (card && (card.kind === "study-plan" || card.kind === "updates" || card.kind === "email" || card.kind === "aska" || card.kind === "rooms" || card.kind === "documents")) yield { type: "card", card };
+    if (card && (card.kind === "smart-gap" || card.kind === "day-recovery" || card.kind === "study-plan" || card.kind === "updates" || card.kind === "email" || card.kind === "aska" || card.kind === "rooms" || card.kind === "documents" || card.kind === "event" || card.kind === "event-fit" || card.kind === "plan-entry" || card.kind === "ge-plan" || card.kind === "exams")) yield { type: "card", card };
   }
   yield { type: "step", index: 2 };
   yield { type: "done" };

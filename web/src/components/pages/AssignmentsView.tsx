@@ -107,7 +107,7 @@ export function AssignmentsView() {
         ))}
         {groups.length === 0 && <p className="t-sub px-1">Nothing here. Enjoy it.</p>}
       </Stagger>
-      <p className="t-caption mt-6 px-1">Checking off an item here only marks it on this page — it doesn&rsquo;t submit anything on Moodle.</p>
+      <p className="t-caption mt-6 px-1">Checking off an item here only marks it on this page. It doesn&rsquo;t submit anything on Moodle.</p>
 
       <ConsentSheet system={asking ? "moodle" : null} onClose={() => setAsking(false)} />
     </div>

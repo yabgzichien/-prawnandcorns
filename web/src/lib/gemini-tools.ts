@@ -1,3 +1,5 @@
+import { smartGap, recoverDay } from "./intelligence.ts";
+import { readingFromArgs } from "./plans/parse.ts";
 import { ASSIGNMENTS } from "./data/academics.ts";
 import { DEPARTMENTS } from "./data/life.ts";
 import { searchCampus } from "./data/campus.ts";
@@ -73,6 +75,16 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
 
   return async function executeDemoTool(name: string, args: Record<string, unknown>): Promise<GeminiToolResult> {
     switch (name) {
+      case "evaluate_smart_gap":
+      case "propose_day_recovery": {
+        const sources = { classes: ctx.data.classes, assignments: ctx.data.assignments, studySessions: context.studySessions, personalEvents: context.personalEvents, bookings: context.library.bookings, submitted: context.submitted, now: ctx.now };
+        if (name === "evaluate_smart_gap") {
+          const result = smartGap(prompt, sources);
+          return { value: { ...result, source: "fictional_demo", saved: false }, summary: `${result.minutes} free minutes; ${result.options.filter(o => o.fits).length} estimated options fit`, card: { kind: "smart-gap", result } };
+        }
+        const result = recoverDay(sources);
+        return { value: { ...result, source: "fictional_demo", saved: false }, summary: `${result.conflicts.length} affected commitments; ${result.proposal.fixes.length} proposed moves, not saved`, card: { kind: "day-recovery", result } };
+      }
       case "get_demo_assignments": {
         const tasks = tasksFrom(ctx.data.assignments, context.submitted);
         return { value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks }, summary: `Read ${tasks.length} fictional assignments` };
@@ -167,6 +179,15 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
           },
           summary: found.options.length ? `${found.options.length} free room${found.options.length === 1 ? "" : "s"}${found.alternatives ? " (nearest match)" : ""}; not booked` : "No free room matched",
           card: { kind: "rooms", summary: parsed.summary, options: found.options, alternatives: found.alternatives },
+        };
+      }
+      case "prepare_calendar_entry": {
+        const request = typeof args.request === "string" ? args.request.slice(0, 600) : "";
+        const reading = readingFromArgs(args, request, DEMO_NOW);
+        return {
+          value: { kind: reading.kind, entry: reading.draft, missing: reading.missing, notes: reading.notes, saved: false },
+          summary: `Prepared a ${reading.kind === "todo" ? "to-do" : "calendar event"}, not saved`,
+          card: { kind: "plan-entry", reading },
         };
       }
       case "check_event_fit": {

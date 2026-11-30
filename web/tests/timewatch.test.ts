@@ -180,7 +180,7 @@ test("routing: organising an event and going to one stay apart", () => {
     "check this event https://www.instagram.com/p/abc123/",
     "am I free for a talk on Thursday at 7pm",
   ]) assert.equal(isEventFitQuestion(q), true, q);
-  for (const q of ["Book a study room for 2 tomorrow at 3pm", "What's due this week?", "Is my 2pm class still on?", "I like robotics and photography — which clubs fit?", "Can I join the robotics club?", "I want to join a society", "should I join a club", "Which electives fit my timetable? I need 4 credits and like languages"]) assert.equal(isEventFitQuestion(q), false, q);
+  for (const q of ["Book a study room for 2 tomorrow at 3pm", "What's due this week?", "Is my 2pm class still on?", "I like robotics and photography. Which clubs fit?", "Can I join the robotics club?", "I want to join a society", "should I join a club", "Which electives fit my timetable? I need 4 credits and like languages"]) assert.equal(isEventFitQuestion(q), false, q);
   // every suggestion chip except the event link keeps its own route
   const block = readFileSync(new URL("../src/lib/agent.ts", import.meta.url), "utf8").split("export const SUGGESTIONS = [")[1].split("];")[0];
   const SUGGESTIONS = [...block.matchAll(/^\s*"([^"]+)",?$/gm)].map((m) => m[1]);

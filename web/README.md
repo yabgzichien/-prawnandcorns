@@ -1,4 +1,4 @@
-# XMUM Compass — fictional-data competition prototype
+# XMUM Compass : fictional-data competition prototype
 
 A student dashboard and AI-assistant prototype for current and incoming XMUM students (XMUM AI Agent Innovation Competition 2026). Next.js 16 (App Router) + Tailwind v4 + Motion. **A server-side Gemini tool-calling integration is available when configured; default fictional demo still works without an API key.**
 
@@ -45,13 +45,13 @@ Only the fictional study-planning data, demo timetable, assignments, finance dat
 | `/courses` | This semester, core outlook, General Education requirement groups |
 | `/clubs` | ECA clubs + events, join toggles |
 | `/finance` | Tuition progress, schedule, history |
-| `/mail` | Pick the right office from a plain-language need, draft an email — never sends |
+| `/mail` | Pick the right office from a plain-language need, draft an email : never sends |
 | ⌘K / **Ask** | Agent panel: visible plan → tool calls → answer → action cards |
 | Study planner | Deterministic conflict-checked proposal → editable review → confirm or reject → browser-local Home plan |
 
 ## Agent demo script
 
-Press **Reset demo** (sidebar / More) between runs — layout, ticked assignments, joined clubs and confirmed study sessions persist in localStorage and change the answers.
+Press **Reset demo** (sidebar / More) between runs : layout, ticked assignments, joined clubs and confirmed study sessions persist in localStorage and change the answers.
 
 1. "What's due this week?"
 2. "Is my 2pm class still on?"
@@ -59,8 +59,8 @@ Press **Reset demo** (sidebar / More) between runs — layout, ticked assignment
 4. "Draft an email to Finance about my fee instalment" → draft + approval (nothing is sent)
 5. "Add a finance widget and hide clubs" → dashboard changes, **Undo** available
 6. "When is my next class?", "Which GE courses should I take?", or "How much do I owe?"
-7. "I like robotics and photography — which clubs fit?"
-8. "Help me plan my week. I have a meeting on Wednesday evening." → review the assumed 18:00–21:00 block, edit study sessions, **Confirm & save**, then reload Home
+7. "I like robotics and photography : which clubs fit?"
+8. "Help me plan my week. I have a meeting on Wednesday evening." → review the assumed 18:00 to 21:00 block, edit study sessions, **Confirm & save**, then reload Home
 
 **Demo mode** remains a scripted mock via `runAgent()` in `src/lib/agent.ts`. **Gemini mode**, when the server has a key, calls `src/app/api/agent/route.ts` and `src/lib/gemini-agent.ts` for a bounded tool-calling loop. Both display actions in the existing UI, but only Gemini mode uses a real model. The Gemini route calls `src/lib/gemini-tools.ts`, which allows only whitelisted fictional-data tools.
 
@@ -96,11 +96,11 @@ System font, size-specific tracking, translucent chrome with `backdrop-filter`, 
 
 Real Moodle/AC integration, student authentication, push notifications, and verified room/building data. The demo does have an optional real Gemini API agent with read-only/proposal-only tools, but **does not** have official live academic data access.
 
-## 3D map — where it comes from
+## 3D map : where it comes from
 
 `src/components/map3d/` is ported from the team's **XMUM Orientation** 3D map (`xmumorientation/XMUM_Orientation`, `src/components/map3d`): ground, A-row, B1, track and courts, lake, statue, gate, lakefront venue, atmosphere and effects. The funfair, tennis game, concert show and Supabase/staff markers were removed. That repo has no LICENSE file, so confirm with its owners before publishing this publicly. Disclose it in the competition submission as reused code.
 
-`src/components/map3d/dorms3d.tsx` is new: Lingyun towers LY1–LY9, the central hall LY3, Block D (D1–D5) and Canteen D6, built on the OpenStreetMap outlines in `dorms.ts`.
+`src/components/map3d/dorms3d.tsx` is new: Lingyun towers LY1 to LY9, the central hall LY3, Block D (D1 to D5) and Canteen D6, built on the OpenStreetMap outlines in `dorms.ts`.
 - LY towers follow the official XMUM Accommodation Photobook and the team's aerial photo: cross-plan, about 20 storeys, five-storey brick podium, white shafts with slim windows, stepped crown, terracotta hip roofs on open red frames.
 - Block D follows the photobook's exterior photo: seven storeys of white bands and red brick bays, black balcony rails, tile eaves, brick stair cores.
 - **Not verified against a photo:** Canteen D6 (round footprint with a cone roof is a guess) and its exact look (LY3 is a cafeteria, from the team). Floor counts are estimates from photos.

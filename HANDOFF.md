@@ -73,7 +73,7 @@ npm run test:e2e            # Playwright (playwright.config.ts presets compass:o
 - Unit tests live in `web/tests/*.test.ts`. Shared helpers: `web/tests/campus-helpers.ts` (routes connector fetches straight into the mock handlers with no network).
 - e2e specs live in `web/tests-e2e/` (`campus`, `library`, `helpdesk`, `desktop`, `mobile`). To run them against an already running server, make a temporary config with `baseURL: "http://localhost:3457"` and no `webServer`, and delete it afterwards.
 - **Known pre-existing e2e failures (also fail on David's untouched branch):** `desktop.spec.ts` cross-origin test gets 503 instead of 403 when no `GEMINI_API_KEY` is set (the key check comes before the origin check), and `mobile.spec.ts` "reflow at 200% text size" fails on `/courses` (342px vs 320px). Not caused by this branch.
-- `tests/extraction-live.test.ts` is skipped unless `GEMINI_API_KEY` is set. It runs the spec's extraction check against real Gemini. **Live Gemini has never been run**: no API key was available. All Gemini behaviour is tested with mocked `fetch`.
+- `tests/extraction-live.test.ts` is skipped unless `GEMINI_API_KEY` is set. It runs the spec's extraction check against real Gemini. The live extraction suite remains skipped by default. The 30 Nov intelligence branch has separately verified live Gemini gap tool execution and card interaction, see section 15.
 - Gemini config is in `web/.env.example` (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_ENABLE_REMOTE`). Keys stay server-side, never in git.
 
 ---
@@ -96,7 +96,7 @@ Presenter console (a separate window, no student navigation, never linked from t
 
 | Route | What it is |
 | --- | --- |
-| `/demo` | Announcements: the 12 scenario events, search and filter, "Triggered so far", suggested run |
+| `/demo` | Announcements: the 13 scenario events, search and filter, "Triggered so far", suggested run |
 | `/demo/library` | Library desk: the same availability Compass reads, laid out like a booking page, plus buttons to fill or close rooms |
 | `/demo/aska` | AskA desk: tickets the student submitted; mark in progress, schedule technician, resolve |
 | `/demo/eca` | ECA event applications desk: one card per club event, checks done for you, an answer for each room and item, one Send. See 6.4 |
@@ -115,7 +115,7 @@ Compass pretends to be connected to four university systems. It syncs from them,
 
 ### 5.2 Data flow (follow this order when debugging)
 
-1. **Demo world** (`web/src/lib/world/`). The world is NOT a database. It is the base invented data plus an ordered list of triggered scenario event ids. `buildWorld(ids)` always gives the same world for the same ids; unknown ids are ignored. Works on server (Vercel keeps no memory) and in the browser. Events live in `world/events.ts` (12 of them), effects applied by `world/world.ts` (`applyEvent` returns a new world, never edits in place). Browser storage of the id list, plus custom emails: `world/storage.ts` (`triggerEvent`, `resetScenario`, `subscribeScenario`; it also dispatches a same-window event because the `storage` event only fires in OTHER tabs).
+1. **Demo world** (`web/src/lib/world/`). The world is NOT a database. It is the base invented data plus an ordered list of triggered scenario event ids. `buildWorld(ids)` always gives the same world for the same ids; unknown ids are ignored. Works on server (Vercel keeps no memory) and in the browser. Events live in `world/events.ts` (13 of them), effects applied by `world/world.ts` (`applyEvent` returns a new world, never edits in place). Browser storage of the id list, plus custom emails: `world/storage.ts` (`triggerEvent`, `resetScenario`, `subscribeScenario`; it also dispatches a same-window event because the `storage` event only fires in OTHER tabs).
 2. **Mock APIs** (`web/src/app/api/mock/**`). Moodle (`/api/mock/moodle?wsfunction=...`, copies real Moodle web service shapes), AC (`ac/timetable`, `ac/notices`), Finance (`finance/account`, `finance/instalments`), Mail (`mail/messages`, `mail/messages/[id]`), Library (`library/rooms?date=`). Every request carries the triggered event ids in header `x-compass-events`. Shared behaviour in `world/mock-http.ts`: 250 ms artificial delay (env `COMPASS_MOCK_DELAY_MS`), outage handling, response stamped `fictional demo data`, read only. Response builders are pure functions in `world/payloads.ts`.
 3. **Connectors** (`web/src/lib/connectors/`). One per system (`connectors.ts`), each fetches its mock API and translates into the **common Compass format** (`types.ts`: Class, Deadline, Fee, Notice, Event items with stable ids like `ac:class:c5`). Normalisers in `normalize.ts`. Fake token and consent state in `connections.ts` (no password ever). Moodle outage: the server cannot remember it failed once, so the **browser reports the outage it has already seen** in header `x-compass-outage-seen`; a system is down only until seen.
 4. **Sync engine** (`web/src/lib/sync/`). `engine.ts` `syncAll` runs connectors in parallel; one failure keeps that system's last data and is reported. `diff.ts` `diffSnapshots` is plain code (not AI): Added, Removed, Changed with exact fields; first sync is a quiet baseline; a system connected later gets its own baseline; changes carry `since` and `now` event lists; `mergePending` folds repeated changes to one item. `describe.ts` makes one plain sentence per change naming the source. `store.ts` persists and sanitises. `CampusProvider.tsx` runs sync on open, on Sync now, on Retry and on console events (no timer). `view.ts` converts items into the older page shapes so pages fall back to built-in data when a system is not connected.
@@ -249,7 +249,7 @@ The console only reads the Compass keys. Console Reset deliberately leaves what 
 1. **3D interior of the A blocks** (the user asked for this "in the near future"). A task card was proposed: start with A3 Level 2 and Level 3. **Ask the user for floor plans, photos or measurements first; do not fabricate geometry and call it real.** Reuse `lib/library/rooms.ts` and `plan.ts` for room, wing and level data, extend `web/src/components/map3d/` (see `buildings.tsx`, `CampusScene.tsx`), load three.js lazily like the existing 3D map, keep a 2D fallback, respect reduced motion and 320px. Hook it into `RoomLocator.tsx` so a booked room can be shown in 3D. Ask the user for photos of areas normally open to students only, without faces or screens.
 2. **Run live Gemini** once a key exists: `GEMINI_API_KEY=... npm test` runs the extraction check; then rehearse the full demo in Gemini mode and tune prompts.
 3. **Make Library and AskA proper connectors** so a new booking or ticket status flows through sync, the banner and the agent review (needs new `SystemId`s, items, describe and diff fields, a Connections card, `itemsForSystem` on the server, tests).
-4. **Demo polish and rehearsal** (spec build step 8): run all 12 events, tune reply wording, rehearse the two-window side-by-side demo, update David's status docs.
+4. **Demo polish and rehearsal** (spec build step 8): run all 13 events, tune reply wording, rehearse the two-window side-by-side demo, update David's status docs.
 5. Fix the pre-existing issues in section 9; decide how to merge into `main` (the user's call).
 
 ---
@@ -290,13 +290,13 @@ Decisions are in `docs/ux/DECISIONS.md` (UX-ADR-005 and UX-ADR-006). Light theme
 ### 13.1 Replacement classes
 
 - **Lecturer desk**: `/demo/lecturer` (console nav "Teaching", "Replacement Classes"). Pick the lost CST1101 class and the reason, see a heatmap of how many of the 36 invented students are free for each start time (counts only, never names), pick a room, then either set the time at once or shortlist two or three times and ask the students. Publish and Ask both confirm in a modal; Undo restores the previous requests.
-- **Rules** (`lib/replacement/availability.ts`, demo policy): Tue to Sat of the current week, 08:00 to 20:00, 24 hours' notice, not on a public holiday, the lecturer's leave day or their other teaching, a room with enough seats. `checkOption` re-checks before anything is written.
+- **Rules** (`lib/replacement/availability.ts`, demo policy): Tue to Fri of the current week, 08:00 to 20:00, 24 hours' notice, not on a public holiday, the lecturer's leave day or their other teaching, a room with enough seats. `checkOption` re-checks before anything is written.
 - **Student side**: `ReplacementPanel` at the top of Timetable (answer Works or Can't per time, prefilled from the timetable; or the set time with Show in timetable, Find room, Add to calendar, and private overlap warnings). `UpdatesBanner` tells the student once. `CampusProvider` overlays the result on `data.classes` and notices (`lib/replacement/overlay.ts`), so the calendar’s next class, Class changes, ICS export, the study planner and the assistant all see it.
 - **Storage**: the desk writes `compass:replacements:v1`; Compass writes `compass:replacement-answers:v1` and `compass:replacement-seen:v1`. An answer counts only for the request `stamp` it was given for.
 
 ### 13.2 GE planner
 
-- Hub section `electives` ("GE planner"); Courses shows a summary card. `lib/electives/`: `parse.ts` reads the AC's time text (week ranges, dates, am and pm, several parts; anything unclear is unreadable, never free), `plan.ts` (clashes by shared weeks, stream rule, `suggestSets`, `checkShortlist`), `catalogue.ts` (19 invented courses with planted cases: TBA, full, core clashes, a weeks 8 to 14 clash, two Saturday courses that share two dates), `request.ts` (plain words to credits and interests).
+- Hub section `electives` ("GE planner"); Courses shows a summary card. `lib/electives/`: `parse.ts` reads the AC's time text (week ranges, dates, am and pm, several parts; anything unclear is unreadable, never free), `plan.ts` (clashes by shared weeks, stream rule, `suggestSets`, `checkShortlist`), `catalogue.ts` (19 invented courses with planted cases: TBA, full, core clashes, a weeks 8 to 14 clash, two Wednesday evening courses that share two dates), `request.ts` (plain words to credits and interests).
 - Saving the shortlist goes through `saveElectives` in `lib/state.tsx`, which re-checks it. Nothing is registered; the copy says so.
 - **Agent**: scripted intent `ge` (checked before the room and layout intents) and card `ge-plan`; Gemini tool `suggest_general_electives` uses the same engine.
 
@@ -395,6 +395,165 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 30 Nov 2026, committed local HeadsUp opacity tweak and merged origin/main
+
+- Committed the local uncommitted changes in `web/src/components/home/HeadsUp.tsx` (65% surface opacity on Upcoming rows) and its 27 Nov `HANDOFF.md` entry (`86e6344`), then merged `origin/main` (`4282284`) into local `main` and resolved the `HANDOFF.md` section 15 conflict by keeping both `origin/main` entries and the local 27 Nov entry in newest-first order.
+- Verified after the merge: `npm run check:copy` passed, `npx tsc --noEmit` passed, `npm test` ran 301 tests (300 passed, 1 skipped live Gemini extraction), `npm run lint` passed (0 errors, 2 pre-existing warnings in `layout.tsx` and `HomeView.tsx`), and `npm run build` passed.
+- Unverified: Playwright E2E tests could not start their dev server because another Next.js dev server (PID 8696 on `http://localhost:3000`) was already running in `web/`. Did not push to `origin`.
+
+### 30 Nov 2026, competition feature integration approved for main
+
+- User approved merging feat/compass-intelligence-david into main. Fetched origin/main, still 6a818dd before integration. Updated the inspection camera E2E to use a 1440 x 1000 viewport, confirm the pointer hits the canvas, and wait for the projected label to move. The prior Pan regression now passes without changing the model or camera implementation.
+- Final copy check, 300 unit passed / 1 skipped, lint 0 errors / 2 existing warnings, TypeScript and production build passed. All 114 Chromium E2E tests passed against the isolated production server on port 3468 (3.1 minutes), with real Gemini disabled. This includes the camera drag, zoom, focus and reset test and the previous Fees keyboard test. Live Gemini gap/recovery verification is documented in earlier entries; this full regression does not call the live provider.
+- Integration includes the three intelligence features, interactive assistant and UI improvements, campus trip preview and lake footbridge, latest D6 geometry with mirrored entrance hedges, shared indoor camera controls and copy rules. Walking routes and dimensions are still estimates; Safari, real mobile devices and standalone D6 export parity remain unverified.
+- Only the competition feature worktree changes are included; ignored local API configuration, the main checkout's unrelated .env.example deletion and the separate D6 worktree are excluded. No deployment or remote Gemini access enabled.
+
+
+### 30 Nov 2026, D6 front hedge symmetry and updated team screenshots
+
+- Fetched origin/main, still 6a818dd. Updated shared ground-floor planter runs in interiors.ts to clear all six entrance columns of front greenery and retain two mirrored side segments per side, with five rear runs retained around different service openings. Total planter runs decreased from 13 to 9. Both native exterior and interior use the same data. Added symmetry, containment and column clearance assertions to interior-layout.test.ts. Other building geometry unchanged.
+- Copy check, 300 unit passed / 1 skipped, lint 0 errors / 2 existing warnings, typecheck and build passed. Targeted cafeteria Chromium E2E passed (5.5s). User reported manual inspection camera experience was OK; the earlier automated Pan test was not rerun. Full regression and real measurements remain unverified.
+- Refreshed actual website screenshots 08 through 11 and added 12 (lift) and 13 (restroom corridor) in ~/Desktop/XMUM Compass - Feature Preview. Prior AI screenshots 01 through 07 retained. Standalone Codex source and exported HTML/GLB were not modified and need the same hedge change if regenerated. No commit, push, merge or deployment.
+
+
+### 30 Nov 2026, integrate latest D6 columns, planters, lift and restrooms
+
+- Fetched origin/main, still 6a818dd. Imported the latest local D6 source from ~/Downloads/Competition/XMUM-Compass-D6 on feat/d6-cafeteria into the existing feat/compass-intelligence-david worktree, using the previous D6 integration as the three-way merge baseline. Updated FloorPlan2D.tsx, InteriorScene.tsx, dorms3d.tsx, interiors.ts, interior-layout.test.ts, interior.spec.ts and the photo guide. Kept main's per-floor outlines and label sizing, plus the existing inspection camera changes. Source checkout and both other original worktrees left intact.
+- Six front columns mirrored, planter segments avoid column and passage intersections, separate equal 2.10 x 2.45 m restroom outlines and corridor, metal lift doors and call panel with selection handlers, improved label overlap suppression. Dimensions and door order are schematic. No direct HTML embed or GLB replacement; the native map shares the model source.
+- Verified copy check, 300 unit passed / 1 skipped, lint 0 errors / 2 existing warnings, TypeScript and production build passed. Two focused Chromium interior tests passed (11.0s), including A4 and LY3 regressions, D6 floor switching, 2D lift selection, ATM and dish return. Unit geometry checks cover mirror symmetry, clearance and restroom corridor. Direct clicking of the new 3D lift door was verified in the source checkout per its handoff, not independently re-tested in this integration. Previous inspection-camera Pan drag E2E failed; not rerun or represented as fixed here. No full regression, real devices or measured campus survey in this turn.
+- Previous integrated dish-return/ATM model had 299 unit passes and 2 focused browser passes, build success, actual WebGL canvas and 2D view with no page errors; four screenshots on Desktop. Subsequent camera controls added Rotate/Pan modes, cursor zoom, minimum 0.8m camera distance, target-specific focus, and reset, with 300 unit passes and build success but the new drag test failed. Earlier complete regression had 112 passed and one existing Fees keyboard failure; a separate targeted retest passed after explicit Home/End support. These prior-turn results are recorded here to clarify outstanding checks.
+- Preview HTTP 200 on port 3467. No commit, push, merge or deployment.
+
+
+### 30 Nov 2026, lake bridge visibility, copy style and live recovery verification
+
+- Same isolated feature branch. Reused existing FOOTBRIDGE_M endpoints from the generated 3D campus data. Both endpoints already occur in the 2D footpath dataset and the bridge edge is present. campus-trip.ts exposes the bridge geometry and bidirectional edge identity; CampusCanvas.tsx highlights it; MapView.tsx explains that the trip pins and leg times are estimates, not directions. No new inferred entrances, routing distances or alternative paths. Multiple verified routes, access restrictions and indoor connections remain to be developed.
+- Expanded scripts/check-copy-style.mjs to reject long dashes as well as decorative midpoints and bullet glyphs in project-owned files, including E2E tests and text assets. Rewrote existing UI, offline agent prose, time ranges and project-owned docs; updated AGENTS.md and UX_GUIDELINES.md. Input parsing still accepts Unicode range separators through escape sequences. Gemini prompt and normalizeGeneratedCopy now use ordinary punctuation and preserve numeric ranges; user-entered or imported text and image pixels are not guaranteed to follow the copy policy. Added unit tests for generated punctuation and bridge identity.
+- Real localhost Gemini 2.5 Flash POST returned HTTP 200, propose_day_recovery tool, one conflict and one proposed fix for an invented study session; saved=false. This verifies the live recovery tool response, not the real-model browser approval journey. Earlier live Gap Planner browser verification remains valid.
+- Copy check, 298 unit passed / 1 skipped, lint 0 errors / 2 existing warnings, TypeScript and production build passed. Eleven targeted Chromium desktop and intelligence E2E passed (41.9s). Full regression not rerun. Real bridge access, walking times, route alternatives and device testing remain unverified. Preview 127.0.0.1:3467. No commit, push, merge or deployment.
+
+
+### 30 Nov 2026, stable sidebar toggle and three-stop campus trip preview
+
+- Same branch feat/compass-intelligence-david. Reproduced the failed click in Chromium: the upper-edge pointer-down moved the button from y=428 to y=450.66, then release did not collapse. The global .press:active transform replaced translateY(-50%). globals.css and AppShell.tsx now use a fixed vertical offset, 44px hit area and icon-only press feedback; no transform on the button.
+- IntelligenceCard.tsx includes origin, activity, onward classroom and estimated leg times in its map link. campus-trip.ts validates known location codes and time bounds and computes the three-stop extent. MapView.tsx shows numbered pins and a dismissible trip overview, suppresses ordinary destination-only focus while a trip link is active; CampusCanvas.tsx accounts for top and bottom overlays during fit. No fabricated navigation line. Existing road/path topology is incomplete; exact-coordinate graph probe gave implausible detours (A2 to A3 approx. 815m including centroid connections). Walking time remains the earlier estimate, not surveyed routing. ADR-015 records the choice.
+- Tests: added campus-trip.test.ts (2 cases), desktop.spec.ts edge-click regression (six clicks, keyboard), intelligence.spec.ts map link regression. Two targeted Chromium E2E passed (10.2s); inspected desktop map screenshot with all three pins and leg estimates visible. Copy check, 296 unit passed / 1 skipped, lint 0 errors / 2 existing warnings, typecheck and production build passed. No full E2E rerun, Safari/real mobile/actual campus routes unverified. Preview HTTP 200 at 127.0.0.1:3467. No commit, push, merge or deployment.
+
+
+### 30 Nov 2026, single-line navigation, discoverable actions and real local Gemini
+
+- Same isolated worktree and branch feat/compass-intelligence-david. AppShell.tsx and globals.css widen the desktop rail from 166 to 208px at >=1200px, prevent navigation label wrapping, and align icons. HomeView.tsx moves four quick tasks outside the focus-only search overlay into a persistent row. Added browser coverage to intelligence.spec.ts and ADR-014 in docs/ux/DECISIONS.md.
+- The new worktree did not have .env.local. With the user's request to test real Gemini, copied only the existing project's Gemini API key/model/fallback settings into the ignored worktree web/.env.local with restrictive permissions; forced GEMINI_ENABLE_REMOTE=false. Never printed credentials; no public exposure, git addition or deployment.
+- Actual localhost API POST returned HTTP 200, model gemini-2.5-flash, tool evaluate_smart_gap, card smart-gap, 45 minutes, saved=false (5.3s). Separate Chromium real-provider browser test opened the Home shortcut, observed the actual Gemini HTTP 200 response and rendered smart-gap card, selected 60 minutes, verified lunch changes to Estimated fit, no offline fallback. Synthetic input only. Live recovery and other prompts not exercised here.
+- Copy check, 294 unit tests passed / 1 skipped, lint zero errors / two existing warnings, TypeScript and production build passed. New single-line navigation and Home shortcut E2E passed at 1280px. No fresh full regression after sidebar changes. Existing full suite results from prior UX round below. Current preview 127.0.0.1:3467. No commit, push, merge or deployment.
+
+### 30 Nov 2026, answer-first interactive UX refinement (previous turn)
+
+- AgentPanel.tsx: four short task shortcuts with More tasks, wider desktop sheet, card-first answer, collapsed execution details, scroll to new answer's top. IntelligenceCard.tsx and intelligence.ts add constrained interactive time presets and activity comparison. UpdatesCard.tsx shows before/proposed study times. HomeView.tsx shortens prompt examples; EventsPage.tsx collapses secondary event descriptions and guide. Gemini prompt shortened, gemini-client.ts exposes additional existing structured cards. ADR-013 records UX decisions. playwright.config.ts now supports COMPASS_TEST_BASE_URL and rejects accidental reuse of another worktree's default server.
+- Copy, 294 unit pass / 1 skip, lint 0 errors / 2 warnings, typecheck and build passed. Targeted 5 intelligence Chromium tests all passed on port 3467. Full regression on 3467: 108 passed, 2 failed (known Resize Fees keyboard test and an electives test artifact ENOENT during overlapping runner teardown, not a demonstrated product failure). Initial 3456 run was against another project's D6 server and is not valid evidence. Desktop screenshot inspected and scroll-to-answer corrected. Other pages not comprehensively redesigned. No real device or Safari validation.
+
+
+### 30 Nov 2026, Compass Intelligence competition MVP (feat/compass-intelligence-david)
+
+- Worktree: /Users/davidyong/.devspace/worktrees/prawnandcorns-c1520637, base origin/main 6a818dd. Created this isolated branch without changing main or the D6 worktree.
+- Added web/src/lib/intelligence.ts, web/src/components/agent/IntelligenceCard.tsx, web/tests/intelligence.test.ts and web/tests-e2e/intelligence.spec.ts. Integrated new cards/tools into agent.ts, gemini-agent.ts, gemini-tools.ts, gemini-client.ts, agent-presentation.ts, agent-tools/request.ts, AgentPanel.tsx and Cards.tsx. Updated UpdatesCard.tsx and state.tsx to recheck exams and saved library bookings during approval. Added a fictional Monday make-up event in world/events.ts and its world test. Updated UX decisions and the participant test guide.
+- Smart Gap Planner uses actual demo commitments and assignment urgency, approximate campus geometry, both walking legs and a buffer. Adaptive Day Recovery finds study conflicts and proposes eligible same-day moves, preserving session duration and deadlines. Other conflicts are flagged, not modified. Execution trace shows completed tool names, input/source categories, results and actual tool runtime, separate from planned steps. Existing approval and Undo reused. No private system connections, credentials, new packages or real records.
+- Verification: copy style passed; npm test 295 total, 294 pass, 1 skipped (live Gemini), 0 fail; lint 0 errors, 2 pre-existing warnings; npx tsc --noEmit and production build passed. Four new Playwright Chromium tests passed (including two-window mock make-up scenario and mobile 375 px card; 21.4 seconds). Test guide uses only fictional inputs. Full Chromium suite (three workers): 108 passed, 1 failed in 2.7 minutes. The failure is calendar.spec.ts:28, Resize Fees remains standard after Home rather than compact; the same failure is already documented in the 27 Nov handoff below. Not independently rerun against pristine origin/main. All four new intelligence E2E tests passed in both runs.
+- Limitations: actual Gemini provider not exercised, only mocked tool loop; walking estimates not surveyed or turn-by-turn; fixed demo day, no automatic library rebooking; real phones, Safari and screen readers unverified. The dev-browser logs reported a MasterCalendar motion hydration attribute warning, outside the new card. No push, merge or deployment.
+
+
+### 28 Nov 2026, Block A5 from its evacuation plans
+
+- New web/src/lib/data/a5-upper.ts (lab floors); A5 ground uses a-block-ground.ts. A5-L1 and L2 are on Level 1, A5-L3 on Level 2 (positions assumed); Level 1 classrooms A5-101 to 106 (assumed). A5-G01 to G12 no longer exist (confirmed rooms 21 to 9).
+- No A block floor is generic now: interiors.test.ts replaced the G01 to G12 test, and interior.spec.ts opens A4-G05. The generic aBlock builder in interiors.ts is now only used as a shell and could be removed.
+- Type check passed. npm test: 287 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Checked A5 plan view in the desktop app's browser. 3D view not checked.
+- Browser tests with installed Chrome (temporary config, since removed): full run with all four blocks, 105 passed, 0 failed.
+
+### 28 Nov 2026, Block A4 from its evacuation plans
+
+- a2-ground.ts is now a-block-ground.ts, shared by A2 and A4; a-block-upper.ts also builds A4. A4 ground rooms are numbered A4-G01 to G11 (assumed) so the club event venues A4-G05 to G10 stay on classrooms; Level 1's fourth classroom is A4-105. Level 5 names the Cold water pump room. A4-G12 no longer exists.
+- Tests that used A4 as a generic block now use A5. interiors.test.ts covers A4.
+- Type check passed. npm test: 286 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Checked A4 plan view labels on all floors in the desktop app's browser. 3D view not checked.
+- Browser tests: still running when written. The earlier A2 run was stopped part way (39 passed, none failed at that point).
+
+### 28 Nov 2026, Block A2 from its evacuation plans
+
+- New web/src/lib/data/a2-ground.ts. a1-first.ts and a1-upper.ts are merged into a-block-upper.ts, which builds Levels 1 to 5 for A1 and A2 (same layout on both signs). A2-G01 to G12 no longer exist (confirmed rooms 36 to 24). Level 3's fourth classroom is A2-305 so the demo timetable rooms stay.
+- A2 ground follows how A1 was simplified, plus labelled stairs (A1's ground floor has none).
+- Tests that used A2 as a generic block now use A4 (interior-layout.test.ts, interior.spec.ts); interiors.test.ts covers A2.
+- Type check passed. npm test: 285 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Checked A2 plan view ground, 1 and 3 in the desktop app's browser. 3D view not checked.
+- Browser tests: still running when written. The earlier run for the A1 upper floors was stopped part way (33 passed, none failed at that point).
+
+### 28 Nov 2026, Block A1 Levels 2 to 5 from the evacuation plan
+
+- New web/src/lib/data/a1-upper.ts. Every A1 floor now comes from the posted plan (interiors.ts also updates A1's summary and sources). No porches on these floors, at the user's request. Classrooms A1-201 to 203 and A1-210 (kept for the demo timetable), A1-301 to 304, A1-401 to 404; Level 5 has meeting rooms, stairs, lifts and a plant area. Room numbers are assumed and Level 5 names were hard to read.
+- Type check passed. npm test: 284 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Checked plan view Levels 2 to 5 in the desktop app's browser. 3D view not checked.
+- Browser tests: still running when written.
+
+### 28 Nov 2026, A1 Level 1 porches
+
+- a1-first.ts: added a porch in the middle of each of the four sides (the sign calls them terraces) and resized the side classrooms. New porch space kind in interiors.ts, colors.ts and InteriorScene.tsx; interiors.test.ts checks four porches.
+- Type check passed. npm test: 283 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Browser tests not rerun.
+
+### 28 Nov 2026, A1 Level 1 second staircase
+
+- a1-first.ts: added the staircase beside the lift lobby, at the user's request.
+- Type check passed. npm test: 283 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Browser tests not rerun.
+
+### 28 Nov 2026, A1 Level 1 stairs added, middle left open
+
+- a1-first.ts: at the user's request, added the back right staircase and removed the Central hall block.
+- Type check passed. npm test: 283 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Browser tests not rerun.
+
+### 28 Nov 2026, Block A1 Level 1 from its evacuation plan
+
+- New web/src/lib/data/a1-first.ts traces the square block on Level 1 (auditorium left out at the user's request): four classrooms numbered A1-101 to A1-104 (assumed), eight offices, meeting room, toilets, lift lobby, central hall. Terraces, stairs and small service rooms are left out. A1-105 to A1-112 no longer exist.
+- interiors.ts, FloorPlan2D.tsx (labelled floors show all labels) and interiors.test.ts updated.
+- Type check passed. npm test: 283 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Checked the plan view in the desktop app's browser. Browser tests and 3D view not checked.
+
+### 28 Nov 2026, A1 sky well removed
+
+- a1-ground.ts: removed the Sky well at the user's request. interiors.test.ts no longer expects it; interior-layout.test.ts now takes its courtyard from A2.
+- Type check passed. npm test: 282 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Browser tests not rerun.
+
+### 28 Nov 2026, A1 porches removed, classrooms renamed
+
+- a1-ground.ts: at the user's request, removed the entrance porches (and the porch bump in the outline), renamed the Common Rooms and Study Lounges to Classroom, and restored the sign's shapes for the three top right rooms. The small blocks removed earlier stay removed. interiors.test.ts updated.
+- Type check passed. npm test: 282 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Checked the plan view in the desktop app's browser. Browser tests not rerun.
+
+### 28 Nov 2026, simpler A1 ground floor
+
+- a1-ground.ts: at the user's request, rooms now sit on shared columns and rows, the auditorium wing is one Auditorium block, and stairs, small service rooms, lobbies and the wing's rooms are removed. This replaces the detail described in the entry below. interiors.test.ts updated.
+- Type check passed. npm test: 282 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. Checked the plan view in the desktop app's browser. Browser tests not rerun. 3D view not checked: that browser had blocked WebGL.
+
+### 28 Nov 2026, Block A1 ground floor from its evacuation plan
+
+- New web/src/lib/data/a1-ground.ts traces the posted fire evacuation plan (team photo, not committed): the square block and the auditorium wing. It replaces A1's generic ground floor, so A1-G01 to A1-G12 no longer exist (interiors.test.ts updated; confirmed rooms 48 to 36). A1 upper floors stay generic.
+- Floors can now have their own outline (interiors.ts, InteriorScene.tsx, FloorPlan2D.tsx), rooms can have a short label, and there is a Service room kind (colors.ts, labels.ts).
+- Type check passed. npm test: 282 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. interior.spec.ts with installed Chrome: 2 passed (full browser suite not run). Checked the A1 plan view and 3D view at 1400 px; phone width not checked.
+- Unverified: unreadable labels are guesses (dressing rooms, equipment room, foyer), the compass orientation, the scale (matched to the OSM block width). The outdoor 3D campus model does not show the auditorium wing.
+
+### 28 Nov 2026, Student hub section bar and no Saturday classes
+
+- Replaces the panel-under-the-row layout in the entry below. StudentHubView.tsx shows the tile grid until a section is chosen, then a sticky bar of all ten sections above the content (globals.css). ElectivesView.tsx offsets its sticky summary by the bar height.
+- Removed Saturday classes: the make-up scenario is now Thu 26 Nov 12:00 to 14:00 (events.ts), replacement slots run Tuesday to Friday (availability.ts), the cohort has no Saturday co-curriculum and GE Design Thinking moved to Friday (cohort.ts), and the Timetable shows Monday to Friday. Updated the matching tests, DECISIONS.md and CAMPUS_CONNECTORS_DEMO.md. Saturday club and campus events are unchanged.
+- Type check passed. npm test: 281 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed.
+- In the desktop app's browser at 1400 px and phone width: the bar stayed at the top while scrolling, switching sections worked, no horizontal page overflow, no console errors. Physical devices are unverified.
+- Browser tests with installed Chrome (temporary config, since removed): full run 105 passed, 0 failed.
+
+### 28 Nov 2026, no weekend classes in the GE planner
+
+- Removed the Keep Saturdays free preference (types.ts, plan.ts, icons.tsx, electives.test.ts) because the university has no weekend classes. In catalogue.ts, GEB1402 and GEA1110 moved from Saturdays to Wednesday evenings.
+- Type check passed. npm test: 281 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings. Production build passed. On the built app, the GE planner showed no Saturday text and no Saturday preference.
+- Not changed: the Saturday make-up class scenario, replacement class slots that include Saturday, and the Saturday co-curriculum pattern still exist.
+
+### 28 Nov 2026, Student hub opens under the chosen tile
+
+- StudentHubView.tsx renders the section panel inside the tile grid, directly under the chosen tile's row, and scrolls that tile to the top. globals.css makes the panel span the grid. The decision is in docs/ux/DECISIONS.md. Local branch `local-changes`, not committed or pushed.
+- Type check passed. npm test: 281 passed, 1 skipped, 0 failed. Lint: 0 errors, 2 warnings in layout.tsx and HomeView.tsx. Production build passed.
+- In the desktop app's browser, checked three, two and one columns: the panel sat under the chosen row with no horizontal overflow, collapse removed it, and the panel element survived switching sections.
+- Browser tests with installed Chrome (temporary config, since removed): full run 104 passed, 1 failed (helpdesk.spec.ts, technician scheduling: the AskA review card did not appear). The GE planner change below was made while that run was in progress. Rerun of helpdesk and electives specs afterwards: 11 passed. The one failure did not reproduce and its cause is unknown. Physical devices are unverified.
+
 ### 27 Nov 2026, translucent Upcoming rows
 
 - HeadsUp.tsx uses 65% background opacity for Upcoming rows. Playwright Chromium download failed DNS resolution. Browser appearance unverified.
@@ -445,6 +604,22 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 
 Entry format: **date, title.** Files. What and why. Verified. Not verified or unfinished.
+
+### 27 Nov 2026, merged origin/main (Today dashboard consolidation) with the add and edit work
+
+- Files: conflicts resolved in `web/src/components/home/MasterCalendar.tsx`, `CalendarGrid.tsx`, `web/src/lib/state.tsx`, `docs/ux/DECISIONS.md`. Also `web/tests-e2e/plans.spec.ts` and `web/tests-e2e/calendar.spec.ts`.
+- What changed in the merge: the teammate's commit `73c3d1e` replaced the calendar's Agenda view with a Today view (next class card plus the day's list), changed the grid to 28 px rows (34 px on a phone), and merged the old Up next and Today cards into the calendar. I took their `MasterCalendar.tsx` as the base and re-applied the add, edit, to-do and sheet code on top. So **the Agenda view and its 7 days, 30 days and Semester range no longer exist**, and UX-ADR-009's amendment still describes them; treat the Today, Week, Month control as current. `WeekGrid` click-to-add now divides by `rowHeight`, not a fixed 52. `REFERENCE_LAYOUT` is gone (they removed it), so my earlier mention of it is stale.
+- I changed one of their assertions: in the Customise test the check that cards sit below the calendar after a resize to 375 px now waits for the cards to be packed again (`expect.poll`), because my taller calendar card (it now holds the to-do list) made the first frame after the resize stale. It passes with that change.
+- Verified (after the last code change): `npm run check:copy`, `npx tsc --noEmit`, `npm run lint` (0 errors), `npm test` (282 tests, 281 pass, 1 skipped), `npm run build`. Full Playwright run against a production build, before the poll change: 3 failed, 101 passed. After it, `calendar.spec.ts` Customise test passes; `plans.spec.ts` and the rest of `calendar.spec.ts` pass. Two failures remain and are not from this merge. (1) `calendar.spec.ts` "desktop cards pack in reading order and keep keyboard-selected sizes after reload": the Resize Fees select stays "standard" after pressing Home. `HomeView.tsx`, `widgets.tsx`, `widget-layout.ts` and `globals.css` are byte-identical to origin/main in the merged tree, so I did not cause it; I did not run it on a clean checkout of origin/main. (2) `campus.spec.ts` "an unclear email becomes a question with a draft": that spec does not mock `/api/agent`, and with a Gemini key in `.env.local` the production server reaches the live model, which answered in free text instead of the "Not sure, so asking you" card. Run it with no key, or mock the route.
+- Not verified: the full suite after the poll change and after the final merge commit; Safari, Firefox, a real phone.
+
+### 27 Nov 2026, add and edit calendar entries and to-dos, by words or by hand (UX-ADR-010)
+
+- Files: new `web/src/lib/plans/entries.ts` (types, validation, overlap check, to-do sanitising), `web/src/lib/plans/parse.ts` (`parsePlanRequest`, `readingFromArgs`), `web/src/components/plans/EntryEditor.tsx`, `web/src/components/agent/PlanEntryCard.tsx`, `web/src/components/home/TodoPanel.tsx`, `web/src/components/home/useTimeline.ts`, `web/tests/plans.test.ts`, `web/tests-e2e/plans.spec.ts`. Changed `web/src/lib/state.tsx` (new saved `todos`, actions `saveEntry`, `deleteEntry`, `setTodoDone`, caps raised to 100 events, 100 reminders, 200 to-dos, undo toast now says what was undone), `web/src/lib/calendar/timeline.ts` (to-do items, `edit` refs, `done`), `web/src/components/home/MasterCalendar.tsx`, `CalendarGrid.tsx`, `web/src/lib/agent.ts` (new `plan` intent and `plan-entry` card, two new suggestion chips), `web/src/components/agent/Cards.tsx`, `web/src/lib/gemini-agent.ts` and `gemini-tools.ts` (tool `prepare_calendar_entry`), `web/tests-e2e/calendar.spec.ts`, `docs/ux/DECISIONS.md`, this file.
+- What it does: a sentence such as "I have a dentist appointment this Friday at 3pm" or "remind me to print my lab report tomorrow" becomes a card with the editor, prefilled, with an overlap warning. Nothing is saved until Add. By hand: an Add button, a click on an empty hour in the week grid, a quick add line and list for to-dos, and a tap on anything the student wrote opens the editor with Delete. Every change has an Undo. Only the student's own events, reminders and to-dos are editable; classes, deadlines, exams, fees, bookings and study sessions still open their own pages. The calendar items the student wrote are buttons (label ends with "Edit"), the rest are links.
+- **For other agents:** the editor sheet is rendered through a portal into `document.body`. Mounted inside the card it sat under the page's search bar and bottom nav on a phone, because `.home-widget > *` creates a stacking context. Do the same for any sheet opened from inside a Today card. The buttons "Add to calendar or to-do" (calendar header) and "Add this to-do" (quick add) are named differently on purpose, so tests and screen readers can tell them apart. Gemini mode has not been run with a real key, only the mocked tool path.
+- Verified (after the last code change): `npm run check:copy`, `npx tsc --noEmit`, `npm run lint` (0 errors, 2 warnings that are not from this work), `npm test` (280 tests, 279 pass, 1 skipped live Gemini, 16 new), `npm run build`. Full `npx playwright test` in headless Chromium against a production build on port 3458 with a temporary config: 104 passed, 0 failed, 4.7 minutes. Looked at in the built-in browser: the assistant card and the edit sheet at about 1280 px, the add sheet at 375 px.
+- Not verified: Safari, Firefox, a real phone keyboard or date picker, a screen reader on the new controls, 200% text size in the sheet, dark mode (none exists), Gemini with a real key. Pressing Add twice quickly in the assistant card is guarded only by the card switching to its saved state.
 
 ### 27 Nov 2026, master calendar changed to a week grid with Month and Agenda views
 

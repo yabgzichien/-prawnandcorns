@@ -35,7 +35,7 @@ export function dateOf(week: number, day: number): string {
 }
 
 const TIME = String.raw`(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?`;
-const RANGE = new RegExp(`${TIME}\\s*(?:-|–|to|until)\\s*${TIME}`, "i");
+const RANGE = new RegExp(`${TIME}\\s*(?:-|\u2013|to|until)\\s*${TIME}`, "i");
 
 function toMinutes(h: string, m: string | undefined, ap: string | undefined): number | null {
   let hour = Number(h);
@@ -63,7 +63,7 @@ function readTime(text: string): { start: string; end: string; rest: string } | 
 
 function readWeeks(text: string): { weeks: number[] | null; rest: string } {
   let rest = text;
-  const range = /\b(?:weeks?|wks?)\s*(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})\b/i.exec(rest);
+  const range = /\b(?:weeks?|wks?)\s*(\d{1,2})\s*(?:-|\u2013|to)\s*(\d{1,2})\b/i.exec(rest);
   if (range) {
     const a = Number(range[1]), b = Number(range[2]);
     rest = rest.replace(range[0], " ");

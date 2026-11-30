@@ -107,7 +107,7 @@
 
 **Privacy:** The lecturer sees counts and the course that causes each clash, never a named list, and never a student's personal study sessions, bookings or calendar. A student's poll answer shares only "works" or "does not work" for each time. Compass tells the student about a clash with their own study session or library booking privately.
 
-**Rules and data:** Demo policy, not XMUM policy: at least 24 hours' notice, Tuesday to Saturday of the current teaching week, 08:00 to 20:00, no Sundays. The week limit keeps every replacement inside the week the student timetable shows. The cohort of 36 students, their programmes and sections, the lecturer's other teaching and room occupancy are invented and generated deterministically. Alex Tan's own timetable is the demo timetable, including scenario changes.
+**Rules and data:** Demo policy, not XMUM policy: at least 24 hours' notice, Tuesday to Friday of the current teaching week, 08:00 to 20:00, no weekends. The week limit keeps every replacement inside the week the student timetable shows. The cohort of 36 students, their programmes and sections, the lecturer's other teaching and room occupancy are invented and generated deterministically. Alex Tan's own timetable is the demo timetable, including scenario changes.
 
 **Acceptance:**
 
@@ -325,6 +325,78 @@ For alerts:
 
 **Acceptance checks:** Week opens on the demo week with the Now line at 13:20; the cancelled tutorial is struck through and says Cancelled; two overlapping blocks do not cover each other; Next and Previous change the label; Month shows January exams after moving forward; choosing a month day opens its week; Agenda still lists Overdue first; no horizontal scroll at 320 px in any view; every block is a link to the page that owns it.
 
+## UX-ADR-010: Adding and editing calendar entries and to-dos, by words or by hand
+
+**Date:** 27 November 2026
+**Status:** Implemented 27 November 2026 on the working branch, pending team review. Checked in headless Chromium and the built-in browser only.
+
+**Problem:** The master calendar could show what the student had saved, but the student could not write into it. Saying "I have a dentist appointment this Friday at 3pm" produced no entry, and there was no to-do list at all. A calendar the student cannot edit is a poster.
+
+**Rules that do not move:** nothing is saved until the student presses a button (AGENTS.md: confirm before saving plans). The assistant proposes, code validates, the student decides. Everything is saved in this browser only, and the interface says so. A failed storage write is reported and never shown as saved. Every add, edit and delete has an Undo.
+
+**Options reviewed:**
+
+- Assistant only. Smooth for a sentence, but a student cannot fix a typo or add a to-do without retyping.
+- Forms only. Reliable, but slow, and it wastes the agent.
+- One shared editor reached three ways. Chosen: the assistant fills the same form the student uses by hand, so what the assistant read is always visible and editable before saving.
+
+**Decision:**
+
+- **By words:** a sentence such as "I have a dentist appointment this Friday at 3pm", "add team meeting on 4 Dec from 2 to 4pm in B1 Hall" or "remind me to print my lab report tomorrow" is read by plain code (`lib/plans/parse.ts`) into a title, a date, a time range and a place. Questions ("Do I have a class on Friday?") and every older request type keep their old routes. With a Gemini key, a new tool `prepare_calendar_entry` returns the same card from the model's fields, which code checks and falls back to the student's words for anything malformed. A missing date or time is asked for, never invented. An unspecified end becomes one hour and says so. A date that has passed this year moves to next year and says so. The reply is a card with the editor; **Add to calendar** or **Add to-do** saves, **Cancel** discards.
+- **By hand:** an **Add** button (event or to-do, one segmented control), a click on an empty hour in the week grid (prefilled with that day and time, rounded down to 30 minutes), a quick add line in the to-do list (Enter adds an undated to-do), and a tap on anything the student wrote opens the same editor with Delete.
+- **What is editable:** the student's own events, reminders and to-dos. Classes, deadlines, exams, fees, library bookings and study sessions are not, because another page owns them. They keep opening that page.
+- **To-dos:** a title, an optional due date, and an optional time that needs a date. They sit in the all-day strip of their day with a tick, in the agenda, and in a list under the calendar with Completed collapsed. Overdue to-dos turn red and join the overdue line.
+- **Feedback:** an event that overlaps a class, exam or saved item shows which one before saving, as a warning that does not block. Cancelled classes do not count. Errors are one plain sentence in a role alert, and the typed values stay. Ticks respond on press. Toasts say what changed and offer Undo.
+- **Sheet:** the editor is a bottom sheet on a phone and a side panel on a desktop, rendered in a portal so no card can cover it, with its buttons pinned in view. Inputs are 16 px so a phone does not zoom, and targets are at least 44 px.
+
+**Limits:** 100 events, 100 reminders and 200 to-dos in this browser. Reset demo clears all of them.
+
+**Acceptance checks:** a sentence becomes a card with the right fields and saves only on Add; a question does not become an entry; a missing title or an end before the start is refused in words and saves nothing; edit, delete and Undo work; a to-do ticks, moves to Completed and survives a reload; a click on an empty hour opens the sheet at that day and time; at 320 px the sheet, the grid and the list do not scroll sideways and the buttons stay reachable.
 ### Today dashboard consolidation, 27 November 2026
 
 A daily list inside the full-width calendar keeps classes and saved commitments together. Separate daily cards repeated the same classes. Keep Week as the initial view and retain its date navigation. Show enabled cards below in two equal columns, stacking on mobile. Check for one row per assignment, four initial attention items, independent completion and dismissal, and migration of existing visibility settings.
+
+### Student hub: open a section beside its tile, 28 November 2026
+
+**Problem:** the open section sat after all ten tiles, so choosing Timetable put its content far down the page and the link between tile and content was lost.
+
+**Alternatives compared:**
+
+- Keep the panel after the grid and scroll to it. Small change, but the chosen tile leaves the screen.
+- Move the panel above the grid. Content is always at the top, but choosing a lower tile makes the page jump away from it.
+- Open the panel full width directly under the row of the chosen tile. Chosen: it reads as a dropdown, and keyboard order still follows the screen order.
+
+**Limit:** tiles in later rows sit below the open panel until it is collapsed.
+
+**Acceptance checks:** at three, two and one columns the panel starts directly under the chosen tile's row; the chosen tile is on screen after selecting it or following a section link; selecting it again collapses the panel; switching sections keeps what was typed in a section that stays mounted.
+
+**Revision, 28 November 2026:** opening the panel under its row pushed the other tiles below it, so switching sections meant a long scroll. Once a section is open, the tiles now become a navigation bar above the content that stays at the top while scrolling: five columns on desktop, one sideways-scrolling row below 900 px. The full tile grid still shows when nothing is open. This replaces the choice and the first and third acceptance checks above. New checks: the bar stays at the top while scrolling; choosing another section from it starts that section from the top; choosing the current one returns to the grid.
+
+## UX-ADR-012: Compass Intelligence on the existing assistant
+
+30 November 2026, competition MVP. Keep the existing chat and cards rather than adding another dashboard or a second AI agent. A shared deterministic engine serves both Demo and Gemini tools. The gap card exposes estimated travel on both legs, activity time, buffer and assumptions. Recovery reuses the existing review/approve/reject/undo pattern and moves only eligible study sessions. It flags other conflicts instead of changing university records. The trace distinguishes planned steps from completed tool invocations, with measured tool runtime and plain input/result summaries. No model thought text, external private data, or additional dependencies are needed.
+
+Acceptance: available time follows commitments rather than the requested duration alone; no confident fit with missing location; actual make-up class creates conflicts; approved moves remain deadline-safe and conflict-free, with Undo; the trace shows executed tool results; the card fits a 375 px viewport. See docs/COMPASS_INTELLIGENCE_TEST_GUIDE.md. Estimated walking times are not validated campus routing.
+
+## UX-ADR-013: Answer-first, interactive assistant
+
+30 November 2026. User feedback: excessive reading makes even the demo tiring. Alternatives: shorten all prose (still static); replace the UI with an unrelated chat clone (loses campus identity); retain existing surfaces, reveal only the next relevant action, and use structured tool results as interactive controls. Choose the third. Start with four short task shortcuts, keep remaining prompts behind More, use a wider desktop assistant and default-collapsed evidence. Gap card uses selectable time budgets constrained by the actual demo gap and a comparison chart with selectable activities; show assumptions on demand but never hide estimated status or location uncertainty. Recovery reuses approval and Undo with before/after times instead of duplicating paragraphs. Keep existing calendar and hub structure; reduce noise in the home search and presenter console. No new dependencies, arbitrary generated HTML, or changes to the safety boundary.
+
+Acceptance: four primary prompts visible initially, more available; tool evidence collapsed and accessible; selecting a time budget changes computed fits without saving or calling an AI; selected option reveals travel breakdown and map action; recovery confirmation still revalidates and Undo works; narrow widths retain accessible controls. Test with fictional data.
+
+## UX-ADR-014: Discoverable quick actions and stable desktop navigation
+
+30 November 2026. The 166px desktop sidebar forces multi-word labels to wrap. Alternatives: truncate labels (less readable), enlarge the navigation substantially (reduces workspace), or use a 208px rail with compact single-line labels and fixed icon widths. Choose the last, preserving the existing accessible names and collapse behavior. Move the four Home task shortcuts outside the focus-only search popover into an always-visible row. Keep Gemini and offline demo visibly distinguished, restore only the project's ignored local Gemini configuration, and test with invented data. Acceptance: labels never wrap at 1280px, shortcuts are visible without focus, selected provider is clear, and the real Gemini response can drive the same structured interactive card without bypassing approval.
+
+## UX-ADR-015: Stable sidebar hit target and campus trip preview
+
+30 November 2026. Reproduced an unsuccessful pointer click on the top of the sidebar toggle: shared press:active transform replaces translateY(-50%), moving the hit target about 23px on pointer-down. Use a fixed top offset without transform and animate only the icon. Keep the 44px target and keyboard semantics. For campus links, a destination-only focus loses the start and onward classroom. Alternatives were an invented straight-line navigation path, graph routing on incomplete OSM geometry, or an honest three-stop trip overview. Choose the overview until paths and entrances are validated: the map shows all known stops and estimated segment times, not directions, with an explicit label. A graph probe on existing paths/roads shows disconnected components and implausible detours, so do not present them as reliable routes. Acceptance: clicks on upper/lower edges, rapid repeated toggles and keyboard activation work; opening a gap trip shows all stops and times; invalid URL values do not produce a route; existing building search and 3D controls remain accessible.
+
+## UX-ADR-016: Explore indoor models beyond a fixed orbit
+
+30 November 2026. A single orbit is insufficient for inspecting distant corners or small fixtures. Compare first-person navigation (requires collision geometry and controls not yet justified), gesture-only orbit/pan (hard to discover), and explicit Rotate/Pan modes with cursor zoom and reset. Choose the last, preserving the existing view and selection behavior. Enable screen-space pan, allow close inspection, keep two-finger pinch/pan, and focus selected rooms using their actual dimensions. Reset restores the full floor and starting angle. The campus-wide 3D map already uses pan-first MapControls; enable cursor zoom there as well. This is an inspection camera, not a collision-aware walk-through. Acceptance: users can pan, zoom at the pointer, inspect small places, rotate around the shifted target, and reset without changing floors or model data. Preserve the flat plan fallback and accessible controls.
+
+
+## D6 geometry refresh integration
+
+30 November 2026. Reuse the latest native D6 source instead of embedding an independent HTML or loading a separate GLB so selectable locations, 2D plans and 3D geometry remain consistent. Preserve A-block outlines and inspection camera behavior when resolving overlapping changes. Verify geometric constraints, floor switching and location selection; model dimensions are approximate.

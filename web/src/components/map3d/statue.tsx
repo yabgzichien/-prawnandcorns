@@ -1053,7 +1053,7 @@ function makeTextures() {
   const lines: [string, number, string, number][] = [
     ["陳嘉庚", H * 0.155, `700 150px ${cjk}`, 46],
     ["TAN KAH KEE", H * 0.285, `600 74px ${serif}`, 12],
-    ["1874–1961", H * 0.355, `600 56px ${serif}`, 8],
+    ["1874 to 1961", H * 0.355, `600 56px ${serif}`, 8],
     ["FOUNDER OF XIAMEN UNIVERSITY", H * 0.42, `600 42px ${serif}`, 4],
   ];
   for (const [text, y, font, gap] of lines) {

@@ -5,7 +5,7 @@
 ## Copy and tone
 
 - Write plain English appropriate for a student-facing app. Start with what happened and what the student should do next.
-- Avoid decorative middle-dot separators and typographic bullet glyphs. Use natural language, accessible labels and standard Markdown hyphen lists.
+- Avoid decorative middle-dot separators, typographic bullet glyphs and long dashes. Use complete sentences, commas or colons; use "to" in time ranges. Use natural language, accessible labels and standard Markdown hyphen lists.
 - Keep real states distinct: `Suggested`, `Not saved`, `Saved in this browser`, `Failed`, and `Unavailable` must not be conflated.
 - Avoid invented confidence claims such as "fully synced" when data only exists in localStorage.
 - Use short summaries in the assistant, with detailed actions in the editable card. Do not repeat an entire schedule above its card.

@@ -13,12 +13,14 @@ import { asMalaysiaIso, validateStudySessions, type StudySession } from "@/lib/p
 import { DEMO_NOW } from "@/lib/time";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { classBlocksFrom, tasksFrom } from "@/lib/planning-demo";
+import { IntelligenceCard } from "./IntelligenceCard";
 import { UpdatesCard } from "./UpdatesCard";
 import { AskaCard } from "./AskaCard";
 import { EventCard, EventStatusCard } from "./EventCard";
 import { RoomsCard } from "./RoomsCard";
 import { DocumentsCard } from "./DocumentsCard";
 import { EventFitCard } from "./EventFitCard";
+import { PlanEntryCard } from "./PlanEntryCard";
 import { examName } from "@/lib/calendar/semester";
 import { GraduationCap } from "lucide-react";
 import { GE_BY_CODE } from "@/lib/electives/catalogue";
@@ -29,6 +31,9 @@ const statusTone = { overdue: "red", todo: "orange", progress: "blue", submitted
 
 export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentCard; onNavigate: () => void; onUndoLayout?: () => void }) {
   switch (card.kind) {
+    case "smart-gap":
+    case "day-recovery":
+      return <IntelligenceCard card={card} onNavigate={onNavigate} />;
     case "study-plan":
       return <StudyPlanCard card={card} />;
     case "updates":
@@ -70,7 +75,7 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
             <span className="mt-1 h-10 w-1 rounded-full" style={{ background: cancelled ? "var(--red)" : "var(--accent)" }} aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="font-semibold tracking-[-0.01em]">{course.code}, {c.kind}</p>
-              <p className="t-caption">{c.start}–{c.end}, {c.room}</p>
+              <p className="t-caption">{c.start} to {c.end}, {c.room}</p>
             </div>
             <Pill tone={cancelled ? "red" : c.status === "normal" ? "green" : "orange"}>{cancelled ? "Cancelled" : c.status === "room-changed" ? "Room changed" : c.status === "makeup" ? "Make-up" : "On"}</Pill>
           </div>
@@ -194,6 +199,9 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
     case "event-fit":
       return <EventFitCard card={card} />;
 
+    case "plan-entry":
+      return <PlanEntryCard card={card} />;
+
     case "exams":
       return (
         <div className="overflow-hidden rounded-2xl bg-surface">
@@ -261,7 +269,7 @@ function StudyPlanCard({ card }: { card: Extract<AgentCard, { kind: "study-plan"
               <p className="text-[0.9rem] font-semibold">{session.title}</p>
               <p className="mt-1 text-[0.8rem] font-medium text-label-2">
                 {Number.isFinite(Date.parse(session.start)) && Number.isFinite(Date.parse(session.end))
-                  ? `${dayShort(new Date(session.start))} ${dateShort(new Date(session.start))}, ${timeOf(new Date(session.start))}–${timeOf(new Date(session.end))} MYT`
+                  ? `${dayShort(new Date(session.start))} ${dateShort(new Date(session.start))}, ${timeOf(new Date(session.start))} to ${timeOf(new Date(session.end))} MYT`
                   : "Choose a valid start and end time"}
               </p>
             </div>
@@ -317,13 +325,13 @@ function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "ema
       </div>
       <pre className="max-h-[220px] overflow-y-auto whitespace-pre-wrap px-3.5 py-3 font-sans text-[0.88rem] leading-[1.5] text-label">{d.body}</pre>
       <div className="flex flex-wrap items-center gap-2 border-t border-sep bg-orange-soft px-3.5 py-2">
-        <span className="text-[0.78rem] font-semibold text-orange">Draft only — not sent</span>
+        <span className="text-[0.78rem] font-semibold text-orange">Draft only, not sent</span>
       </div>
       <div className="flex flex-wrap gap-2 p-3">
         <Link href={`/mail?dept=${d.to.id}&need=${encodeURIComponent(card.need)}`} onClick={onNavigate} className="press btn btn-sm btn-primary"><Pencil size={14} /> Edit</Link>
         <button
           onClick={async () => {
-            try { await navigator.clipboard.writeText(`Subject: ${d.subject}\n\n${d.body}`); setCopied(true); setTimeout(() => setCopied(false), 1600); showToast("Draft copied"); } catch { showToast("Couldn't copy — select the text instead"); }
+            try { await navigator.clipboard.writeText(`Subject: ${d.subject}\n\n${d.body}`); setCopied(true); setTimeout(() => setCopied(false), 1600); showToast("Draft copied"); } catch { showToast("Couldn't copy. Select the text instead."); }
           }}
           className="press btn btn-sm btn-plain"
         >{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}</button>

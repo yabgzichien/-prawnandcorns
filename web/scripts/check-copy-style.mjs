@@ -4,10 +4,10 @@ import { join, relative, resolve } from "node:path";
 
 // Keep Unicode code points here so the checker does not contain the glyphs it
 // rejects. This includes common decorative midpoints and typographic bullets.
-const forbidden = new Set([0x00b7, 0x2022, 0x2027, 0x2219, 0x30fb, 0x22c5]);
+const forbidden = new Set([0x00b7, 0x2022, 0x2027, 0x2219, 0x30fb, 0x22c5, 0x2013, 0x2014, 0x2015]);
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
-const targets = ["AGENTS.md", "README.md", "docs", "web/README.md", "web/src", "web/tests", "web/scripts"];
-const allowedExtensions = new Set([".md", ".ts", ".tsx", ".css", ".mjs", ".json"]);
+const targets = ["AGENTS.md", "README.md", "docs", "web/README.md", "web/src", "web/tests", "web/tests-e2e", "web/scripts", "web/public"];
+const allowedExtensions = new Set([".md", ".ts", ".tsx", ".css", ".mjs", ".json", ".svg", ".html"]);
 const errors = [];
 
 function inspect(path) {
@@ -30,5 +30,5 @@ if (errors.length) {
   console.error(errors.join("\n"));
   process.exitCode = 1;
 } else {
-  console.log("Copy-style check passed: no decorative middle-dot or bullet glyphs in project-owned content.");
+  console.log("Copy-style check passed: no decorative separators, bullet glyphs or long dashes in project-owned content.");
 }

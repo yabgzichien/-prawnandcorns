@@ -47,3 +47,9 @@ test("parses paragraphs, headings, bullets and ordered items without evaluating 
     { kind: "paragraph", text: "<script>alert(1)</script>" },
   ]);
 });
+
+test("generated prose removes long dashes while preserving time ranges and lists", () => {
+  const dash = String.fromCodePoint(0x2014);
+  const en = String.fromCodePoint(0x2013);
+  assert.equal(normalizeGeneratedCopy(`Class ${dash} A3, 14:00${en}15:00\n${dash} Review`), "Class, A3, 14:00 to 15:00\n- Review");
+});

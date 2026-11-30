@@ -1,4 +1,4 @@
-// ALL DATA INVENTED FOR THE DEMO — not real XMUM fees, clubs or records.
+// ALL DATA INVENTED FOR THE DEMO : not real XMUM fees, clubs or records.
 
 export type Club = {
   id: string;
