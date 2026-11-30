@@ -395,6 +395,10 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 27 Nov 2026, translucent Upcoming rows
+
+- HeadsUp.tsx uses 65% background opacity for Upcoming rows. Playwright Chromium download failed DNS resolution. Browser appearance unverified.
+
 ### 27 Nov 2026, softer calendar grid lines
 
 - CalendarGrid.tsx halves the opacity of the Week and Month grid borders. Production build passed. The E2E dev server was blocked by the running instance. No visual browser check.

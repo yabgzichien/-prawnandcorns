@@ -86,7 +86,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
               const lv = LEVEL[a.level];
               return (
                 <motion.li key={a.id} layout={!reduce} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0, marginTop: -8 }} transition={SPRING}
-                  className="flex items-start gap-3 rounded-2xl bg-surface-2 p-3">
+                  className="flex items-start gap-3 rounded-2xl bg-surface-2/65 p-3">
                   {assignment ? <button type="button" aria-label={`Mark ${assignment.title} done in Compass`} aria-pressed={done} onClick={() => toggleSubmitted(assignment.id)} className="press mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-sep text-green">{done && <Check size={17} />}</button> : <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: lv.bg, color: lv.fg }}><I size={17} /></span>}
                   <Link href={a.href} className="press min-w-0 flex-1">
                     <span className="mb-0.5 inline-block rounded-full px-2 text-[0.7rem] font-bold uppercase tracking-wide" style={{ background: lv.bg, color: lv.fg }}>{a.kind === "overdue" ? "Overdue" : lv.label}</span>
@@ -99,7 +99,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
               );
             })}
           </AnimatePresence>
-          {items.length === 0 && <li className="t-sub rounded-2xl bg-surface-2 p-3">Nothing urgent. Hidden alerts come back when they get closer.</li>}
+          {items.length === 0 && <li className="t-sub rounded-2xl bg-surface-2/65 p-3">Nothing urgent. Hidden alerts come back when they get closer.</li>}
         </ul>
       )}
       {hydrated && items.length > limit && (
