@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { asMalaysiaIso, tryConfirmStudyPlan, type BusyBlock, type StudySession } from "./planning";
-import { classBlocksFrom, sanitizeDemoStudySessions, tasksFrom } from "./planning-demo";
+import { classBlocksFrom, sanitizeDemoStudySessions, tasksWithGoals } from "./planning-demo";
 import { extraHardBlocks } from "./intelligence";
 import { applyFixes } from "./updates/apply";
 import { isMyIso, type Fix, type PersonalEvent, type Reminder } from "./updates/types";
@@ -20,6 +20,8 @@ import { persistDemoSnapshot } from "./demo-persistence";
 import { checkShortlist, sanitizeShortlist } from "./electives/plan";
 import { STUDENT_STREAM } from "./electives/catalogue";
 import type { ElectiveShortlist } from "./electives/types";
+import { sanitizeGoals, sanitizePreferences } from "./goals/sanitize";
+import { DEFAULT_PREFERENCES, type Goal, type Preferences } from "./goals/types";
 
 import { eventFromDraft, LIMITS, newEntryId, reminderFromDraft, sanitizeTodos, todoFromDraft, upsert, validateDraft, type EntryDraft, type EntryKind, type Todo } from "./plans/entries";
 import { DEFAULT_WIDGETS, mergeWidgets, type WidgetId, type WidgetPref } from "./widget-layout";
@@ -54,6 +56,10 @@ type State = {
   eventApplications: EventApplication[];
   /** The general electives the student shortlisted for next semester. Saved in this browser only; not a registration. */
   electives: ElectiveShortlist | null;
+  /** What the student wants kept free and how they like to work. Saved in this browser only. */
+  preferences: Preferences;
+  /** Things the student wants finished by a time, with their planned sessions in studySessions. Saved in this browser only. */
+  goals: Goal[];
   /** Set after an approval, until it is undone or replaced. Not saved, so a reload ends it. */
   lastApply: { id: number; before: Pick<State, "studySessions" | "reminders" | "personalEvents">; ackIds: string[]; summary: string } | null;
   /** A prepared help desk ticket waiting for the student to review and submit. Opened from the agent, the help desk or the mail assistant. */
@@ -78,6 +84,8 @@ const initial: State = {
   tickets: [],
   eventApplications: [],
   electives: null,
+  preferences: DEFAULT_PREFERENCES,
+  goals: [],
   askaDraft: null,
   eventDraft: null,
   lastApply: null,
@@ -99,6 +107,8 @@ type Action =
   | { type: "askaDraft"; draft: AskaDraft | null }
   | { type: "eventApplications"; applications: EventApplication[] }
   | { type: "electives"; shortlist: ElectiveShortlist | null }
+  | { type: "preferences"; preferences: Preferences }
+  | { type: "goals"; goals: Goal[]; sessions?: StudySession[] }
   | { type: "eventDraft"; draft: EventDraft | null }
   | { type: "removeReminder"; id: string }
   | { type: "removeEvent"; id: string }
@@ -118,7 +128,7 @@ function sanitizeEvents(raw: unknown): PersonalEvent[] {
 
 function reducer(s: State, a: Action): State {
   switch (a.type) {
-    case "hydrate": return { ...s, ...a.saved, widgets: mergeWidgets(a.saved.widgets), studySessions: sanitizeDemoStudySessions(a.saved.studySessions), reminders: sanitizeReminders(a.saved.reminders), personalEvents: sanitizeEvents(a.saved.personalEvents), todos: sanitizeTodos(a.saved.todos), bookings: sanitizeBookings(a.saved.bookings), tickets: sanitizeTickets(a.saved.tickets), eventApplications: sanitizeApplications(a.saved.eventApplications), electives: sanitizeShortlist(a.saved.electives), lastApply: null, hydrated: true };
+    case "hydrate": return { ...s, ...a.saved, widgets: mergeWidgets(a.saved.widgets), studySessions: sanitizeDemoStudySessions(a.saved.studySessions), reminders: sanitizeReminders(a.saved.reminders), personalEvents: sanitizeEvents(a.saved.personalEvents), todos: sanitizeTodos(a.saved.todos), bookings: sanitizeBookings(a.saved.bookings), tickets: sanitizeTickets(a.saved.tickets), eventApplications: sanitizeApplications(a.saved.eventApplications), electives: sanitizeShortlist(a.saved.electives), preferences: sanitizePreferences(a.saved.preferences), goals: sanitizeGoals(a.saved.goals), lastApply: null, hydrated: true };
     case "widgets": return { ...s, widgets: mergeWidgets(a.widgets) };
     case "toggleClub": return { ...s, joined: s.joined.includes(a.id) ? s.joined.filter((x) => x !== a.id) : [...s.joined, a.id] };
     case "toggleSubmitted": return { ...s, submitted: s.submitted.includes(a.id) ? s.submitted.filter((x) => x !== a.id) : [...s.submitted, a.id] };
@@ -130,6 +140,8 @@ function reducer(s: State, a: Action): State {
     // one sheet at a time: opening the ticket form puts the assistant away, and its messages are still there afterwards
     case "eventApplications": return { ...s, eventApplications: a.applications };
     case "electives": return { ...s, electives: a.shortlist };
+    case "preferences": return { ...s, preferences: a.preferences };
+    case "goals": return { ...s, goals: a.goals, ...(a.sessions ? { studySessions: a.sessions } : {}) };
     case "eventDraft": return { ...s, eventDraft: a.draft, agentOpen: a.draft ? false : s.agentOpen };
     case "askaDraft": return { ...s, askaDraft: a.draft, agentOpen: a.draft ? false : s.agentOpen };
     case "removeReminder": return { ...s, reminders: s.reminders.filter((r) => r.id !== a.id) };
@@ -141,12 +153,12 @@ function reducer(s: State, a: Action): State {
 }
 
 const KEY = "xmum-compass:v1";
-type Persisted = Pick<State, "widgets" | "joined" | "submitted" | "studySessions" | "reminders" | "personalEvents" | "todos" | "bookings" | "tickets" | "eventApplications" | "electives">;
+type Persisted = Pick<State, "widgets" | "joined" | "submitted" | "studySessions" | "reminders" | "personalEvents" | "todos" | "bookings" | "tickets" | "eventApplications" | "electives" | "preferences" | "goals">;
 
 /** One place decides what is saved, so a new kind of saved data cannot be forgotten by one of the save paths. */
 const persistedOf = (s: State, over: Partial<Persisted> = {}): Persisted => ({
   widgets: s.widgets, joined: s.joined, submitted: s.submitted,
-  studySessions: s.studySessions, reminders: s.reminders, personalEvents: s.personalEvents, todos: s.todos, bookings: s.bookings, tickets: s.tickets, eventApplications: s.eventApplications, electives: s.electives, ...over,
+  studySessions: s.studySessions, reminders: s.reminders, personalEvents: s.personalEvents, todos: s.todos, bookings: s.bookings, tickets: s.tickets, eventApplications: s.eventApplications, electives: s.electives, preferences: s.preferences, goals: s.goals, ...over,
 });
 
 type Ctx = State & {
@@ -173,6 +185,12 @@ type Ctx = State & {
   /** Saves the elective shortlist after checking it again. Blocked by a clash, a full course or an unreadable time. Not a registration. */
   saveElectives: (codes: string[], target: number) => { ok: true } | { ok: false; error: string };
   clearElectives: () => void;
+  /** Saves what the student wants kept free and how they like to work. Saved in this browser only, with an Undo. */
+  savePreferences: (prefs: Preferences, summary?: string) => { ok: true } | { ok: false; error: string };
+  /** Saves a goal and its planned sessions together after the same checks the weekly plan uses. One Undo takes both back. */
+  confirmGoalPlan: (goal: Goal, sessions: StudySession[]) => { ok: true } | { ok: false; error: string };
+  /** Removes a goal and every study session planned for it, with an Undo. */
+  removeGoal: (id: string) => void;
   removeReminder: (id: string) => void;
   removeEvent: (id: string) => void;
   /** Adds or edits a calendar event, reminder or to-do the student wrote. Checks it first, saves in this browser only, and offers an Undo. */
@@ -215,7 +233,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!state.hydrated) return;
     persistDemoSnapshot(() => localStorage, KEY, persistedOf(state));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.hydrated, state.widgets, state.joined, state.submitted, state.studySessions, state.reminders, state.personalEvents, state.todos, state.bookings, state.tickets, state.eventApplications, state.electives]);
+  }, [state.hydrated, state.widgets, state.joined, state.submitted, state.studySessions, state.reminders, state.personalEvents, state.todos, state.bookings, state.tickets, state.eventApplications, state.electives, state.preferences, state.goals]);
 
   useEffect(() => {
     if (!state.toast) return;
@@ -247,7 +265,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toggleSubmitted: (id) => dispatch({ type: "toggleSubmitted", id }),
     confirmStudyPlan: (sessions, blocked) => {
       if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
-      const result = tryConfirmStudyPlan(sessions, state.studySessions, tasksFrom(campus.data.assignments, state.submitted), classBlocksFrom(campus.data.classes), blocked, asMalaysiaIso(DEMO_NOW.getTime()));
+      const result = tryConfirmStudyPlan(sessions, state.studySessions, tasksWithGoals(campus.data.assignments, state.goals, state.submitted), classBlocksFrom(campus.data.classes), blocked, asMalaysiaIso(DEMO_NOW.getTime()));
       if (result.ok) {
         const snapshot = persistedOf(state, { studySessions: result.sessions });
         if (!persistDemoSnapshot(() => localStorage, KEY, snapshot)) {
@@ -256,6 +274,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
         dispatch({ type: "studySessions", sessions: result.sessions });
       }
       return result;
+    },
+    savePreferences: (prefs, summary) => {
+      if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
+      const next = sanitizePreferences(prefs);
+      const before = state.preferences;
+      if (!persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, { preferences: next }))) return { ok: false, error: "Unable to save in this browser. Check that site storage is enabled and space is available, then try again." };
+      dispatch({ type: "preferences", preferences: next });
+      showToast(summary ?? "Routine saved in this browser", () => {
+        if (persistDemoSnapshot(() => localStorage, KEY, persistedOf(latest.current.state, { preferences: before }))) dispatch({ type: "preferences", preferences: before });
+      });
+      return { ok: true };
+    },
+    confirmGoalPlan: (goal, sessions) => {
+      if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
+      const [cleanGoal] = sanitizeGoals([goal]);
+      if (!cleanGoal) return { ok: false, error: "This goal is not valid. Check the title, deadline and time needed." };
+      if (state.goals.length >= 20 && !state.goals.some((g) => g.id === cleanGoal.id)) return { ok: false, error: "You have 20 goals saved. Remove one first." };
+      if (sessions.some((s) => s.taskId !== cleanGoal.id)) return { ok: false, error: "Every session must belong to this goal." };
+      const others = state.studySessions.filter((s) => s.taskId !== cleanGoal.id);
+      const goals = [...state.goals.filter((g) => g.id !== cleanGoal.id), cleanGoal];
+      const result = tryConfirmStudyPlan(sessions, others, tasksWithGoals(campus.data.assignments, goals, state.submitted), classBlocksFrom(campus.data.classes), [], asMalaysiaIso(DEMO_NOW.getTime()), { maxProposed: 12 });
+      if (!result.ok) return result;
+      const before = { goals: state.goals, studySessions: state.studySessions };
+      if (!persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, { goals, studySessions: result.sessions }))) return { ok: false, error: "Unable to save in this browser. Check that site storage is enabled and space is available, then try again." };
+      dispatch({ type: "goals", goals, sessions: result.sessions });
+      showToast(`Saved ${sessions.length} study session${sessions.length === 1 ? "" : "s"} for "${cleanGoal.title}" in this browser`, () => {
+        if (persistDemoSnapshot(() => localStorage, KEY, persistedOf(latest.current.state, before))) dispatch({ type: "goals", goals: before.goals, sessions: before.studySessions });
+      });
+      return { ok: true };
+    },
+    removeGoal: (id) => {
+      const before = { goals: state.goals, studySessions: state.studySessions };
+      const after = { goals: state.goals.filter((g) => g.id !== id), studySessions: state.studySessions.filter((s) => s.taskId !== id) };
+      if (!persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, after))) { showToast("Could not remove it: this browser would not save the change."); return; }
+      dispatch({ type: "goals", goals: after.goals, sessions: after.studySessions });
+      showToast("Goal and its study sessions removed", () => {
+        if (persistDemoSnapshot(() => localStorage, KEY, persistedOf(latest.current.state, before))) dispatch({ type: "goals", goals: before.goals, sessions: before.studySessions });
+      });
     },
     removeStudySession: (id) => dispatch({ type: "studySessions", sessions: state.studySessions.filter((item) => item.id !== id) }),
     bookLibraryRoom: (roomId, date, slot) => {
@@ -437,7 +493,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const before = { studySessions: state.studySessions, reminders: state.reminders, personalEvents: state.personalEvents };
       const result = applyFixes(before, fixes, {
         now: asMalaysiaIso(DEMO_NOW.getTime()),
-        tasks: tasksFrom(campus.data.assignments, state.submitted),
+        tasks: tasksWithGoals(campus.data.assignments, state.goals, state.submitted),
         classBlocks: [...classBlocksFrom(campus.data.classes), ...extraHardBlocks(state.bookings)],
         changeIds: new Set(campus.changes.map((c) => c.id)),
       });

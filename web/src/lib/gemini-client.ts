@@ -33,7 +33,7 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
     text: presentGeminiAnswer(result.text, cards, typeof result.model === "string" ? result.model : "Gemini", typeof result.fallbackFrom === "string" ? result.fallbackFrom : undefined),
   };
   for (const card of cards) {
-    if (card && (card.kind === "smart-gap" || card.kind === "day-recovery" || card.kind === "study-plan" || card.kind === "updates" || card.kind === "email" || card.kind === "aska" || card.kind === "rooms" || card.kind === "documents" || card.kind === "event" || card.kind === "event-fit" || card.kind === "plan-entry" || card.kind === "ge-plan" || card.kind === "exams")) yield { type: "card", card };
+    if (card && (card.kind === "smart-gap" || card.kind === "day-recovery" || card.kind === "study-plan" || card.kind === "updates" || card.kind === "email" || card.kind === "aska" || card.kind === "rooms" || card.kind === "my-bookings" || card.kind === "documents" || card.kind === "event" || card.kind === "event-fit" || card.kind === "plan-entry" || card.kind === "ge-plan" || card.kind === "exams" || card.kind === "goal-plan" || card.kind === "advice" || card.kind === "preference")) yield { type: "card", card };
   }
   yield { type: "step", index: 2 };
   yield { type: "done" };

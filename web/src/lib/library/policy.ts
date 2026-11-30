@@ -18,6 +18,8 @@ export const SLOTS = [
 
 export const MAX_DAYS_AHEAD = 3; // today plus two more days
 export const CANCEL_GRACE_MINUTES = 15;
+/** How many bookings Compass keeps, past ones included, so the student can look back. */
+export const MAX_SAVED_BOOKINGS = 60;
 
 /** The rules in plain words, written for this demo. The booking page and the library desk show the same list. */
 export const BOOKING_RULES: readonly string[] = [
@@ -88,5 +90,5 @@ export function sanitizeBookings(raw: unknown): LibraryBooking[] {
     days.add(b.date);
     out.push({ id: bookingId(b.roomId, b.date, b.slot as number), roomId: b.roomId, date: b.date, slot: b.slot as number });
   }
-  return out.slice(0, 6);
+  return out.slice(0, MAX_SAVED_BOOKINGS);
 }

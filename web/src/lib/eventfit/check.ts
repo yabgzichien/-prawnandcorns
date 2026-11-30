@@ -116,6 +116,13 @@ export function checkEventFit(f: Pick<EventFields, "date" | "start" | "end">, s:
     }
   }
 
+  // An exam earlier the same day is just as much a reason to think twice as one the next morning.
+  for (const e of s.exams ?? EXAMS) {
+    if (ymd(Date.parse(e.start)) !== f.date) continue;
+    const examEnd = new Date(e.end);
+    if (examEnd > now && examEnd.getTime() <= start.getTime()) warnings.push({ kind: "exam", text: `Your ${examName(e)} is earlier the same day, ${timeOf(new Date(e.start))} to ${timeOf(examEnd)}.` });
+  }
+
   const phase = phaseOfDate(f.date).phase;
   if (phase === "revision") warnings.push({ kind: "phase", text: `It is in revision week. Exams start ${dateLabel(SEMESTER_1.exams.start)}.` });
   if (phase === "exams") warnings.push({ kind: "phase", text: "It is during the exam weeks." });

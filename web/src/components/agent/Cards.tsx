@@ -18,9 +18,13 @@ import { UpdatesCard } from "./UpdatesCard";
 import { AskaCard } from "./AskaCard";
 import { EventCard, EventStatusCard } from "./EventCard";
 import { RoomsCard } from "./RoomsCard";
+import { MyBookingsCard } from "./MyBookingsCard";
 import { DocumentsCard } from "./DocumentsCard";
 import { EventFitCard } from "./EventFitCard";
 import { PlanEntryCard } from "./PlanEntryCard";
+import { GoalPlanCard } from "./GoalPlanCard";
+import { AdviceCard } from "./AdviceCard";
+import { PreferenceCard } from "./PreferenceCard";
 import { examName } from "@/lib/calendar/semester";
 import { GraduationCap } from "lucide-react";
 import { GE_BY_CODE } from "@/lib/electives/catalogue";
@@ -36,6 +40,12 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
       return <IntelligenceCard card={card} onNavigate={onNavigate} />;
     case "study-plan":
       return <StudyPlanCard card={card} />;
+    case "goal-plan":
+      return <GoalPlanCard card={card} />;
+    case "advice":
+      return <AdviceCard card={card} />;
+    case "preference":
+      return <PreferenceCard card={card} />;
     case "updates":
       return <UpdatesCard card={card} />;
     case "aska":
@@ -46,6 +56,8 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
       return <EventStatusCard card={card} onNavigate={onNavigate} />;
     case "rooms":
       return <RoomsCard card={card} onNavigate={onNavigate} />;
+    case "my-bookings":
+      return <MyBookingsCard card={card} onNavigate={onNavigate} />;
     case "documents":
       return <DocumentsCard card={card} onNavigate={onNavigate} />;
     case "deadlines":

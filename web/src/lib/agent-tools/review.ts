@@ -1,6 +1,7 @@
 import { dateShort, dayShort, timeOf, DEMO_NOW, WEEK_START } from "../time.ts";
 import { asMalaysiaIso, proposeStudyPlan, type StudyTask } from "../planning.ts";
-import { tasksFrom, classBlocksFrom } from "../planning-demo.ts";
+import { tasksWithGoals, classBlocksFrom } from "../planning-demo.ts";
+import { replanSlot } from "../goals/replan.ts";
 import type { Conflict } from "../conflicts.ts";
 import type { NoticeItem } from "../connectors/types.ts";
 import { describeChange } from "../sync/describe.ts";
@@ -49,7 +50,7 @@ export function planFixes({ ctx, facts, conflicts }: ReviewInput): UpdatesPropos
   const act: Fix[] = [];
   const noted: Fix[] = [];
   const asks: Fix[] = [];
-  const tasks = tasksFrom(ctx.data.assignments, ctx.submitted);
+  const tasks = tasksWithGoals(ctx.data.assignments, ctx.goals, ctx.submitted);
   const movedSessions = new Set<string>();
   const clashSessionIds = new Map<string, Conflict>();
   for (const c of conflicts) if (c.kind === "class-clash" || c.kind === "stale-session" || c.kind === "after-deadline" || c.kind === "overlap") for (const r of c.refs) if (ctx.plan.studySessions.some((s) => s.id === r)) clashSessionIds.set(r, c);
@@ -60,7 +61,11 @@ export function planFixes({ ctx, facts, conflicts }: ReviewInput): UpdatesPropos
     const task = tasks.find((t) => t.id === session?.taskId);
     if (!session || !task) return;
     movedSessions.add(sessionId);
-    const slot = findSlot(task, ctx, sessionId);
+    // A session that belongs to one of the student's goals is placed by the goal planner, so their routine and the deadline buffer still hold.
+    const goal = ctx.goals?.find((g) => g.id === session.taskId);
+    const slot = goal
+      ? replanSlot(goal, session, { thisWeek: ctx.data.classes, studySessions: ctx.plan.studySessions, personalEvents: ctx.plan.personalEvents, assignments: ctx.data.assignments }, ctx.preferences, ctx.now)
+      : findSlot(task, ctx, sessionId);
     if (slot) act.push({ id: id(), type: "move_study_session", sessionId, start: slot.start, end: slot.end, reason: why.message, source });
     else act.push({ id: id(), type: "remove_study_session", sessionId, reason: `${why.message} No other free slot was found before the deadline.`, source });
   };

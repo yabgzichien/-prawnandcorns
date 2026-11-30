@@ -14,6 +14,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SPRING, SPRING_FAST } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
+import { AbilityIntro, RoutineEditor } from "./AbilityCards";
 import { STUDENT } from "@/lib/data/academics";
 import { parseAgentText } from "@/lib/agent-presentation";
 import { GEMINI_MODEL_CHOICES, isSelectableGeminiModel, type SelectableGeminiModel } from "@/lib/gemini-model-selection";
@@ -55,11 +56,12 @@ function AgentText({ value }: { value: string }) {
 }
 
 export function AgentPanel() {
-  const { agentOpen, closeAgent, agentSeed, widgets, submitted, studySessions, reminders, personalEvents, bookings, eventApplications, setWidgets, showToast } = useApp();
+  const { agentOpen, closeAgent, agentSeed, widgets, submitted, studySessions, reminders, personalEvents, bookings, eventApplications, goals, preferences, setWidgets, showToast } = useApp();
   const eventDecisions = useDecisions();
   const campus = useCampus();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [moreTasks, setMoreTasks] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [input, setInput] = useState("");
   // An attached poster or screenshot. Held in memory only, never saved.
   const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
@@ -92,7 +94,7 @@ export function AgentPanel() {
   const ctxRef = useRef<AgentContext>({ widgets, submitted, studySessions });
   useEffect(() => {
     ctxRef.current = {
-      widgets, submitted, studySessions,
+      widgets, submitted, studySessions, goals, preferences,
       library: { events: [], bookings },
       events: { applications: eventApplications, decisions: eventDecisions },
       timetable: { classes: campus.data.classes, notices: campus.data.notices },
@@ -100,7 +102,7 @@ export function AgentPanel() {
       campus: campus.snapshot ? {
         data: campus.data, items: campus.snapshot.items, changes: campus.changes,
         failed: campus.failed.map((f) => ({ system: f.system, message: f.error.message })),
-        plan: { studySessions, reminders, personalEvents }, submitted, now: DEMO_NOW, asOf: campus.snapshot.asOf,
+        plan: { studySessions, reminders, personalEvents }, submitted, now: DEMO_NOW, asOf: campus.snapshot.asOf, goals, preferences,
       } : undefined,
     };
   });
@@ -373,15 +375,16 @@ export function AgentPanel() {
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-accent-fg"><Sparkles size={19} strokeWidth={2.4} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="t-headline">Compass</h2>
-          <p className="t-caption flex items-center gap-1"><Shield size={12} /> {mode === "gemini" && geminiConfigured === "ready" ? `${model} (demo data)` : "Offline demo mode (fictional data)"}</p>
+          <p className="t-caption flex items-center gap-1"><Shield size={12} /> {mode === "gemini" && geminiConfigured === "ready" ? `${model} (demo data)` : "Built-in planner (fictional data)"}</p>
         </div>
-        {msgs.length > 0 && <button onClick={() => { stop(); setMsgs([]); }} className="press btn btn-sm btn-plain">Clear</button>}
+        {msgs.length > 0 && <button onClick={() => { stop(); setMsgs([]); setHelpOpen(false); }} className="press btn btn-sm btn-plain">Clear</button>}
         <button onClick={dismiss} aria-label="Close assistant" className="press grid h-9 w-9 place-items-center rounded-full bg-surface-3 text-label-2"><X size={17} /></button>
       </header>
 
       <div className="flex flex-wrap items-center gap-2 px-5 pb-3 text-[0.8rem]" role="group" aria-label="Assistant model mode">
         <button type="button" onClick={() => setMode("gemini")} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
         <button type="button" onClick={() => setMode("demo")} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
+        {msgs.length > 0 && <button type="button" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen} className="press btn btn-sm btn-tint ml-auto min-h-11">What can Compass do?</button>}
         {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
         {geminiConfigured === "checking" && <span className="t-caption">Checking model…</span>}
       </div>
@@ -405,18 +408,20 @@ export function AgentPanel() {
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 pb-4" aria-live="polite">
         {msgs.length === 0 ? (
           <div className="mx-auto w-full max-w-lg pt-8 sm:pt-14">
-            <h3 className="t-title !text-[1.8rem]">What&apos;s next, {STUDENT.first}?</h3>
-            <p className="t-sub mt-2">Your campus, schedule and plans.</p>
-            <div role="group" aria-label="Quick tasks" className="mt-7 grid grid-cols-2 gap-2">
+            <AbilityIntro onRun={(p) => run(p)} />
+            <p className="t-caption mt-7 font-semibold text-label">Quick tasks for {STUDENT.first}</p>
+            <div role="group" aria-label="Quick tasks" className="mt-2 grid grid-cols-2 gap-2">
               {([{ icon: Clock, label: "Plan a break", prompt: SUGGESTIONS[0] }, { icon: CalendarClock, label: "Recover my day", prompt: SUGGESTIONS[1] }, { icon: CalendarDays, label: "Plan my week", prompt: SUGGESTIONS[2] }, { icon: ListTodo, label: "Upcoming deadlines", prompt: SUGGESTIONS[3] }]).map(({icon: Icon, label, prompt}) => (
                 <button key={label} type="button" onClick={() => run(prompt)} className="press flex min-w-0 flex-col items-start gap-3 rounded-xl border border-sep bg-surface p-3.5 text-left text-[0.88rem] font-medium hover:bg-surface-2"><Icon size={20} className="text-accent" />{label}</button>
               ))}
               {moreTasks && SUGGESTIONS.slice(4).map(s => <button key={s} type="button" onClick={() => run(s)} className="press col-span-2 rounded-xl bg-surface px-3 py-2.5 text-left text-sm">{s}</button>)}
             </div>
             <button type="button" onClick={() => setMoreTasks(x => !x)} aria-expanded={moreTasks} className="press mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-label-2">{moreTasks ? "Fewer tasks" : "More tasks"}<ChevronDown size={15} className={moreTasks ? "rotate-180" : ""}/></button>
+            <div className="mt-4"><RoutineEditor /></div>
           </div>
         ) : (
           <div className="flex flex-col gap-4 pt-2">
+            {helpOpen && <div className="rounded-2xl bg-surface-2 p-3.5"><AbilityIntro heading={false} onRun={(p) => { setHelpOpen(false); void run(p); }} /><div className="mt-4"><RoutineEditor /></div></div>}
             {msgs.map((m) => m.role === "user" ? (
               <motion.div key={m.id} initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={SPRING_FAST} className="ml-10 self-end rounded-[20px] rounded-br-md bg-accent px-4 py-2.5 text-[0.95rem] text-accent-fg">{m.text}</motion.div>
             ) : (

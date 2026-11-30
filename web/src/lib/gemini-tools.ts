@@ -15,6 +15,7 @@ import { findDocuments, parseDocumentRequest } from "./finance/search.ts";
 import { libraryRooms } from "./world/payloads.ts";
 import { buildWorld, cleanEventIds } from "./world/world.ts";
 import { sanitizeBookings } from "./library/policy.ts";
+import { bookingsAnswer, describeBookings, parseBookingsQuestion } from "./library/mine.ts";
 import { DEMO_NOW } from "./time.ts";
 import { DEFAULT_TARGET, GE_BY_CODE, GE_CATALOGUE, STUDENT_STREAM } from "./electives/catalogue.ts";
 import { meetingLabel } from "./electives/parse.ts";
@@ -22,6 +23,14 @@ import { courseStatus, parsedOf, suggestSets } from "./electives/plan.ts";
 import { parseGeRequest, plannerHref } from "./electives/request.ts";
 import { ALLOWED_STREAMS, DEFAULT_PREFS } from "./electives/types.ts";
 import { demoStudyProposal, sanitizeDemoStudySessions, tasksFrom } from "./planning-demo.ts";
+import { sanitizeGoals, sanitizePreferences } from "./goals/sanitize.ts";
+import { goalFromReading, readingFromGoalArgs } from "./goals/request.ts";
+import { planGoal } from "./goals/plan.ts";
+import { describeGoalPlan } from "./goals/summary.ts";
+import { parsePreferenceRequest } from "./goals/preferences-request.ts";
+import { assessCommitment, parseCommitmentQuestion } from "./advice/commitment.ts";
+import { POLICY_NOTE } from "./advice/policy.ts";
+import { assessEntry } from "./plans/assess.ts";
 import type { GeminiToolResult } from "./gemini-agent.ts";
 import { checkEventFit } from "./eventfit/check.ts";
 import { findUrl, readEventLink, readEventText, sanitizeFields, type EventReading } from "./eventfit/read.ts";
@@ -45,6 +54,8 @@ export function sanitizeDemoContext(raw: unknown): DemoAgentContext {
     submitted,
     studySessions: sanitizeDemoStudySessions(value.studySessions),
     ...sanitizePlanExtras(value),
+    goals: sanitizeGoals(value.goals),
+    preferences: sanitizePreferences(value.preferences),
     campus: value.campus ? sanitizeCampusRequest(value.campus) : EMPTY_CAMPUS_REQUEST,
     library: value.library && typeof value.library === "object"
       ? { events: cleanEventIds(Array.isArray((value.library as { events?: unknown }).events) ? (value.library as { events: unknown[] }).events : []), bookings: sanitizeBookings((value.library as { bookings?: unknown }).bookings) }
@@ -69,6 +80,7 @@ export type DemoExecutorOptions = {
 export function createDemoExecutor(options: DemoExecutorOptions) {
   const { prompt, context } = options;
   const ctx = buildCampusContext(context);
+  const fitSources = () => ({ thisWeek: ctx.data.classes, studySessions: context.studySessions, personalEvents: context.personalEvents, bookings: context.library.bookings, assignments: ctx.data.assignments });
   // Facts the extraction tool produced this run. Later tools use these, never facts supplied by the model.
   const extracted = new Map<string, ExtractedFact[]>();
   const facts = () => [...extracted].flatMap(([noticeId, list]) => list.map((fact) => ({ noticeId, fact })));
@@ -166,6 +178,20 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
           card: { kind: "documents", summary: parsed.summary, items: found.items, exact: found.exact, entries },
         };
       }
+      case "get_my_library_bookings": {
+        const views = describeBookings(context.library.bookings, DEMO_NOW);
+        const wantsCancel = parseBookingsQuestion(prompt).cancel;
+        return {
+          value: {
+            count: views.length, saved: false, source: "bookings saved in this browser by Compass",
+            bookings: views.map((v) => ({ room: v.roomId, name: v.roomName, where: `A3 Library, ${v.where}`, date: v.date, day: v.dateLabel, start: v.start, end: v.end, status: v.status, canCancel: v.canCancel, cancelUntil: v.cancelUntil, ...(v.cancelNote ? { whyNot: v.cancelNote } : {}) })),
+            note: views.length ? "Nothing was cancelled. To cancel, the student taps Cancel booking on the card. Bookings made outside Compass are not visible." : "No bookings are saved in Compass. Bookings made on the library's own site are not visible from here.",
+            plainAnswer: bookingsAnswer(views, wantsCancel),
+          },
+          summary: `${views.length} saved booking${views.length === 1 ? "" : "s"}; ${views.filter((v) => v.canCancel).length} can still be cancelled; nothing changed`,
+          ...(views.length ? { card: { kind: "my-bookings" as const, ids: views.map((v) => v.id), wantsCancel } } : {}),
+        };
+      }
       case "find_library_rooms": {
         const request = typeof args.request === "string" ? args.request.slice(0, 300) : "";
         const parsed = parseRoomRequest(request, DEMO_NOW);
@@ -181,11 +207,42 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
           card: { kind: "rooms", summary: parsed.summary, options: found.options, alternatives: found.alternatives },
         };
       }
+      case "plan_goal": {
+        const request = typeof args.request === "string" ? args.request.slice(0, 600) : "";
+        const reading = readingFromGoalArgs(args, request, DEMO_NOW, ctx.data.assignments);
+        const goal = goalFromReading(reading, DEMO_NOW);
+        if (!goal) return { value: { understood: reading, stillNeeded: reading.missing, saved: false, note: "The card asks the student for what is missing. Do not guess it, and do not invent sessions." }, summary: `Goal read, still need ${reading.missing.join(" and ") || "a valid deadline"}; not planned`, card: { kind: "goal-plan", reading } };
+        const plan = planGoal({ goal, prefs: context.preferences, sources: { ...fitSources(), studySessions: context.studySessions.filter((s) => s.taskId !== goal.id) } });
+        return {
+          value: { goal: { title: goal.title, deadline: goal.deadline, effortMinutes: goal.effortMinutes }, feasible: plan.feasible, shortfallMinutes: plan.shortfallMinutes, sessions: plan.sessions.map((s) => ({ start: s.start, end: s.end })), reasons: plan.rationale.map((r) => r.text), routineKept: plan.protectedKept, changesThatWouldFit: plan.options.map((o) => o.label), assumptions: [...reading.notes, ...plan.assumptions], plainSummary: describeGoalPlan(goal, plan), saved: false, note: "Code placed and checked every session. The student approves the card; nothing is saved before that." },
+          summary: plan.feasible ? `${plan.sessions.length} session${plan.sessions.length === 1 ? "" : "s"} placed and checked; not saved` : `${plan.shortfallMinutes} minutes do not fit; ${plan.options.length} change${plan.options.length === 1 ? "" : "s"} would; not saved`,
+          card: { kind: "goal-plan", reading },
+        };
+      }
+      case "assess_commitment": {
+        const request = typeof args.request === "string" ? args.request.slice(0, 600) : "";
+        const parsed = parseCommitmentQuestion(request, DEMO_NOW, { force: true });
+        const given = typeof args.hoursPerWeek === "number" && Number.isFinite(args.hoursPerWeek) && args.hoursPerWeek > 0 && args.hoursPerWeek <= 40 ? args.hoursPerWeek : 0;
+        const req = given ? { ...parsed, hoursPerWeek: given, hoursAssumed: false, assumptions: [] } : parsed;
+        const a = assessCommitment({ request: req, sources: fitSources(), prefs: context.preferences, goals: context.goals, assignments: ctx.data.assignments, submitted: context.submitted, now: DEMO_NOW });
+        return {
+          value: { commitment: req.title, hoursPerWeek: req.hoursPerWeek, hoursAssumed: req.hoursAssumed, verdict: a.verdict, weeks: a.weeks, collisions: a.collisions, pressurePoints: a.pressure, routineHit: a.protectedHit, reasons: a.reasons, assumptions: a.assumptions, policyNote: POLICY_NOTE, saved: false, note: "Code decided the verdict from these numbers. Quote it and explain it. Do not change it." },
+          summary: `Verdict ${a.verdict}; tightest week leaves ${Math.min(...a.weeks.map((w) => w.slackAfter))} hours; nothing saved`,
+          card: { kind: "advice", request: req },
+        };
+      }
+      case "prepare_preference": {
+        const request = typeof args.request === "string" ? args.request.slice(0, 400) : "";
+        const reading = parsePreferenceRequest(request);
+        if (!reading.isRequest || !reading.block) return { value: { error: "That does not read as a routine to keep free. Ask the student for the days and the time." }, summary: "Not a routine" };
+        return { value: { routine: reading.block, stillNeeded: reading.missing, saved: false, note: "The student checks the days and times and presses Save. Nothing is saved before that." }, summary: `Prepared a routine: ${reading.block.label}; not saved`, card: { kind: "preference", reading } };
+      }
       case "prepare_calendar_entry": {
         const request = typeof args.request === "string" ? args.request.slice(0, 600) : "";
         const reading = readingFromArgs(args, request, DEMO_NOW);
+        const assessment = reading.kind === "event" && !reading.missing.length ? assessEntry(reading.draft, fitSources(), context.preferences, DEMO_NOW) : null;
         return {
-          value: { kind: reading.kind, entry: reading.draft, missing: reading.missing, notes: reading.notes, saved: false },
+          value: { kind: reading.kind, entry: reading.draft, missing: reading.missing, notes: reading.notes, ...(assessment ? { assessment: { verdict: assessment.verdict, headline: assessment.headline, clashes: assessment.clashes.map((c) => `${c.label.split(",")[0]} ${c.start} to ${c.end}`), displacesStudySessions: assessment.displaces.length, alternatives: assessment.alternatives.map((a) => `${a.date} ${a.start} to ${a.end}`) } } : {}), saved: false },
           summary: `Prepared a ${reading.kind === "todo" ? "to-do" : "calendar event"}, not saved`,
           card: { kind: "plan-entry", reading },
         };
