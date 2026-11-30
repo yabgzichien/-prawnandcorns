@@ -1,4 +1,12 @@
-import { smartGap, recoverDay } from "./intelligence.ts";
+import { normalizePlaceLabel, placeId, smartGap, recoverDay, type GapOverrides } from "./intelligence.ts";
+import { parseWhatIfRequest, simulateScenario, type SimulationParams } from "./simulation.ts";
+import { sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
+import { isTime } from "./events/checks.ts";
+import { getMyClubs, sanitizeJoinedClubs } from "./clubs.ts";
+import { analyzeReportedAbsence } from "./lecturer-absence.ts";
+import { isDate, sanitizeBookings, sanitizeCancelledBookings } from "./library/policy.ts";
+import { detectBookingDate, detectBookingFilter, getMyLibraryBookings, type BookingFilter } from "./library/bookings.ts";
+import { hasExplicitClockTime, parseRelativeDate } from "./relative-date.ts";
 import { readingFromArgs } from "./plans/parse.ts";
 import { ASSIGNMENTS } from "./data/academics.ts";
 import { DEPARTMENTS } from "./data/life.ts";
@@ -14,8 +22,6 @@ import { buildLedger, outstanding } from "./finance/ledger.ts";
 import { findDocuments, parseDocumentRequest } from "./finance/search.ts";
 import { libraryRooms } from "./world/payloads.ts";
 import { buildWorld, cleanEventIds } from "./world/world.ts";
-import { sanitizeBookings } from "./library/policy.ts";
-import { bookingsAnswer, describeBookings, parseBookingsQuestion } from "./library/mine.ts";
 import { DEMO_NOW } from "./time.ts";
 import { DEFAULT_TARGET, GE_BY_CODE, GE_CATALOGUE, STUDENT_STREAM } from "./electives/catalogue.ts";
 import { meetingLabel } from "./electives/parse.ts";
@@ -43,29 +49,53 @@ import type { ExtractedFact } from "./world/types.ts";
 
 export type { DemoAgentContext };
 
+export type SanitizedDemoRequest = DemoAgentContext & {
+  memory: AgentSessionMemory | null;
+  gapOverrides?: GapOverrides;
+};
+
 /** Never trust browser-provided demo state as real academic information. Only ids and capped text arrive. */
-export function sanitizeDemoContext(raw: unknown): DemoAgentContext {
+export function sanitizeDemoContext(raw: unknown): SanitizedDemoRequest {
   const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   const ids = new Set(ASSIGNMENTS.map((task) => task.id));
   const submitted = Array.isArray(value.submitted)
     ? [...new Set(value.submitted.filter((id): id is string => typeof id === "string" && ids.has(id)))].slice(0, 30)
     : [];
+  const rawGap = value.gapOverrides && typeof value.gapOverrides === "object" && !Array.isArray(value.gapOverrides)
+    ? value.gapOverrides as Record<string, unknown>
+    : null;
+  const gapOverrides: GapOverrides | undefined = rawGap
+    ? {
+        ...(typeof rawGap.origin === "string" && placeId(rawGap.origin) ? { origin: rawGap.origin.toUpperCase() } : {}),
+        ...(typeof rawGap.destination === "string" && normalizePlaceLabel(rawGap.destination) ? { destination: normalizePlaceLabel(rawGap.destination)! } : {}),
+        ...(typeof rawGap.requestedMinutes === "number" && Number.isFinite(rawGap.requestedMinutes) && rawGap.requestedMinutes > 0
+          ? { requestedMinutes: Math.min(180, Math.round(rawGap.requestedMinutes)) }
+          : {}),
+      }
+    : undefined;
   return {
     submitted,
+    joined: sanitizeJoinedClubs(value.joined),
     studySessions: sanitizeDemoStudySessions(value.studySessions),
     ...sanitizePlanExtras(value),
     goals: sanitizeGoals(value.goals),
     preferences: sanitizePreferences(value.preferences),
     campus: value.campus ? sanitizeCampusRequest(value.campus) : EMPTY_CAMPUS_REQUEST,
     library: value.library && typeof value.library === "object"
-      ? { events: cleanEventIds(Array.isArray((value.library as { events?: unknown }).events) ? (value.library as { events: unknown[] }).events : []), bookings: sanitizeBookings((value.library as { bookings?: unknown }).bookings) }
-      : { events: [], bookings: [] },
+      ? {
+          events: cleanEventIds(Array.isArray((value.library as { events?: unknown }).events) ? (value.library as { events: unknown[] }).events : []),
+          bookings: sanitizeBookings((value.library as { bookings?: unknown }).bookings),
+          cancelledBookings: sanitizeCancelledBookings((value.library as { cancelledBookings?: unknown }).cancelledBookings),
+        }
+      : { events: [], bookings: [], cancelledBookings: [] },
+    memory: sanitizeAgentMemory(value.memory),
+    gapOverrides,
   };
 }
 
 export type DemoExecutorOptions = {
   prompt: string;
-  context: DemoAgentContext;
+  context: DemoAgentContext & { memory?: AgentSessionMemory | null; gapOverrides?: GapOverrides };
   apiKey: string;
   /** Model for the second, stricter call that reads one email. */
   model: string;
@@ -88,30 +118,75 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
   return async function executeDemoTool(name: string, args: Record<string, unknown>): Promise<GeminiToolResult> {
     switch (name) {
       case "evaluate_smart_gap":
+      case "simulate_what_if":
       case "propose_day_recovery": {
         const sources = { classes: ctx.data.classes, assignments: ctx.data.assignments, studySessions: context.studySessions, personalEvents: context.personalEvents, bookings: context.library.bookings, submitted: context.submitted, now: ctx.now };
         if (name === "evaluate_smart_gap") {
-          const result = smartGap(prompt, sources);
-          return { value: { ...result, source: "fictional_demo", saved: false }, summary: `${result.minutes} free minutes; ${result.options.filter(o => o.fits).length} estimated options fit`, card: { kind: "smart-gap", result } };
+          const argDest = typeof args.destination === "string" ? normalizePlaceLabel(args.destination) ?? undefined : undefined;
+          const argOrigin = typeof args.origin === "string" && placeId(args.origin) ? args.origin.toUpperCase() : undefined;
+          const argMins = typeof args.requestedMinutes === "number" && Number.isFinite(args.requestedMinutes) && args.requestedMinutes > 0
+            ? Math.min(180, Math.round(args.requestedMinutes))
+            : undefined;
+          const overrides: GapOverrides = {
+            origin: argOrigin ?? context.gapOverrides?.origin ?? context.memory?.confirmed.origin ?? context.memory?.assumed.origin,
+            destination: argDest ?? context.gapOverrides?.destination ?? context.memory?.confirmed.destination,
+            requestedMinutes: argMins ?? context.gapOverrides?.requestedMinutes ?? context.memory?.confirmed.timeBudgetMinutes,
+          };
+          const result = smartGap(prompt, sources, overrides);
+          const fitCount = result.options.filter((o) => o.fits).length;
+          return { value: { ...result, source: "fictional_demo", saved: false }, summary: `${result.minutes} free min; ${fitCount} estimated option${fitCount === 1 ? " fits" : "s fit"}`, card: { kind: "smart-gap", result } };
+        }
+        if (name === "simulate_what_if") {
+          const req = typeof args.request === "string" && args.request.trim() ? args.request.slice(0, 400) : prompt;
+          const prev = context.memory?.entities.lastSimulation;
+          const parsed = parseWhatIfRequest(req, sources);
+          const relDate = parseRelativeDate(req, DEMO_NOW, { includeLaterAsToday: true, bareSameWeekdayNextWeek: true })?.date;
+          const kind = args.kind === "attend_event" || args.kind === "postpone_study" || args.kind === "spend_time"
+            ? args.kind
+            : prev?.kind && /\b(earlier|shorter|longer|skip|leave|make it)\b/i.test(req)
+              ? prev.kind
+              : parsed.kind;
+          const simParams: SimulationParams = {
+            ...(prev && /\b(earlier|shorter|longer|skip|leave|make it)\b/i.test(req) ? prev : parsed),
+            kind,
+            title: typeof args.title === "string" && args.title.trim() ? args.title.trim().slice(0, 80) : (prev && /\b(earlier|shorter|longer|skip|leave|make it)\b/i.test(req) ? prev.title : parsed.title),
+            date: relDate ?? (typeof args.date === "string" && isDate(args.date) ? args.date : (prev && /\b(earlier|shorter|longer|skip|leave|make it)\b/i.test(req) ? prev.date : parsed.date)),
+            start: typeof args.start === "string" && isTime(args.start) ? args.start : (prev && /\b(earlier|shorter|longer|skip|leave|make it)\b/i.test(req) ? prev.start : parsed.start),
+            durationMinutes: typeof args.durationMinutes === "number" && Number.isFinite(args.durationMinutes)
+              ? Math.max(15, Math.min(360, Math.round(args.durationMinutes)))
+              : prev && /\b(earlier|shorter|cut short)\b/i.test(req) && !/\b\d+\s*(?:min|minutes|hour|hours)\b/i.test(req)
+                ? Math.max(30, prev.durationMinutes >= 90 ? 60 : prev.durationMinutes - 30)
+                : parsed.durationMinutes,
+            place: typeof args.place === "string" && args.place.trim() ? args.place.trim().slice(0, 40) : parsed.place,
+            include: typeof args.include === "boolean" ? args.include : parsed.include,
+            ...(typeof args.targetDate === "string" && isDate(args.targetDate) ? { targetDate: args.targetDate } : {}),
+            ...(typeof args.targetStart === "string" && isTime(args.targetStart) ? { targetStart: args.targetStart } : {}),
+          };
+          const result = simulateScenario(simParams, sources);
+          return {
+            value: { ...result, source: "fictional_demo", saved: false },
+            summary: `${result.simulated.availableStudyMinutesToday} min study time left; ${result.conflicts.length} conflict${result.conflicts.length === 1 ? "" : "s"}; ${result.alternatives.length} alternative${result.alternatives.length === 1 ? "" : "s"}`,
+            card: { kind: "what-if", result },
+          };
         }
         const result = recoverDay(sources);
-        return { value: { ...result, source: "fictional_demo", saved: false }, summary: `${result.conflicts.length} affected commitments; ${result.proposal.fixes.length} proposed moves, not saved`, card: { kind: "day-recovery", result } };
+        return { value: { ...result, source: "fictional_demo", saved: false }, summary: `${result.conflicts.length} affected commitment${result.conflicts.length === 1 ? "" : "s"}; ${result.proposal.fixes.length} proposed move${result.proposal.fixes.length === 1 ? "" : "s"}, not saved`, card: { kind: "day-recovery", result } };
       }
       case "get_demo_assignments": {
         const tasks = tasksFrom(ctx.data.assignments, context.submitted);
-        return { value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks }, summary: `Read ${tasks.length} fictional assignments` };
+        return { value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks }, summary: `Read ${tasks.length} fictional assignment${tasks.length === 1 ? "" : "s"}` };
       }
       case "get_demo_timetable": {
         const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
         const classes = ctx.data.classes.map((item) => ({ id: item.id, day: days[item.day], course: item.courseId.toUpperCase(), kind: item.kind, start: item.start, end: item.end, room: item.room, status: item.status }));
-        return { value: { source: ctx.data.live.includes("ac") ? "connected_academic_centre_demo" : "fictional_demo", weekStart: "2026-11-23", timeZone: "Asia/Kuala_Lumpur", classes }, summary: `Read ${classes.length} fictional class slots` };
+        return { value: { source: ctx.data.live.includes("ac") ? "connected_academic_centre_demo" : "fictional_demo", weekStart: "2026-11-23", timeZone: "Asia/Kuala_Lumpur", classes }, summary: `Read ${classes.length} fictional class slot${classes.length === 1 ? "" : "s"}` };
       }
       case "propose_study_plan": {
         // Original prompt, not an LLM-rewritten time, is the input to this deterministic safety check.
         const proposal = demoStudyProposal(prompt, context.submitted, context.studySessions, { assignments: ctx.data.assignments, classes: ctx.data.classes });
         return {
           value: { source: "fictional_demo", proposal, saved: false, requiresStudentConfirmation: true },
-          summary: `${proposal.sessions.length} proposed sessions; ${proposal.skipped.length} omitted; not saved`,
+          summary: `${proposal.sessions.length} proposed session${proposal.sessions.length === 1 ? "" : "s"}; ${proposal.skipped.length} omitted; not saved`,
           card: { kind: "study-plan", proposal },
         };
       }
@@ -120,7 +195,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const matches = query ? searchCampus(query, 5).map((hit) => hit.type === "room"
           ? { code: hit.room.code, name: hit.room.name, floor: hit.room.floor, place: hit.place.name }
           : { place: hit.place.name, category: hit.place.kind }) : [];
-        return { value: { source: "illustrative_campus_directory", matches }, summary: `${matches.length} illustrative matches` };
+        return { value: { source: "illustrative_campus_directory", matches }, summary: `${matches.length} illustrative match${matches.length === 1 ? "" : "es"}` };
       }
       case "get_demo_finance": {
         const f = ctx.data.fees;
@@ -179,17 +254,131 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         };
       }
       case "get_my_library_bookings": {
-        const views = describeBookings(context.library.bookings, DEMO_NOW);
-        const wantsCancel = parseBookingsQuestion(prompt).cancel;
+        const rawFilter = typeof args.filter === "string" ? args.filter : "";
+        const filter: BookingFilter =
+          rawFilter === "upcoming" || rawFilter === "recent" || rawFilter === "completed" || rawFilter === "cancelled" || rawFilter === "all"
+            ? rawFilter
+            : detectBookingFilter(prompt);
+        const promptDate = detectBookingDate(prompt, DEMO_NOW);
+        const date = promptDate ?? (typeof args.date === "string" && isDate(args.date) ? args.date : undefined);
+        const result = getMyLibraryBookings({
+          bookings: context.library.bookings,
+          cancelledBookings: context.library.cancelledBookings ?? [],
+          events: context.library.events,
+          filter,
+          date,
+          query: prompt,
+          now: DEMO_NOW,
+        });
         return {
           value: {
-            count: views.length, saved: false, source: "bookings saved in this browser by Compass",
-            bookings: views.map((v) => ({ room: v.roomId, name: v.roomName, where: `A3 Library, ${v.where}`, date: v.date, day: v.dateLabel, start: v.start, end: v.end, status: v.status, canCancel: v.canCancel, cancelUntil: v.cancelUntil, ...(v.cancelNote ? { whyNot: v.cancelNote } : {}) })),
-            note: views.length ? "Nothing was cancelled. To cancel, the student taps Cancel booking on the card. Bookings made outside Compass are not visible." : "No bookings are saved in Compass. Bookings made on the library's own site are not visible from here.",
-            plainAnswer: bookingsAnswer(views, wantsCancel),
+            filter: result.filter,
+            dateFilter: result.dateFilter ?? null,
+            activeCount: result.activeCount,
+            upcomingCount: result.upcomingCount,
+            completedCount: result.completedCount,
+            recentCount: result.recentCount,
+            cancelledCount: result.cancelledCount,
+            ambiguous: result.ambiguous,
+            nextScheduledBooking: result.nextScheduledBooking
+              ? { roomId: result.nextScheduledBooking.roomId, date: result.nextScheduledBooking.date, startTime: result.nextScheduledBooking.startTime, endTime: result.nextScheduledBooking.endTime }
+              : null,
+            mostRecentBooking: result.mostRecentBooking
+              ? { roomId: result.mostRecentBooking.roomId, date: result.mostRecentBooking.date, startTime: result.mostRecentBooking.startTime, endTime: result.mostRecentBooking.endTime }
+              : null,
+            bookings: result.items.map((item) => ({
+              roomId: item.roomId,
+              roomName: item.roomName,
+              location: item.location,
+              date: item.date,
+              dateLabel: item.dateLabel,
+              startTime: item.startTime,
+              endTime: item.endTime,
+              status: item.status,
+              canCancel: item.canCancel,
+              closedRemark: item.closedRemark ?? null,
+            })),
+            saved: false,
+            note: "Read directly from the latest saved browser bookings. Bookings outside Compass are not visible. Nothing was modified. To cancel, confirm on the card.",
           },
-          summary: `${views.length} saved booking${views.length === 1 ? "" : "s"}; ${views.filter((v) => v.canCancel).length} can still be cancelled; nothing changed`,
-          ...(views.length ? { card: { kind: "my-bookings" as const, ids: views.map((v) => v.id), wantsCancel } } : {}),
+          summary: `${result.activeCount} active, ${result.completedCount} completed, ${result.cancelledCount} cancelled (${result.filter}${result.dateFilter ? `, ${result.dateFilter}` : ""})`,
+          card: { kind: "bookings", result },
+        };
+      }
+      case "get_my_clubs": {
+        const result = getMyClubs(context.joined ?? []);
+        return {
+          value: {
+            savedInterests: result.savedInterests,
+            waitlisted: result.waitlisted,
+            confirmedMemberships: result.confirmedMemberships,
+            totalSaved: result.totalSaved,
+            disclaimer: result.disclaimer,
+            saved: false,
+          },
+          summary: `${result.savedInterests.length} saved interest${result.savedInterests.length === 1 ? "" : "s"}, ${result.waitlisted.length} waitlisted, 0 confirmed`,
+          card: { kind: "my-clubs", result },
+        };
+      }
+      case "assess_reported_lecturer_absence": {
+        const rawReq = typeof args.request === "string" && args.request.trim() ? args.request.slice(0, 400) : prompt;
+        const courseHint = typeof args.courseOrLecturer === "string" && args.courseOrLecturer.trim()
+          ? args.courseOrLecturer.slice(0, 120)
+          : context.memory?.confirmed.courseCode;
+        const analysis = analyzeReportedAbsence({
+          text: rawReq,
+          courseHint,
+          classes: ctx.data.classes,
+          notices: ctx.data.notices,
+          now: ctx.now,
+        });
+        if (analysis.status === "needs-clarification") {
+          return {
+            value: {
+              status: "needs_clarification",
+              userReported: true,
+              officialNoticesOnFile: analysis.officialNoticesSummary,
+              question: analysis.question,
+              courseOptions: analysis.options,
+              officialTimetableModified: false,
+              saved: false,
+            },
+            summary: "Needs course or lecturer clarification; official timetable unchanged",
+            card: { kind: "suggest", prompts: analysis.options.map((opt) => `My lecturer for ${opt} will be absent this week`) },
+          };
+        }
+        const sources = {
+          classes: ctx.data.classes,
+          assignments: ctx.data.assignments,
+          studySessions: context.studySessions,
+          personalEvents: context.personalEvents,
+          bookings: context.library.bookings,
+          submitted: context.submitted,
+          now: ctx.now,
+        };
+        const simResult = simulateScenario(analysis.simulationParams, sources);
+        const recovery = recoverDay(sources);
+        return {
+          value: {
+            status: "identified",
+            userReported: true,
+            course: { code: analysis.course.code, title: analysis.course.title, lecturer: analysis.course.lecturer },
+            affectedUpcoming: analysis.affectedUpcoming,
+            earlierThisWeek: analysis.earlierThisWeek,
+            alreadyOfficiallyCancelled: analysis.alreadyOfficiallyCancelled,
+            officialNoticesOnFile: analysis.officialNoticesSummary,
+            simulationSummary: {
+              date: simResult.params.date,
+              freedMinutesOnTargetDay: simResult.deltaStudyMinutes,
+              alternativesCount: simResult.alternatives.length,
+            },
+            dayRecoveryConflicts: recovery.conflicts.length,
+            officialTimetableModified: false,
+            saved: false,
+            note: "Treated as user-reported information. Official demo timetable entries and saved plans remain unchanged.",
+          },
+          summary: `${analysis.course.code}: ${analysis.affectedUpcoming.length} upcoming session${analysis.affectedUpcoming.length === 1 ? "" : "s"} identified; isolated simulation ready`,
+          card: { kind: "what-if", result: simResult },
         };
       }
       case "find_library_rooms": {
@@ -238,11 +427,14 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         return { value: { routine: reading.block, stillNeeded: reading.missing, saved: false, note: "The student checks the days and times and presses Save. Nothing is saved before that." }, summary: `Prepared a routine: ${reading.block.label}; not saved`, card: { kind: "preference", reading } };
       }
       case "prepare_calendar_entry": {
-        const request = typeof args.request === "string" ? args.request.slice(0, 600) : "";
+        const rawReq = typeof args.request === "string" && args.request.trim() ? args.request.slice(0, 600) : prompt;
+        const promptHasDate = Boolean(parseRelativeDate(prompt, DEMO_NOW, { includeLaterAsToday: true }));
+        const rawHasDate = Boolean(parseRelativeDate(rawReq, DEMO_NOW, { includeLaterAsToday: true }));
+        const request = (promptHasDate && !rawHasDate) || (hasExplicitClockTime(prompt) !== hasExplicitClockTime(rawReq)) ? prompt : rawReq;
         const reading = readingFromArgs(args, request, DEMO_NOW);
         const assessment = reading.kind === "event" && !reading.missing.length ? assessEntry(reading.draft, fitSources(), context.preferences, DEMO_NOW) : null;
         return {
-          value: { kind: reading.kind, entry: reading.draft, missing: reading.missing, notes: reading.notes, ...(assessment ? { assessment: { verdict: assessment.verdict, headline: assessment.headline, clashes: assessment.clashes.map((c) => `${c.label.split(",")[0]} ${c.start} to ${c.end}`), displacesStudySessions: assessment.displaces.length, alternatives: assessment.alternatives.map((a) => `${a.date} ${a.start} to ${a.end}`) } } : {}), saved: false },
+          value: { kind: reading.kind, entry: reading.draft, missing: reading.missing, notes: reading.notes, ...(assessment ? { assessment: { verdict: assessment.verdict, headline: assessment.headline, clashes: assessment.clashes.map((c) => `${c.label.split(",")[0]} ${c.start} to ${c.end}`), displacesStudySessions: assessment.displaces.length, alternatives: assessment.alternatives.map((a) => `${a.date} ${a.start} to ${a.end}`) } } : {}), saved: false, currentDemoDate: "2026-11-23" },
           summary: `Prepared a ${reading.kind === "todo" ? "to-do" : "calendar event"}, not saved`,
           card: { kind: "plan-entry", reading },
         };

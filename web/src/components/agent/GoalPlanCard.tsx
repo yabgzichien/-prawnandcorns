@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Check, Minus, Plus, Target } from "lucide-react";
+import type { CardResolutionState } from "@/lib/chat-history/types";
 import type { AgentCard } from "@/lib/agent";
 import { dateLabel } from "@/lib/events/checks";
 import { goalFromReading } from "@/lib/goals/request";
@@ -25,7 +26,7 @@ const input = "mt-1 block min-h-[44px] w-full min-w-0 rounded-lg border border-s
  * choosing how long it will take or picking a way to make it fit updates the plan in place without a new request.
  * Nothing is saved until the student approves.
  */
-export function GoalPlanCard({ card }: { card: Card }) {
+export function GoalPlanCard({ card, cardState, onCardStateChange }: { card: Card; cardState?: CardResolutionState; onCardStateChange?: (state: CardResolutionState | null) => void }) {
   const { reading } = card;
   const { sources, prefs, assignments, classes, studySessions, submitted } = useAgentSources();
   const [effort, setEffort] = useState(reading.effortMinutes);
@@ -35,6 +36,7 @@ export function GoalPlanCard({ card }: { card: Card }) {
   const goal = useMemo(() => goalFromReading({ ...reading, effortMinutes: effort, deadline: deadline ? `${deadline}:00+08:00` : "", missing: [] }, DEMO_NOW), [reading, effort, deadline]);
   const plan = useMemo(() => goal ? planGoal({ goal, prefs: chosen?.prefs ?? prefs, sources: { ...sources, studySessions: studySessions.filter((s) => s.taskId !== goal.id) } }) : null, [goal, chosen, prefs, sources, studySessions]);
 
+  if (cardState?.status === "saved" || cardState?.status === "rejected") return <section aria-label="Plan for a goal" className="rounded-2xl bg-surface px-3.5 py-3"><p role="status" className="t-caption">{cardState.status === "saved" ? "Previously saved: " : ""}{cardState.summary}</p></section>;
   return (
     <section className="overflow-hidden rounded-2xl bg-surface" aria-label="Plan for a goal">
       <header className="flex items-start gap-2.5 border-b border-sep px-3.5 py-3">
@@ -68,7 +70,7 @@ export function GoalPlanCard({ card }: { card: Card }) {
       {!goal && <p className="border-t border-sep px-3.5 py-3 text-[0.85rem] text-label-2" role="status">{!deadline ? "Choose a deadline" : !effort ? "Choose how long it will take" : "Choose a deadline in the future"} and I will plan it. Nothing is saved.</p>}
       {goal && plan && (
         <GoalPlanReview key={`${goal.id}:${goal.deadline}:${goal.effortMinutes}:${chosen?.id ?? ""}:${plan.sessions.map((s) => s.id).join(",")}`}
-          goal={goal} plan={plan} chosenId={chosen?.id ?? null}
+          goal={goal} plan={plan} chosenId={chosen?.id ?? null} onCardStateChange={onCardStateChange}
           onChoose={(o) => setChosen(o ? { id: o.id, prefs: o.prefs } : null)}
           context={{ assignments, classes, studySessions, submitted }} />
       )}
@@ -76,7 +78,7 @@ export function GoalPlanCard({ card }: { card: Card }) {
   );
 }
 
-function GoalPlanReview({ goal, plan, chosenId, onChoose, context }: { goal: Goal; plan: GoalPlan; chosenId: string | null; onChoose: (o: { id: string; prefs: Preferences } | null) => void; context: { assignments: Parameters<typeof tasksWithGoals>[0]; classes: Parameters<typeof classBlocksFrom>[0]; studySessions: StudySession[]; submitted: string[] } }) {
+function GoalPlanReview({ goal, plan, chosenId, onChoose, context, onCardStateChange }: { onCardStateChange?: (state: CardResolutionState | null) => void; goal: Goal; plan: GoalPlan; chosenId: string | null; onChoose: (o: { id: string; prefs: Preferences } | null) => void; context: { assignments: Parameters<typeof tasksWithGoals>[0]; classes: Parameters<typeof classBlocksFrom>[0]; studySessions: StudySession[]; submitted: string[] } }) {
   const { confirmGoalPlan } = useApp();
   const [sessions, setSessions] = useState<StudySession[]>(plan.sessions);
   const [status, setStatus] = useState<"review" | "saved" | "rejected">("review");
@@ -129,8 +131,8 @@ function GoalPlanReview({ goal, plan, chosenId, onChoose, context }: { goal: Goa
       <div className="border-t border-sep bg-surface px-3.5 pb-3 pt-3">
         <p className="t-caption mb-2">{sessions.length ? `${hoursText(total)} planned. Saving affects this browser only, not Moodle or your university timetable.` : "No sessions to save."}</p>
         <div className="flex flex-col gap-2 sm:flex-row">
-          {sessions.length > 0 && <button type="button" disabled={issues.length > 0} onClick={() => { const r = confirmGoalPlan(goal, sessions); if (r.ok) setStatus("saved"); else setError(r.error); }} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40"><Check size={16} aria-hidden /> Approve and save</button>}
-          <button type="button" onClick={() => setStatus("rejected")} className="press btn btn-plain min-h-11 flex-1 justify-center">Reject plan</button>
+          {sessions.length > 0 && <button type="button" disabled={issues.length > 0} onClick={() => { const r = confirmGoalPlan(goal, sessions); if (r.ok) { setStatus("saved"); onCardStateChange?.({ status: "saved", summary: `Saved in this browser: ${sessions.length} study session${sessions.length === 1 ? "" : "s"} for this goal.`, savedId: goal.id, at: new Date().toISOString() }); } else setError(r.error); }} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40"><Check size={16} aria-hidden /> Approve and save</button>}
+          <button type="button" onClick={() => { setStatus("rejected"); onCardStateChange?.({ status: "rejected", summary: "Plan rejected. Nothing was saved.", at: new Date().toISOString() }); }} className="press btn btn-plain min-h-11 flex-1 justify-center">Reject plan</button>
         </div>
       </div>
     </div>

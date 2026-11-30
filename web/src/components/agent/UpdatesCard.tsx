@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, Check, Copy, ExternalLink, Mail, Pencil, Und
 import { extraHardBlocks } from "@/lib/intelligence";
 import { checkFix, type FixCheck } from "@/lib/updates/validate";
 import type { Fix, UpdatesProposal } from "@/lib/updates/types";
+import type { CardResolutionState } from "@/lib/chat-history/types";
 import { classBlocksFrom, tasksFrom } from "@/lib/planning-demo";
 import { asMalaysiaIso, type StudySession } from "@/lib/planning";
 import { composeLecturerEmail, mailtoHref } from "@/lib/email";
@@ -15,11 +16,12 @@ import { Pill } from "@/components/ui/kit";
 
 const when = (iso: string) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${dayShort(d)} ${dateShort(d)}, ${timeOf(d)}` : "invalid time"; };
 const range = (a: string, b: string) => `${when(a)} to ${timeOf(new Date(b))}`;
-const isChange = (f: Fix) => f.type === "move_study_session" || f.type === "remove_study_session" || f.type === "add_reminder" || f.type === "add_calendar_event";
-const editable = (f: Fix) => f.type === "move_study_session" || f.type === "add_reminder" || f.type === "add_calendar_event";
+const isChange = (f: Fix) => f.type === "add_study_session" || f.type === "move_study_session" || f.type === "remove_study_session" || f.type === "add_reminder" || f.type === "add_calendar_event";
+const editable = (f: Fix) => f.type === "add_study_session" || f.type === "move_study_session" || f.type === "add_reminder" || f.type === "add_calendar_event";
 
 function title(fix: Fix, sessions: StudySession[]): string {
   switch (fix.type) {
+    case "add_study_session": return `Add study session "${fix.title}", ${range(fix.start, fix.end)}`;
     case "move_study_session": {
       const s = sessions.find((x) => x.id === fix.sessionId);
       return `Move study session "${s?.title ?? fix.sessionId}"${s ? ` from ${range(s.start, s.end)}` : ""} to ${range(fix.start, fix.end)}`;
@@ -39,7 +41,17 @@ const fromLocal = (v: string) => `${v}:00+08:00`;
  * The approval card. The agent proposes; nothing here is saved until the student approves.
  * Each row can be unticked or edited, and a single Undo restores the plan as it was.
  */
-export function UpdatesCard({ card }: { card: { proposal: UpdatesProposal } }) {
+export function UpdatesCard({
+  card,
+  historical,
+  cardState,
+  onCardStateChange,
+}: {
+  card: { proposal: UpdatesProposal };
+  historical?: boolean;
+  cardState?: CardResolutionState;
+  onCardStateChange?: (state: CardResolutionState | null) => void;
+}) {
   const { studySessions, reminders, personalEvents, submitted, bookings, applyUpdates, undoLastApply, lastApply, showToast } = useApp();
   const { data, changes } = useCampus();
   const { proposal } = card;
@@ -48,7 +60,11 @@ export function UpdatesCard({ card }: { card: { proposal: UpdatesProposal } }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, "asked" | "ignored">>({});
   const [draftFor, setDraftFor] = useState<string | null>(null);
-  const [status, setStatus] = useState<{ kind: "review" } | { kind: "saved"; applyId: number; summary: string } | { kind: "rejected" }>({ kind: "review" });
+  const [status, setStatus] = useState<{ kind: "review" } | { kind: "saved"; applyId: number; summary: string } | { kind: "rejected" }>(() => {
+    if (cardState?.status === "saved") return { kind: "saved", applyId: -1, summary: cardState.summary };
+    if (cardState?.status === "rejected") return { kind: "rejected" };
+    return { kind: "review" };
+  });
   const [error, setError] = useState("");
 
   const effective = useMemo(() => proposal.fixes.map((f): Fix => ({ ...f, ...(edits[f.id] ?? {}) } as Fix)), [proposal.fixes, edits]);
@@ -57,21 +73,39 @@ export function UpdatesCard({ card }: { card: { proposal: UpdatesProposal } }) {
     now: asMalaysiaIso(DEMO_NOW.getTime()), tasks: tasksFrom(data.assignments, submitted), classBlocks: [...classBlocksFrom(data.classes), ...extraHardBlocks(bookings)],
     changeIds: new Set(changes.map((c) => c.id)),
   }), [data, submitted, changes, bookings]);
-  const reviewing = status.kind === "review";
-  const checks = useMemo(() => new Map<string, FixCheck>(effective.map((f) => [f.id, reviewing ? checkFix(f, plan, ctx) : { ok: true } as FixCheck])), [effective, plan, ctx, reviewing]);
+  const effectiveStatus = cardState?.status === "saved" && status.kind === "review"
+    ? { kind: "saved" as const, applyId: -1, summary: cardState.summary }
+    : cardState?.status === "rejected" && status.kind === "review"
+      ? { kind: "rejected" as const }
+      : status;
+  const reviewing = effectiveStatus.kind === "review";
+  const checks = useMemo(() => new Map<string, FixCheck>(effective.map((f) => {
+    if (!reviewing) return [f.id, { ok: true } as FixCheck];
+    const baseCheck = checkFix(f, plan, ctx);
+    if (!baseCheck.ok) return [f.id, baseCheck];
+    if (f.type === "add_calendar_event" && personalEvents.some((e) => e.title === f.title && e.start === f.start && e.end === f.end)) {
+      return [f.id, { ok: false, error: "Already in your saved plans." }];
+    }
+    if (f.type === "add_study_session" && studySessions.some((s) => s.title === f.title && s.start === f.start && s.end === f.end)) {
+      return [f.id, { ok: false, error: "Already in your saved study plan." }];
+    }
+    return [f.id, baseCheck];
+  })), [effective, plan, ctx, reviewing, personalEvents, studySessions]);
   const chosen = effective.filter((f) => selected.has(f.id) && f.type !== "ask_question");
   const answered = effective.filter((f) => f.type === "ask_question" && answers[f.id]);
   const blocked = chosen.filter((f) => checks.get(f.id)?.ok === false);
 
-  if (status.kind === "rejected") {
+  if (effectiveStatus.kind === "rejected") {
     return <div className="rounded-2xl bg-surface p-4 text-[0.9rem] font-medium" role="status">Rejected. Nothing was saved, and these updates are still waiting for review.</div>;
   }
-  if (status.kind === "saved") {
-    const canUndo = lastApply?.id === status.applyId;
+  if (effectiveStatus.kind === "saved") {
+    const canUndo = effectiveStatus.applyId > 0 && lastApply?.id === effectiveStatus.applyId;
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4" role="status">
-        <p className="min-w-0 flex-1 text-[0.9rem] font-medium">{status.summary}</p>
-        {canUndo && <button onClick={() => { if (undoLastApply()) setStatus({ kind: "review" }); }} className="press btn btn-sm btn-tint"><Undo2 size={14} /> Undo</button>}
+        <p className="min-w-0 flex-1 text-[0.9rem] font-medium">
+          {effectiveStatus.applyId < 0 ? `Previously approved: ${effectiveStatus.summary}` : effectiveStatus.summary}
+        </p>
+        {canUndo && <button onClick={() => { if (undoLastApply()) { setStatus({ kind: "review" }); onCardStateChange?.(null); } }} className="press btn btn-sm btn-tint"><Undo2 size={14} /> Undo</button>}
       </div>
     );
   }
@@ -108,7 +142,7 @@ export function UpdatesCard({ card }: { card: { proposal: UpdatesProposal } }) {
                   <label className="text-[0.76rem] font-medium text-label-2">Remind me at
                     <input type="datetime-local" step={300} value={local(f.at)} onChange={(e) => set(f.id, { at: fromLocal(e.target.value) })} className="mt-1 block w-full min-w-0 rounded-lg border border-sep bg-surface px-2 py-2 text-[0.82rem] text-label" />
                   </label>
-                ) : f.type === "move_study_session" || f.type === "add_calendar_event" ? (
+                ) : f.type === "add_study_session" || f.type === "move_study_session" || f.type === "add_calendar_event" ? (
                   <>
                     <label className="text-[0.76rem] font-medium text-label-2">Start
                       <input type="datetime-local" step={300} value={local(f.start)} onChange={(e) => set(f.id, { start: fromLocal(e.target.value) })} className="mt-1 block w-full min-w-0 rounded-lg border border-sep bg-surface px-2 py-2 text-[0.82rem] text-label" />
@@ -131,14 +165,16 @@ export function UpdatesCard({ card }: { card: { proposal: UpdatesProposal } }) {
   const approve = () => {
     setError("");
     const result = applyUpdates([...chosen, ...answered]);
-    if (result.ok) setStatus({ kind: "saved", applyId: result.applyId, summary: result.summary });
-    else setError(result.error);
+    if (result.ok) {
+      setStatus({ kind: "saved", applyId: result.applyId, summary: result.summary });
+      onCardStateChange?.({ status: "saved", summary: result.summary, at: new Date().toISOString() });
+    } else setError(result.error);
   };
 
   return (
     <section className="rounded-2xl bg-surface p-3.5" aria-label="Review proposed updates">
       <div className="mb-2 flex items-start justify-between gap-2">
-        <div><h3 className="text-[0.95rem] font-semibold">Proposed updates</h3><p className="t-caption">Your own plan only. Moodle, AC and Finance are never changed.</p></div>
+        <div><h3 className="text-[0.95rem] font-semibold">Proposed updates</h3><p className="t-caption">{historical ? "Historical proposal, checked against current plans. " : ""}Your own plan only. Moodle, AC and Finance are never changed.</p></div>
         <Pill tone="orange">Not saved</Pill>
       </div>
 
@@ -181,7 +217,10 @@ export function UpdatesCard({ card }: { card: { proposal: UpdatesProposal } }) {
           <button type="button" onClick={approve} disabled={(chosen.length === 0 && answered.length === 0) || blocked.length > 0} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40">
             <Check size={16} /> Approve selected ({chosen.length + answered.length})
           </button>
-          <button type="button" onClick={() => setStatus({ kind: "rejected" })} className="press btn btn-plain min-h-11 flex-1 justify-center">Reject all</button>
+          <button type="button" onClick={() => {
+            setStatus({ kind: "rejected" });
+            onCardStateChange?.({ status: "rejected", summary: "Rejected. Nothing was saved.", at: new Date().toISOString() });
+          }} className="press btn btn-plain min-h-11 flex-1 justify-center">Reject all</button>
         </div>
         {blocked.length > 0 && <p className="mt-2 text-[0.78rem] text-red" role="status">Fix or untick the highlighted rows before approving.</p>}
       </div>

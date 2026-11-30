@@ -1,5 +1,7 @@
 import { COURSE_BY_ID, STUDENT, type Assignment, type ClassSession, type Notice } from "./data/academics";
 import { CLUBS, type Club } from "./data/life";
+import { getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
+import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
 import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus, type Place, type Room } from "./data/campus";
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
 import { WIDGET_META, type WidgetId, type WidgetPref } from "./state";
@@ -22,8 +24,8 @@ import type { UpdatesProposal } from "./updates/types";
 import { DORM_KIND_LABEL, detectDormIssue, draftTicket, type AskaDraft } from "./aska";
 import { fetchLibraryDay } from "./library/client";
 import { findRooms, parseRoomRequest, type RoomOption } from "./library/search";
-import { SLOTS, type LibraryBooking } from "./library/policy";
-import { bookingsAnswer, describeBookings, parseBookingsQuestion } from "./library/mine";
+import { detectBookingDate, detectBookingFilter, getMyLibraryBookings, isMyBookingsQuery, type MyLibraryBookingsResult } from "./library/bookings";
+import { SLOTS, type CancelledLibraryBooking, type LibraryBooking } from "./library/policy";
 import { draftFromRequest, EVENT_EXAMPLE, isEventStatusQuestion, parseEventRequest } from "./events/request";
 import { checkApplication, problemsOf, warningsOf } from "./events/checks";
 import { eventStatusOf, pendingCount } from "./events/decisions";
@@ -51,7 +53,9 @@ import { dateLabel } from "./events/checks";
 import { parsePlanRequest, type PlanReading } from "./plans/parse";
 import { findUrl, isEventFitQuestion, readEventLink, readEventText, type EventReading } from "./eventfit/read";
 import type { PersonalEvent } from "./updates/types";
-import { smartGap, recoverDay, isGapRequest, isRecoveryRequest, type GapResult, type RecoveryResult } from "./intelligence";
+import { smartGap, recoverDay, isGapRequest, isRecoveryRequest, type GapOverrides, type GapResult, type RecoveryResult } from "./intelligence";
+import { isWhatIfRequest, parseWhatIfRequest, simulateScenario, type SimulationParams, type SimulationResult } from "./simulation";
+import type { AgentSessionMemory, MemoryGapOption } from "./agent-memory";
 
 /* ───────────────────────────────────────────────────────────
    Agent runtime (front-end mock).
@@ -63,6 +67,7 @@ import { smartGap, recoverDay, isGapRequest, isRecoveryRequest, type GapResult, 
 
 export type AgentCard =
   | { kind: "smart-gap"; result: GapResult }
+  | { kind: "what-if"; result: SimulationResult }
   | { kind: "day-recovery"; result: RecoveryResult }
   | { kind: "study-plan"; proposal: StudyProposal }
   | { kind: "updates"; proposal: UpdatesProposal }
@@ -70,7 +75,8 @@ export type AgentCard =
   | { kind: "event"; draft: EventDraft; issues: Issue[]; notes: string[]; missing: string[] }
   | { kind: "event-status"; items: { id: string; name: string; date: string; status: LineStatus; answered: number; total: number }[] }
   | { kind: "rooms"; summary: string; options: RoomOption[]; alternatives: boolean }
-  | { kind: "my-bookings"; ids: string[]; wantsCancel: boolean }
+  | { kind: "bookings"; result: MyLibraryBookingsResult }
+  | { kind: "my-clubs"; result: MyClubsResult }
   | { kind: "documents"; summary: string; items: DocumentMatch[]; exact: boolean; entries: LedgerEntry[] }
   | { kind: "deadlines"; items: Assignment[] }
   | { kind: "class"; session: ClassSession; notice?: Notice; makeup?: ClassSession; next?: ClassSession }
@@ -101,6 +107,7 @@ export type AgentEvent =
 
 export type AgentContext = {
   widgets: WidgetPref[];
+  joined?: string[];
   submitted: string[];
   studySessions: StudySession[];
   /** The student's own goals and routine. Saved in this browser. */
@@ -108,8 +115,8 @@ export type AgentContext = {
   preferences?: Preferences;
   /** What the connected campus systems last said. Absent before anything is connected. */
   campus?: CampusToolContext;
-  /** The library: scenario events that change who has booked what, and the rooms this student has booked. */
-  library?: { events: string[]; bookings: LibraryBooking[] };
+  /** The library: scenario events that change who has booked what, and the rooms this student has booked or cancelled. */
+  library?: { events: string[]; bookings: LibraryBooking[]; cancelledBookings?: CancelledLibraryBooking[] };
   /** The club event applications the student has submitted, and what the ECA desk has said. */
   events?: { applications: EventApplication[]; decisions: Decisions };
   /** The timetable and notices as Compass shows them, with lecturers' replacement classes applied. Used before any system is connected. */
@@ -120,6 +127,14 @@ export type AgentContext = {
   assignments?: Assignment[];
   /** A picture the student attached. Demo mode cannot read it; only its name is here. */
   attachment?: { kind: "image"; name: string };
+  /** Structured session memory for multi-turn follow-ups. */
+  memory?: AgentSessionMemory;
+  intentOverride?: "gap" | "what-if" | "clarify" | "gap-option" | "lecturer-absence";
+  gapOverrides?: GapOverrides;
+  simulationParams?: SimulationParams;
+  clarification?: { question: string; options: string[] };
+  selectedGapOption?: { option: MemoryGapOption; meta: NonNullable<AgentSessionMemory["entities"]["gapMeta"]> };
+  contextNotes?: string[];
 };
 
 export const SUGGESTIONS = [
@@ -141,6 +156,8 @@ export const SUGGESTIONS = [
   "Which electives fit my timetable? I need 4 credits and like languages",
   "Can I go to this? https://events.compass.demo/hack-day",
   "When is my next exam? Is it revision week yet?",
+  "What if I attend the club event tonight?",
+  "What if I spend one hour at D6?",
 ];
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -187,12 +204,15 @@ async function* say(text: string, signal?: AbortSignal): AsyncGenerator<AgentEve
 const money = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const has = (t: string, re: RegExp) => re.test(t);
 
-type Intent = "gap" | "recovery" | "review" | "goal" | "advice" | "preference" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "mybookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "clubs" | "schedule" | "help";
+type Intent = "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "help";
 
 function detectIntent(raw: string, ctx?: AgentContext): Intent {
+  if (ctx?.intentOverride) return ctx.intentOverride;
   const t = raw.toLowerCase();
   if (isSyncReviewPrompt(raw)) return "review";
   if (isRecoveryRequest(raw)) return "recovery";
+  if (!ctx?.attachment && isLecturerAbsenceQuery(raw)) return "lecturer-absence";
+  if (!ctx?.attachment && isWhatIfRequest(raw)) return "what-if";
   if (isGapRequest(raw)) return "gap";
   // a routine to keep free ("remember that I play badminton on Tuesday 5 to 7pm"), before anything that reads times
   if (parsePreferenceRequest(raw).isRequest) return "preference";
@@ -203,8 +223,13 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   // club events first: "book rooms and chairs for our event" is not a library study room
   if (parseEventRequest(raw).isEventRequest) return "event";
   if (isEventStatusQuestion(raw)) return "eventstatus";
-  // what the student already booked, or cancelling it: before a new booking request
-  if (parseBookingsQuestion(raw).isQuestion) return "mybookings";
+  if (isMyClubsQuery(raw)) return "my-clubs";
+  const bookingCtx =
+    ctx?.memory?.entities.lastCardKind === "bookings" ||
+    ctx?.memory?.entities.lastCardKind === "rooms" ||
+    ctx?.memory?.activeIntent === "my-bookings" ||
+    ctx?.memory?.activeIntent === "booking";
+  if (isMyBookingsQuery(raw, { hasBookingContext: bookingCtx })) return "my-bookings";
   if (parseRoomRequest(raw).isRoomRequest) return "booking";
   if (parseDocumentRequest(raw).isRequest) return "invoice";
   // A hostel fault goes to the AskA help desk, not to an email, unless the student asks for an email.
@@ -255,6 +280,117 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
 
   try {
     switch (intent) {
+      case "clarify": {
+        const question = ctx.clarification?.question ?? "Which assignment or option did you mean?";
+        const options = ctx.clarification?.options ?? SUGGESTIONS.slice(0, 3);
+        yield { type: "plan", steps: ["Check session context for ambiguity"] };
+        yield { type: "step", index: 0 };
+        yield* say(question, signal);
+        if (options.length) yield { type: "card", card: { kind: "suggest", prompts: options } };
+        break;
+      }
+      case "gap-option": {
+        const picked = ctx.selectedGapOption;
+        yield { type: "plan", steps: ["Recall previous gap check", "Show option breakdown"] };
+        yield { type: "step", index: 0 };
+        if (!picked) {
+          yield* say("I could not find that option from an earlier check. Ask about your next free break again and I will recalculate.", signal);
+          break;
+        }
+        const { option, meta } = picked;
+        yield* tool("read_session_context", `Option ${option.index + 1}`, () => ({
+          value: option,
+          output: `${option.title}: ${option.total} min total (${option.fits ? "Estimated fit" : "Too tight"})`,
+        }), signal);
+        yield { type: "step", index: 1 };
+        yield* say([
+          `**Option ${option.index + 1}: ${option.title}** (${option.fits ? "Estimated fit" : "Too tight for your budget"})`,
+          `- Walk there from ${meta.origin ?? "your previous spot"}: approx. ${option.outbound} min`,
+          `- Activity time: ${option.activity} min`,
+          `- Walk onward to ${meta.nextRoom ?? "your next class"}: approx. ${option.onward} min`,
+          `- Buffer: ${option.buffer} min`,
+          `- Total: **${option.total} min** out of **${meta.minutes} min** available`,
+          option.note,
+        ].join("\n"), signal);
+        break;
+      }
+      case "lecturer-absence": {
+        const sources = { classes: CLASSES, assignments: ASSIGNMENTS, studySessions: ctx.studySessions, personalEvents: ctx.personalEvents ?? ctx.campus?.plan.personalEvents ?? [], bookings: ctx.library?.bookings ?? [], submitted: ctx.submitted, now: DEMO_NOW };
+        yield { type: "plan", steps: ["Check existing official demo notices", "Identify affected classes for that course or lecturer", "Prepare a hypothetical schedule simulation"] };
+        yield { type: "step", index: 0 };
+        yield* tool("notices.check_official", "official demo notices", () => ({
+          value: NOTICES,
+          output: `${NOTICES.length} official demo notice${NOTICES.length === 1 ? "" : "s"} on record`,
+        }), signal);
+        yield { type: "step", index: 1 };
+        const analysis = yield* tool("timetable.analyze_reported_absence", prompt.slice(0, 60), () => {
+          const res = analyzeReportedAbsence({
+            text: prompt,
+            courseHint: ctx.memory?.confirmed.courseCode,
+            classes: CLASSES,
+            notices: NOTICES,
+            now: DEMO_NOW,
+          });
+          return {
+            value: res,
+            output: res.status === "needs-clarification"
+              ? "Course or lecturer not specified yet"
+              : `${res.course.code}: ${res.affectedUpcoming.length} upcoming session${res.affectedUpcoming.length === 1 ? "" : "s"} identified`,
+          };
+        }, signal);
+        yield { type: "step", index: 2 };
+        if (analysis.status === "needs-clarification") {
+          yield* say([
+            `I checked your existing official demo notices (${analysis.officialNoticesSummary}), and there is no official notice about another lecturer being absent all week.`,
+            "Your message is treated as **newly reported information**, so **nothing in your official timetable or saved plans was cancelled or changed**.",
+            analysis.question,
+          ].join("\n\n"), signal);
+          yield { type: "card", card: { kind: "suggest", prompts: analysis.options.map((opt) => `My lecturer for ${opt} will be absent this week`) } };
+          break;
+        }
+        const simResult = yield* tool("simulate_what_if", `${analysis.course.code} isolated simulation`, () => {
+          const value = simulateScenario(analysis.simulationParams, sources);
+          return {
+            value,
+            output: `${value.alternatives.length} optional study adjustment${value.alternatives.length === 1 ? "" : "s"}`,
+          };
+        }, signal);
+        const recovery = recoverDay(sources);
+        const upcomingList = analysis.affectedUpcoming.length
+          ? analysis.affectedUpcoming.map((c) => `${c.dayLabel} ${c.dateLabel} ${c.start} to ${c.end} (${c.kind}, ${c.room})`).join(", ")
+          : "no remaining active classes later this week";
+        const officialCancelledNote = analysis.alreadyOfficiallyCancelled.length
+          ? ` Separate from your report, official notices already list ${analysis.alreadyOfficiallyCancelled.map((c) => `${c.courseCode} ${c.dayLabel} ${c.start} ${c.kind}`).join(", ")} as cancelled.`
+          : ` Official demo notices on file: ${analysis.officialNoticesSummary}.`;
+        const recoveryNote = recovery.conflicts.length
+          ? ` Today's schedule also has ${recovery.conflicts.length} existing conflict${recovery.conflicts.length === 1 ? "" : "s"}, so Day Recovery options are included below.`
+          : "";
+        yield* say([
+          `**User-reported absence (${analysis.course.code}, ${analysis.course.lecturer.replace(/\s*\(demo\)/i, "")}):** Based on your report, the remaining scheduled sessions this week are ${upcomingList}.${officialCancelledNote}`,
+          `I have **not** cancelled official timetable entries or altered your saved plans. Review the hypothetical simulation below to inspect the freed study window and optional conflict-free study adjustments.${recoveryNote}`,
+        ].join("\n\n"), signal);
+        yield { type: "card", card: { kind: "what-if", result: simResult } };
+        if (recovery.conflicts.length > 0) {
+          yield { type: "card", card: { kind: "day-recovery", result: recovery } };
+        }
+        break;
+      }
+      case "what-if": {
+        const sources = { classes: CLASSES, assignments: ASSIGNMENTS, studySessions: ctx.studySessions, personalEvents: ctx.personalEvents ?? ctx.campus?.plan.personalEvents ?? [], bookings: ctx.library?.bookings ?? [], submitted: ctx.submitted, now: DEMO_NOW };
+        yield { type: "plan", steps: ["Clone current schedule into an isolated simulation", "Check conflicts, study windows and deadlines"] };
+        yield { type: "step", index: 0 };
+        yield* tool("read_student_context", "Isolated copy of fictional timetable, deadlines and browser plans", () => ({ value: null, output: `${sources.classes.length} class slot${sources.classes.length === 1 ? "" : "s"}, ${sources.studySessions.length} study session${sources.studySessions.length === 1 ? "" : "s"}, ${sources.bookings.length} library booking${sources.bookings.length === 1 ? "" : "s"}` }), signal);
+        yield { type: "step", index: 1 };
+        const result = yield* tool("simulate_what_if", "Isolated what-if evaluation", () => {
+          const simParams = ctx.simulationParams ?? parseWhatIfRequest(prompt, sources);
+          const value = simulateScenario(simParams, sources);
+          return { value, output: `${value.simulated.availableStudyMinutesToday} min study time left; ${value.conflicts.length} conflict${value.conflicts.length === 1 ? "" : "s"}; ${value.alternatives.length} alternative${value.alternatives.length === 1 ? "" : "s"}` };
+        }, signal);
+        const contextPrefix = ctx.contextNotes?.length ? `${ctx.contextNotes.join(" ")} ` : "";
+        yield* say(`${contextPrefix}Here is the isolated what-if comparison for **${result.params.title}**. Adjust the toggle or duration below to compare changes without modifying your saved schedule.`, signal);
+        yield { type: "card", card: { kind: "what-if", result } };
+        break;
+      }
       case "gap":
       case "recovery": {
         const sources = { classes: CLASSES, assignments: ASSIGNMENTS, studySessions: ctx.studySessions, personalEvents: ctx.personalEvents ?? ctx.campus?.plan.personalEvents ?? [], bookings: ctx.library?.bookings ?? [], submitted: ctx.submitted, now: DEMO_NOW };
@@ -263,8 +399,9 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield* tool("read_student_context", "Fictional timetable, assignments and browser plans", () => ({ value: null, output: `${sources.classes.length} class slots, ${sources.studySessions.length} study sessions, ${sources.bookings.length} library bookings` }), signal);
         yield { type: "step", index: 1 };
         if (intent === "gap") {
-          const result = yield* tool("evaluate_smart_gap", "Demo clock and approximate campus geometry", () => { const value = smartGap(prompt, sources); return { value, output: `${value.minutes} free minutes; ${value.options.filter(o => o.fits).length} estimated options fit` }; }, signal);
-          yield* say("Here is what fits your available time, based on the fictional schedule and approximate walking estimates. Nothing has been saved.", signal);
+          const result = yield* tool("evaluate_smart_gap", "Demo clock and approximate campus geometry", () => { const value = smartGap(prompt, sources, ctx.gapOverrides); return { value, output: `${value.minutes} free minutes; ${value.options.filter(o => o.fits).length} estimated options fit` }; }, signal);
+          const contextPrefix = ctx.contextNotes?.length ? `${ctx.contextNotes.join(" ")} ` : "";
+          yield* say(`${contextPrefix}Here is what fits your available time, based on the fictional schedule and approximate walking estimates. Nothing has been saved.`, signal);
           yield { type: "card", card: { kind: "smart-gap", result } };
         } else {
           const result = yield* tool("propose_day_recovery", "Fictional commitments, deadlines and saved plans", () => { const value = recoverDay(sources); return { value, output: `${value.conflicts.length} affected commitments; ${value.proposal.fixes.length} proposed moves, not saved` }; }, signal);
@@ -368,20 +505,46 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           break;
         }
         const items = mine.map((a) => ({ id: a.id, name: a.name, date: a.date, status: eventStatusOf(a, decisions), answered: a.lines.length - pendingCount(a, decisions), total: a.lines.length }));
-        yield* say(items.map((i) => `**${i.name}**: ${i.status}, ${i.answered} of ${i.total} lines answered.`).join("\n\n") + "\n\nOpen **Club events** to see each line, its remark and any room swap, and to download the booking slip.", signal);
+        yield* say(items.map((i) => `**${i.name}**: ${i.status}, ${i.answered} of ${i.total} line${i.total === 1 ? "" : "s"} answered.`).join("\n\n") + "\n\nOpen **Club events** to see each line, its remark and any room swap, and to download the booking slip.", signal);
         yield { type: "card", card: { kind: "event-status", items } };
         break;
       }
-      case "mybookings": {
-        const ask = parseBookingsQuestion(prompt);
-        yield { type: "plan", steps: ["Read the bookings saved in Compass", "Check which can still be cancelled", "Show them for you to review"] };
+      case "my-clubs": {
+        yield { type: "plan", steps: ["Read your browser club interests and waitlists", "Separate local records from official memberships"] };
         yield { type: "step", index: 0 };
-        const views = yield* tool("library.get_my_bookings", "bookings saved in this browser", () => { const v = describeBookings(ctx.library?.bookings ?? []); return { output: `${v.length} booking${v.length === 1 ? "" : "s"}`, value: v }; }, signal);
+        const result = yield* tool("clubs.get_my_clubs", "latest browser club state", () => {
+          const r = getMyClubs(ctx.joined ?? []);
+          return {
+            output: `${r.savedInterests.length} saved interest${r.savedInterests.length === 1 ? "" : "s"}, ${r.waitlisted.length} waitlisted, 0 confirmed`,
+            value: r,
+          };
+        }, signal);
         yield { type: "step", index: 1 };
-        yield* tool("library.check_cancel_rule", "cancel until 15 minutes after the start", () => ({ output: `${views.filter((v) => v.canCancel).length} can still be cancelled`, value: null }), signal);
-        yield { type: "step", index: 2 };
-        yield* say(bookingsAnswer(views, ask.cancel), signal);
-        if (views.length > 0) yield { type: "card", card: { kind: "my-bookings", ids: views.map((v) => v.id), wantsCancel: ask.cancel } };
+        yield* say(result.message, signal);
+        yield { type: "card", card: { kind: "my-clubs", result } };
+        break;
+      }
+      case "my-bookings": {
+        const filter = detectBookingFilter(prompt);
+        const date = detectBookingDate(prompt, DEMO_NOW);
+        yield { type: "plan", steps: ["Read your latest browser bookings", "Check status and room times"] };
+        yield { type: "step", index: 0 };
+        const toolInput = date ? `filter=${filter}, date=${date}` : `filter=${filter}`;
+        const result = yield* tool("library.get_my_library_bookings", toolInput, () => {
+          const r = getMyLibraryBookings({
+            bookings: ctx.library?.bookings ?? [],
+            cancelledBookings: ctx.library?.cancelledBookings ?? [],
+            events: ctx.library?.events ?? [],
+            filter,
+            date,
+            query: prompt,
+            now: DEMO_NOW,
+          });
+          return { output: `${r.activeCount} active, ${r.completedCount} completed, ${r.cancelledCount} cancelled`, value: r };
+        }, signal);
+        yield { type: "step", index: 1 };
+        yield* say(result.message + (/\bcancel\b/i.test(prompt) ? " Nothing was cancelled. Confirm on the card if you want to cancel a booking." : " Bookings outside Compass are not visible."), signal);
+        yield { type: "card", card: { kind: "bookings", result } };
         break;
       }
       case "booking": {
@@ -629,7 +792,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           return { output: `${items.length} open, ${ASSIGNMENTS.length - items.length} done or later`, value: items };
         }, signal);
         yield { type: "step", index: 2 };
-        const ranked = yield* tool("rank.by_urgency", `${week.length} items`, () => {
+        const ranked = yield* tool("rank.by_urgency", `${week.length} item${week.length === 1 ? "" : "s"}`, () => {
           const r = [...week].sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime());
           return { output: "Sorted by due date", value: r };
         }, signal);
@@ -643,7 +806,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           yield { type: "card", card: { kind: "deadlines", items: ranked } };
           break;
         }
-        yield* say(`You have **${ranked.length} open items** this week. Most urgent: **${next.title}** (${COURSE_BY_ID[next.courseId].code}). Due ${dueLabel(new Date(next.due)).toLowerCase()}, ${relative(new Date(next.due))}.${overdue.length ? ` ${overdue[0].title} is overdue: ${overdue[0].note ?? "check whether late attempts are open"}.` : ""} The Reflective Essay carries the most marks (10%), so start it early.${hereOnly.length ? ` **Heads up:** you marked ${hereOnly.map((a) => a.title).join(", ")} as done here, but Moodle still shows ${hereOnly.length === 1 ? "it" : "them"} as not submitted. Compass cannot submit for you, so check Moodle.` : ""}${examLine}`, signal);
+        yield* say(`You have **${ranked.length} open item${ranked.length === 1 ? "" : "s"}** this week. Most urgent: **${next.title}** (${COURSE_BY_ID[next.courseId].code}). Due ${dueLabel(new Date(next.due)).toLowerCase()}, ${relative(new Date(next.due))}.${overdue.length ? ` ${overdue[0].title} is overdue: ${overdue[0].note ?? "check whether late attempts are open"}.` : ""} The Reflective Essay carries the most marks (10%), so start it early.${hereOnly.length ? ` **Heads up:** you marked ${hereOnly.map((a) => a.title).join(", ")} as done here, but Moodle still shows ${hereOnly.length === 1 ? "it" : "them"} as not submitted. Compass cannot submit for you, so check Moodle.` : ""}${examLine}`, signal);
         yield { type: "card", card: { kind: "deadlines", items: ranked } };
         break;
       }
@@ -714,8 +877,9 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         await sleep(200, signal);
         yield { type: "step", index: 1 };
         const cancelled = yield* tool("timetable.get", "Mon 23 Nov", () => {
+          const dayCount = CLASSES.filter((x) => x.day === todayIdx).length;
           const c = CLASSES.filter((x) => x.day === todayIdx && x.status === "cancelled");
-          return { output: `${CLASSES.filter((x) => x.day === todayIdx).length} sessions, ${c.length} cancelled`, value: c };
+          return { output: `${dayCount} session${dayCount === 1 ? "" : "s"}, ${c.length} cancelled`, value: c };
         }, signal);
         yield { type: "step", index: 2 };
         const nxt = yield* tool("timetable.next_class", `after ${timeOf(DEMO_NOW)}`, () => {
@@ -820,7 +984,10 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       case "layout": {
         yield { type: "plan", steps: ["Read your current dashboard", "Work out the changes you asked for", "Apply them (you can undo)"] };
         yield { type: "step", index: 0 };
-        const before = yield* tool("dashboard.get_layout", "home", () => ({ output: `${ctx.widgets.filter((w) => !w.hidden).length} widgets visible`, value: ctx.widgets }), signal);
+        const before = yield* tool("dashboard.get_layout", "home", () => {
+          const count = ctx.widgets.filter((w) => !w.hidden).length;
+          return { output: `${count} widget${count === 1 ? "" : "s"} visible`, value: ctx.widgets };
+        }, signal);
         yield { type: "step", index: 1 };
         const plan = yield* tool("dashboard.plan_changes", `"${prompt.slice(0, 48)}"`, () => {
           const r = planLayout(prompt, before);
@@ -840,7 +1007,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       case "fees": {
         yield { type: "plan", steps: ["Read your fee schedule", "Find the next payment due"] };
         yield { type: "step", index: 0 };
-        const dues = yield* tool("finance.get_schedule", "sem 1", () => ({ output: `${FINANCE.dues.length} items, ${money(FINANCE.paid)} paid`, value: FINANCE.dues }), signal);
+        const dues = yield* tool("finance.get_schedule", "sem 1", () => ({ output: `${FINANCE.dues.length} item${FINANCE.dues.length === 1 ? "" : "s"}, ${money(FINANCE.paid)} paid`, value: FINANCE.dues }), signal);
         yield { type: "step", index: 1 };
         const next = dues.find((d) => d.status === "upcoming");
         if (!next) {
@@ -863,7 +1030,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           const scored = CLUBS.filter((c) => c.recruiting).map((c) => ({ c, s: c.tags.filter((tag) => words.some((w) => tag === w || (w.length >= 5 && (tag.startsWith(w) || w.startsWith(tag))))).length + (words.some((w) => c.category.toLowerCase().includes(w)) ? 1 : 0) }));
           const top = scored.filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 3);
           const list = (top.length ? top : scored.sort((a, b) => b.c.members - a.c.members).slice(0, 3)).map((x) => x.c);
-          return { output: `${list.length} matches`, value: { list, matched: top.length > 0 } };
+          return { output: `${list.length} match${list.length === 1 ? "" : "es"}`, value: { list, matched: top.length > 0 } };
         }, signal);
         yield { type: "step", index: 2 };
         const clashes = yield* tool("timetable.check_clash", `${matches.list.map((c) => c.meets).join(", ")}, each assumed to last an hour`, () => {
@@ -885,12 +1052,12 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         const day = tomorrow ? 1 : todayIdx;
         const list = yield* tool("timetable.get", `${tomorrow ? "Tue 24" : "Mon 23"} Nov`, () => {
           const l = CLASSES.filter((c) => c.day === day).sort((a, b) => a.start.localeCompare(b.start));
-          return { output: `${l.length} sessions`, value: l };
+          return { output: `${l.length} session${l.length === 1 ? "" : "s"}`, value: l };
         }, signal);
         yield { type: "step", index: 1 };
         await sleep(250, signal);
         const live = list.filter((c) => c.status !== "cancelled");
-        yield* say(`${tomorrow ? "Tomorrow" : "Today"} you have **${live.length} classes**${list.length !== live.length ? ` (${list.length - live.length} cancelled)` : ""}.`, signal);
+        yield* say(`${tomorrow ? "Tomorrow" : "Today"} you have **${live.length} active class${live.length === 1 ? "" : "es"}**${list.length !== live.length ? ` (${list.length - live.length} cancelled)` : ""}.`, signal);
         yield { type: "card", card: { kind: "schedule", label: tomorrow ? "Tuesday 24 Nov" : "Monday 23 Nov", items: list } };
         break;
       }

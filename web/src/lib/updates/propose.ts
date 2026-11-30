@@ -9,7 +9,7 @@ export function parseFix(raw: unknown, id: string): Fix | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const type = r.type as FixType;
-  if (!FIX_TYPES.includes(type)) return null;
+  if (!FIX_TYPES.includes(type) || type === "add_study_session") return null;
   const reason = s(r.reason, 220);
   const source = s(r.source, 120);
   if (!reason || !source) return null;

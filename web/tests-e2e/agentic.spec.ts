@@ -27,10 +27,13 @@ async function ask(page: Page, text: string) {
 
 test("the assistant introduces itself and shows four things to try that run", async ({ page }) => {
   await open(page);
-  await expect(assistant(page).getByRole("heading", { name: "Compass, your planning agent" })).toBeVisible();
+  await expect(assistant(page).getByRole("heading", { name: /What's next/ })).toBeVisible();
+  await assistant(page).getByRole("button", { name: "What can Compass do?" }).click();
   const abilities = assistant(page).getByRole("group", { name: "What Compass can do" });
   await expect(abilities.getByRole("button")).toHaveCount(4);
   await abilities.getByRole("button", { name: /Add to your calendar/ }).click();
+  await expect(assistant(page).getByRole("textbox", { name: "Message Compass" })).toHaveValue("I have a meeting this Thursday from 3pm to 5pm");
+  await assistant(page).getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant(page).getByLabel("New calendar entry")).toBeVisible({ timeout: 15000 });
   await expect(assistant(page).getByRole("button", { name: "What can Compass do?" })).toBeVisible();
 });
@@ -38,6 +41,7 @@ test("the assistant introduces itself and shows four things to try that run", as
 test("the intro does not scroll sideways at 320 pixels", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await open(page);
+  await assistant(page).getByRole("button", { name: "What can Compass do?" }).click();
   await expect(assistant(page).getByRole("group", { name: "What Compass can do" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -66,6 +70,12 @@ test("the Thursday request becomes a plan the student approves, and it differs f
   expect(goals[0]).toMatchObject({ effortMinutes: 180, deadline: "2026-11-26T18:00:00+08:00" });
   expect(sessions.length).toBeGreaterThan(0);
   for (const s of sessions) { expect(s.taskId).toBe(goals[0].id); expect(Date.parse(s.end)).toBeLessThanOrEqual(Date.parse("2026-11-26T15:00:00+08:00")); }
+  await page.reload({ waitUntil: "networkidle" });
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(assistant(page).getByLabel("Plan for a goal")).toContainText("Previously saved");
+  await expect(assistant(page).getByRole("button", { name: "Approve and save" })).toHaveCount(0);
+  expect(await stored(page, "goals")).toEqual(goals);
+  expect(await stored(page, "studySessions")).toEqual(sessions);
 });
 
 test("remembering a routine changes the next plan, and nothing is saved until Save", async ({ page }) => {

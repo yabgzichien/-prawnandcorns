@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isMyBookingsQuery } from "../src/lib/library/bookings.ts";
 import { bookingsAnswer, describeBookings, parseBookingsQuestion } from "../src/lib/library/mine.ts";
 import { bookingId, MAX_SAVED_BOOKINGS, sanitizeBookings, type LibraryBooking } from "../src/lib/library/policy.ts";
 import { createDemoExecutor, sanitizeDemoContext } from "../src/lib/gemini-tools.ts";
@@ -33,23 +34,23 @@ test("questions about an existing booking are recognised, including the ones tha
     "what is the time that I book the room",
     "I booked a room just now but I forgot what time and where did I book",
     "Show my bookings", "what is my booking history", "do I have any room booked tomorrow", "when is my library booking", "where did I book",
-  ]) assert.equal(parseBookingsQuestion(text).isQuestion, true, text);
+  ]) { assert.equal(parseBookingsQuestion(text).isQuestion, true, text); assert.equal(isMyBookingsQuery(text), true, text); }
 });
 
 test("cancelling is recognised, and a class cancellation is not a booking", () => {
-  for (const text of ["cancel my booking", "Cancel my library room booking please", "I want to cancel the room I booked"]) assert.deepEqual(parseBookingsQuestion(text), { isQuestion: true, cancel: true }, text);
-  for (const text of ["is my class cancelled", "cancel the lecture on Friday", "my event was cancelled"]) assert.equal(parseBookingsQuestion(text).isQuestion, false, text);
+  for (const text of ["cancel my booking", "Cancel my library room booking please", "I want to cancel the room I booked"]) { assert.deepEqual(parseBookingsQuestion(text), { isQuestion: true, cancel: true }, text); assert.equal(isMyBookingsQuery(text), true, text); }
+  for (const text of ["is my class cancelled", "cancel the lecture on Friday", "my event was cancelled"]) { assert.equal(parseBookingsQuestion(text).isQuestion, false, text); assert.equal(isMyBookingsQuery(text), false, text); }
 });
 
 test("new booking requests are never taken for questions about old ones", () => {
   for (const text of [
     "Book a study room for 2 tomorrow at 3pm", "can I book a room tomorrow", "I want to book a library room", "how do I book a study room",
     "find me a silent room at 5pm", "when can I book a room", "I need to book a room for tomorrow afternoon",
-  ]) assert.equal(parseBookingsQuestion(text).isQuestion, false, text);
+  ]) { assert.equal(parseBookingsQuestion(text).isQuestion, false, text); assert.equal(isMyBookingsQuery(text), false, text); }
 });
 
 test("dashboard layout commands about bookings are not questions about bookings", () => {
-  for (const text of ["Hide my bookings", "Move my bookings to the top", "Add my bookings to home", "put my bookings widget first", "remove the bookings widget from my dashboard"]) assert.equal(parseBookingsQuestion(text).isQuestion, false, text);
+  for (const text of ["Hide my bookings", "Move my bookings to the top", "Add my bookings to home", "put my bookings widget first", "remove the bookings widget from my dashboard"]) { assert.equal(parseBookingsQuestion(text).isQuestion, false, text); assert.equal(isMyBookingsQuery(text), false, text); }
 });
 
 test("the plain answer names the room and time, says what it cannot see, and never claims a cancel", () => {
@@ -72,13 +73,15 @@ test("booking history is kept: more than six bookings survive a save and reload"
 test("the Gemini bookings tool reads only what the student saved, changes nothing and offers a card", async () => {
   const exec = (bookings: unknown[], prompt = "x") => createDemoExecutor({ prompt, context: sanitizeDemoContext({ library: { events: [], bookings } }), apiKey: "", model: "gemini-2.5-flash" });
   const none = await exec([])("get_my_library_bookings", {});
-  assert.equal((none.value as { count: number }).count, 0);
-  assert.equal(none.card, undefined);
+  assert.equal((none.value as { activeCount: number }).activeCount, 0);
+  assert.equal(none.card?.kind, "bookings");
+  if (none.card?.kind === "bookings") assert.equal(none.card.result.items.length, 0);
   const out = await exec([{ roomId: "N205", date: "2026-11-24", slot: 1 }, { roomId: "ZZ", date: "bad", slot: 9 }], "cancel my booking")("get_my_library_bookings", {});
-  const v = out.value as { count: number; saved: boolean; bookings: { room: string; start: string; end: string; status: string; canCancel: boolean }[] };
-  assert.equal(v.count, 1, "junk is dropped");
+  const v = out.value as { activeCount: number; saved: boolean; bookings: { roomId: string; startTime: string; endTime: string; status: string; canCancel: boolean }[] };
+  assert.equal(v.activeCount, 1, "junk is dropped");
   assert.equal(v.saved, false);
-  assert.deepEqual(v.bookings.map((x) => [x.room, x.start, x.end, x.status, x.canCancel]), [["N205", "11:00", "13:00", "upcoming", true]]);
-  assert.deepEqual(out.card, { kind: "my-bookings", ids: ["lb-N205-2026-11-24-1"], wantsCancel: true });
-  assert.match(out.summary, /nothing changed/);
+  assert.deepEqual(v.bookings.map((x) => [x.roomId, x.startTime, x.endTime, x.status, x.canCancel]), [["N205", "11:00", "13:00", "upcoming", true]]);
+  assert.equal(out.card?.kind, "bookings");
+  if (out.card?.kind === "bookings") assert.deepEqual(out.card.result.items.map((b) => b.id), ["lb-N205-2026-11-24-1"]);
+  assert.match((out.value as { note: string }).note, /Nothing was modified/);
 });

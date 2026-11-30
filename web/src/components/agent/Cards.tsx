@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowRight, Check, Copy, ExternalLink, MapPin, Pencil, Undo2 } from "lucide-react";
 import type { AgentCard } from "@/lib/agent";
+import type { CardResolutionState } from "@/lib/chat-history/types";
 import { COURSE_BY_ID } from "@/lib/data/academics";
 import { dueLabel, atDay, dayShort, dateShort, timeOf } from "@/lib/time";
 import { mailtoHref } from "@/lib/email";
@@ -14,11 +15,14 @@ import { DEMO_NOW } from "@/lib/time";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { classBlocksFrom, tasksFrom } from "@/lib/planning-demo";
 import { IntelligenceCard } from "./IntelligenceCard";
+import { SimulationCard } from "./SimulationCard";
 import { UpdatesCard } from "./UpdatesCard";
+import type { SimulationParams } from "@/lib/simulation";
 import { AskaCard } from "./AskaCard";
 import { EventCard, EventStatusCard } from "./EventCard";
 import { RoomsCard } from "./RoomsCard";
-import { MyBookingsCard } from "./MyBookingsCard";
+import { BookingsCard } from "./BookingsCard";
+import { MyClubsCard } from "./MyClubsCard";
 import { DocumentsCard } from "./DocumentsCard";
 import { EventFitCard } from "./EventFitCard";
 import { PlanEntryCard } from "./PlanEntryCard";
@@ -33,21 +37,75 @@ import { parsedOf } from "@/lib/electives/plan";
 
 const statusTone = { overdue: "red", todo: "orange", progress: "blue", submitted: "green" } as const;
 
-export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentCard; onNavigate: () => void; onUndoLayout?: () => void }) {
+export type CardLifecycleProps = {
+  historical?: boolean;
+  cardState?: CardResolutionState;
+  onCardStateChange?: (state: CardResolutionState | null) => void;
+  scheduleChanged?: boolean;
+  onRecheck?: () => void;
+};
+
+export function AgentCardView({
+  card,
+  onNavigate,
+  onUndoLayout,
+  onSimulationChange,
+  lifecycle,
+}: {
+  card: AgentCard;
+  onNavigate: () => void;
+  onUndoLayout?: () => void;
+  onSimulationChange?: (params: SimulationParams) => void;
+  lifecycle?: CardLifecycleProps;
+}) {
   switch (card.kind) {
     case "smart-gap":
     case "day-recovery":
-      return <IntelligenceCard card={card} onNavigate={onNavigate} />;
+      return (
+        <IntelligenceCard
+          card={card}
+          onNavigate={onNavigate}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+          scheduleChanged={lifecycle?.scheduleChanged}
+          onRecheck={lifecycle?.onRecheck}
+        />
+      );
+    case "what-if":
+      return (
+        <SimulationCard
+          result={card.result}
+          onParamsChange={onSimulationChange}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+        />
+      );
     case "study-plan":
-      return <StudyPlanCard card={card} />;
+      return (
+        <StudyPlanCard
+          card={card}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+        />
+      );
     case "goal-plan":
-      return <GoalPlanCard card={card} />;
+      return <GoalPlanCard card={card} cardState={lifecycle?.cardState} onCardStateChange={lifecycle?.onCardStateChange} />;
     case "advice":
       return <AdviceCard card={card} />;
     case "preference":
-      return <PreferenceCard card={card} />;
+      return <PreferenceCard card={card} cardState={lifecycle?.cardState} onCardStateChange={lifecycle?.onCardStateChange} />;
     case "updates":
-      return <UpdatesCard card={card} />;
+      return (
+        <UpdatesCard
+          card={card}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+        />
+      );
     case "aska":
       return <AskaCard draft={card.draft} />;
     case "event":
@@ -55,27 +113,15 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
     case "event-status":
       return <EventStatusCard card={card} onNavigate={onNavigate} />;
     case "rooms":
-      return <RoomsCard card={card} onNavigate={onNavigate} />;
-    case "my-bookings":
-      return <MyBookingsCard card={card} onNavigate={onNavigate} />;
+      return <RoomsCard card={card} onNavigate={onNavigate} historical={lifecycle?.historical} />;
+    case "bookings":
+      return <BookingsCard result={card.result} onNavigate={onNavigate} historical={lifecycle?.historical} />;
+    case "my-clubs":
+      return <MyClubsCard result={card.result} onNavigate={onNavigate} historical={lifecycle?.historical} />;
     case "documents":
       return <DocumentsCard card={card} onNavigate={onNavigate} />;
     case "deadlines":
-      return (
-        <ul className="divide-y divide-sep overflow-hidden rounded-2xl bg-surface">
-          {card.items.map((a) => (
-            <li key={a.id} className="flex items-center gap-3 px-3.5 py-3">
-              <span className={`h-2 w-2 shrink-0 rounded-full`} style={{ background: `var(--${a.status === "overdue" ? "red" : a.status === "todo" ? "orange" : "accent"})` }} aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[0.95rem] font-semibold tracking-[-0.01em]">{a.title}</p>
-                <p className="t-caption truncate">{COURSE_BY_ID[a.courseId].code}, {a.status === "overdue" ? "Overdue" : dueLabel(new Date(a.due))}, {a.weight}%</p>
-              </div>
-              <Pill tone={statusTone[a.status]}>{a.status === "progress" ? "In progress" : a.status === "todo" ? "To do" : a.status === "overdue" ? "Overdue" : "Done"}</Pill>
-            </li>
-          ))}
-          <li><Link href="/hub?section=assignments" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between px-3.5 text-[0.9rem] font-semibold text-accent">Open Assignments <ArrowRight size={16} /></Link></li>
-        </ul>
-      );
+      return <DeadlinesCard items={card.items} historical={lifecycle?.historical} onNavigate={onNavigate} />;
 
     case "class": {
       const c = card.session;
@@ -152,9 +198,13 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
               <li key={s} className="flex items-center gap-2 text-[0.9rem] font-medium"><Check size={16} className="text-green" strokeWidth={3} /> {s}</li>
             ))}
           </ul>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link href="/" onClick={onNavigate} className="press btn btn-sm btn-primary">View Home</Link>
-            {onUndoLayout && <button onClick={onUndoLayout} className="press btn btn-sm btn-plain"><Undo2 size={14} /> Undo</button>}
+            {lifecycle?.historical ? (
+              <span className="t-caption">Applied during this conversation.</span>
+            ) : (
+              onUndoLayout && <button onClick={onUndoLayout} className="press btn btn-sm btn-plain"><Undo2 size={14} /> Undo</button>
+            )}
           </div>
         </div>
       );
@@ -209,10 +259,17 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
     }
 
     case "event-fit":
-      return <EventFitCard card={card} />;
+      return <EventFitCard card={card} historical={lifecycle?.historical} />;
 
     case "plan-entry":
-      return <PlanEntryCard card={card} />;
+      return (
+        <PlanEntryCard
+          card={card}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+        />
+      );
 
     case "exams":
       return (
@@ -241,13 +298,64 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
   }
 }
 
-function StudyPlanCard({ card }: { card: Extract<AgentCard, { kind: "study-plan" }> }) {
+function DeadlinesCard({
+  items,
+  historical,
+  onNavigate,
+}: {
+  items: Extract<AgentCard, { kind: "deadlines" }>["items"];
+  historical?: boolean;
+  onNavigate: () => void;
+}) {
+  const { submitted } = useApp();
+  return (
+    <ul className="divide-y divide-sep overflow-hidden rounded-2xl bg-surface">
+      {items.map((a) => {
+        const liveStatus = submitted.includes(a.id) ? "submitted" : a.status;
+        return (
+          <li key={a.id} className="flex items-center gap-3 px-3.5 py-3">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `var(--${liveStatus === "overdue" ? "red" : liveStatus === "todo" ? "orange" : liveStatus === "submitted" ? "green" : "accent"})` }} aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[0.95rem] font-semibold tracking-[-0.01em]">{a.title}</p>
+              <p className="t-caption truncate">
+                {COURSE_BY_ID[a.courseId].code}, {liveStatus === "submitted" ? "Submitted" : liveStatus === "overdue" ? "Overdue" : dueLabel(new Date(a.due))}, {a.weight}%
+                {historical ? " (live status)" : ""}
+              </p>
+            </div>
+            <Pill tone={statusTone[liveStatus]}>
+              {liveStatus === "progress" ? "In progress" : liveStatus === "todo" ? "To do" : liveStatus === "overdue" ? "Overdue" : "Done"}
+            </Pill>
+          </li>
+        );
+      })}
+      <li><Link href="/hub?section=assignments" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between px-3.5 text-[0.9rem] font-semibold text-accent">Open Assignments <ArrowRight size={16} /></Link></li>
+    </ul>
+  );
+}
+
+function StudyPlanCard({
+  card,
+  historical,
+  cardState,
+  onCardStateChange,
+}: {
+  card: Extract<AgentCard, { kind: "study-plan" }>;
+  historical?: boolean;
+  cardState?: CardResolutionState;
+  onCardStateChange?: (state: CardResolutionState | null) => void;
+}) {
   const { confirmStudyPlan, studySessions, submitted, showToast } = useApp();
   const { data } = useCampus();
   const [sessions, setSessions] = useState<StudySession[]>(card.proposal.sessions);
-  const [status, setStatus] = useState<"review" | "saved" | "rejected">("review");
+  const [status, setStatus] = useState<"review" | "saved" | "rejected">(
+    cardState?.status === "saved" ? "saved" : cardState?.status === "rejected" ? "rejected" : "review",
+  );
   const [saveError, setSaveError] = useState("");
   const actionsRef = useRef<HTMLDivElement>(null);
+  const effectiveStatus = cardState?.status === "saved" ? "saved" : cardState?.status === "rejected" ? "rejected" : status;
+  const alreadySavedInPlan = historical && sessions.length > 0 && sessions.every((s) =>
+    studySessions.some((existing) => existing.title === s.title && existing.start === s.start && existing.end === s.end),
+  );
   const issues = validateStudySessions(
     sessions, tasksFrom(data.assignments, submitted), [...classBlocksFrom(data.classes), ...card.proposal.blocked], studySessions, asMalaysiaIso(DEMO_NOW.getTime()),
   );
@@ -256,18 +364,24 @@ function StudyPlanCard({ card }: { card: Extract<AgentCard, { kind: "study-plan"
     setSessions((current) => current.map((s) => s.id === id ? { ...s, [field]: `${local}:00+08:00` } : s));
   };
 
-  if (status !== "review") {
+  if (effectiveStatus !== "review") {
     return <div className="rounded-2xl bg-surface p-4 text-[0.9rem] font-medium" role="status">
-      {status === "saved" ? "Study sessions confirmed and saved in this browser. Check your Home dashboard." : "Plan rejected. Nothing was saved."}
+      {effectiveStatus === "saved" ? (cardState?.summary ?? "Study sessions confirmed and saved in this browser. Check your Home dashboard.") : "Plan rejected. Nothing was saved."}
     </div>;
   }
 
   return (
     <section className="rounded-2xl bg-surface p-3.5" aria-label="Review proposed study plan">
       <div className="mb-3 flex items-start justify-between gap-2">
-        <div><h3 className="text-[0.95rem] font-semibold">Proposed study plan</h3><p className="t-caption">Demo data in Malaysia time (UTC+8)</p></div>
+        <div>
+          <h3 className="text-[0.95rem] font-semibold">Proposed study plan</h3>
+          <p className="t-caption">
+            {historical ? "Historical proposal, revalidated against current plans. " : ""}
+            Demo data in Malaysia time (UTC+8)
+          </p>
+        </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
-          <Pill tone="orange">Not saved</Pill>
+          <Pill tone={alreadySavedInPlan ? "green" : "orange"}>{alreadySavedInPlan ? "Already saved" : "Not saved"}</Pill>
           <button type="button" className="press inline-flex items-center gap-1 text-[0.76rem] font-semibold text-accent underline-offset-2 hover:underline" onClick={() => actionsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })}>
             <ArrowDown size={13} aria-hidden /> Review actions
           </button>
@@ -312,14 +426,22 @@ function StudyPlanCard({ card }: { card: Extract<AgentCard, { kind: "study-plan"
       <div ref={actionsRef} className="sticky bottom-0 z-10 -mx-3.5 mt-4 border-t border-sep bg-surface px-3.5 pb-3 pt-3 shadow-[0_-6px_18px_-12px_rgba(0,0,0,0.3)]" aria-label="Study plan review actions">
         <p className="mb-2 text-[0.82rem] font-semibold">Ready to decide?</p>
         <div className="flex flex-col gap-2 sm:flex-row">
-          {sessions.length > 0 && <button type="button" disabled={issues.length > 0} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40" onClick={() => {
+          {sessions.length > 0 && <button type="button" disabled={issues.length > 0 || alreadySavedInPlan} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40" onClick={() => {
             const result = confirmStudyPlan(sessions, card.proposal.blocked);
-            if (result.ok) { setStatus("saved"); showToast("Study plan saved to Home"); }
+            if (result.ok) {
+              setStatus("saved");
+              onCardStateChange?.({ status: "saved", summary: "Study sessions confirmed and saved in this browser.", at: new Date().toISOString() });
+              showToast("Study plan saved to Home");
+            }
             else setSaveError(result.error || "Could not save this plan.");
           }}><Check size={16} /> Confirm & save</button>}
-          <button type="button" className="press btn btn-plain min-h-11 flex-1 justify-center" onClick={() => setStatus("rejected")}>Reject plan</button>
+          <button type="button" className="press btn btn-plain min-h-11 flex-1 justify-center" onClick={() => {
+            setStatus("rejected");
+            onCardStateChange?.({ status: "rejected", summary: "Plan rejected. Nothing was saved.", at: new Date().toISOString() });
+          }}>Reject plan</button>
         </div>
         {issues.length > 0 && <p className="mt-2 text-[0.78rem] text-red" role="status">Resolve the conflicts above before saving.</p>}
+        {alreadySavedInPlan && issues.length === 0 && <p className="mt-2 text-[0.78rem] text-green" role="status">Already in your saved study plan.</p>}
       </div>
     </section>
   );

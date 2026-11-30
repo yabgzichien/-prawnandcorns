@@ -5,12 +5,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, CalendarClock, CalendarDays, Clock, ListTodo, GripVertical, RotateCcw, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useApp, WIDGET_META, DEFAULT_WIDGETS, type WidgetPref } from "@/lib/state";
 import { STUDENT } from "@/lib/data/academics";
-import { dayLong, dateShort, DEMO_NOW } from "@/lib/time";
+import { dayLong, dateShort, DEMO_NOW, timeOf } from "@/lib/time";
 import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { packWidgets, WIDGET_SIZES, type WidgetId, type WidgetSize } from "@/lib/widget-layout";
 import { SUGGESTIONS } from "@/lib/agent";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/kit";
+import { DailyBriefing } from "./DailyBriefing";
 import { WIDGETS } from "./widgets";
 
 const WIDGET_ART: Partial<Record<WidgetPref["id"], string>> = {
@@ -33,16 +34,8 @@ export function HomeView() {
   const { widgets, openAgent, setWidgets, hydrated } = useApp();
   const [customise, setCustomise] = useState(false);
   const [ask, setAsk] = useState("");
-  const [greeting, setGreeting] = useState("Good afternoon");
-  useEffect(() => {
-    const updateGreeting = () => {
-      const hour = new Date().getHours();
-      setGreeting(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
-    };
-    updateGreeting();
-    const timer = window.setInterval(updateGreeting, 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const demoHour = Number(timeOf(DEMO_NOW).slice(0, 2));
+  const greeting = demoHour < 12 ? "Good morning" : demoHour < 18 ? "Good afternoon" : "Good evening";
   const desktop = useMediaQuery("(min-width: 900px)");
   const visible = useMemo(() => widgets.filter((w) => !w.hidden), [widgets]);
   const calendar = visible.find((w) => w.id === "calendar");
@@ -79,6 +72,8 @@ export function HomeView() {
           <button type="button" key={label} onClick={()=>openAgent(SUGGESTIONS[i])} className="press inline-flex min-h-10 items-center gap-2 rounded-xl bg-surface px-3 text-[0.82rem] font-medium text-label ring-1 ring-sep"><Icon size={16} className="text-accent shrink-0"/>{label}</button>
         ))}
       </div>
+
+      <DailyBriefing />
 
       <div className="home-grid flex flex-col gap-4" style={{ opacity: hydrated ? 1 : 0.999 }}>
         {calendar && (

@@ -5,7 +5,7 @@ import { PLACE_BY_ID, ROOM_BY_CODE } from "@/lib/data/campus";
 import { upcomingClasses } from "@/lib/schedule";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { Fragment, useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, BookOpen, Bookmark, CalendarDays, CalendarRange, CheckSquare, ChevronLeft, ChevronRight, GraduationCap, Hourglass, Plus, Users, Wallet, type LucideIcon } from "lucide-react";
 import { daysFrom, groupTimeline, isPast, monthLabel, monthStartOf, timeText, weekStartOf, type DayGroup, type TimelineItem } from "@/lib/calendar/timeline";
@@ -52,6 +52,19 @@ export function MasterCalendar() {
   const [anchor, setAnchor] = useState(TODAY);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [detail, setDetail] = useState<TimelineItem | null>(null);
+
+  useEffect(() => {
+    const onSelectView = (event: Event) => {
+      const nextView = (event as CustomEvent<View>).detail;
+      if (nextView === "today" || nextView === "week" || nextView === "month") {
+        setView(nextView);
+        setAnchor(TODAY);
+        setDetail(null);
+      }
+    };
+    window.addEventListener("compass:calendar-view", onSelectView);
+    return () => window.removeEventListener("compass:calendar-view", onSelectView);
+  }, []);
 
   const today = useMemo(() => groupTimeline(items, DEMO_NOW, "week").find((g) => g.isToday)!, [items]);
   const overdue = items.filter((i) => i.state === "overdue");

@@ -10,7 +10,29 @@ import { project, useMediaQuery } from "@/lib/hooks";
  *   (Apple's deceleration model) so a flick closes it, a slow drag snaps back. It exits the way it came in.
  * - Desktop: a floating side panel with NO scrim, so the page behind stays usable (parallel, non-blocking task).
  */
-export function Sheet({ open, onClose, label, children, wide = false, modalOnDesktop = false }: { open: boolean; onClose: () => void; label: string; children: ReactNode; wide?: boolean; modalOnDesktop?: boolean }) {
+export function Sheet({
+  open,
+  onClose,
+  label,
+  children,
+  wide = false,
+  modalOnDesktop = false,
+  expanded = false,
+  edgeToEdgeOnMobile = false,
+  panelWidthClass,
+  surfaceClassName,
+}: {
+  open: boolean;
+  onClose: () => void;
+  label: string;
+  children: ReactNode;
+  wide?: boolean;
+  modalOnDesktop?: boolean;
+  expanded?: boolean;
+  edgeToEdgeOnMobile?: boolean;
+  panelWidthClass?: string;
+  surfaceClassName?: string;
+}) {
   const desktop = useMediaQuery("(min-width: 900px)");
   const controls = useDragControls();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -38,7 +60,7 @@ export function Sheet({ open, onClose, label, children, wide = false, modalOnDes
     };
   }, [open]);
 
-  const showScrim = !desktop || modalOnDesktop;
+  const showScrim = !desktop || modalOnDesktop || (desktop && expanded);
   const off = desktop ? { x: "108%", y: 0 } : { x: 0, y: "104%" };
 
   const restoreFocus = () => {
@@ -65,6 +87,11 @@ export function Sheet({ open, onClose, label, children, wide = false, modalOnDes
     });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        let hasOpenPopover = false;
+        try {
+          hasOpenPopover = Boolean(document.querySelector(":popover-open"));
+        } catch {}
+        if (e.defaultPrevented || hasOpenPopover || document.querySelector("dialog[open]")) return;
         e.preventDefault();
         onCloseRef.current();
       } else if (e.key === "Tab" && showScrim && root) {
@@ -105,19 +132,27 @@ export function Sheet({ open, onClose, label, children, wide = false, modalOnDes
             aria-modal={showScrim}
             aria-label={label}
             tabIndex={-1}
-            className={`glass-thick fixed z-50 flex flex-col overflow-hidden ${desktop ? `bottom-3 right-3 top-3 rounded-[28px] ${wide ? "w-[560px]" : "w-[440px]"}` : "inset-x-0 bottom-0 max-h-[92dvh] min-h-[50dvh] rounded-t-[28px]"}`}
+            className={`glass-thick fixed z-50 flex flex-col overflow-hidden transition-[width,left,right] duration-200 motion-reduce:transition-none ${
+              desktop
+                ? expanded
+                  ? "inset-2 rounded-[24px] sm:inset-3"
+                  : `bottom-3 right-3 top-3 rounded-[28px] ${panelWidthClass ?? (wide ? "w-[560px]" : "w-[440px]")}`
+                : edgeToEdgeOnMobile
+                  ? "inset-0 h-[100dvh] w-full rounded-none"
+                  : "inset-x-0 bottom-0 max-h-[92dvh] min-h-[50dvh] rounded-t-[28px]"
+            }${surfaceClassName ? ` ${surfaceClassName}` : ""}`}
             initial={off}
             animate={{ x: 0, y: 0 }}
             exit={off}
             transition={{ type: "spring", bounce: 0, duration: 0.5 }}
-            drag={desktop ? false : "y"}
+            drag={desktop || edgeToEdgeOnMobile ? false : "y"}
             dragControls={controls}
             dragListener={false}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0.04, bottom: 0.7 }}
             onDragEnd={onDragEnd}
           >
-            {!desktop && (
+            {!desktop && !edgeToEdgeOnMobile && (
               <div onPointerDown={(e) => controls.start(e)} className="flex shrink-0 cursor-grab touch-none justify-center pb-1 pt-2.5" aria-hidden>
                 <span className="h-[5px] w-9 rounded-full bg-label-3" />
               </div>
