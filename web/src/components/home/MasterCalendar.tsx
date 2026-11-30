@@ -13,6 +13,7 @@ import { addDays, dateLabel } from "@/lib/events/checks";
 import { ymd } from "@/lib/library/policy";
 import { draftFromEvent, draftFromReminder, draftFromTodo, emptyDraft, hourAfter, type EntryDraft } from "@/lib/plans/entries";
 import { ItemTarget, MonthGrid, TodoCheck, useNarrow, WeekGrid, type CalendarActions, type EntryRef } from "./CalendarGrid";
+import { EventPopup } from "./EventPopup";
 import { TodoPanel } from "./TodoPanel";
 import { useTimeline } from "./useTimeline";
 import { SPRING } from "@/lib/hooks";
@@ -50,6 +51,7 @@ export function MasterCalendar() {
   const [view, setView] = useState<View>("week");
   const [anchor, setAnchor] = useState(TODAY);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [detail, setDetail] = useState<TimelineItem | null>(null);
 
   const today = useMemo(() => groupTimeline(items, DEMO_NOW, "week").find((g) => g.isToday)!, [items]);
   const overdue = items.filter((i) => i.state === "overdue");
@@ -69,7 +71,7 @@ export function MasterCalendar() {
       : todos.find((t) => t.id === ref.id) && draftFromTodo(todos.find((t) => t.id === ref.id)!);
     if (draft) setEditor((cur) => ({ draft, mode: "edit", key: (cur?.key ?? 0) + 1 }));
   }, [personalEvents, reminders, todos]);
-  const actions: CalendarActions = useMemo(() => ({ onEdit: openEdit, onCreate: openCreate, onToggleTodo: setTodoDone }), [openEdit, openCreate, setTodoDone]);
+  const actions: CalendarActions = useMemo(() => ({ onEdit: openEdit, onCreate: openCreate, onToggleTodo: setTodoDone, onOpen: setDetail }), [openEdit, openCreate, setTodoDone]);
   const addDate = view === "week" && !days.includes(TODAY) ? days[0] : TODAY;
 
   return (
@@ -122,6 +124,7 @@ export function MasterCalendar() {
       </p>
       </div>
 
+      {inBrowser && createPortal(<EventPopup item={detail} onClose={() => setDetail(null)} />, document.body)}
       {inBrowser && createPortal(
         <Sheet open={!!editor} onClose={() => setEditor(null)} label={editor?.mode === "edit" ? "Edit entry" : "Add to calendar"} modalOnDesktop>
           {editor && (
