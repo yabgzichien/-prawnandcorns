@@ -61,6 +61,9 @@ export const ACTION_CATEGORIES: ReadonlyArray<{ id: ActionCategoryId; label: str
 ];
 
 export const AGENT_ACTIONS: ReadonlyArray<AgentAction> = [
+  { id: "plan-goal", label: "Plan a task", description: "Find study time before a deadline", category: "plan", icon: "calendar-clock", mode: "prefill", prompt: "Help me finish ", prefillHint: "Add the task, deadline and time needed." },
+  { id: "assess-commitment", label: "Check a commitment", description: "See whether a new responsibility fits", category: "explore", icon: "heart-handshake", mode: "prefill", prompt: "Is it a good idea to take on ", prefillHint: "Describe the role or commitment and expected time." },
+  { id: "remember-routine", label: "Remember a routine", description: "Keep regular time free when planning", category: "plan", icon: "calendar-range", mode: "prefill", prompt: "Remember that I ", prefillHint: "Describe the routine, days and times." },
   {
     id: "plan-break",
     label: "Plan a break",

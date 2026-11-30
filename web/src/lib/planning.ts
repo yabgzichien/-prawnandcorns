@@ -133,9 +133,12 @@ export function tryConfirmStudyPlan(
   classes: BusyBlock[],
   assumedBlocks: BusyBlock[],
   now: string,
+  /** The weekly plan allows three sessions. A plan for one goal may carry up to twelve. */
+  options: { maxProposed?: number } = {},
 ): { ok: true; sessions: StudySession[] } | { ok: false; error: string } {
-  if (proposed.length === 0 || proposed.length > 3 || existing.length + proposed.length > 50) {
-    return { ok: false, error: "Choose between one and three study sessions (50 saved maximum)." };
+  const maxProposed = options.maxProposed ?? 3;
+  if (proposed.length === 0 || proposed.length > maxProposed || existing.length + proposed.length > 50) {
+    return { ok: false, error: `Choose between one and ${maxProposed === 3 ? "three" : maxProposed} study sessions (50 saved maximum).` };
   }
   if (proposed.some((session) => existing.some((saved) => saved.id === session.id))) {
     return { ok: false, error: "This study plan has already been saved." };

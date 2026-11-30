@@ -37,6 +37,7 @@ import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { ActionIcon, ExploreToolsPopover } from "./ExploreToolsPopover";
+import { AbilityIntro, RoutineEditor } from "./AbilityCards";
 import { STUDENT } from "@/lib/data/academics";
 import { parseAgentText } from "@/lib/agent-presentation";
 import { GEMINI_MODEL_CHOICES, isSelectableGeminiModel, type SelectableGeminiModel } from "@/lib/gemini-model-selection";
@@ -107,7 +108,7 @@ function AgentText({ value }: { value: string }) {
 export function AgentPanel() {
   const {
     agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
-    personalEvents, bookings, cancelledBookings, eventApplications, setWidgets, showToast,
+    personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast,
   } = useApp();
   const eventDecisions = useDecisions();
   const campus = useCampus();
@@ -127,6 +128,7 @@ export function AgentPanel() {
   const hubSection = pathname === "/hub" ? new URLSearchParams(searchStr).get("section") : null;
   const [toolsOpen, setToolsOpen] = useState(false);
   const [prefillHint, setPrefillHint] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [input, setInput] = useState("");
   // An attached poster or screenshot. Held in memory only, never saved.
   const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
@@ -176,7 +178,7 @@ export function AgentPanel() {
   const ctxRef = useRef<AgentContext>({ widgets, submitted, studySessions });
   useEffect(() => {
     ctxRef.current = {
-      widgets, joined, submitted, studySessions,
+      widgets, joined, submitted, studySessions, goals, preferences,
       library: { events: getTriggeredEvents(), bookings, cancelledBookings },
       events: { applications: eventApplications, decisions: eventDecisions },
       timetable: { classes: campus.data.classes, notices: campus.data.notices },
@@ -184,7 +186,7 @@ export function AgentPanel() {
       campus: campus.snapshot ? {
         data: campus.data, items: campus.snapshot.items, changes: campus.changes,
         failed: campus.failed.map((f) => ({ system: f.system, message: f.error.message })),
-        plan: { studySessions, reminders, personalEvents }, submitted, now: DEMO_NOW, asOf: campus.snapshot.asOf,
+        plan: { studySessions, reminders, personalEvents }, submitted, now: DEMO_NOW, asOf: campus.snapshot.asOf, goals, preferences,
       } : undefined,
     };
   });
@@ -1214,6 +1216,7 @@ export function AgentPanel() {
             <button type="button" onClick={() => setMode("demo")} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
             {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
             {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
+            <button type="button" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen} className="press btn btn-sm btn-plain ml-auto">What can Compass do?</button>
           </div>
 
           {geminiConfigured === "ready" && mode === "gemini" && (
@@ -1286,6 +1289,10 @@ export function AgentPanel() {
               className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-5"
               aria-live="polite"
             >
+              {helpOpen && <div className="mx-auto mb-4 max-w-lg space-y-3 rounded-2xl bg-surface-2 p-3.5">
+                <AbilityIntro heading={false} onRun={(prompt) => { setHelpOpen(false); setInput(prompt); }} />
+                <RoutineEditor />
+              </div>}
               {msgs.length === 0 ? (
                 <div className={`mx-auto w-full pt-8 sm:pt-14 ${isFullscreenDesktop ? "max-w-2xl" : "max-w-lg"}`}>
                   <h3 className="t-title !text-[1.75rem]">What&apos;s next, {STUDENT.first}?</h3>

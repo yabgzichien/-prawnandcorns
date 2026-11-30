@@ -26,6 +26,9 @@ import { MyClubsCard } from "./MyClubsCard";
 import { DocumentsCard } from "./DocumentsCard";
 import { EventFitCard } from "./EventFitCard";
 import { PlanEntryCard } from "./PlanEntryCard";
+import { GoalPlanCard } from "./GoalPlanCard";
+import { AdviceCard } from "./AdviceCard";
+import { PreferenceCard } from "./PreferenceCard";
 import { examName } from "@/lib/calendar/semester";
 import { GraduationCap } from "lucide-react";
 import { GE_BY_CODE } from "@/lib/electives/catalogue";
@@ -88,6 +91,12 @@ export function AgentCardView({
           onCardStateChange={lifecycle?.onCardStateChange}
         />
       );
+    case "goal-plan":
+      return <GoalPlanCard card={card} cardState={lifecycle?.cardState} onCardStateChange={lifecycle?.onCardStateChange} />;
+    case "advice":
+      return <AdviceCard card={card} />;
+    case "preference":
+      return <PreferenceCard card={card} cardState={lifecycle?.cardState} onCardStateChange={lifecycle?.onCardStateChange} />;
     case "updates":
       return (
         <UpdatesCard

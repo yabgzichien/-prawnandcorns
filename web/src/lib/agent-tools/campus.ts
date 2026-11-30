@@ -1,5 +1,6 @@
 import type { AgentCard } from "../agent.ts";
-import { classBlocksFrom, tasksFrom } from "../planning-demo.ts";
+import { classBlocksFrom, tasksWithGoals } from "../planning-demo.ts";
+import type { Goal, Preferences } from "../goals/types.ts";
 import { detectConflicts, type Conflict } from "../conflicts.ts";
 import { asMalaysiaIso } from "../planning.ts";
 import type { CampusItem, NoticeItem } from "../connectors/types.ts";
@@ -25,6 +26,9 @@ export type CampusToolContext = {
   plan: PlanState;
   submitted: string[];
   now: Date;
+  /** The student's own goals and routine. Goal sessions are checked against the goal's deadline like assignment sessions. */
+  goals?: readonly Goal[];
+  preferences?: Preferences;
   /** Browser only: which scenario events each system had seen. Sent to the server as ids. */
   asOf?: Partial<Record<SystemId, string[]>>;
 };
@@ -36,7 +40,7 @@ export const nowIso = (ctx: CampusToolContext) => asMalaysiaIso(ctx.now.getTime(
 export function fixContext(ctx: CampusToolContext): FixContext {
   return {
     now: nowIso(ctx),
-    tasks: tasksFrom(ctx.data.assignments, ctx.submitted),
+    tasks: tasksWithGoals(ctx.data.assignments, ctx.goals, ctx.submitted),
     classBlocks: classBlocksFrom(ctx.data.classes),
     changeIds: new Set(ctx.changes.map((c) => c.id)),
   };
@@ -79,7 +83,7 @@ export function conflictsFor(ctx: CampusToolContext, facts: readonly { noticeId:
   return detectConflicts({
     classes: ctx.data.classes, assignments: ctx.data.assignments, fees: ctx.data.fees.dues,
     studySessions: ctx.plan.studySessions, personalEvents: ctx.plan.personalEvents, reminders: ctx.plan.reminders,
-    changes: ctx.changes, facts, now: ctx.now,
+    changes: ctx.changes, facts, now: ctx.now, goals: ctx.goals,
   });
 }
 

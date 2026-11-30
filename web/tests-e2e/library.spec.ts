@@ -213,3 +213,34 @@ test.describe("narrow screens", () => {
     await expect(dialog).toBeHidden();
   });
 });
+
+test("asking what I booked reads the saved booking, and cancelling takes the student's own two taps", async ({ page }) => {
+  const dialog = await askCompass(page, "Book a study room for 2 tomorrow at 3pm");
+  const rooms = dialog.getByRole("region", { name: "Library rooms you can book" });
+  await rooms.getByRole("button", { name: "Book" }).first().click();
+  await expect(rooms.getByText("Booked", { exact: true })).toBeVisible();
+  const bookings = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").bookings ?? []);
+  expect(await bookings()).toHaveLength(1);
+
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("what is the time that I book the room");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dialog.getByRole("region", { name: "Your library room bookings" }).getByText(/Tue 24 Nov, 15:00 to 17:00/)).toBeVisible({ timeout: 15000 });
+
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("I booked a room just now but I forgot what time and where did I book");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  const mine = dialog.getByRole("region", { name: "Your library room bookings" }).last();
+  await expect(mine).toBeVisible({ timeout: 15000 });
+  await expect(mine.getByText(/Tue 24 Nov, 15:00 to 17:00/)).toBeVisible();
+  await expect(mine.getByText("Upcoming", { exact: true }).last()).toBeVisible();
+  await expect(dialog.getByText(/saved in this browser/).first()).toBeVisible();
+
+  // the first tap only asks; nothing is cancelled until the second
+  await mine.getByRole("button", { name: "Cancel booking" }).click();
+  expect(await bookings()).toHaveLength(1);
+  await mine.getByRole("button", { name: "Keep", exact: true }).click();
+  expect(await bookings()).toHaveLength(1);
+  await mine.getByRole("button", { name: "Cancel booking" }).click();
+  await mine.getByRole("button", { name: "Confirm cancel" }).click();
+  await expect(mine.locator("li").getByText("Cancelled", { exact: true })).toBeVisible();
+  expect(await bookings()).toEqual([]);
+});

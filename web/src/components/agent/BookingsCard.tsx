@@ -198,7 +198,7 @@ export function BookingsCard({ result, onNavigate, historical }: { result: MyLib
 
       {error && <p className="border-t border-sep px-3.5 py-2.5 text-[0.82rem] text-red" role="alert">{error}</p>}
       <p className="t-caption border-t border-sep px-3.5 py-2.5">
-        Read from your latest browser bookings. Nothing changes unless you confirm.
+        Read from bookings saved in this browser. Bookings outside Compass are not visible. Nothing changes unless you confirm.
       </p>
     </section>
   );

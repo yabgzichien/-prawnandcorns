@@ -65,8 +65,13 @@ export function detectBookingDate(text: string, now: Date = DEMO_NOW): string | 
 export function isMyBookingsQuery(text: string, context?: BookingQueryContext): boolean {
   const t = text.toLowerCase().trim();
   if (!t) return false;
+  if (/\b(hide|move|pin|put|reorder|widget|widgets|home ?screen|dashboard|layout|home)\b/.test(t)) return false;
   if (CLUB_EVENT_RE.test(t) && !/\blibrary\b/.test(t)) return false;
   if (TRAVEL_RE.test(t) && !/\b(library|study\s+rooms?)\b/.test(t)) return false;
+
+  if (OTHER_DOMAIN_RE.test(t) && !/\b(library|study\s+rooms?)\b/.test(t)) return false;
+  if (/\bcancel\b/.test(t) && /\b(my|the|that|this)\b[^.?!]*\b(bookings?|reservations?|rooms?|slots?)\b/.test(t)) return true;
+  if (/\b(where did i book|what is the time that i book the room|do i have any room booked)\b/.test(t)) return true;
 
   // (a) Explicit past or existing booking verb + booking/room target
   const pastLookup =

@@ -6,7 +6,7 @@ import type { SelectableGeminiModel } from "./gemini-model-selection";
 const SUPPORTED_CARDS = new Set([
   "smart-gap", "what-if", "day-recovery", "study-plan", "updates", "email", "aska",
   "rooms", "bookings", "my-clubs", "documents", "event", "event-fit", "plan-entry",
-  "ge-plan", "exams", "suggest",
+  "ge-plan", "exams", "suggest", "goal-plan", "advice", "preference",
 ]);
 
 function isSupportedCard(card: unknown): card is AgentCard {

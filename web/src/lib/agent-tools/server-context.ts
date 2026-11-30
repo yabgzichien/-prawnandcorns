@@ -2,6 +2,7 @@ import { COURSES } from "../data/academics.ts";
 import { normalizeAc, normalizeFinance, normalizeMail, normalizeMoodle } from "../connectors/normalize.ts";
 import type { AccountSummary, CampusItem, NoticeItem } from "../connectors/types.ts";
 import type { StudySession } from "../planning.ts";
+import type { Goal, Preferences } from "../goals/types.ts";
 import type { CancelledLibraryBooking, LibraryBooking } from "../library/policy.ts";
 import { diffSystem } from "../sync/diff.ts";
 import type { Change } from "../sync/types.ts";
@@ -92,6 +93,9 @@ export type DemoAgentContext = {
   personalEvents: PersonalEvent[];
   joined?: string[];
   campus: CampusRequest;
+  /** The student's own goals and routine, sanitised and capped like the rest of the plan. */
+  goals: Goal[];
+  preferences: Preferences;
   /** Which scenario events changed the library, and the rooms the student has booked or cancelled. Ids and structured facts only. */
   library: { events: string[]; bookings: LibraryBooking[]; cancelledBookings?: CancelledLibraryBooking[] };
 };
@@ -127,6 +131,7 @@ export function buildCampusContext(context: DemoAgentContext): CampusToolContext
     failed: campus.failed.map((system) => ({ system, message: `${SYSTEM_LABEL[system]} was unavailable at the last sync.` })),
     plan: { studySessions: context.studySessions, reminders: context.reminders, personalEvents: context.personalEvents },
     submitted: context.submitted, now: DEMO_NOW,
+    goals: context.goals, preferences: context.preferences,
   };
 }
 
