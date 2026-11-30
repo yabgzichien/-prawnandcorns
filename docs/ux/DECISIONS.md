@@ -416,3 +416,141 @@ Use the existing assistant inline on Today so the dashboard stays interactive wh
 ### 30 Nov 2026, adjustable Today columns
 
 A bounded separator gives students continuous control over chat width while reading calendar events. Fixed width presets would limit that adjustment. Keep the existing phone stack and use the dashboard's measured width for card and calendar layout. Acceptance checks cover pointer capture during dragging, arrow keys, reset, equal summary tracks, calendar event fit and the existing chat and customization flows.
+
+## UX-ADR-017: Bounded contextual memory for multi-turn follow-ups
+
+30 November 2026, P0.1 upgrade.
+
+**Problem:** Multi-turn questions ("What if I go to LY3 instead?", "What if I only have 30 minutes?", "What about the second option?") previously failed because each assistant turn ran independently without structured session context. Sending an unbounded transcript to Gemini risks hitting the 40 KB request cap, leaking stale constraints across unrelated topics, or letting untrusted notice text act as instructions.
+
+**Options reviewed:**
+- Forward the entire raw message history to Gemini. Simple, but inflates tokens, misses deterministic offline Demo mode follow-ups, and blurs confirmed facts vs AI assumptions.
+- Maintain a bounded structured session memory (`AgentSessionMemory`) alongside a short recent-turn summary (max 6 turns), scoped to the active student profile and current conversation session. Chosen: serves both offline deterministic resolution and Gemini tool-calling, separates confirmed constraints from assumptions, clears cleanly on "New chat" or demo reset, and detects schedule-state changes to recalculate stale results.
+
+**Assumptions and dependencies:** Conversation memory lives in React session state (cleared on New chat or resetDemo; no permanent storage of student chat logs). Server validation (`sanitizeAgentMemory`) strips oversized or malformed fields and treats prior notice/tool summaries strictly as data. Reuses `smartGap`, `estimateWalk`, `checkEventFit`, and `simulateScenario`.
+
+**Acceptance:** Follow-ups modifying destination (D6 to LY3), time budget (30 minutes), origin, ordinal selection ("second option"), or active simulation ("leave earlier") preserve relevant constraints while resetting cleanly on topic switches, contradictions, or "New chat"; stale schedule stamps trigger recalculation.
+
+## UX-ADR-018: Intelligent Daily Briefing on the Home dashboard
+
+30 November 2026, P0.2 upgrade.
+
+**Problem:** Students still have to inspect the calendar, assignments, notices, and conflicts separately to answer "what matters today and why?".
+
+**Options reviewed:**
+- Add another `.home-widget` card hidden behind Customise. Keeps Home untouched, but hides the daily briefing from first-time users and conflicts with the single-widget calendar default.
+- Render a compact, expandable Daily Briefing dashboard card (`DailyBriefing`) directly above the Home calendar grid, backed by a deterministic prioritisation engine (`buildDailyBriefing`) and optional fingerprint-cached Gemini interpretation (`/api/briefing`). Chosen: preserves `.home-widget` calendar expectations, works offline deterministically, explains why each recommendation is shown, and avoids repeated Gemini calls unless relevant student data changes.
+
+**Assumptions and dependencies:** Uses only existing fictional student data (timetable, assignments, exams, study sessions, personal events, library bookings, campus travel estimates, sync changes) and respects `DEMO_NOW` (Asia/Kuala_Lumpur UTC+8). Never auto-modifies the student's schedule. Recommends departure times only when both origin and destination campus places are known.
+
+**Acceptance:** Compact metrics (classes, urgent deadlines, free slot, conflicts), next commitment with estimated departure time when known, urgent task explanation, actionable quick buttons (View today's plan, Find a study slot, Resolve conflict, Ask Compass), graceful empty/completed/holiday/overdue states, and live refresh when plans or sync data change.
+
+## UX-ADR-019: Isolated What-if Simulation and explicit confirmation
+
+30 November 2026, P0.3 upgrade.
+
+**Problem:** Students want to test hypothetical trade-offs ("What if I attend the club event tonight?", "What if I leave earlier?", "What if I postpone my study session until tomorrow?", "What if I spend one hour at D6?") before committing changes.
+
+**Options reviewed:**
+- Let Gemini estimate outcomes in prose. Fast, but prone to arithmetic errors, fabricated deadlines, and unsupported numeric risk scores.
+- Provide an isolated deterministic simulation engine (`simulateScenario`) paired with an interactive comparison card (`SimulationCard`) and a Gemini tool (`simulate_what_if`). Chosen: evaluates conflicts, remaining study time, deadline status in plain words, travel impact, and valid alternatives without mutating saved state. Adjusting toggles or durations in the card recalculates locally with zero API calls. Applying changes re-validates against current live plans, requires explicit confirmation, and reuses `applyUpdates` with single-step Undo.
+
+**Assumptions and dependencies:** Adds internal `add_study_session` fix support to `applyFixes` / `checkFix` (validated via `validateStudySessions`) while keeping sync-review `propose_updates` strictly bounded to its existing fix types. Reuses `checkEventFit`, `proposeStudyPlan`, `estimateWalk`, and `UpdatesCard`/`applyUpdates` Undo patterns.
+
+**Acceptance:** Simulation never mutates saved state until confirmed; direct controls (include toggle, duration chips, time/day adjustments, alternative session toggle) update comparisons without Gemini API calls; confirmation re-validates live plans, blocks invalid/conflicting study moves, and supports Undo.
+
+## UX-ADR-020: Persistent conversation history and 3-layer state separation
+
+30 November 2026, Conversation Experience Upgrade (Phase 1).
+
+**Problem:** All Compass conversations lived strictly in ephemeral React state inside `AgentPanel`. Refreshing the browser, closing the tab, or starting a new topic erased messages, interactive cards, execution traces, and per-thread session memory.
+
+**Verified product references:** On 30 November 2026, Mobbin reference flows were inspected for interaction structure without copying third-party visual styling:
+- ChatGPT web (`https://mobbin.com/screens/169c1c0e-8ed0-486e-ac7b-ba18036558d8`): collapsible history sidebar, New chat, and search with highlighted snippet matches.
+- Grok web (`https://mobbin.com/screens/f061623a-7466-4dcc-8a5f-e90f7af63007`): inline action bar beneath responses (copy, regenerate, timing badge) and contextual follow-up suggestions above the composer.
+- ChatGPT iOS (`https://mobbin.com/screens/ab1d0c55-4180-4ad4-b9b6-5a21242092f1`) and Muse iOS (`https://mobbin.com/screens/0e886be3-795f-4da8-bc4e-be5cd794f1be`): pinned conversations at the top of Recents, mobile drawer overlay with search and new chat affordance.
+
+**Options reviewed (IndexedDB vs localStorage):**
+- Store all conversations directly in `localStorage`. Simple, but shares the 5 MB synchronous storage quota with `xmum-compass:v1` (calendar, bookings, tickets, electives) and risks blocking the main thread or causing quota exhaustion on live student saves.
+- Use IndexedDB (`xmum-compass-chats` v1) as the primary conversation store with automatic bounded fallback to `localStorage` (`xmum-compass:chats:v1`, capped at 15 chats / 600 KB) when IndexedDB is unavailable, plus in-memory fallback with a visible status warning if both fail. Chosen: keeps main-thread saves for student plans fast and reliable, handles larger multi-turn traces and cards cleanly, and survives browser restarts while isolating each `profileId` and sanitizing corrupted entries on load.
+
+**Architecture (strict 3-layer separation):**
+1. Conversation history (`ConversationRecord[]`): messages, cards, execution traces, titles, pins, archive flags. Never executed automatically.
+2. Per-conversation session memory (`AgentSessionMemory`): entities, confirmed constraints, assumptions, and active topic isolated per conversation ID. Restoring or switching conversations switches memory atomically.
+3. Live application state (`AppProvider` / `xmum-compass:v1`): current bookings, submitted assignments, study sessions, personal events, clubs, widgets.
+
+**Upstream branch audit:** `origin/main` commits `49c81eb` and `ee9c670` were fetched and inspected; `ee9c670` touches 57 files overlapping our P0 features and is intentionally not merged into this feature branch without explicit team review.
+
+**Acceptance checks:** Conversations auto-title, search by title and message content with snippets, group into Pinned / Today / Yesterday / Previous 7 days / Older, survive page refresh, isolate memory per thread, prune oldest unpinned chats beyond 40, strip raw attachment blobs, and recover gracefully from corrupted storage.
+
+## UX-ADR-021: Safe interactive card restoration and revalidation
+
+30 November 2026, Conversation Experience Upgrade (Phase 1 card lifecycle).
+
+**Problem:** Restoring interactive assistant cards after reload or when reopening an earlier thread creates two failure modes: stale read-only snapshots look current when underlying plans changed, and previously confirmed mutation cards could allow accidental duplicate saves or auto-apply layout changes.
+
+**Decision:** Pass explicit `CardLifecycleProps` (`historical`, `cardState`, `onCardStateChange`, `scheduleChanged`, `onRecheck`) to interactive cards:
+- Live-state cards (`BookingsCard`, `MyClubsCard`, `deadlines`, `RoomsCard`, `EventFitCard`) always read current `AppProvider` state and label historical snapshots as live-updated or rechecked when restored.
+- Proposal and mutation cards (`StudyPlanCard`, `UpdatesCard`, `SimulationCard`, `PlanEntryCard`) persist per-card resolution state (`cardStates` keyed by card index on the agent message). Approved cards restore in their locked confirmation state with no duplicate Confirm/Add button; pending historical proposals revalidate live conflicts and duplicate entries before allowing approval.
+- `layout` cards never re-apply `setWidgets` during history restoration and hide stale Undo buttons.
+
+**Acceptance checks:** Reloading after saving a plan or calendar entry never re-executes or duplicates the mutation; cancelling a booking on the Hub updates an open or restored `BookingsCard`; pending historical proposals detect newly added conflicts before saving.
+
+## UX-ADR-022: Conversation management, streaming, and privacy controls
+
+30 November 2026, Conversation Experience Upgrade (Phases 2, 3, and 4).
+
+**Decision:**
+- **Conversation management:** Collapsible desktop history sidebar, mobile history sheet inside Compass, native `<dialog>` confirmation before deleting a conversation (cancels cleanly without altering saved campus plans), inline rename, pin/unpin, archive/restore, full-screen desktop expand toggle, response Copy (`role="status"` live feedback), Regenerate on the latest response, and Edit user prompt with safe conversation branching that preserves the original thread and rebuilds `AgentSessionMemory` solely from turns before the branch point.
+- **Streaming and recovery:** Enable real NDJSON streaming (`POST /api/agent` with `stream: true`) backed by Gemini `:streamGenerateContent?alt=sse`, emitting live running/done tool rows, cards, and text chunks, with JSON fallback preserved for mocked routes and non-streaming clients. Stop aborts the in-flight request while preserving partial text, completed tools, and cards alongside Retry.
+- **Memory and privacy clarity:** Explicitly distinguish New chat (fresh saved thread), Temporary chat (excluded from storage), Clear memory (clears `AgentSessionMemory` while keeping visible messages), Delete chat (removes conversation record only), and Reset demo (clears both app state and conversation history). Raw image attachments stay in volatile memory only.
+
+**Acceptance checks:** Rename, pin, archive, delete-with-confirmation, copy, regenerate, safe branch-on-edit, expand view, NDJSON streaming, Stop/Retry recovery, keyboard shortcuts (`Cmd/Ctrl+Shift+O`, `Cmd/Ctrl+Shift+H`), Temporary chat non-persistence, Clear memory, and dark/light readability pass automated tests without breaking existing `p0-intelligence` or `exploratory-regressions` selectors.
+
+## UX-ADR-023: Full-screen Chat Mode promoted to P0 as a shared workspace
+
+30 November 2026, Full-screen Chat Mode P0 upgrade.
+
+**Problem:** Students want two distinct ways to use Compass without losing context: (1) a docked contextual Side Panel Mode alongside Calendar, Map, and Student Hub, and (2) a dedicated ChatGPT/Claude-inspired Full-screen Mode with an open collapsible history sidebar, wider cards/tables/traces, and a centered composer. Expanding width alone was not enough if mode switching felt secondary, failed to manage sidebar state cleanly, or risked remounting active state.
+
+**Options reviewed:**
+- Separate `/chat` Next.js route with duplicated state synced through `localStorage`. Clean URL, but navigating routes would unmount in-flight NDJSON streams, drop volatile attachments and unsaved drafts, and risk losing scroll or campus page state.
+- Keep one mounted `<AgentPanel />` instance inside `AppShell`'s `<Sheet>` container and swap layout geometry and workspace framing cleanly between `"side"` and `"fullscreen"` modes (`ChatHistoryStore` persists the `layoutMode` preference). Chosen: zero component remounts when toggling modes, preserving active Gemini streams, partial text, live tool calls, interactive card state (`SimulationCard`, `PlanEntryCard`), session memory, typed drafts, image attachments, and the underlying campus page.
+
+**Responsive and accessible behavior:**
+- **Side Panel Mode (desktop >= 900px):** Non-modal right-hand glass drawer (`showScrim = false`) keeping Calendar, Map, and Hub interactive; obvious `"Full screen"` action button in header; history sidebar starts collapsed unless toggled (`Cmd/Ctrl+Shift+H`).
+- **Full-screen Mode (desktop >= 900px):** Modal full-viewport overlay (`inset-2 sm:inset-3`, `aria-modal="true"`) with a wider reading column (`max-w-4xl`), centered bottom composer, auto-opened collapsible history sidebar (`284px`) with New chat, Search, date groups, and previews, plus an obvious `"Side panel"` return button (`aria-label="Return to side panel"`). Switching back to Side Panel collapses the history rail cleanly and keeps the previous campus page untouched.
+- **Mobile (< 900px):** True edge-to-edge full-screen workspace (`inset-0 h-[100dvh] rounded-none`, drag disabled so scrolling never conflicts) with overlay History drawer (`Toggle conversation history`).
+- **Dark mode & motion:** Scoped `.compass-assistant-surface` dark tokens (`@media (prefers-color-scheme: dark)`) keep WCAG AA contrast across cards, controls, inputs, and native `<dialog>` confirmations while preserving the main campus pages' established palette. Layout transitions respect `prefers-reduced-motion`.
+
+**Acceptance checks:** Mode toggles preserve in-flight NDJSON streams (no duplicate `/api/agent` calls), active `SimulationCard` edits, typed drafts, and attached files; returning to Side Panel preserves the underlying `/hub` route; `layoutMode` restores across page refresh and resets on Reset demo; mobile renders edge-to-edge (`375x812`) with zero horizontal overflow in light and dark modes.
+
+## UX-ADR-024: Compact More Tasks Categorized Chip Tray
+
+30 November 2026, Compact More Tasks redesign.
+
+**Problem:** Expanding `"More tasks"` in the empty assistant state rendered 16 full-width stacked buttons (`col-span-2`), including long raw sentences, sample URLs, and multi-line poster text dumps, pushing the composer below the fold on both Side Panel and mobile viewports.
+
+**Decision:** Keep the 4 primary quick task cards visible by default inside `role="group" aria-label="Quick tasks"` (`4` columns in desktop Full-screen Mode, `2` columns in Side Panel and mobile), and render the expanded `"More tasks"` actions inside the same `Quick tasks` container as a compact rounded tray grouped into 3 concise categories (`Schedule & planning`, `Campus & rooms`, `Clubs, study & admin`) using short-labeled pill buttons (`title` carries the full prompt sent on click). Use plain ASCII punctuation only (no middle dots, bullets, or em/en dashes).
+
+**Acceptance checks:** Collapsed `Quick tasks` shows 4 primary buttons; clicking `"More tasks"` expands compact categorized pills keeping height compact (`< 420px`) on desktop, collapses cleanly with `"Fewer tasks"`, fits `375px` and `320px` mobile screens with zero horizontal overflow, executes real prompts on click, and passes `npm run check:copy`.
+
+## UX-ADR-025: Progressive Disclosure Empty State, Context-Aware Quick Actions and Explore Tools
+
+30 November 2026, Empty-State & Suggested Prompts redesign.
+
+**Problem:** Showing all 16 demo task pills inside the empty-state canvas added visual clutter, mixed read-only lookups with incomplete booking/calendar actions that submitted invented demo details, and did not adapt to the student's current page or upcoming commitments.
+
+**Decision:**
+- Move full capability discovery behind an understated `"Explore tools"` native `popover="auto"` menu (desktop anchored via `@supports (position-area: block-end)`, mobile bottom sheet `< 900px`) organized into four categories (`Plan & organise`, `Academic`, `Campus services`, `Explore possibilities`), with keyboard arrow-key stepping and `Escape` dismissal guarded in `Sheet.tsx` so dismissing the popover keeps the assistant open.
+- Display 4 concise, Lucide-iconed quick actions (`web/src/lib/agent-actions.ts`) chosen deterministically from the current route (`/library`, `/assignments`, `/clubs`, `/timetable`, `/map`, `/finance`, `/mail`, `/helpdesk`), saved bookings/clubs, and schedule state with zero Gemini API calls.
+- Separate display labels from underlying prompts, run read-only actions immediately, and prefill the composer (with a clear prompt completion tip) for actions needing user-specific details (`Book study room`, `Add to calendar`, `Report hostel issue`, `Draft Finance email`, `Find electives`, `Lecturer absent`, `Find a room`).
+- Hide empty-state quick actions once a conversation starts, provide an icon-only `Explore tools` trigger in the active composer, and show short-labeled contextual follow-ups on the latest completed turn only.
+
+**Acceptance checks:** Default empty state displays 4 concise quick actions and `"Explore tools"`; category filters narrow visible tools; `Escape` closes the popover without closing `Compass assistant`; prefill actions populate the composer with zero `/api/agent` requests; route changes on `/library` and `/assignments` update recommended quick actions; active conversations show short-labeled follow-ups on the latest turn only; mobile `375x812` dark mode opens Explore tools as a bottom sheet with zero horizontal overflow.
+
+### Today workspace integration, 30 Nov 2026
+
+Use one conversation component in the existing Today panel and in the assistant sheet. A sheet-only layout would remove the resizable workspace, and maintaining two chat implementations would split conversation behavior. Keep the full-screen control, history, Explore tools and Daily Briefing. Keep calendar details available within the width-aware grid, and put both booking views in the animated Hub section while preserving existing links.
+
+Acceptance checks cover the Today split and chat, full-screen return and history, light and dark themes, calendar detail openings, and both booking links.

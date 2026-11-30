@@ -1,6 +1,7 @@
 import { sessionDate, type Assignment, type ClassSession } from "./data/academics.ts";
 import type { Dues } from "./data/life.ts";
 import type { StudySession } from "./planning.ts";
+import type { Goal } from "./goals/types.ts";
 import type { Change } from "./sync/types.ts";
 import { dateShort, dayShort, timeOf } from "./time.ts";
 import type { PersonalEvent, Reminder } from "./updates/types.ts";
@@ -29,6 +30,8 @@ export type ConflictInput = {
   changes: readonly Change[];
   /** Facts just read out of notices. Only dated, non-low-confidence class changes and events count. */
   facts?: readonly { noticeId: string; fact: ExtractedFact }[];
+  /** The student's goals. A study session for a goal is checked against the goal's deadline. */
+  goals?: readonly Goal[];
   now: Date;
 };
 
@@ -76,7 +79,7 @@ export function detectConflicts(input: ConflictInput): Conflict[] {
     }
   }
 
-  const open = new Map(input.assignments.filter((a) => a.status !== "submitted").map((a) => [a.id, a]));
+  const open = new Map<string, { due: string }>([...input.assignments.filter((a) => a.status !== "submitted").map((a) => [a.id, a] as const), ...(input.goals ?? []).map((g) => [g.id, { due: g.deadline }] as const)]);
   for (const s of input.studySessions) {
     const task = open.get(s.taskId);
     if (task && Date.parse(s.end) > Date.parse(task.due)) {

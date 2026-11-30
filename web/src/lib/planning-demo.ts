@@ -2,6 +2,7 @@ import { ASSIGNMENTS, CLASSES, sessionDate, type Assignment, type ClassSession }
 import { DEMO_NOW, WEEK_START } from "./time.ts";
 import { asMalaysiaIso, proposeStudyPlan, reconcileStudySessionTitles, sanitizeStudySessions, type BusyBlock, type StudySession, type StudyTask } from "./planning.ts";
 import { normalizeGeneratedCopy } from "./agent-presentation.ts";
+import type { Goal } from "./goals/types.ts";
 
 /** Keep saved browser sessions from older demo versions, but update their
  * display titles from canonical task IDs so changed copy is consistent. */
@@ -20,6 +21,18 @@ export function tasksFrom(assignments: readonly Assignment[], submitted: string[
     status: submitted.includes(task.id) ? "submitted" : task.status,
     weight: task.weight,
   }));
+}
+
+/**
+ * One task list for every place that checks a study session. A goal becomes a task whose deadline is the goal's,
+ * so the confirm gate, the conflict check and the repair step all treat a goal session like an assignment session.
+ */
+export function tasksWithGoals(assignments: readonly Assignment[], goals: readonly Goal[] = [], submitted: string[] = []): StudyTask[] {
+  const ids = new Set(assignments.map((a) => a.id));
+  return [
+    ...tasksFrom(assignments, submitted),
+    ...goals.filter((g) => !ids.has(g.id)).map((g): StudyTask => ({ id: g.id, title: g.title, due: g.deadline, status: "todo", weight: 0 })),
+  ];
 }
 
 export const demoTasks = (submitted: string[] = []): StudyTask[] => tasksFrom(ASSIGNMENTS, submitted);

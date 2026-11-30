@@ -7,8 +7,9 @@ export function TodayDivider() {
   const offset = useRef(0);
   const [range, setRange] = useState({ width: 304, max: 304 });
   useEffect(() => {
-    const root = handle.current!.parentElement!;
-    const chat = root.querySelector<HTMLElement>("#today-chat")!;
+    const root = handle.current?.parentElement;
+    const chat = root?.querySelector<HTMLElement>("#today-chat");
+    if (!root || !chat) return;
     const observer = new ResizeObserver(() => {
       const style = getComputedStyle(root);
       const available = root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -35,9 +36,10 @@ export function TodayDivider() {
     onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(e.clientX - offset.current); }}
     onDoubleClick={() => resize()}
     onKeyDown={e => {
+      const width = e.currentTarget.previousElementSibling?.getBoundingClientRect().width ?? range.width;
       switch (e.key) {
-        case "ArrowLeft": resize(range.width - 16); break;
-        case "ArrowRight": resize(range.width + 16); break;
+        case "ArrowLeft": resize(width - 16); break;
+        case "ArrowRight": resize(width + 16); break;
         case "Home": resize(304); break;
         case "End": resize(range.max); break;
         case "Enter": resize(); break;

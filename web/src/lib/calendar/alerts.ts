@@ -31,7 +31,10 @@ const LEVEL_ORDER: Record<AlertLevel, number> = { urgent: 0, soon: 1, info: 2 };
 
 const inWords = (ms: number) => {
   const h = ms / H;
-  if (h < 1) return `in ${Math.max(1, Math.round(ms / 60_000))} minutes`;
+  if (h < 1) {
+    const mins = Math.max(1, Math.round(ms / 60_000));
+    return `in ${mins} minute${mins === 1 ? "" : "s"}`;
+  }
   if (h < 24) return `in ${Math.round(h)} hour${Math.round(h) === 1 ? "" : "s"}`;
   const d = Math.round(h / 24);
   return d === 1 ? "tomorrow" : `in ${d} days`;

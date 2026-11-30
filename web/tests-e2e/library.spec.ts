@@ -136,6 +136,70 @@ test("a request the library cannot meet at that time says so and offers the clos
   await expect(dialog.getByRole("heading", { name: "Closest free rooms" })).toBeVisible();
 });
 
+test("existing library booking questions read live browser state and support empty, multiple and cancelled bookings", async ({ page }) => {
+  // 1. Empty state
+  const dialog = await askCompass(page, "What time did I book the room?");
+  const emptyCard = dialog.getByRole("region", { name: "Your library room bookings" }).last();
+  await expect(emptyCard).toBeVisible({ timeout: 15000 });
+  await expect(emptyCard.getByText(/do not have any library room bookings/i)).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Library rooms you can book" })).toHaveCount(0);
+
+  // 2. Book a room via the assistant card, then ask both exact reported questions without reloading
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Book a study room for 2 tomorrow at 3pm");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  const roomsCard = dialog.getByRole("region", { name: "Library rooms you can book" }).last();
+  await expect(roomsCard).toBeVisible({ timeout: 15000 });
+  await roomsCard.getByRole("button", { name: "Book" }).first().click();
+  await expect(roomsCard.getByText("Booked", { exact: true })).toBeVisible();
+
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("What time did I book the room?");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  const card1 = dialog.getByRole("region", { name: "Your library room bookings" }).nth(1);
+  await expect(card1).toBeVisible({ timeout: 15000 });
+  await expect(card1.getByText(/15:00 to 17:00/)).toBeVisible();
+  await expect(card1.getByText(/Tomorrow, Tue 24 Nov/)).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Library rooms you can book" })).toHaveCount(1);
+
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("I booked a room just now but forgot where and when");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  const card2 = dialog.getByRole("region", { name: "Your library room bookings" }).nth(2);
+  await expect(card2).toBeVisible({ timeout: 15000 });
+  await expect(card2.getByText(/15:00 to 17:00/)).toBeVisible();
+
+  // Date-specific query when booking is tomorrow, followed by expanding all dates
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("What rooms have I booked today?");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  const cardToday = dialog.getByRole("region", { name: "Your library room bookings" }).nth(3);
+  await expect(cardToday).toBeVisible({ timeout: 15000 });
+  await expect(cardToday.getByText(/no library room bookings for Today/i)).toBeVisible();
+  await cardToday.getByRole("button", { name: "Show all dates" }).first().click();
+  await expect(cardToday.getByText(/15:00 to 17:00/)).toBeVisible();
+
+  // 3. Cancel from card (requires explicit confirmation) -> latest browser state reflects cancellation immediately
+  await card2.getByRole("button", { name: "Cancel booking" }).click();
+  await card2.getByRole("button", { name: "Confirm cancel" }).click();
+  await expect(card2.getByText("0 active, 1 cancelled")).toBeVisible();
+
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Show my cancelled bookings");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  const card3 = dialog.getByRole("region", { name: "Your library room bookings" }).nth(4);
+  await expect(card3).toBeVisible({ timeout: 15000 });
+  await expect(card3.getByRole("button", { name: "Cancelled", pressed: true })).toBeVisible();
+  await expect(card3.getByRole("listitem").getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(card3.getByText(/15:00 to 17:00/)).toBeVisible();
+});
+
+test("booking intent does not hijack assignment or timetable questions", async ({ page }) => {
+  const dialog = await askCompass(page, "I forgot when my assignment is due");
+  await expect(dialog.getByText(/Lab 6: Loops & Arrays/).first()).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByRole("region", { name: "Your library room bookings" })).toHaveCount(0);
+
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("I forgot where my next class is");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dialog.getByText(/A3-G01/).first()).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByRole("region", { name: "Your library room bookings" })).toHaveCount(0);
+});
+
 test.describe("narrow screens", () => {
   test.use({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   test("the booking sheet and its map fit 320px", async ({ page }) => {
@@ -148,4 +212,63 @@ test.describe("narrow screens", () => {
     await dialog.getByRole("button", { name: "Not now" }).click();
     await expect(dialog).toBeHidden();
   });
+});
+
+test("asking what I booked reads the saved booking, and cancelling takes the student's own two taps", async ({ page }) => {
+  const dialog = await askCompass(page, "Book a study room for 2 tomorrow at 3pm");
+  const rooms = dialog.getByRole("region", { name: "Library rooms you can book" });
+  await rooms.getByRole("button", { name: "Book" }).first().click();
+  await expect(rooms.getByText("Booked", { exact: true })).toBeVisible();
+  const bookings = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").bookings ?? []);
+  expect(await bookings()).toHaveLength(1);
+
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("what is the time that I book the room");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dialog.getByRole("region", { name: "Your library room bookings" }).getByText(/Tue 24 Nov, 15:00 to 17:00/)).toBeVisible({ timeout: 15000 });
+
+  await dialog.getByRole("textbox", { name: "Message Compass" }).fill("I booked a room just now but I forgot what time and where did I book");
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  const mine = dialog.getByRole("region", { name: "Your library room bookings" }).last();
+  await expect(mine).toBeVisible({ timeout: 15000 });
+  await expect(mine.getByText(/Tue 24 Nov, 15:00 to 17:00/)).toBeVisible();
+  await expect(mine.getByText("Upcoming", { exact: true }).last()).toBeVisible();
+  await expect(mine.getByText("Cancel by 15:15 (Malaysia time).", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/saved in this browser/).first()).toBeVisible();
+
+  // the first tap only asks; nothing is cancelled until the second
+  await mine.getByRole("button", { name: "Cancel booking" }).click();
+  expect(await bookings()).toHaveLength(1);
+  await mine.getByRole("button", { name: "Keep", exact: true }).click();
+  expect(await bookings()).toHaveLength(1);
+  await mine.getByRole("button", { name: "Cancel booking" }).click();
+  await mine.getByRole("button", { name: "Confirm cancel" }).click();
+  await expect(mine.locator("li").getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(mine.getByText("Cancel by 15:15 (Malaysia time).", { exact: true })).toHaveCount(0);
+  expect(await bookings()).toEqual([]);
+});
+
+test("booking cards explain the cancellation cutoff for each booking without offering expired actions", async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await context.addInitScript(() => {
+    const key = "xmum-compass:v1";
+    const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
+    saved.bookings = [
+      { roomId: "N205", date: "2026-11-23", slot: 2 },
+      { roomId: "N201", date: "2026-11-24", slot: 3 },
+      { roomId: "N202", date: "2026-11-22", slot: 0 },
+    ];
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  const dialog = await askCompass(page, "Show my library bookings");
+  const card = dialog.getByRole("region", { name: "Your library room bookings" });
+  const expired = card.locator("li").filter({ hasText: "N205" });
+  const future = card.locator("li").filter({ hasText: "N201" });
+  const completed = card.locator("li").filter({ hasText: "N202" });
+  await expect(expired.getByText("Cancellation closed at 13:15 (Malaysia time).", { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(expired.getByRole("button", { name: "Cancel booking" })).toHaveCount(0);
+  await expect(future.getByText("Cancel by 15:15 (Malaysia time).", { exact: true })).toBeVisible();
+  await expect(future.getByRole("button", { name: "Cancel booking" })).toBeVisible();
+  await expect(completed.getByText("Cancellation closed at 09:15 (Malaysia time).", { exact: true })).toBeVisible();
+  await expect(completed.getByRole("button", { name: "Cancel booking" })).toHaveCount(0);
+  expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

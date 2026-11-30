@@ -1,4 +1,6 @@
 import { DEMO_NOW } from "../time.ts";
+import { parseRelativeDate } from "../relative-date.ts";
+import { isMyBookingsQuery } from "./bookings.ts";
 import type { LibraryDay } from "./client.ts";
 import { bookableDates, checkBooking, SLOTS, type LibraryBooking } from "./policy.ts";
 import { LIBRARY_ROOM_BY_ID, type RoomCategory } from "./rooms.ts";
@@ -21,23 +23,19 @@ export type RoomRequest = {
 };
 
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 export function parseRoomRequest(text: string, now: Date = DEMO_NOW): RoomRequest {
   const t = text.toLowerCase();
-  const isRoomRequest = /\b(study|library|silent|quiet|discussion|group|success|meeting)\s+rooms?\b/.test(t) && /\b(book|reserve|find|need|get|any|available|free|want|looking|show|can i|could i)\b/.test(t);
+  const isRoomRequest = !isMyBookingsQuery(text) && /\b(study|library|silent|quiet|discussion|group|success|meeting)\s+rooms?\b/.test(t) && /\b(book|reserve|find|need|get|any|available|free|want|looking|show|can i|could i)\b/.test(t);
 
-  // which day
+  // which day (restricted to the 3-day new-reservation creation window)
   const dates = bookableDates(now);
-  let date = dates[0];
-  if (/\bday after tomorrow\b/.test(t)) date = dates[2];
-  else if (/\btomorrow\b/.test(t)) date = dates[1];
-  else if (/\b(today|tonight|this (morning|afternoon|evening))\b/.test(t)) date = dates[0];
-  else {
-    const named = WEEKDAYS.findIndex((d) => new RegExp(`\\b${d}\\b|\\b${d.slice(0, 3)}\\b`).test(t));
-    const hit = named >= 0 ? dates.find((d) => new Date(`${d}T12:00:00+08:00`).getUTCDay() === named) : undefined;
-    if (hit) date = hit;
-  }
+  const parsedDate = parseRelativeDate(t, now, {
+    includeLaterAsToday: true,
+    bareSameWeekdayNextWeek: false,
+    nextWeekdayAlwaysNextWeek: false,
+  })?.date;
+  const date = parsedDate && dates.includes(parsedDate) ? parsedDate : dates[0];
 
   // which time
   let slots: number[] = [];

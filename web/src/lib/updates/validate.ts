@@ -19,6 +19,7 @@ const overlap = (a: { start: string; end: string }, b: { start: string; end: str
 
 export const describeFix = (fix: Fix): string => {
   switch (fix.type) {
+    case "add_study_session": return `Schedule study session ${fix.title}`;
     case "move_study_session": return `Move study session ${fix.sessionId}`;
     case "remove_study_session": return `Remove study session ${fix.sessionId}`;
     case "add_reminder": return `Reminder: ${fix.title}`;
@@ -32,6 +33,16 @@ export function checkFix(fix: Fix, plan: PlanState, ctx: FixContext): FixCheck {
   if (!FIX_TYPES.includes(fix.type)) return { ok: false, error: "That kind of change is not allowed." };
   if (!text(fix.reason, 220) || !text(fix.source, 120)) return { ok: false, error: "Every change needs a short reason and a source." };
   switch (fix.type) {
+    case "add_study_session": {
+      if (!text(fix.sessionId, 150) || !text(fix.taskId, 100) || !text(fix.title, 180)) return { ok: false, error: "Check the study session details." };
+      if (!isMyIso(fix.start) || !isMyIso(fix.end)) return { ok: false, error: "Use valid Malaysian local dates and times." };
+      if (plan.studySessions.length >= 50) return { ok: false, error: "You already have 50 saved study sessions." };
+      if (plan.studySessions.some((s) => s.id === fix.sessionId)) return { ok: false, error: "That study session is already saved." };
+      const added: StudySession = { id: fix.sessionId, taskId: fix.taskId, title: fix.title, start: fix.start, end: fix.end };
+      const blocks: BusyBlock[] = [...ctx.classBlocks, ...plan.personalEvents.map((e) => ({ label: `Your event: ${e.title}`, start: e.start, end: e.end }))];
+      const errors = validateStudySessions([added], ctx.tasks, blocks, plan.studySessions, ctx.now);
+      return errors.length ? { ok: false, error: errors[0] } : { ok: true };
+    }
     case "move_study_session": {
       const session = plan.studySessions.find((s) => s.id === fix.sessionId);
       if (!session) return { ok: false, error: "That study session is not in your plan." };

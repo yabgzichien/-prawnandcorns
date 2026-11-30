@@ -24,21 +24,31 @@ const SECTIONS = [
   { id: "courses", title: "Courses", description: "See your semester, degree outlook and GE credits.", icon: BookOpen, tone: "cream" },
   { id: "clubs", title: "Clubs & events", description: "Browse events, clubs and activities around campus.", icon: Users, tone: "green" },
   { id: "finance", title: "Finance", description: "Review balances, instalments and payment history.", icon: Landmark, tone: "cream" },
-  { id: "library", title: "Library rooms", description: "Reserve a study or discussion room and see where it is.", icon: Library, tone: "green" },
-  { id: "events", title: "Club events", description: "Ask for rooms, chairs and equipment for a club event in one application.", icon: CalendarRange, tone: "cream" },
+  { id: "bookings", title: "Bookings", description: "Reserve a library room, or ask for rooms and equipment for a club event.", icon: CalendarRange, tone: "green" },
   { id: "helpdesk", title: "Help desk", description: "Report a leak, air-con or other hostel fault as an AskA ticket.", icon: LifeBuoy, tone: "green" },
   { id: "electives", title: "GE planner", description: "Plan next semester's general electives, checked against your timetable and credits.", icon: Shapes, tone: "cream" },
 ] as const;
 
 export type HubSection = (typeof SECTIONS)[number]["id"];
 
-const isSection = (value: string | null): value is HubSection => SECTIONS.some((section) => section.id === value);
+// Older links use section=library or section=events: both open Bookings on that tab.
+type BookingTab = "library" | "events";
+const BOOKING_TABS: { id: BookingTab; label: string; icon: typeof Library }[] = [
+  { id: "library", label: "Library rooms", icon: Library },
+  { id: "events", label: "Club events", icon: CalendarRange },
+];
+const isBookingTab = (value: string | null): value is BookingTab => value === "library" || value === "events";
+const toSection = (value: string | null): HubSection | null => {
+  if (isBookingTab(value)) return "bookings";
+  return SECTIONS.some((section) => section.id === value) ? value as HubSection : null;
+};
 
 export function StudentHubView() {
   const params = useSearchParams();
   const reduceMotion = useReducedMotion();
-  const selected = isSection(params.get("section")) ? params.get("section") as HubSection : null;
-
+  const rawSection = params.get("section");
+  const selected = toSection(rawSection);
+  const bookingTab: BookingTab = rawSection === "events" ? "events" : "library";
   const navRef = useRef<HTMLElement>(null);
   const [navHeight, setNavHeight] = useState(0);
   const open = selected !== null;
@@ -126,16 +136,29 @@ export function StudentHubView() {
     nav.scrollTo({ behavior, left: active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2 });
   }, [selected, reduceMotion]);
 
-  const select = (id: HubSection | null) => {
+  const select = (id: HubSection | BookingTab | null) => {
     const next = new URLSearchParams(window.location.search);
-    if (id) next.set("section", id); else next.delete("section");
+    if (id === "bookings") next.set("section", bookingTab);
+    else if (id) next.set("section", id); else next.delete("section");
+    if (id === "events") { next.delete("room"); next.delete("date"); next.delete("slot"); }
     window.history.pushState(null, "", `${window.location.pathname}${next.size ? `?${next}` : ""}`);
   };
 
   const views = {
     timetable: <TimetableView />, assignments: <AssignmentsView />, map: <MapView embedded />,
     courses: <CoursesView />, clubs: <ClubsView />, finance: <FinanceView />,
-    library: <LibraryView key={params.toString()} />, events: <EventsView />,
+    bookings: (
+      <>
+        <div role="tablist" aria-label="Booking type" className="mb-4 flex flex-wrap gap-2">
+          {BOOKING_TABS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" role="tab" aria-selected={bookingTab === id} onClick={() => select(id)} className={`press btn btn-sm ${bookingTab === id ? "btn-primary" : "btn-plain"}`}>
+              <Icon size={15} aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+        {bookingTab === "library" ? <LibraryView key={params.toString()} /> : <EventsView />}
+      </>
+    ),
     helpdesk: <HelpDeskView />, electives: <ElectivesView />,
   };
 

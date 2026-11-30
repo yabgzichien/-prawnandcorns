@@ -10,6 +10,7 @@ import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { packWidgets, WIDGET_SIZES, type WidgetId, type WidgetSize } from "@/lib/widget-layout";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/kit";
+import { DailyBriefing } from "./DailyBriefing";
 import { WIDGETS } from "./widgets";
 
 const WIDGET_ART: Partial<Record<WidgetPref["id"], string>> = {
@@ -60,6 +61,8 @@ export function HomeView() {
         <div className="home-header-mascot" style={{ backgroundImage: 'url("/brand/corn-graduate.png")' }} aria-hidden="true" />
         <button onClick={() => setCustomise(true)} className="press btn btn-plain home-customise"><SlidersHorizontal size={17} /> Customise</button>
       </header>
+
+      <DailyBriefing />
 
       <div className="home-grid flex flex-col gap-4" style={{ opacity: hydrated ? 1 : 0.999 }}>
         <DashboardGrid cards={cards.slice(0, split)} summary desktop={desktop} editing={customise && desktop} resize={resize} />

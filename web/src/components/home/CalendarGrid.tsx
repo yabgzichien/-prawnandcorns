@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { dateLabel } from "@/lib/events/checks";
@@ -25,16 +24,18 @@ export type CalendarActions = {
   onEdit: (ref: EntryRef) => void;
   onCreate: (date: string, start: string) => void;
   onToggleTodo: (id: string, done: boolean) => void;
+  /** Show the detail popup for an item. */
+  onOpen: (item: TimelineItem) => void;
 };
 
-/** What the student wrote opens the editor. Everything else opens the page that owns it. */
+/** What the student wrote opens the editor. Everything else opens a detail popup, which offers the page that owns it. */
 export function ItemTarget({ item, actions, className, style, children }: { item: TimelineItem; actions: CalendarActions; className: string; style?: CSSProperties; children: ReactNode }) {
   const say = sayItem(item);
   if (item.edit) {
     const ref = item.edit;
     return <button type="button" onClick={() => actions.onEdit(ref)} aria-label={`${say}. Edit`} title={say} className={`${className} w-full text-left`} style={style}>{children}</button>;
   }
-  return <Link href={item.href} aria-label={say} title={say} className={className} style={style}>{children}</Link>;
+  return <button type="button" onClick={() => actions.onOpen(item)} aria-haspopup="dialog" aria-label={say} title={say} className={`${className} w-full text-left`} style={style}>{children}</button>;
 }
 
 /** The round tick. Responds on press, and says its state in words. */
