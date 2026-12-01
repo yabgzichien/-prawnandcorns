@@ -1,5 +1,12 @@
 import { isAllowedAgentOrigin } from "@/lib/agent-origin";
 import { normalizeGeneratedCopy } from "@/lib/agent-presentation";
+import {
+  OPENROUTER_API_URL,
+  extractOpenRouterText,
+  openRouterHeaders,
+  resolveAiProviderConfig,
+  resolveRequestModelAndFallback,
+} from "@/lib/ai-provider";
 import { buildCampusContext } from "@/lib/agent-tools/server-context";
 import { buildDailyBriefing } from "@/lib/briefing";
 import { sanitizeDemoContext } from "@/lib/gemini-tools";
@@ -10,12 +17,13 @@ export const dynamic = "force-dynamic";
 
 const MAX_BODY = 40_000;
 const headers = { "Cache-Control": "no-store" };
-const MODEL = () => process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-const FALLBACK_MODEL = () => process.env.GEMINI_FALLBACK_MODEL?.trim() || "";
-const configured = () => Boolean(process.env.GEMINI_API_KEY?.trim());
 
 export function GET() {
-  return Response.json({ configured: configured(), model: MODEL(), data: "fictional_demo" }, { headers });
+  const config = resolveAiProviderConfig();
+  return Response.json(
+    { configured: config.configured, provider: config.provider, model: config.model, data: "fictional_demo" },
+    { headers },
+  );
 }
 
 export async function POST(request: Request) {
@@ -30,8 +38,9 @@ export async function POST(request: Request) {
   if (!isAllowedAgentOrigin(origin, request.url, process.env.GEMINI_ENABLE_REMOTE === "true")) {
     return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
   }
-  if (!configured()) {
-    return Response.json({ error: "Gemini API key not configured." }, { status: 503, headers });
+  const config = resolveAiProviderConfig();
+  if (!config.configured) {
+    return Response.json({ error: "AI API key not configured." }, { status: 503, headers });
   }
 
   try {
@@ -64,7 +73,9 @@ export async function POST(request: Request) {
       freeOpportunity: briefing.freeOpportunity,
     };
 
-    const model = MODEL();
+    const resolved = resolveRequestModelAndFallback(undefined, config)!;
+    const model = resolved.model;
+    const fallback = resolved.fallbackModel;
     const systemText = [
       "You are XMUM Compass writing a brief 1 to 2 sentence daily briefing insight for a university student.",
       "Use ONLY the provided deterministic JSON facts. Never invent classes, deadlines, times, rooms, or risks.",
@@ -73,21 +84,37 @@ export async function POST(request: Request) {
     ].join(" ");
 
     const requestBriefing = async (targetModel: string, signal: AbortSignal) => {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
-      const generationConfig = targetModel.startsWith("gemini-2.5-")
-        ? { temperature: 0.2, maxOutputTokens: 2048 }
-        : { temperature: 0.2, thinkingConfig: { thinkingLevel: "LOW" }, maxOutputTokens: 2048 };
+      const url = config.provider === "openrouter"
+        ? OPENROUTER_API_URL
+        : `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
+      const reqHeaders = config.provider === "openrouter"
+        ? openRouterHeaders(config.apiKey)
+        : { "x-goog-api-key": config.apiKey, "content-type": "application/json" };
+      const reqBody = config.provider === "openrouter"
+        ? JSON.stringify({
+            model: targetModel,
+            messages: [
+              { role: "system", content: systemText },
+              { role: "user", content: JSON.stringify(factsPayload) },
+            ],
+            temperature: 0.2,
+            max_tokens: 2048,
+          })
+        : JSON.stringify({
+            systemInstruction: { parts: [{ text: systemText }] },
+            contents: [{ role: "user", parts: [{ text: JSON.stringify(factsPayload) }] }],
+            generationConfig: targetModel.startsWith("gemini-2.5-")
+              ? { temperature: 0.2, maxOutputTokens: 2048 }
+              : { temperature: 0.2, thinkingConfig: { thinkingLevel: "LOW" }, maxOutputTokens: 2048 },
+          });
+
       let res: Response | undefined;
       for (let attempt = 0; attempt < 3; attempt++) {
         if (signal.aborted) throw signal.reason ?? new DOMException("Request cancelled", "AbortError");
         res = await fetch(url, {
           method: "POST",
-          headers: { "x-goog-api-key": process.env.GEMINI_API_KEY!, "content-type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemText }] },
-            contents: [{ role: "user", parts: [{ text: JSON.stringify(factsPayload) }] }],
-            generationConfig,
-          }),
+          headers: reqHeaders,
+          body: reqBody,
           signal,
           cache: "no-store",
         });
@@ -101,27 +128,32 @@ export async function POST(request: Request) {
     const signal = AbortSignal.any([request.signal, deadline]);
     let usedModel = model;
     let res = await requestBriefing(model, signal);
-    const fallback = FALLBACK_MODEL();
-    if (res && res.status === 503 && fallback && fallback !== model && !signal.aborted) {
+    if (res && (res.status === 503 || res.status === 429) && fallback && fallback !== model && !signal.aborted) {
       usedModel = fallback;
       res = await requestBriefing(fallback, signal);
     }
 
+    const providerLabel = config.provider === "openrouter" ? "OpenRouter" : "Gemini";
     if (!res || !res.ok) {
-      return Response.json({ error: `Gemini request failed (${res?.status ?? 502}).` }, { status: 502, headers });
+      return Response.json({ error: `${providerLabel} request failed (${res?.status ?? 502}).` }, { status: 502, headers });
     }
     const payload: unknown = await res.json();
-    const parts = (payload as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> })
-      ?.candidates?.[0]?.content?.parts;
-    const text = Array.isArray(parts)
-      ? parts.filter((p) => p.thought !== true).map((p) => p.text ?? "").join(" ").trim()
-      : "";
+    const text = config.provider === "openrouter"
+      ? extractOpenRouterText((payload as { choices?: Array<{ message?: { content?: unknown } }> })?.choices?.[0]?.message?.content).trim()
+      : (() => {
+          const parts = (payload as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> })
+            ?.candidates?.[0]?.content?.parts;
+          return Array.isArray(parts)
+            ? parts.filter((p) => p.thought !== true).map((p) => p.text ?? "").join(" ").trim()
+            : "";
+        })();
     if (!text) {
-      return Response.json({ error: "Gemini returned an empty summary." }, { status: 502, headers });
+      return Response.json({ error: `${providerLabel} returned an empty summary.` }, { status: 502, headers });
     }
     return Response.json(
       {
         mode: "gemini",
+        provider: config.provider,
         model: usedModel,
         fingerprint: briefing.fingerprint,
         summary: normalizeGeneratedCopy(text).slice(0, 420),

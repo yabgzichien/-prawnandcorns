@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GEMINI_MODEL_CHOICES, fallbackForGeminiModel, isSelectableGeminiModel, resolveGeminiModel } from "../src/lib/gemini-model-selection.ts";
+import { DEFAULT_LIGHT_FALLBACK_MODEL, GEMINI_MODEL_CHOICES, fallbackForGeminiModel, isSelectableGeminiModel, resolveGeminiModel } from "../src/lib/gemini-model-selection.ts";
 
 test("only explicitly supported Gemini models can be selected from the UI", () => {
   assert.deepEqual(GEMINI_MODEL_CHOICES.map((choice) => choice.id), ["gemini-2.5-flash", "gemini-4-hydrogen"]);
@@ -19,7 +19,10 @@ test("server accepts only a known per-request model or an omitted model", () => 
   assert.equal(resolveGeminiModel(null, "gemini-2.5-flash"), null);
 });
 
-test("Hydrogen falls back to Flash, but Flash never escalates to Hydrogen", () => {
+test("Hydrogen falls back to Flash, and Flash falls back to a lighter model without escalating", () => {
   assert.equal(fallbackForGeminiModel("gemini-4-hydrogen"), "gemini-2.5-flash");
-  assert.equal(fallbackForGeminiModel("gemini-2.5-flash"), "gemini-2.5-flash");
+  assert.equal(fallbackForGeminiModel("gemini-2.5-flash"), DEFAULT_LIGHT_FALLBACK_MODEL);
+  assert.equal(fallbackForGeminiModel("gemini-2.5-flash", "gemini-2.5-flash"), DEFAULT_LIGHT_FALLBACK_MODEL);
+  assert.equal(fallbackForGeminiModel("gemini-2.5-flash", "gemini-4-hydrogen"), DEFAULT_LIGHT_FALLBACK_MODEL);
+  assert.equal(fallbackForGeminiModel("gemini-2.5-flash", "gemini-2.5-flash-lite"), "gemini-2.5-flash-lite");
 });

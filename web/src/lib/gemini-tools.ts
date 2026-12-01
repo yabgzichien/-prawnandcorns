@@ -39,6 +39,7 @@ import { assessCommitment, parseCommitmentQuestion } from "./advice/commitment.t
 import { POLICY_NOTE } from "./advice/policy.ts";
 import { assessEntry } from "./plans/assess.ts";
 import type { GeminiToolResult } from "./gemini-agent.ts";
+import type { AiProvider } from "./ai-provider.ts";
 import { checkEventFit } from "./eventfit/check.ts";
 import { findUrl, readEventLink, readEventText, sanitizeFields, type EventReading } from "./eventfit/read.ts";
 import { EXAMS, examName, semesterStatus } from "./calendar/semester.ts";
@@ -98,6 +99,7 @@ export type DemoExecutorOptions = {
   prompt: string;
   context: DemoAgentContext & { memory?: AgentSessionMemory | null; gapOverrides?: GapOverrides };
   apiKey: string;
+  provider?: AiProvider;
   /** Model for the second, stricter call that reads one email. */
   model: string;
   fetcher?: typeof fetch;
@@ -210,7 +212,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const id = typeof args.noticeId === "string" ? args.noticeId.slice(0, 120) : "";
         const notice = noticeItems(ctx).find((n) => n.id === id);
         if (!notice) return { value: { error: "No such notice." }, summary: "Notice not found" };
-        const result = await extractNotice({ notice, ctx, apiKey: options.apiKey, model: options.model, fetcher: options.fetcher, signal: options.signal });
+        const result = await extractNotice({ notice, ctx, apiKey: options.apiKey, provider: options.provider, model: options.model, fetcher: options.fetcher, signal: options.signal });
         extracted.set(notice.id, result.facts);
         const acts = result.facts.filter((f) => f.type !== "no_action");
         return {

@@ -1,5 +1,5 @@
 import { isAllowedAgentOrigin } from "@/lib/agent-origin";
-import { isSelectableGeminiModel } from "@/lib/gemini-model-selection";
+import { resolveAiProviderConfig, resolveRequestModelAndFallback } from "@/lib/ai-provider";
 import { readJsonBodyWithinLimit, RequestBodyTooLargeError } from "@/lib/request-body";
 import { MAX_AUDIO_BYTES, parseAudioDataUrl, transcribeAudioWithGemini } from "@/lib/voice-transcribe";
 
@@ -9,9 +9,8 @@ export const maxDuration = 40;
 
 const MAX_BODY = MAX_AUDIO_BYTES + 2_000;
 const headers = { "Cache-Control": "no-store" };
-const MODEL = () => process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
 
-/** Transcribes a short spoken prompt via Gemini without storing audio. */
+/** Transcribes a short spoken prompt via Gemini or OpenRouter without storing audio. */
 export async function POST(request: Request) {
   const host = new URL(request.url).hostname;
   if (process.env.GEMINI_ENABLE_REMOTE !== "true" && !["localhost", "127.0.0.1", "::1", "[::1]"].includes(host)) {
@@ -26,8 +25,9 @@ export async function POST(request: Request) {
   if (!isAllowedAgentOrigin(request.headers.get("origin"), request.url, process.env.GEMINI_ENABLE_REMOTE === "true")) {
     return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
   }
-  if (!process.env.GEMINI_API_KEY?.trim()) {
-    return Response.json({ error: "Gemini API key not configured. Type your message instead." }, { status: 503, headers });
+  const config = resolveAiProviderConfig();
+  if (!config.configured) {
+    return Response.json({ error: "AI API key not configured. Type your message instead." }, { status: 503, headers });
   }
 
   try {
@@ -36,10 +36,12 @@ export async function POST(request: Request) {
     if (!audio) {
       return Response.json({ error: "Send a short WebM, MP4, OGG, WAV or MP3 audio clip." }, { status: 400, headers });
     }
+    const resolved = resolveRequestModelAndFallback(raw?.model, config);
     const transcript = await transcribeAudioWithGemini({
       audio,
-      apiKey: process.env.GEMINI_API_KEY!,
-      model: isSelectableGeminiModel(raw?.model) ? raw.model : MODEL(),
+      apiKey: config.apiKey,
+      provider: config.provider,
+      model: resolved?.model ?? config.model,
       signal: request.signal,
     });
     return Response.json({ transcript, saved: false, data: "fictional_demo" }, { headers });
@@ -50,7 +52,7 @@ export async function POST(request: Request) {
     if (error instanceof SyntaxError) {
       return Response.json({ error: "Invalid JSON." }, { status: 400, headers });
     }
-    const message = error instanceof Error && /^Gemini (request failed \(HTTP \d+\)|returned)/.test(error.message)
+    const message = error instanceof Error && /^(?:Gemini|OpenRouter) (?:request failed \(HTTP \d+\)|returned)/.test(error.message)
       ? error.message
       : "Compass could not transcribe that audio clip. Type your question instead.";
     return Response.json({ error: message }, { status: 502, headers });

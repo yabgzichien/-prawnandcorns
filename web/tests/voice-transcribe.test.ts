@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseAudioDataUrl, sanitizeTranscript, transcribeAudioWithGemini } from "../src/lib/voice-transcribe.ts";
+import { openRouterAudioFormat, parseAudioDataUrl, sanitizeTranscript, transcribeAudioWithGemini } from "../src/lib/voice-transcribe.ts";
 
 test("parseAudioDataUrl accepts bounded supported audio data URLs and strips codec params", () => {
   const parsed = parseAudioDataUrl("data:audio/webm;codecs=opus;base64,SGVsbG8=");
@@ -32,4 +32,31 @@ test("transcribeAudioWithGemini posts inline audio and returns sanitized transcr
   });
 
   assert.equal(transcript, "Check my timetable");
+});
+
+test("transcribeAudioWithGemini formats OpenRouter input_audio requests and maps audio MIME types", async () => {
+  assert.equal(openRouterAudioFormat("audio/webm"), "webm");
+  assert.equal(openRouterAudioFormat("audio/mp4"), "m4a");
+  assert.equal(openRouterAudioFormat("audio/wav"), "wav");
+  assert.equal(openRouterAudioFormat("audio/mpeg"), "mp3");
+  assert.equal(openRouterAudioFormat("audio/ogg"), "ogg");
+
+  let sentBody: Record<string, unknown> = {};
+  const transcript = await transcribeAudioWithGemini({
+    audio: { mime: "audio/mp4", data: "AAAA" },
+    apiKey: "or-key",
+    provider: "openrouter",
+    model: "google/gemini-2.5-flash",
+    fetcher: async (_url, init) => {
+      sentBody = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: "```json\n{\"transcript\":\"Book a study room\"}\n```" } }],
+      }), { status: 200 });
+    },
+  });
+
+  const messages = sentBody.messages as Array<{ content: Array<{ type: string; input_audio?: { format: string } }> }>;
+  assert.equal(messages[0].content[1].type, "input_audio");
+  assert.equal(messages[0].content[1].input_audio?.format, "m4a");
+  assert.equal(transcript, "Book a study room");
 });
