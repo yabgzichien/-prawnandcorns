@@ -50,6 +50,8 @@ test("study plan can be edited, validated, saved, reloaded and removed", async (
   await expect(dialog.getByText(/18:00.*21:00/).first()).toBeVisible();
 
   const inputs = dialog.locator('input[type="datetime-local"]');
+  await expect(inputs).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Edit times" }).click();
   await expect(inputs).toHaveCount(6);
   const originalStart = await inputs.nth(0).inputValue();
   const originalEnd = await inputs.nth(1).inputValue();
