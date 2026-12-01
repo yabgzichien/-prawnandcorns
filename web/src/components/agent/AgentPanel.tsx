@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
-  AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown,
+  AlertCircle, ArrowDown, ArrowUp, Check, ChevronRight,
   Copy, Eraser, EyeOff, Plus, Loader2, Maximize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, RotateCcw, Shield, Sparkles, Square, X,
 } from "lucide-react";
@@ -94,10 +94,10 @@ function rich(text: string): ReactNode {
 }
 
 function AgentText({ value }: { value: string }) {
-  return <div className="space-y-2 text-[0.97rem] leading-[1.55] tracking-[-0.008em]">
+  return <div className="max-w-[66ch] space-y-3 break-words text-[0.97rem] leading-relaxed">
     {parseAgentText(value).map((block, i) => {
-      if (block.kind === "heading") return <p key={i} className="font-semibold">{rich(block.text)}</p>;
-      if (block.kind === "list") return <ul key={i} className="list-outside list-disc space-y-1 pl-5">
+      if (block.kind === "heading") return <h3 key={i} className="pt-2 text-base font-semibold first:pt-0">{rich(block.text)}</h3>;
+      if (block.kind === "list") return <ul key={i} className="list-outside list-disc space-y-1.5 pl-5">
         {block.items.map((item, j) => <li key={j}>{rich(item)}</li>)}
       </ul>;
       return <p key={i} className="whitespace-pre-line">{rich(block.text)}</p>;
@@ -717,6 +717,7 @@ export function AgentPanel() {
     const pic = picture;
     const text = prompt.trim() || (pic ? "Can I go to the event in this picture?" : "");
     if (!text) return;
+    setHelpOpen(false);
     if (pic) { URL.revokeObjectURL(pic.url); setPicture(null); setPictureError(null); }
     setInput("");
     setPrefillHint(null);
@@ -1131,7 +1132,7 @@ export function AgentPanel() {
         )}
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <header className="chat-header flex shrink-0 items-center gap-1 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:gap-2 sm:px-5 lg:pt-4">
+          <header className="chat-header flex shrink-0 items-center gap-1 px-3 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))] sm:gap-2 sm:px-5 lg:pt-4">
             <button
               type="button"
               onClick={() => setHistoryOpen((v) => !v)}
@@ -1163,8 +1164,8 @@ export function AgentPanel() {
                 <Shield size={12} className="shrink-0" />
                 <span className="truncate">
                   {mode === "gemini" && geminiConfigured === "ready"
-                    ? `${model || serverModel || "gemini-2.5-flash"} (demo data)`
-                    : "Offline demo mode (fictional data)"}
+                    ? "Gemini"
+                    : "Demo mode"}
                 </span>
               </p>
             </div>
@@ -1213,36 +1214,61 @@ export function AgentPanel() {
             </button>
           </header>
 
-          <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5" role="group" aria-label="Assistant model mode">
-            <button type="button" onClick={() => setMode("gemini")} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
-            <button type="button" onClick={() => setMode("demo")} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
-            {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
-            {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
-            <button type="button" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen} className="chat-icon press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
-          </div>
+          <details className="shrink-0 border-b border-sep bg-surface px-4 pb-1.5 text-xs sm:px-5">
+            <summary className="w-fit cursor-pointer rounded-md px-1 py-1 font-medium text-label-2 hover:bg-surface-2">Assistant settings</summary>
+            <div className="flex flex-wrap items-center gap-2 pt-2 text-[0.8rem]" role="group" aria-label="Assistant model mode">
+              <button type="button" onClick={(event) => { setMode("gemini"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
+              <button type="button" onClick={(event) => { setMode("demo"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
+              {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
+              {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
+              <button type="button" onClick={(event) => { setHelpOpen((v) => !v); event.currentTarget.closest("details")?.removeAttribute("open"); }} aria-expanded={helpOpen} className="chat-icon press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
+            </div>
+            {geminiConfigured === "ready" && mode === "gemini" && (
+              <div className="flex min-w-0 flex-wrap items-center gap-2 pt-2 text-[0.8rem]">
+                <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Gemini model</label>
+                <select
+                  id="compass-gemini-model"
+                  aria-label="Gemini model"
+                  value={model}
+                  disabled={running}
+                  onChange={(event) => {
+                    if (event.target.value === "" && serverModel) setModel("");
+                    else if (isSelectableGeminiModel(event.target.value)) setModel(event.target.value);
+                  }}
+                  className="min-w-0 max-w-full rounded-xl bg-surface-2 px-3 py-1.5 text-[0.8rem] font-semibold text-label ring-1 ring-sep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+                >
+                  {serverModel && !isSelectableGeminiModel(serverModel) && (
+                    <option value="">Configured ({serverModel})</option>
+                  )}
+                  {GEMINI_MODEL_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+                </select>
+              </div>
+            )}
 
-          {geminiConfigured === "ready" && mode === "gemini" && (
-            <div className="flex min-w-0 flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5">
-              <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Gemini model</label>
-              <select
-                id="compass-gemini-model"
-                aria-label="Gemini model"
-                value={model}
-                disabled={running}
-                onChange={(event) => {
-                  if (event.target.value === "" && serverModel) setModel("");
-                  else if (isSelectableGeminiModel(event.target.value)) setModel(event.target.value);
-                }}
-                className="min-w-0 max-w-full rounded-xl bg-surface-2 px-3 py-1.5 text-[0.8rem] font-semibold text-label ring-1 ring-sep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
-              >
-                {serverModel && !isSelectableGeminiModel(serverModel) && (
-                  <option value="">Configured ({serverModel})</option>
-                )}
-                {GEMINI_MODEL_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
-              </select>
-              <span className="t-caption">Hydrogen may take longer and requires model access.</span>
+            {msgs.length > 0 && hasClearableMemory && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={clearMemoryOnly}
+                  disabled={running}
+                  aria-label="Clear memory"
+                  title="Clear session memory while keeping messages visible"
+                  className="press inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 font-semibold text-label-2 ring-1 ring-sep hover:text-label disabled:opacity-40"
+                >
+                  <Eraser size={11} aria-hidden="true" /> Clear memory
+                </button>
+              </div>
+            )}
+          {msgs.length > 0 && contextChips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-sep px-4 pb-2.5 text-[0.74rem] sm:px-5" aria-label="Active conversation context">
+              {contextChips.length > 0 && <span className="font-semibold text-label-2">Context:</span>}
+              {contextChips.map((chip) => (
+                <span key={chip} className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-label ring-1 ring-sep">{chip}</span>
+              ))}
             </div>
           )}
+
+          </details>
 
           {storageNotice && (
             <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-orange-soft px-3 py-2 text-[0.76rem] text-orange sm:mx-5">
@@ -1255,25 +1281,6 @@ export function AgentPanel() {
             <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-1.5 text-[0.76rem] font-medium text-label sm:mx-5">
               <span>{sessionNotice}</span>
               <button type="button" onClick={() => setSessionNotice(null)} aria-label="Dismiss notice" className="press shrink-0 text-accent underline">Dismiss</button>
-            </div>
-          )}
-
-          {msgs.length > 0 && hasClearableMemory && (
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-sep px-4 pb-2.5 text-[0.74rem] sm:px-5" aria-label="Active conversation context">
-              {contextChips.length > 0 && <span className="font-semibold text-label-2">Context:</span>}
-              {contextChips.map((chip) => (
-                <span key={chip} className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-label ring-1 ring-sep">{chip}</span>
-              ))}
-              <button
-                type="button"
-                onClick={clearMemoryOnly}
-                disabled={running}
-                aria-label="Clear memory"
-                title="Clear session memory while keeping messages visible"
-                className="press ml-auto inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 font-semibold text-label-2 ring-1 ring-sep hover:text-label disabled:opacity-40"
-              >
-                <Eraser size={11} aria-hidden="true" /> Clear memory
-              </button>
             </div>
           )}
 
@@ -1406,7 +1413,10 @@ export function AgentPanel() {
               )}
             </div>
 
-            {showJumpLatest && (
+          </div>
+
+          {showJumpLatest && (
+            <div className="flex shrink-0 justify-end border-t border-sep px-4 py-1">
               <button
                 type="button"
                 onClick={() => {
@@ -1417,12 +1427,12 @@ export function AgentPanel() {
                   el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
                 }}
                 aria-label="Jump to latest message"
-                className="press absolute bottom-3 right-5 z-20 inline-flex items-center gap-1 rounded-full border border-sep bg-surface px-3 py-1.5 text-[0.78rem] font-semibold text-label shadow-md"
+                className="press inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-label-2 hover:bg-surface-2"
               >
                 <ArrowDown size={13} /> Latest
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
           <span role="status" className="sr-only">{copyStatusText}</span>
 
@@ -1477,7 +1487,7 @@ export function AgentPanel() {
                   }
                 }}
                 readOnly={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
-                placeholder="Ask anything about campus..."
+                placeholder="Ask Compass a question…"
                 aria-label="Message Compass"
                 aria-describedby="voice-dictation-hint"
                 autoFocus={desktop}
@@ -1580,28 +1590,88 @@ function AgentBubble({
 }) {
   const [open, setOpen] = useState(false);
   const suggest = m.cards.find((c): c is Extract<AgentCard, { kind: "suggest" }> => c.kind === "suggest");
-  const working = !m.done && !m.text;
+  const hasTrace = m.plan.length > 0 || m.tools.length > 0;
   const activeTool = m.tools.find((t) => t.status === "running");
   const doneToolCount = m.tools.filter((t) => t.status === "done").length;
 
-  const copyPayload = [
-    m.text.trim(),
-    ...m.cards
-      .filter((c) => c.kind !== "suggest")
-      .map((c) => `[${c.kind}]`),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-
-  const rawSuggestions = isLatest && !running && m.done && m.status !== "error" ? (suggest?.prompts ?? extraSuggestions) : [];
+  const duration = m.elapsedMs === undefined ? null : m.elapsedMs < 1000
+    ? `${m.elapsedMs} ms`
+    : m.elapsedMs < 60_000
+      ? `${(m.elapsedMs / 1000).toFixed(1)} s`
+      : `${Math.floor(m.elapsedMs / 60_000)}m ${Math.floor(m.elapsedMs / 1000) % 60}s`;
+  const traceLabel = !m.done
+    ? (activeTool ? "Checking campus information…" : m.text ? "Writing response…" : "Preparing your answer…")
+    : m.status === "stopped" ? "Stopped"
+      : m.status === "error" ? "Execution details"
+        : duration ? `Worked for ${duration}` : "Execution details";
+  const traceToolCount = `Execution trace: ${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed`;
+  const canCopy = Boolean(m.text.trim());
+  const canRegenerate = isLatest && !running && m.status !== "error" && m.status !== "stopped";
+  const rawSuggestions = isLatest && !running && m.done && m.status !== "error" && m.status !== "stopped"
+    ? (suggest?.prompts ?? extraSuggestions) : [];
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
 
   return (
-    <motion.div data-agent-response={m.id} layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="flex min-w-0 flex-col gap-3">
-      {!m.done && (
+    <motion.div data-agent-response={m.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={SPRING} className="flex min-w-0 flex-col gap-3">
+      {!m.done && !hasTrace && (
         <div role="status" className="flex items-center gap-2 py-1 text-sm text-label-2">
           <Loader2 size={15} className="animate-spin text-accent" />
           <span>{activeTool ? `Running ${activeTool.tool}...` : m.text ? "Writing response..." : "Checking your plans..."}</span>
+        </div>
+      )}
+
+      {hasTrace && (
+        <div>
+          <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}
+            aria-label={m.done ? `${traceLabel}. ${traceToolCount}` : traceLabel}
+            className="press-row inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-md px-1 text-left text-[0.8rem] font-medium text-label-2 hover:bg-surface-2">
+            {!m.done && <Loader2 size={13} aria-hidden="true" className="shrink-0 animate-spin" />}
+            <span>{traceLabel}</span>
+            <ChevronRight size={13} aria-hidden="true" className={open ? "shrink-0 rotate-90" : "shrink-0"} />
+          </button>
+          <AnimatePresence initial={false}>
+            {open && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} className="overflow-hidden">
+                <div className="ml-1 border-l border-sep py-2 pl-3">
+                  {m.plan.length > 0 && (
+                    <>
+                      <p className="mb-1.5 text-xs font-semibold text-label-2">Planned steps</p>
+                      <ol className="space-y-1.5 pb-2">
+                        {m.plan.map((step, i) => (
+                          <li key={step} className="flex items-center gap-2 text-[0.82rem]" style={{ color: i <= m.step ? "var(--label)" : "var(--label-3)" }}>
+                            <span className="grid h-4 w-4 shrink-0 place-items-center" aria-hidden="true">
+                              {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step && !m.done ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
+                            </span>
+                            {step}
+                          </li>
+                        ))}
+                      </ol>
+                    </>
+                  )}
+                  {m.tools.length > 0 && (
+                    <>
+                      <p className="mb-1.5 text-xs font-semibold text-label-2">Tool results</p>
+                      <ul aria-label="Actual tool execution results" className="space-y-2">
+                        {m.tools.map((tool) => (
+                          <li key={tool.id} className="flex items-start gap-2 text-xs leading-5">
+                            <span className="mt-0.5 shrink-0" aria-hidden="true">
+                              {tool.status === "running" ? <Loader2 size={12} className="animate-spin text-accent" /> : tool.status === "stopped" ? <Square size={11} className="text-orange" /> : <Check size={12} className="text-green" strokeWidth={3} />}
+                            </span>
+                            <span className="min-w-0 break-words text-label-2">
+                              <span className="font-semibold text-label">{tool.tool}</span>
+                              <span className="block">Source / input: {tool.input}</span>
+                              {tool.output && <span className="block">Result: {tool.output}</span>}
+                              {tool.elapsedMs !== undefined && <span className="block">Tool runtime: {tool.elapsedMs < 1 ? "<1" : tool.elapsedMs} ms</span>}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
 
@@ -1610,7 +1680,7 @@ function AgentBubble({
       )}
 
       {m.cards.map((c, i) => c.kind === "suggest" ? null : (
-        <motion.div key={`${m.id}-${i}`} initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={SPRING}>
+        <div key={i} className="min-w-0">
           <AgentCardView
             card={c}
             onNavigate={onNavigate}
@@ -1624,7 +1694,7 @@ function AgentBubble({
               onRecheck: c.kind === "smart-gap" ? onRegenerate : undefined,
             }}
           />
-        </motion.div>
+        </div>
       ))}
 
       {m.done && m.status === "stopped" && (
@@ -1653,84 +1723,44 @@ function AgentBubble({
         </div>
       )}
 
-      {!working && (m.plan.length > 0 || m.tools.length > 0) && (
-        <div className="overflow-hidden rounded-xl">
-          <button onClick={() => setOpen(!open)} aria-expanded={open} className="press-row flex min-h-[44px] w-full items-center gap-2 px-1 text-left text-[0.8rem] font-medium text-label-2">
-            {!m.done ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} className="text-green" strokeWidth={3} />}
-            <span className="flex-1">{!m.done ? "Working..." : `Execution trace: ${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed`}</span>
-            <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .25s" }} />
-          </button>
-          <AnimatePresence initial={false}>
-            {open && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} className="overflow-hidden">
-                <p className="px-3.5 pb-1 text-xs text-label-3">Planned steps are separate from executed tool results. No university systems are accessed.</p>
-                <ol className="space-y-1 px-3.5 pb-2.5">
-                  {m.plan.map((p, i) => (
-                    <li key={p} className="flex items-center gap-2 text-[0.82rem]" style={{ color: i <= m.step ? "var(--label)" : "var(--label-3)" }}>
-                      <span className="grid h-4 w-4 shrink-0 place-items-center">
-                        {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step && !m.done ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
-                      </span>
-                      {p}
-                    </li>
-                  ))}
-                </ol>
-                {m.tools.length > 0 && (
-                  <ul aria-label="Actual tool execution results" className="space-y-2 border-t border-sep px-3.5 py-2.5">
-                    {m.tools.map((t) => (
-                      <motion.li key={t.id} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={SPRING_FAST} className="flex items-start gap-2 font-mono text-[0.72rem] leading-5">
-                        <span className="mt-0.5 shrink-0">{t.status === "running" ? <Loader2 size={12} className="animate-spin text-accent" /> : t.status === "stopped" ? <Square size={11} className="text-orange" /> : <Check size={12} className="text-green" strokeWidth={3} />}</span>
-                        <span className="min-w-0 break-words text-label-2"><span className="font-semibold text-label">{t.tool}</span><span className="block">Source / input: {t.input}</span>{t.output && <span className="block text-label-3">Result: {t.output}</span>}{t.elapsedMs !== undefined && <span className="block text-label-3">Tool runtime: {t.elapsedMs < 1 ? "<1" : t.elapsedMs} ms</span>}</span>
-                      </motion.li>
-                    ))}
-                  </ul>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
-
-      {m.done && (
-        <div className="flex flex-wrap items-center gap-1.5 text-[0.75rem] text-label-3">
-          {copyPayload && (
+      {m.done && (canCopy || canRegenerate) && (
+        <div role="group" aria-label="Response actions" className="-ml-1 flex flex-wrap items-center gap-0.5">
+          {canCopy && (
             <button
               type="button"
               onClick={onCopy}
               aria-label="Copy response"
-              className="press inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 font-medium text-label-2 hover:bg-surface-2 hover:text-label"
+              title={copied ? "Copied" : "Copy response"}
+              className="press inline-grid h-10 w-10 place-items-center rounded-md text-label-2 hover:bg-surface-2 hover:text-label"
             >
-              {copied ? <Check size={13} className="text-green" /> : <Copy size={13} />}
-              <span>{copied ? "Copied" : "Copy"}</span>
+              {copied ? <Check size={13} className="text-green" /> : <Copy size={16} aria-hidden="true" />}
             </button>
           )}
-          {isLatest && !running && (
+          {canRegenerate && (
             <button
               type="button"
               onClick={onRegenerate}
               aria-label="Regenerate response"
-              className="press inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 font-medium text-label-2 hover:bg-surface-2 hover:text-label"
+              title="Regenerate response"
+              className="press inline-grid h-10 w-10 place-items-center rounded-md text-label-2 hover:bg-surface-2 hover:text-label"
             >
-              <RotateCcw size={13} />
-              <span>Regenerate</span>
+              <RotateCcw size={16} aria-hidden="true" />
             </button>
-          )}
-          {m.elapsedMs !== undefined && (
-            <span className="ml-auto tabular-nums">{m.elapsedMs < 1000 ? `${m.elapsedMs} ms` : `${(m.elapsedMs / 1000).toFixed(1)} s`}</span>
           )}
         </div>
       )}
 
       {suggestions.length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="Suggested follow-ups">
+        <div role="group" className="flex flex-wrap gap-1.5" aria-label="Suggested follow-ups">
           {suggestions.map((s) => (
             <button
               key={`${s.label}:${s.prompt}`}
               type="button"
               title={s.prompt}
               onClick={() => onSuggest(s.prompt)}
-              className="press btn btn-sm btn-tint"
+              className="press inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-lg border border-sep px-2.5 py-1 text-left text-xs font-medium text-label-2 hover:bg-surface-2 hover:text-label"
             >
-              {s.label}
+              {s.label}<ArrowUp size={12} aria-hidden="true" className="shrink-0 rotate-45" />
             </button>
           ))}
         </div>

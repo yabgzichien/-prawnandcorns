@@ -8,6 +8,7 @@ async function askAgent(page: Page, text: string) {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill(text);
   await dialog.getByRole("button", { name: "Send", exact: true }).click();

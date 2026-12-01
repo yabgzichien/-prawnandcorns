@@ -42,9 +42,10 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
   const models = assistant.getByRole("combobox", { name: "Gemini model" });
+  await expect(models).toBeHidden();
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await expect(models).toHaveValue("gemini-2.5-flash");
   await models.selectOption("gemini-4-hydrogen");
-  await expect(assistant.getByText(/Hydrogen may take longer/)).toBeVisible();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("What is due tomorrow?");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant.getByText("Fictional demo answer.")).toBeVisible();

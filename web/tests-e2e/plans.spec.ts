@@ -23,6 +23,7 @@ async function openCalendar(page: Page) {
 }
 async function ask(page: Page, text: string) {
   await page.keyboard.press("ControlOrMeta+k");
+  await assistant(page).getByText("Assistant settings", { exact: true }).click();
   await assistant(page).getByRole("button", { name: "Demo", exact: true }).click();
   await assistant(page).getByRole("textbox", { name: "Message Compass" }).fill(text);
   await assistant(page).getByRole("button", { name: "Send", exact: true }).click();

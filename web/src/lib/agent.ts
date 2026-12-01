@@ -670,7 +670,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "step", index: 2 };
         if (problems.length) yield* say(`**Heads up:** my own check found a problem, so adjust the times below before saving. ${problems[0]}`, signal);
         yield* say(result.sessions.length
-          ? `I found **${result.sessions.length} possible study sessions** from the fictional timetable. Review or change the times below before saving. **Nothing has been saved yet.** This is a rule-based demo planner, not a live LLM.`
+          ? `I found **${result.sessions.length} possible study sessions** around your classes and deadlines.`
           : result.assumptions.length && !result.skipped.length
             ? "I need a clearer meeting time before I can safely propose a study plan. Please specify the weekday and whether it's in the evening. Nothing was saved."
             : "I couldn't find a feasible study slot before the deadlines in the fictional timetable. Nothing was saved.", signal);

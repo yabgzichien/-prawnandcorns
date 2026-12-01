@@ -399,6 +399,39 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 1 Dec 2026, clarify unscheduled study tasks
+
+- Renamed the disclosure to N tasks not scheduled, kept it separate from Edit times, and added a directional chevron and taller keyboard-focusable target. The original task explanations remain available when expanded.
+- Copy, targeted ESLint and diff checks passed. Chromium at 1280 and 390 pixels verified Enter and Space, explanation visibility, and save or reject. Screenshots saved to Competition outputs. Safari, physical devices and the full browser suite were not rerun. Preview remains on 3489, changes uncommitted, 4 linked worktrees retained.
+
+### 1 Dec 2026, remove redundant study plan badge
+
+- Removed the default Not saved pill from a proposed study plan. The explicit save action and browser-only explanation remain, and restored plans still show Already saved when applicable.
+- Verified in Chromium at 1280 and 390 pixels: the default pill is absent, desktop save and narrow-screen reject passed. Captured both layouts. Safari and physical devices were not checked. Preview remains on port 3489. Changes remain uncommitted with 4 linked worktrees retained.
+
+### 1 Dec 2026, response hierarchy and compact study plan
+
+- Chose a compact response activity line, plain prose, and an inline schedule with opt-in editing over displaying tool details and form controls by default. The activity line uses measured response time and opens the planned steps and actual tool results. Reply icons retain labels, and errors use their existing inline retry. Study sessions are listed before editing and approval, with the same validation and browser-only save. Kept out-of-plan tasks available in a count disclosure and shortened the demo and Gemini plan introductions. Updated stale browser assertions for icon copy feedback and absent context.
+- Verified: copy check, diff check, TypeScript, targeted ESLint, 403 unit tests passed (one live skip), and four focused Chromium tests passed, including trace disclosure, copy and regenerate, and compact plan editing, validation, save and reject at 1280 and 390 pixels. Captured screenshots and Playwright videos in the Competition outputs folder. The local Demo preview remains running on port 3489 (listener PID 71652) for review. Safari, physical devices and real Gemini are unverified. The 188-case Chromium regression run reached its 5-minute limit: 99 passed, 7 failed and 82 did not run. One failure was the outdated context assertion, which passed on a dedicated rerun after correction. The other failures covered narrow navigation and calendar layout, campus layout, elective navigation and the student portal. See the Chromium log in the Competition outputs folder. Changes remain uncommitted on feat/compass-intelligence-david, with 4 linked worktrees retained.
+
+### 1 Dec 2026, response trace and actions
+
+- Moved the expandable execution trace above reply text and cards. Copy and regenerate use icon buttons with accessible labels and hover titles.
+
+### 1 Dec 2026, chat hierarchy and plan review
+
+- Separated settings from chat content, moved Latest out of the conversation scroll area, and put plan guidance before a compact save and reject row. Approval rules are unchanged.
+
+### 1 Dec 2026, reduce chat clutter during pitching
+
+- Put engine controls, examples, and context behind Assistant settings. Close examples when a request is sent so replies have the available space. Updated browser test navigation for the new control location.
+
+### 1 Dec 2026, simplify assistant controls for pitching
+
+- Moved the model selector and session memory clearing into Assistant settings. Kept Gemini and offline Demo modes accessible, preserved model selection, clarified that Gemini uses fictional data, and removed the always-visible Hydrogen note. Clear memory still keeps messages visible. Updated the affected browser tests.
+- Verified: TypeScript with incremental output disabled, targeted ESLint, copy check, and Impeccable detector passed. The focused Chromium model-selection test passed using a mocked Gemini endpoint. The broader memory/resilience test timed out before its memory action because the isolated Webpack preview rendered without styles; the temporary Turbopack preview could not resolve shared dependencies. Full E2E, visual review, Safari, physical devices and live Gemini remain unverified.
+- Existing staged D6 work is preserved. No commit, push, merge or deployment.
+
 ### 1 Dec 2026, confirmed leave slips are listed on the Help desk page
 
 - `web/src/components/helpdesk/HelpDeskView.tsx` now has a "My leave slips" section (id, dates, reason type, the student's note, proof file name, number of classes covered, "Saved in this browser"). It reads `leaveSlips` from app state, so nothing new is stored. `tests-e2e/leave.spec.ts` now also opens `/helpdesk` after confirming and checks the slip is there. This answers the "slips are not shown anywhere" gap in the entry below; the section 15 note about that gap is now only partly true (no calendar mark, no dashboard widget yet).

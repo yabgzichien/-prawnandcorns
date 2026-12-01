@@ -49,6 +49,7 @@ test("voice dictation previews, preserves typed text, and never auto-sends", asy
   await page.goto("/", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Ask Compass" }).click();
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   const input = dialog.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Help me");

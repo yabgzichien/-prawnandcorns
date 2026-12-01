@@ -20,7 +20,7 @@ export function presentGeminiAnswer(
   if (!studyCard) return fallback + normalizeGeneratedCopy(modelText);
   const count = studyCard.proposal.sessions.length;
   if (!count) return fallback + "I couldn't propose study sessions yet. Review the assumptions below, then try again with more details. Nothing has been saved.";
-  return fallback + `I found ${count} possible study session${count === 1 ? "" : "s"} using fictional coursework. Review the schedule, meeting assumptions and other tasks below. You can edit or remove sessions before confirming. Nothing has been saved.`;
+  return fallback + `I found ${count} possible study session${count === 1 ? "" : "s"} around your classes and deadlines. Nothing has been saved.`;
 }
 
 /**
