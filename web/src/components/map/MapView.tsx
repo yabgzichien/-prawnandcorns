@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { CampusCanvas, type CanvasHandle } from "./CampusCanvas";
 import { InteriorView } from "@/components/inside/InteriorView";
 import { defaultView, viewFor, type Pin3D } from "./Campus3D";
+import type { Vec3 } from "@/components/map3d/CampusScene";
 import { canUseWebGL } from "@/components/map3d/webgl";
 import type { Mode } from "@/components/map3d/atmosphere";
 import { useApp } from "@/lib/state";
@@ -37,6 +38,12 @@ const NEXT_MODE: Record<Mode, Mode> = { day: "sunset", sunset: "night", night: "
 const ALL_KINDS = Object.keys(KIND_META) as PlaceKind[];
 
 const floorOrder = (f: string) => (f === "Ground" ? 0 : f === "Outdoor" ? 0 : Number(f.replace(/\D/g, "")) || 0);
+type InteriorDestination = { place: string; room: string | null };
+type InteriorVisit =
+  | { phase: "flying"; destination: InteriorDestination }
+  | { phase: "revealing"; destination: InteriorDestination; direction: Vec3 }
+  | { phase: "inside"; destination: InteriorDestination; direction?: Vec3 }
+  | { phase: "returning"; destination: InteriorDestination; direction: Vec3 };
 
 function modeForLocalTime(date = new Date()): Mode {
   const minutes = date.getHours() * 60 + date.getMinutes();
@@ -57,7 +64,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFullscreen(false);
+      if (e.key === "Escape" && !e.defaultPrevented) setFullscreen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -67,6 +74,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
   }, [fullscreen]);
   const activeTrip = dismissedTrip === tripKey ? null : trip;
   const desktop = useMediaQuery("(min-width: 1024px)");
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const canvas = useRef<CanvasHandle>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
@@ -91,10 +99,32 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
   const [flyNonce, setFlyNonce] = useState(0);
   const mode: Mode = mode3d ?? autoMode;
   // "View inside": a building's floors in their own viewer over the map (?inside=A1&room=A1-G03 opens it)
-  const [inside, setInside] = useState<{ place: string; room: string | null } | null>(() => {
-    const p = params.get("inside");
-    return p && hasInterior(p) ? { place: p, room: params.get("room") } : null;
+  const [visit, setVisit] = useState<InteriorVisit | null>(() => {
+    const place = params.get("inside");
+    return place && hasInterior(place) ? { phase: "inside", destination: { place, room: params.get("room") } } : null;
   });
+  const entering = visit?.phase === "flying" || visit?.phase === "revealing";
+  const inside = visit && visit.phase !== "flying" ? visit : null;
+  const finishEntry = useCallback(() => {
+    setVisit((current) => current?.phase === "revealing" ? { ...current, phase: "inside" } : current);
+  }, []);
+  const openInterior = useCallback((direction: Vec3) => {
+    setVisit((current) => current?.phase === "flying" ? { ...current, phase: "revealing", direction } : current);
+  }, []);
+  const closeInterior = () => {
+    setVisit((current) => {
+      if (current?.phase === "returning") return current;
+      if (!reducedMotion && current && current.phase !== "flying" && current.direction) {
+        return { ...current, phase: "returning", direction: current.direction };
+      }
+      return null;
+    });
+  };
+  const finishReturn = useCallback(() => {
+    setVisit((current) => current?.phase === "returning" ? null : current);
+  }, []);
+  const flightPlace = visit && (visit.phase !== "inside" || visit.direction) ? visit.destination.place : null;
+  const returning = visit?.phase === "returning";
 
   const viewRef = useRef<"2d" | "3d">("2d");
   useEffect(() => { viewRef.current = view; }, [view]);
@@ -203,17 +233,29 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       data-map-fullscreen={fullscreen || undefined}
       className={`overflow-hidden ${fullscreen ? "fixed inset-0 z-[70] h-dvh w-screen rounded-none" : `relative ${embedded ? "h-[720px] max-h-[78dvh] min-h-[620px] rounded-[24px]" : "h-[calc(100dvh)]"}`}`}
       style={{ background: "var(--bg)" }}
+      onKeyDown={(event) => { if (event.key === "Escape" && entering) { event.stopPropagation(); closeInterior(); } }}
     >
       {/* The 3D scene is parked (paused, hidden) when you switch back to 2D, not unmounted: it re-opens instantly and its HTML labels never tear down mid-render. */}
       {visited3d && (
         <div className={view === "3d" ? "absolute inset-0" : "hidden"} aria-hidden={view !== "3d"}>
         <Campus3D
-          paused={view !== "3d"}
+          paused={view !== "3d" || Boolean(flightPlace && (visit?.phase === "revealing" || visit?.phase === "inside"))}
           mode={mode} labels={names3d} selected={selected} pins={pins3d} flyNonce={flyNonce} rightInset={desktop && panelOpen ? 400 : 0}
           initialView={camParam ?? (selected ? viewFor(PLACE_BY_ID[selected]) : deepView) ?? defaultView(desktop, panelOpen)}
           intro={!(camParam || selected || deepView)}
+          flightPlace={flightPlace}
+          flying={visit?.phase === "flying"}
+          returning={returning}
+          onReturned={finishReturn}
+          entryInset={desktop ? { right: 400, bottom: 0 } : { right: 0, bottom: 300 }}
+          onApproach={openInterior}
           onSelect={(id) => choose(id, null)}
-          onFail={() => { setView("2d"); setVisited3d(false); showToast("3D map isn't available on this device. Showing the 2D map."); }}
+          onFail={() => {
+            setVisit((current) => current?.phase === "flying" ? { phase: "inside", destination: current.destination } : current);
+            finishEntry();
+            finishReturn();
+            setView("2d"); setVisited3d(false); showToast("3D map isn't available on this device. Showing the 2D map.");
+          }}
         />
         </div>
       )}
@@ -262,7 +304,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
         <div className="rail pointer-events-auto flex gap-1.5 overflow-x-auto pb-1">
           <div role="tablist" aria-label="Map view" className="glass flex shrink-0 rounded-full p-0.5">
             {(["2d", "3d"] as const).map((v) => (
-              <button key={v} role="tab" aria-selected={view === v} onClick={() => { if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } setView(v); if (v === "3d") { setVisited3d(true); if (selected) setFlyNonce((n) => n + 1); } }} className="press relative min-h-[34px] rounded-full px-3.5 text-[0.8rem] font-bold uppercase tracking-wide" style={{ background: view === v ? "var(--accent)" : "transparent", color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{v}</button>
+              <button key={v} role="tab" aria-selected={view === v} onClick={() => { if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } if (v !== view) setVisit(null); setView(v); if (v === "3d") { setVisited3d(true); if (selected) setFlyNonce((n) => n + 1); } }} className="press relative min-h-[34px] rounded-full px-3.5 text-[0.8rem] font-bold uppercase tracking-wide" style={{ background: view === v ? "var(--accent)" : "transparent", color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{v}</button>
             ))}
           </div>
           {view === "3d" && (
@@ -340,7 +382,16 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
 
               {hasInterior(place.id) && (
                 <div className="mx-5 mb-3">
-                  <button onClick={() => setInside({ place: place.id, room: room && findSpace(room.code, place.id) ? room.code : null })} className="press btn btn-primary w-full">
+                  <button aria-disabled={entering || returning} onClick={(event) => {
+                    if (entering || returning) return;
+                    // Safari does not focus buttons on pointer click; keep an opener to return to.
+                    event.currentTarget.focus({ preventScroll: true });
+                    const destination = { place: place.id, room: room && findSpace(room.code, place.id) ? room.code : null };
+                    if (view === "3d" && !reducedMotion && canUseWebGL()) {
+                      setVisit({ phase: "flying", destination });
+                      void import("@/components/inside/InteriorScene").catch(() => {});
+                    } else setVisit({ phase: "inside", destination });
+                  }} className="press btn btn-primary w-full">
                     <Box size={17} /> {room && findSpace(room.code, place.id) ? `View ${room.code} inside` : "View inside"}
                   </button>
                 </div>
@@ -406,7 +457,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       </motion.aside>}
       </AnimatePresence>
 
-      {inside && <InteriorView key={`${inside.place}-${inside.room ?? ""}`} place={inside.place} room={inside.room} dark={mode === "night"} onClose={() => setInside(null)} />}
+      {inside && <InteriorView key={`${inside.destination.place}-${inside.destination.room ?? ""}`} place={inside.destination.place} room={inside.destination.room} dark={mode === "night"} entryDirection={inside.direction} onEntered={finishEntry} returning={returning} onClose={closeInterior} />}
     </div>
   );
 }
