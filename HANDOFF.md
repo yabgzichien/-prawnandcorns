@@ -38,7 +38,7 @@ Handbook rule 7: projects must not access, collect, disclose or include any Pers
 
 ## 2. Repository layout and branches
 
-**Windows main checkout, 1 Dec 2026:** Local changes were committed and merged with the 12 current commits from origin/main. The conflict resolution keeps the local Daily Briefing implementation and upstream assistant and stylesheet versions, which match the upstream audio dictation API and latest site styles. Section 15 records checks and unverified work. The original worktree notes below describe the earlier campus connectors checkout.
+**Windows main checkout, 1 Dec 2026:** The screenshot-matching Daily Briefing is restored from the `8161282` implementation. The revert is being replayed on the latest `origin/main`, preserving the subsequent campus AR merge and its release notes. See section 15 for the restoration record. The original worktree notes below describe the earlier campus connectors checkout.
 
 - Git repo root: `/Users/yang/Project/XMUMAI_Comp/prawnsandcorns`. The web app is in `web/` (Next.js 16.4.6, React 19.3, Tailwind 4, `motion` for animation, `three` / react-three-fiber for the 3D map, Playwright for e2e).
 - Branch history, oldest first: `main` (front-end prototype and 3D map) -> `feat/compass-planning-mvp` by David (Gemini tool loop, deterministic study planner, approval card, Playwright e2e) -> **`feat/campus-connectors`** (everything in this handoff).
@@ -398,6 +398,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 1 Dec 2026, restored the screenshot-matching Today briefing
+
+- The screenshot matches the `DailyBriefing.tsx` implementation and Today styles from `8161282`: a prominent next-study-session card, three summary metrics, and next-class and next-deadline rows. Replayed the revert on top of the newer `origin/main` so the separate campus AR changes and their handoff history remain included.
+- Ran: `git diff --check` passed. The source was restored from the previously verified upstream implementation; no app tests or build were rerun in this restoration.
+- Unverified: live localhost may still be served by an existing development process; restart it to load the restored source.
 
 ### 1 Dec 2026, resolve PR #8 against updated main
 

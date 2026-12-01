@@ -79,15 +79,12 @@ export type DailyBriefing = {
     title: string;
     courseCode: string;
     dueLabel: string;
-    dueAt: string;
     status: string;
     weight: number;
     why: string;
     markedHereOnly: boolean;
   } | null;
-  additionalDeadlines: { id: string; title: string; dueLabel: string; overdue: boolean }[];
-  nextStudy: { title: string; when: string } | null;
-  changesToday: { glance?: { label: string; status: string }; title: string; detail: string; why: string }[];
+  changesToday: { title: string; detail: string; why: string }[];
   conflicts: { label: string; withLabel: string; resolution: string; why: string }[];
   freeOpportunity: {
     start: string;
@@ -200,7 +197,6 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
       departure,
     };
   }
-  const nextStudy = allCommitments.find((b) => b.kind === "study" && Date.parse(b.start) > nowMs);
   const nextClassRaw = dayCommitments.find((b) => b.kind === "class" && Date.parse(b.start) > nowMs);
   const nextClass: DailyBriefing["nextClass"] = nextClassRaw
     ? {
@@ -243,7 +239,6 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
         title: top.title,
         courseCode: COURSE_BY_ID[top.courseId]?.code ?? top.courseId.toUpperCase(),
         dueLabel: top.status === "overdue" ? `Overdue (${top.note ?? "check late window"})` : dueLabel(new Date(top.due), now),
-        dueAt: dueLabel(new Date(top.due), now),
         status: top.status,
         weight: top.weight,
         why:
@@ -262,7 +257,6 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
     const code = COURSE_BY_ID[c.courseId]?.code ?? c.courseId.toUpperCase();
     const notice = notices.find((n) => n.id === c.noticeId);
     changesToday.push({
-      glance: { label: `${code} ${c.kind}`, status: `${c.start} cancelled` },
       title: `${code} ${c.kind} (${c.start} to ${c.end}) cancelled`,
       detail: notice?.body ?? `Normally in ${c.room}; this frees ${c.start} to ${c.end} today.`,
       why: `Timetable marks ${code} ${c.kind} as cancelled for today.`,
@@ -272,7 +266,6 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
     if (c.status === "room-changed") {
       const code = COURSE_BY_ID[c.courseId]?.code ?? c.courseId.toUpperCase();
       changesToday.push({
-        glance: { label: `${code} ${c.kind}`, status: `${c.start} moved to ${c.room}` },
         title: `${code} ${c.kind} moved to ${c.room}`,
         detail: `Was ${c.originalRoom ?? "earlier room"}, ${c.start} to ${c.end}.`,
         why: "Room update recorded in the timetable.",
@@ -280,7 +273,6 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
     } else if (c.status === "makeup") {
       const code = COURSE_BY_ID[c.courseId]?.code ?? c.courseId.toUpperCase();
       changesToday.push({
-        glance: { label: `${code} ${c.kind}`, status: `${c.start} ${c.replacementId ? "replacement" : "make-up"} class` },
         title: `${code} ${c.replacementId ? "replacement" : "make-up"} class at ${c.start}`,
         detail: `${c.start} to ${c.end} in ${c.room}.`,
         why: "Added to today's timetable.",
@@ -459,8 +451,6 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
         }
       : null,
     urgentTask,
-    additionalDeadlines: prioritizedTasks.slice(1).map(({ a }) => ({ id: a.id, title: a.title, overdue: a.status === "overdue", dueLabel: dueLabel(new Date(a.due), now) })),
-    nextStudy: nextStudy ? { title: nextStudy.label.replace(/^Study:\s*/i, ""), when: dueLabel(new Date(nextStudy.start), now) } : null,
     changesToday,
     conflicts,
     freeOpportunity,
