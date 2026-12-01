@@ -4,7 +4,7 @@ import { campusRequest } from "./agent-tools/request";
 import type { SelectableGeminiModel } from "./gemini-model-selection";
 
 const SUPPORTED_CARDS = new Set([
-  "smart-gap", "what-if", "day-recovery", "study-plan", "updates", "email", "aska",
+  "smart-gap", "what-if", "day-recovery", "study-plan", "updates", "email", "aska", "leave",
   "rooms", "bookings", "my-clubs", "documents", "event", "event-fit", "plan-entry",
   "ge-plan", "exams", "suggest", "goal-plan", "advice", "preference",
 ]);

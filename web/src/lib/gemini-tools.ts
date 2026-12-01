@@ -13,6 +13,7 @@ import { DEPARTMENTS } from "./data/life.ts";
 import { searchCampus } from "./data/campus.ts";
 import { composeEmail } from "./email.ts";
 import { draftTicket } from "./aska.ts";
+import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, leaveWarnings, rangeLabel } from "./leave.ts";
 import { findRooms, parseRoomRequest } from "./library/search.ts";
 import { checkApplication, problemsOf, warningsOf } from "./events/checks.ts";
 import { draftFromRequest, parseEventRequest } from "./events/request.ts";
@@ -503,6 +504,21 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
           },
           summary: `Prepared one event application with ${made.draft.lines.length} line${made.draft.lines.length === 1 ? "" : "s"}; ${problems.length} to fix; not submitted`,
           card: { kind: "event", draft: made.draft, issues, notes: made.notes, missing: parsed.missing },
+        };
+      }
+      case "prepare_leave_slip": {
+        const request = typeof args.request === "string" ? args.request.slice(0, 400) : "";
+        if (!isLeaveRequest(request)) return { value: { error: "That is not about missing class. Do not prepare a leave slip." }, summary: "Not a leave request" };
+        const made = draftLeave(request, DEMO_NOW);
+        const missed = classesMissed(made.draft.start, made.draft.end).filter((m) => !m.cancelled);
+        const info = LEAVE_REASON_INFO[made.draft.reason];
+        return {
+          value: {
+            leave: { reason: info.label, days: rangeLabel(made.draft.start, made.draft.end), datesAssumedToday: made.datesAssumed, proofRequired: info.proof, classesMissed: missed.map((m) => `${m.date} ${m.session.start} ${m.session.courseId} ${m.session.kind}`), warnings: leaveWarnings(made.draft.start, made.draft.end).map((w) => w.text) },
+            submitted: false, note: "The student attaches proof and presses Confirm on the card. Nothing is booked or sent.",
+          },
+          summary: `Prepared a leave slip for ${rangeLabel(made.draft.start, made.draft.end)}; ${missed.length} class${missed.length === 1 ? "" : "es"}; not confirmed`,
+          card: { kind: "leave", draft: made.draft, datesAssumed: made.datesAssumed, reasonAssumed: made.reasonAssumed },
         };
       }
       case "prepare_aska_ticket": {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarPlus, Check, LifeBuoy, Wrench } from "lucide-react";
 import { ASKA_STATUSES, detectDormIssue, draftTicket, type AskaStatus, type AskaTicket } from "@/lib/aska";
 import { DEMO_NOW, dateShort, dayShort, timeOf } from "@/lib/time";
+import { LEAVE_REASON_INFO, rangeLabel } from "@/lib/leave";
 import { useApp } from "@/lib/state";
 import { PageHeader, Pill } from "@/components/ui/kit";
 import { useAskaUpdates } from "./useAska";
@@ -14,7 +15,7 @@ const when = (iso: string) => { const d = new Date(iso); return `${dayShort(d)} 
 
 /** Report a hostel problem the way it is reported on campus: as a help desk ticket, not an email. */
 export function HelpDeskView() {
-  const { tickets, personalEvents, applyUpdates, openAskaTicket } = useApp();
+  const { tickets, leaveSlips, personalEvents, applyUpdates, openAskaTicket } = useApp();
   const updates = useAskaUpdates();
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
@@ -83,6 +84,25 @@ export function HelpDeskView() {
           </ul>
         )}
         <p className="t-caption mt-4 px-1">Room allocation and moving rooms are different: those go to the Accommodation Office. Ask Compass to draft that email. Tickets are saved in this browser only, as of {dayShort(DEMO_NOW)} {dateShort(DEMO_NOW)}.</p>
+      </section>
+
+
+      <section aria-label="My leave slips">
+        <h2 className="t-headline mb-3 px-1">My leave slips</h2>
+        {leaveSlips.length === 0 ? (
+          <div className="grid place-items-center rounded-2xl border border-dashed border-sep px-6 py-8 text-center"><p className="t-headline">No leave slips yet</p><p className="t-sub mt-1 max-w-sm">Tell Compass you cannot attend class and confirm the slip. It appears here.</p></div>
+        ) : (
+          <ul className="space-y-3">
+            {[...leaveSlips].reverse().map((l) => (
+              <li key={l.id} className="card p-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="tnum text-[0.85rem] font-bold text-label-2">{l.id}</span><Pill tone="green">Saved in this browser</Pill></div>
+                <p className="mt-1 text-[1rem] font-semibold tracking-[-0.01em]">{rangeLabel(l.start, l.end)}, {LEAVE_REASON_INFO[l.reason].label}</p>
+                <p className="t-caption break-words">{l.note}</p>
+                <p className="t-caption">Proof: {l.proof.name}. {l.missed.length} class{l.missed.length === 1 ? "" : "es"} covered.</p>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
     </div>
