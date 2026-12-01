@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 1 Dec 2026, restore and update web/.env.example for OpenRouter and Gemini
+
+- Files: `web/.env.example`, `HANDOFF.md`.
+- What and why: restored `web/.env.example` with blank placeholder keys and default model templates for both OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL=google/gemini-2.5-flash`, `OPENROUTER_FALLBACK_MODEL=google/gemini-2.5-flash-lite`) and direct Gemini (`GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`, `GEMINI_FALLBACK_MODEL=gemini-2.5-flash-lite`, `GEMINI_ENABLE_REMOTE=false`).
+- Ran in `web/`: `npm run check:copy` passed. Verified `git status --short` and `git diff` contain no secrets or `.env.local`.
+- Unverified: none (template and handoff update only; committed and pushed to `main` on user confirmation).
+
 ### 1 Dec 2026, OpenRouter provider support across all 5 server AI paths
 
 - Files: `web/src/lib/ai-provider.ts` (new), `web/src/lib/gemini-agent.ts`, `web/src/lib/gemini-tools.ts`, `web/src/lib/agent-tools/gemini-extract.ts`, `web/src/lib/eventfit/picture.ts`, `web/src/lib/voice-transcribe.ts`, `web/src/app/api/agent/route.ts`, `web/src/app/api/briefing/route.ts`, `web/src/app/api/event-picture/route.ts`, `web/src/app/api/transcribe/route.ts`, `web/tests/ai-provider.test.ts` (new), `web/tests/gemini-agent.test.ts`, `web/tests/voice-transcribe.test.ts`, `web/tests/timewatch.test.ts`, `web/tests/gemini-campus.test.ts`, `HANDOFF.md`.
