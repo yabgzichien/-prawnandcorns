@@ -18,16 +18,24 @@ import { DemoBadge, SkipStaggerEntrance } from "@/components/ui/kit";
 import { SPRING } from "@/lib/hooks";
 
 const SECTIONS = [
-  { id: "timetable", title: "Timetable", description: "Your week, class changes and calendar export.", icon: CalendarDays, tone: "green" },
-  { id: "assignments", title: "Assignments", description: "Track coursework, deadlines and Moodle status.", icon: CheckSquare, tone: "cream" },
-  { id: "map", title: "Campus map", description: "Search buildings, rooms and key campus places.", icon: MapPin, tone: "green" },
-  { id: "courses", title: "Courses", description: "See your semester, degree outlook and GE credits.", icon: BookOpen, tone: "cream" },
-  { id: "clubs", title: "Clubs & events", description: "Browse events, clubs and activities around campus.", icon: Users, tone: "green" },
-  { id: "finance", title: "Finance", description: "Review balances, instalments and payment history.", icon: Landmark, tone: "cream" },
-  { id: "bookings", title: "Bookings", description: "Reserve a library room, or ask for rooms and equipment for a club event.", icon: CalendarRange, tone: "green" },
-  { id: "helpdesk", title: "Help desk", description: "Report a leak, air-con or other hostel fault as an AskA ticket.", icon: LifeBuoy, tone: "green" },
-  { id: "electives", title: "GE planner", description: "Plan next semester's general electives, checked against your timetable and credits.", icon: Shapes, tone: "cream" },
+  { id: "timetable", category: "academics", title: "Timetable", description: "Your week, class changes and calendar export.", icon: CalendarDays, tone: "green" },
+  { id: "assignments", category: "academics", title: "Assignments", description: "Track coursework, deadlines and Moodle status.", icon: CheckSquare, tone: "cream" },
+  { id: "map", category: "campus", title: "Campus map", description: "Search buildings, rooms and key campus places.", icon: MapPin, tone: "green" },
+  { id: "courses", category: "academics", title: "Courses", description: "See your semester, degree outlook and GE credits.", icon: BookOpen, tone: "cream" },
+  { id: "clubs", category: "campus", title: "Clubs & events", description: "Browse events, clubs and activities around campus.", icon: Users, tone: "green" },
+  { id: "finance", category: "services", title: "Finance", description: "Review balances, instalments and payment history.", icon: Landmark, tone: "cream" },
+  { id: "bookings", category: "campus", title: "Bookings", description: "Reserve a library room, or ask for rooms and equipment for a club event.", icon: CalendarRange, tone: "green" },
+  { id: "helpdesk", category: "services", title: "Help desk", description: "Report a leak, air-con or other hostel fault as an AskA ticket.", icon: LifeBuoy, tone: "green" },
+  { id: "electives", category: "academics", title: "GE planner", description: "Plan next semester's general electives, checked against your timetable and credits.", icon: Shapes, tone: "cream" },
 ] as const;
+
+type HubCategory = "all" | "academics" | "campus" | "services";
+const CATEGORY_FILTERS: { id: HubCategory; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "academics", label: "Academics" },
+  { id: "campus", label: "Campus life" },
+  { id: "services", label: "Services" },
+];
 
 export type HubSection = (typeof SECTIONS)[number]["id"];
 
@@ -51,7 +59,9 @@ export function StudentHubView() {
   const bookingTab: BookingTab = rawSection === "events" ? "events" : "library";
   const navRef = useRef<HTMLElement>(null);
   const [navHeight, setNavHeight] = useState(0);
+  const [category, setCategory] = useState<HubCategory>("all");
   const open = selected !== null;
+  const visibleSections = category === "all" ? SECTIONS : SECTIONS.filter((s) => s.category === category);
 
   const gridRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -179,7 +189,24 @@ export function StudentHubView() {
 
       {selected ? (
         <>
-          <nav ref={navRef} className="hub-nav" aria-label="Student hub sections">
+          <nav
+            ref={navRef}
+            className="hub-nav"
+            aria-label="Student hub sections"
+            onKeyDown={(e) => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+              const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(".hub-nav-item"));
+              const current = document.activeElement instanceof HTMLButtonElement ? items.indexOf(document.activeElement) : -1;
+              if (current < 0 || items.length === 0) return;
+              e.preventDefault();
+              const nextIdx = e.key === "Home"
+                ? 0
+                : e.key === "End"
+                  ? items.length - 1
+                  : (current + (e.key === "ArrowRight" ? 1 : -1) + items.length) % items.length;
+              items[nextIdx]?.focus();
+            }}
+          >
             {SECTIONS.map(({ id, title, icon: Icon }) => {
               const active = selected === id;
               return (
@@ -238,8 +265,26 @@ export function StudentHubView() {
         </>
       ) : (
         <>
+          <div role="group" aria-label="Filter campus services" className="mb-3 flex max-w-full items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {CATEGORY_FILTERS.map((f) => {
+              const count = f.id === "all" ? SECTIONS.length : SECTIONS.filter((s) => s.category === f.id).length;
+              const activeFilter = category === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={activeFilter}
+                  onClick={() => setCategory(f.id)}
+                  className={`press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeFilter ? "bg-accent text-accent-fg" : "bg-surface text-label-2 ring-1 ring-sep hover:bg-surface-2 hover:text-label"}`}
+                >
+                  <span>{f.label}</span>
+                  <span className={`tnum text-[0.7rem] ${activeFilter ? "opacity-85" : "text-label-3"}`}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
           <div ref={gridRef} className="hub-grid" aria-label="Student hub sections">
-            {SECTIONS.map(({ id, title, description, icon: Icon, tone }) => (
+            {visibleSections.map(({ id, title, description, icon: Icon, tone }) => (
               <motion.button
                 initial={false}
                 whileInView={{ opacity: 1, scale: 1, y: 0 }}
