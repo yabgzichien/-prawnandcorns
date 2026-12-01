@@ -416,11 +416,15 @@ body {
 .hub-tile-chevron svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.2; }
 .hub-nav {
   position: sticky;
-  top: var(--banner-cover, 0px);
+  top: max(var(--banner-cover, 0px), env(safe-area-inset-top, 0px));
   z-index: 25;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  align-items: center;
   gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 2rem;
   border: 1px solid var(--sep);
   border-radius: 20px;
   background: var(--glass);
@@ -431,19 +435,46 @@ body {
 }
 .hub-nav::-webkit-scrollbar { display: none; }
 .hub-nav-item {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  scroll-snap-align: start;
   display: inline-flex;
   min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
   border-radius: 13px;
-  padding: 0 0.8rem;
+  padding: 0 0.85rem;
   color: var(--label);
-  font-family: "Newsreader", Georgia, serif;
+  font-family: var(--font-sans);
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
+}
+@property --hub-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --hub-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll(self inline)) {
+  .hub-nav {
+    --hub-fade-size: 2rem;
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to right, black, transparent) 0 0 / var(--hub-fade-start) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, black) 100% 0 / var(--hub-fade-end) 100% no-repeat no-clip;
+    animation: hub-fade-in-start linear both, hub-fade-out-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--hub-fade-size), calc(100% - var(--hub-fade-size)) 100%;
+  }
+  @keyframes hub-fade-in-start { to { --hub-fade-start: var(--hub-fade-size); } }
+  @keyframes hub-fade-out-end { from { --hub-fade-end: var(--hub-fade-size); } }
 }
 .hub-nav-item svg { width: 1.1rem; height: 1.1rem; color: var(--accent); }
 .hub-nav-item:hover { background: var(--accent-soft); }
@@ -948,8 +979,8 @@ dialog::backdrop {
   .today-focus-layout .home-quick-tasks button { min-height: 44px; }
   .today-focus-layout .home-briefing { padding: 12px; }
   .today-focus-layout .today-focus { padding: 12px; }
-  .today-focus-layout .today-metrics svg { display: none; }
-  .today-focus-layout .today-metrics { text-align: center; }
+  .today-focus-layout .today-metrics .today-metric-lead-icon { display: none; }
+  .today-focus-layout .today-metrics { text-align: left; }
   .today-focus-layout .home-widget { padding: 14px; }
   .today-focus-layout .home-grid { gap: 12px; }
   .chat-header h2 { font-size: .9rem; }
@@ -1384,29 +1415,7 @@ button:disabled,
 @media (prefers-reduced-motion: reduce) {
   .btn,
   .press-row,
-  .today-metric-tile {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
-  min-height: 68px;
-  padding: 10px 11px;
-  border-radius: 14px;
-  background: var(--surface-2);
-  border: 1px solid color-mix(in srgb, var(--sep) 75%, transparent);
-  text-align: left;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out;
-}
-@media (max-width: 420px) {
-  .today-metric-tile {
-    padding: 8px 9px;
-  }
-}
-
-.home-search,
+  .home-search,
   .chat-composer,
   .mail-field,
   .today-quick-toggle svg,

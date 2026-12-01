@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUpRight,
   CalendarClock,
   CalendarDays,
   CheckCircle2,
@@ -206,7 +207,7 @@ export function DailyBriefing() {
         </button>
       </div>
       <div className="today-briefing-layout">
-        <div role="group" aria-label="Next commitment" className="today-focus min-w-0 rounded-2xl bg-accent-soft p-3.5 sm:p-4">
+        <div role="group" aria-label="Next commitment" className="today-focus min-w-0 rounded-2xl border border-accent/20 bg-accent-soft p-3.5 sm:p-4">
           {briefing.nextCommitment ? (
             <>
               <div className="flex items-center justify-between gap-2">
@@ -220,7 +221,7 @@ export function DailyBriefing() {
               <div className="today-next-meta mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.78rem] text-label-2">
                 {briefing.nextCommitment.room && <span>{briefing.nextCommitment.room}</span>}
                 <span>Until {briefing.nextCommitment.end}</span>
-                {briefing.nextCommitment.departure && <span className="inline-flex items-center gap-1"><Footprints size={13} aria-hidden />Leave by <strong className="text-label">{briefing.nextCommitment.departure.leaveAt}</strong></span>}
+                {briefing.nextCommitment.departure && <span className="inline-flex items-center gap-1 rounded-full bg-surface/85 px-2 py-0.5 ring-1 ring-sep/80"><Footprints size={13} aria-hidden />Leave by <strong className="text-label">{briefing.nextCommitment.departure.leaveAt}</strong></span>}
               </div>
             </>
           ) : (
@@ -240,25 +241,35 @@ export function DailyBriefing() {
                 if (cal) cal.scrollIntoView({ behavior: "smooth", block: "start" });
                 else router.push("/timetable");
               }}
-              className="today-metric-tile press"
+              className="today-metric-tile group press"
             >
-              <span className="flex w-full items-center justify-between gap-1.5">
-                <CalendarDays size={15} className="shrink-0 text-accent" aria-hidden />
-                <span className="tnum text-[1.35rem] font-semibold leading-none">{briefing.metrics.classesToday}</span>
+              <span className="flex w-full items-center justify-between gap-1">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <CalendarDays size={15} className="today-metric-lead-icon shrink-0 text-accent" aria-hidden />
+                  <span className="tnum text-[1.35rem] font-semibold leading-none">{briefing.metrics.classesToday}</span>
+                </span>
+                <ArrowUpRight size={13} className="today-metric-arrow shrink-0 text-label-2 opacity-55 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-hover:opacity-100" aria-hidden />
               </span>
-              <span className="block text-[0.73rem] leading-tight text-label-2">Active class{briefing.metrics.classesToday === 1 ? "" : "es"} today</span>
+              <span className="block w-full text-[0.73rem] leading-snug text-label-2">
+                Active class{briefing.metrics.classesToday === 1 ? "" : "es"} today
+              </span>
             </button>
             <button
               type="button"
               role="listitem"
               onClick={() => router.push("/assignments")}
-              className="today-metric-tile press"
+              className="today-metric-tile group press"
             >
-              <span className="flex w-full items-center justify-between gap-1.5">
-                <Clock size={15} className="shrink-0 text-orange" aria-hidden />
-                <span className={`tnum text-[1.35rem] font-semibold leading-none ${briefing.metrics.urgentDeadlines ? "text-orange" : ""}`}>{briefing.metrics.urgentDeadlines}</span>
+              <span className="flex w-full items-center justify-between gap-1">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <Clock size={15} className="today-metric-lead-icon shrink-0 text-orange" aria-hidden />
+                  <span className={`tnum text-[1.35rem] font-semibold leading-none ${briefing.metrics.urgentDeadlines ? "text-orange" : ""}`}>{briefing.metrics.urgentDeadlines}</span>
+                </span>
+                <ArrowUpRight size={13} className="today-metric-arrow shrink-0 text-label-2 opacity-55 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-hover:opacity-100" aria-hidden />
               </span>
-              <span className="block text-[0.73rem] leading-tight text-label-2">Urgent deadline{briefing.metrics.urgentDeadlines === 1 ? "" : "s"}</span>
+              <span className="block w-full text-[0.73rem] leading-snug text-label-2">
+                Urgent deadline{briefing.metrics.urgentDeadlines === 1 ? "" : "s"}
+              </span>
             </button>
             <button
               type="button"
@@ -266,13 +277,18 @@ export function DailyBriefing() {
               onClick={() => openAgent(briefing.metrics.bestFreeSlotMinutes > 0
                 ? `Help me plan my ${briefing.metrics.bestFreeSlotMinutes} minute free slot today`
                 : "Help me find free time in my schedule today")}
-              className="today-metric-tile press"
+              className="today-metric-tile group press"
             >
-              <span className="flex w-full items-center justify-between gap-1.5">
-                <Sparkles size={15} className="shrink-0 text-green" aria-hidden />
-                <span className="tnum text-[1.35rem] font-semibold leading-none">{briefing.metrics.bestFreeSlotMinutes}<wbr /><span className="ml-0.5 text-[0.7rem] font-medium">min</span></span>
+              <span className="flex w-full items-center justify-between gap-1">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <Sparkles size={15} className="today-metric-lead-icon shrink-0 text-green" aria-hidden />
+                  <span className="tnum text-[1.35rem] font-semibold leading-none">{briefing.metrics.bestFreeSlotMinutes}<wbr /><span className="ml-0.5 text-[0.7rem] font-medium">min</span></span>
+                </span>
+                <ArrowUpRight size={13} className="today-metric-arrow shrink-0 text-label-2 opacity-55 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-hover:opacity-100" aria-hidden />
               </span>
-              <span className="block text-[0.73rem] leading-tight text-label-2">Best free slot</span>
+              <span className="block w-full text-[0.73rem] leading-snug text-label-2">
+                Best free slot
+              </span>
             </button>
           </div>
           <div className="briefing-deadlines mt-3 space-y-1.5 border-t border-sep pt-2.5 text-[0.82rem]">
@@ -280,7 +296,20 @@ export function DailyBriefing() {
               <div role="group" aria-label="Next class" className="flex min-w-0 items-start gap-2"><CalendarDays size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden /><div className="min-w-0 flex-1"><span className="t-caption block">Next class</span><span className="font-medium [overflow-wrap:anywhere]">{briefing.nextClass.label}</span></div><span className="tnum shrink-0 text-label-2">{briefing.nextClass.start}</span></div>
             )}
             {briefing.nextDeadline && (
-              <div role="group" aria-label="Next deadline" className="flex min-w-0 items-start gap-2"><Clock size={15} className="mt-0.5 shrink-0 text-orange" aria-hidden /><div className="min-w-0 flex-1"><span className="t-caption block">Next deadline</span><span className="font-medium [overflow-wrap:anywhere]">{briefing.nextDeadline.title}</span></div><span className="max-w-[40%] text-right text-[0.75rem] text-label-2">{briefing.nextDeadline.dueLabel}</span></div>
+              <div role="group" aria-label="Next deadline">
+                <button
+                  type="button"
+                  onClick={() => router.push("/assignments")}
+                  className="press-row -mx-2 flex w-[calc(100%+1rem)] items-start gap-2 rounded-xl px-2 py-1.5 text-left"
+                >
+                  <Clock size={15} className="mt-0.5 shrink-0 text-orange" aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <span className="t-caption block">Next deadline</span>
+                    <span className="font-medium [overflow-wrap:anywhere]">{briefing.nextDeadline.title}</span>
+                  </div>
+                  <span className="max-w-[40%] text-right text-[0.75rem] text-label-2">{briefing.nextDeadline.dueLabel}</span>
+                </button>
+              </div>
             )}
           </div>
         </div>

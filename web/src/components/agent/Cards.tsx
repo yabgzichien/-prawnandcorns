@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, ChevronRight, Copy, ExternalLink, MapPin, Pencil, Undo2 } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, MapPin, Pencil, Undo2 } from "lucide-react";
 import type { AgentCard } from "@/lib/agent";
 import type { CardResolutionState } from "@/lib/chat-history/types";
 import { COURSE_BY_ID } from "@/lib/data/academics";
@@ -368,14 +368,15 @@ function StudyPlanCard({
   };
 
   if (effectiveStatus !== "review") {
-    return <div className="rounded-2xl bg-surface p-4 text-[0.9rem] font-medium" role="status">
-      {effectiveStatus === "saved" ? (cardState?.summary ?? "Study sessions confirmed and saved in this browser. Check your Home dashboard.") : "Plan rejected. Nothing was saved."}
+    return <div className="flex items-start gap-2.5 rounded-2xl border border-sep bg-surface p-4 text-[0.9rem] font-medium" role="status">
+      {effectiveStatus === "saved" && <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-green" aria-hidden />}
+      <span>{effectiveStatus === "saved" ? (cardState?.summary ?? "Study sessions confirmed and saved in this browser. Check your Home dashboard.") : "Plan rejected. Nothing was saved."}</span>
     </div>;
   }
 
   return (
-    <section className="rounded-2xl border border-sep bg-surface p-3 sm:p-4" aria-label="Review proposed study plan">
-      <div className="mb-3 flex items-start justify-between gap-2">
+    <section className="overflow-hidden rounded-2xl border border-sep bg-surface shadow-[var(--shadow-sm)]" aria-label="Review proposed study plan">
+      <div className="flex items-start justify-between gap-2 border-b border-sep bg-surface-2/60 px-3.5 py-3">
         <div>
           <h3 className="text-[0.95rem] font-semibold">Proposed study plan</h3>
           <p className="t-caption">
@@ -383,13 +384,15 @@ function StudyPlanCard({
             Demo data in Malaysia time (UTC+8)
           </p>
         </div>
-        {alreadySavedInPlan && <Pill tone="green">Already saved</Pill>}
+        {alreadySavedInPlan ? <Pill tone="green">Already saved</Pill> : <Pill tone="orange">Not saved</Pill>}
       </div>
+      <div className="p-3 sm:p-4">
       {card.proposal.assumptions.map((assumption) => <p key={assumption} className="mb-3 rounded-lg bg-orange-soft px-3 py-2 text-[0.8rem] text-orange">Assumption: {assumption}</p>)}
       {sessions.length > 0 && <ol aria-label="Proposed sessions" className="divide-y divide-sep">
         {sessions.map((session) => <li key={session.id} className="py-2.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
+          <div className="flex items-start justify-between gap-2.5">
+            <span className="mt-0.5 h-9 w-1 shrink-0 rounded-full bg-accent" aria-hidden />
+            <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-semibold">{session.title}</p>
               <p className="mt-0.5 text-[0.8rem] tabular-nums text-label-2">
                 {Number.isFinite(Date.parse(session.start)) && Number.isFinite(Date.parse(session.end))
@@ -456,6 +459,7 @@ function StudyPlanCard({
         </div>
         {issues.length > 0 && <p className="mt-2 text-[0.78rem] text-red" role="status">Resolve the conflicts above before saving.</p>}
         {alreadySavedInPlan && issues.length === 0 && <p className="mt-2 text-[0.78rem] text-green" role="status">Already in your saved study plan.</p>}
+      </div>
       </div>
     </section>
   );

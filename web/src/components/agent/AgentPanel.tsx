@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
-  AlertCircle, ArrowDown, ArrowUp, Check, ChevronRight,
+  AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight,
   Copy, Eraser, EyeOff, Plus, Loader2, Maximize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, RotateCcw, Shield, Sparkles, Square, X,
 } from "lucide-react";
@@ -157,6 +157,7 @@ export function AgentPanel() {
   const speechHadError = useRef(false);
   const speechStopWatchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messageInput = useRef<HTMLTextAreaElement>(null);
+  const settingsRef = useRef<HTMLDetailsElement>(null);
   const idRef = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
@@ -662,6 +663,7 @@ export function AgentPanel() {
     const pic = picture;
     const text = prompt.trim() || (pic ? "Can I go to the event in this picture?" : "");
     if (!text) return;
+    settingsRef.current?.removeAttribute("open");
     setHelpOpen(false);
     if (pic) { URL.revokeObjectURL(pic.url); setPicture(null); setPictureError(null); }
     setInput("");
@@ -1159,61 +1161,71 @@ export function AgentPanel() {
             </button>
           </header>
 
-          <details className="shrink-0 border-b border-sep bg-surface px-4 pb-1.5 text-xs sm:px-5">
-            <summary className="w-fit cursor-pointer rounded-md px-1 py-1 font-medium text-label-2 hover:bg-surface-2">Assistant settings</summary>
-            <div className="flex flex-wrap items-center gap-2 pt-2 text-[0.8rem]" role="group" aria-label="Assistant model mode">
-              <button type="button" onClick={(event) => { setMode("gemini"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
-              <button type="button" onClick={(event) => { setMode("demo"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
-              {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
-              {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
-              <button type="button" onClick={(event) => { setHelpOpen((v) => !v); event.currentTarget.closest("details")?.removeAttribute("open"); }} aria-expanded={helpOpen} className="chat-icon press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
-            </div>
-            {geminiConfigured === "ready" && mode === "gemini" && (
-              <div className="flex min-w-0 flex-wrap items-center gap-2 pt-2 text-[0.8rem]">
-                <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Gemini model</label>
-                <select
-                  id="compass-gemini-model"
-                  aria-label="Gemini model"
-                  value={model}
-                  disabled={running}
-                  onChange={(event) => {
-                    if (event.target.value === "" && serverModel) setModel("");
-                    else if (isSelectableGeminiModel(event.target.value)) setModel(event.target.value);
-                  }}
-                  className="min-w-0 max-w-full rounded-xl bg-surface-2 px-3 py-1.5 text-[0.8rem] font-semibold text-label ring-1 ring-sep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
-                >
-                  {serverModel && !isSelectableGeminiModel(serverModel) && (
-                    <option value="">Configured ({serverModel})</option>
-                  )}
-                  {GEMINI_MODEL_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
-                </select>
+          <details ref={settingsRef} className="group relative z-40 shrink-0 border-b border-sep bg-surface px-4 pb-1.5 text-xs sm:px-5">
+            <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-2 rounded-md py-1.5 font-medium text-label-2 hover:text-label [&::-webkit-details-marker]:hidden">
+              <span>Assistant settings</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[0.7rem] font-semibold text-label-2 ring-1 ring-sep">
+                  {mode === "gemini" && geminiConfigured === "ready" ? (model || "Gemini") : "Demo"}
+                </span>
+                <ChevronDown size={14} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </span>
+            </summary>
+            <div className="absolute inset-x-0 top-full z-40 border-b border-sep bg-surface-2 px-4 pb-3 pt-2.5 shadow-[var(--shadow-lg)] sm:px-5" style={{ backgroundColor: "var(--surface-2)" }}>
+              <div className="flex flex-wrap items-center gap-2 text-[0.8rem]" role="group" aria-label="Assistant model mode">
+                <button type="button" onClick={(event) => { setMode("gemini"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
+                <button type="button" onClick={(event) => { setMode("demo"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
+                {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
+                {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
+                <button type="button" onClick={(event) => { setHelpOpen((v) => !v); event.currentTarget.closest("details")?.removeAttribute("open"); }} aria-expanded={helpOpen} className="chat-icon press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
               </div>
-            )}
+              {geminiConfigured === "ready" && mode === "gemini" && (
+                <div className="flex min-w-0 flex-wrap items-center gap-2 pt-2 text-[0.8rem]">
+                  <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Gemini model</label>
+                  <select
+                    id="compass-gemini-model"
+                    aria-label="Gemini model"
+                    value={model}
+                    disabled={running}
+                    onChange={(event) => {
+                      if (event.target.value === "" && serverModel) setModel("");
+                      else if (isSelectableGeminiModel(event.target.value)) setModel(event.target.value);
+                    }}
+                    className="min-w-0 max-w-full rounded-xl bg-surface-2 px-3 py-1.5 text-[0.8rem] font-semibold text-label ring-1 ring-sep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+                  >
+                    {serverModel && !isSelectableGeminiModel(serverModel) && (
+                      <option value="">Configured ({serverModel})</option>
+                    )}
+                    {GEMINI_MODEL_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+                  </select>
+                </div>
+              )}
 
-            {msgs.length > 0 && hasClearableMemory && (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={clearMemoryOnly}
-                  disabled={running}
-                  aria-label="Clear memory"
-                  title="Clear session memory while keeping messages visible"
-                  className="press inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 font-semibold text-label-2 ring-1 ring-sep hover:text-label disabled:opacity-40"
-                >
-                  <Eraser size={11} aria-hidden="true" /> Clear memory
-                </button>
-              </div>
-            )}
+              {msgs.length > 0 && hasClearableMemory && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={(event) => { clearMemoryOnly(); event.currentTarget.closest("details")?.removeAttribute("open"); }}
+                    disabled={running}
+                    aria-label="Clear memory"
+                    title="Clear session memory while keeping messages visible"
+                    className="press inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 font-semibold text-label-2 ring-1 ring-sep hover:text-label disabled:opacity-40"
+                  >
+                    <Eraser size={11} aria-hidden="true" /> Clear memory
+                  </button>
+                </div>
+              )}
+            </div>
+          </details>
+
           {msgs.length > 0 && contextChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-sep px-4 pb-2.5 text-[0.74rem] sm:px-5" aria-label="Active conversation context">
-              {contextChips.length > 0 && <span className="font-semibold text-label-2">Context:</span>}
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-sep bg-surface/95 px-4 py-2 text-[0.74rem] sm:px-5" aria-label="Active conversation context">
+              <span className="font-semibold text-label-2">Context:</span>
               {contextChips.map((chip) => (
                 <span key={chip} className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-label ring-1 ring-sep">{chip}</span>
               ))}
             </div>
           )}
-
-          </details>
 
           {storageNotice && (
             <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-orange-soft px-3 py-2 text-[0.76rem] text-orange sm:mx-5">
@@ -1229,18 +1241,18 @@ export function AgentPanel() {
             </div>
           )}
 
-          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="relative z-0 flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
               ref={scroller}
               onScroll={() => {
                 const el = scroller.current;
                 if (!el) return;
                 const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
-                const near = dist < 96;
+                const near = dist < 140;
                 nearBottomRef.current = near;
-                setShowJumpLatest(!near && el.scrollHeight > el.clientHeight + 120);
+                setShowJumpLatest(!near && el.scrollHeight > el.clientHeight + 180);
               }}
-              className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-5"
+              className="min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-5"
               aria-live="polite"
             >
               {helpOpen && <div className="mx-auto mb-4 max-w-lg space-y-3 rounded-2xl bg-surface-2 p-3.5">
@@ -1274,7 +1286,7 @@ export function AgentPanel() {
               ) : (
                 <div className={`mx-auto flex w-full flex-col gap-4 pt-2 ${isFullscreenDesktop ? "max-w-4xl" : "max-w-3xl"}`}>
                   {msgs.map((m, msgIdx) => m.role === "user" ? (
-                    <div key={`${activeConv.id}-${m.id}`} className="flex flex-col items-end gap-1">
+                    <div key={`${activeConv.id}-${m.id}`} className="group/msg flex flex-col items-end gap-1">
                       {editingMsgId === m.id ? (
                         <div className="w-full max-w-md space-y-2 rounded-2xl border border-accent/40 bg-surface p-3 shadow-xs">
                           <textarea
@@ -1325,7 +1337,7 @@ export function AgentPanel() {
                                 setEditDraft(m.text.replace(/\n\nPicture:\s*.*$/i, ""));
                               }}
                               aria-label="Edit prompt"
-                              className="press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.72rem] font-medium text-label-3 hover:text-label"
+                              className="press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.72rem] font-medium text-label-3 opacity-65 transition-opacity hover:text-label hover:opacity-100 focus-visible:opacity-100 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100"
                             >
                               <Pencil size={11} aria-hidden="true" /> Edit
                             </button>
@@ -1358,26 +1370,25 @@ export function AgentPanel() {
               )}
             </div>
 
+            {showJumpLatest && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-4 sm:px-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = scroller.current;
+                    if (!el) return;
+                    nearBottomRef.current = true;
+                    setShowJumpLatest(false);
+                    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+                  }}
+                  aria-label="Jump to latest message"
+                  className="pointer-events-auto press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-sep bg-surface/95 px-3 py-1.5 text-xs font-semibold text-label shadow-[var(--shadow-md)] backdrop-blur-md hover:bg-surface-2"
+                >
+                  <ArrowDown size={13} /> Latest
+                </button>
+              </div>
+            )}
           </div>
-
-          {showJumpLatest && (
-            <div className="flex shrink-0 justify-end border-t border-sep px-4 py-1">
-              <button
-                type="button"
-                onClick={() => {
-                  const el = scroller.current;
-                  if (!el) return;
-                  nearBottomRef.current = true;
-                  setShowJumpLatest(false);
-                  el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-                }}
-                aria-label="Jump to latest message"
-                className="press inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-label-2 hover:bg-surface-2"
-              >
-                <ArrowDown size={13} /> Latest
-              </button>
-            </div>
-          )}
 
           <span role="status" className="sr-only">{copyStatusText}</span>
 

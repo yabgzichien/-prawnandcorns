@@ -6,7 +6,7 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { Fragment, useCallback, useEffect, useRef, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { MapPin, BookOpen, Bookmark, CalendarDays, CalendarRange, CheckSquare, ChevronLeft, ChevronRight, GraduationCap, Hourglass, Plus, Users, Wallet, X, type LucideIcon } from "lucide-react";
+import { MapPin, BookOpen, Bookmark, CalendarDays, CalendarRange, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, GraduationCap, Hourglass, Plus, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import { daysFrom, groupTimeline, isPast, monthLabel, monthStartOf, timeText, weekStartOf, type DayGroup, type TimelineItem } from "@/lib/calendar/timeline";
 import { addDays, dateLabel } from "@/lib/events/checks";
 import { ymd } from "@/lib/library/policy";
@@ -116,9 +116,11 @@ export function MasterCalendar() {
 
       {view !== "today" && (
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <button type="button" title="Go to today’s date" onClick={() => setAnchor(TODAY)} className="press btn btn-sm btn-plain">Today</button>
-            <button type="button" onClick={() => step(-1)} aria-label={`Previous ${unit}`} className="press grid h-9 w-9 place-items-center rounded-full bg-surface-2 ring-1 ring-sep"><ChevronLeft size={18} /></button>
-            <button type="button" onClick={() => step(1)} aria-label={`Next ${unit}`} className="press grid h-9 w-9 place-items-center rounded-full bg-surface-2 ring-1 ring-sep"><ChevronRight size={18} /></button>
+            <div className="inline-flex items-center gap-0.5 rounded-full bg-surface-2 p-1 ring-1 ring-sep">
+              <button type="button" onClick={() => step(-1)} aria-label={`Previous ${unit}`} className="press grid h-8 w-8 place-items-center rounded-full text-label hover:bg-surface"><ChevronLeft size={17} /></button>
+              <button type="button" title="Go to today’s date" onClick={() => setAnchor(TODAY)} className="press rounded-full px-3 py-1 text-xs font-semibold text-label hover:bg-surface">Today</button>
+              <button type="button" onClick={() => step(1)} aria-label={`Next ${unit}`} className="press grid h-8 w-8 place-items-center rounded-full text-label hover:bg-surface"><ChevronRight size={17} /></button>
+            </div>
             <h3 className="t-headline ml-1 min-w-0 flex-1 !text-[1.05rem]" aria-live="polite">{label}</h3>
           </div>
       )}
@@ -140,7 +142,17 @@ export function MasterCalendar() {
       ) : (
         <>
           {overdue.length > 0 && <details className="mb-3 rounded-xl bg-red-soft px-3 py-2 text-red"><summary className="cursor-pointer text-sm font-semibold">{overdue.length} overdue</summary><div className="mt-1">{overdue.map(i => <ItemTarget key={i.id} item={i} actions={actions} className="press py-2 text-sm font-medium">{i.title}</ItemTarget>)}</div></details>}
-          {pastItems.length > 0 && <button type="button" onClick={() => setShowPast(v => !v)} aria-expanded={showPast} className="press mb-2 text-sm font-medium text-label-2">{showPast ? "Hide earlier items" : `Show earlier items (${pastItems.length})`}</button>}
+          {pastItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowPast(v => !v)}
+              aria-expanded={showPast}
+              className="press mb-2.5 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold text-label-2 ring-1 ring-sep/70 hover:bg-surface-3 hover:text-label"
+            >
+              <span>{showPast ? "Hide earlier items" : `Show earlier items (${pastItems.length})`}</span>
+              <ChevronDown size={14} className={showPast ? "rotate-180 transition-transform" : "transition-transform"} aria-hidden />
+            </button>
+          )}
           <Group group={agenda} reduce={!!reduce} actions={actions} />
           <NextRoomLink />
         </>
@@ -223,7 +235,7 @@ function Group({ group, reduce, actions }: { group: DayGroup; reduce: boolean; a
 function NowLine() {
   return (
     <li aria-label={`Now, ${timeOf(DEMO_NOW)}`} className="flex items-center gap-2 px-2 py-1.5" style={{ color: "var(--red)" }}>
-      <span className="tnum w-12 shrink-0 text-[0.72rem] font-bold uppercase tracking-wide sm:w-14">Now</span>
+      <span className="inline-flex w-12 shrink-0 items-center justify-center rounded-full bg-red px-2 py-0.5 text-[0.68rem] font-bold uppercase tracking-wide text-white sm:w-14">Now</span>
       <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--red)" }} />
       <span aria-hidden className="h-px flex-1" style={{ background: "var(--red)", opacity: 0.55 }} />
       <span className="tnum text-[0.72rem] font-semibold">{timeOf(DEMO_NOW)}</span>
