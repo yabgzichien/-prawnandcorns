@@ -231,22 +231,49 @@ export function DailyBriefing() {
           )}
         </div>
         <div className="min-w-0">
-          <div className="today-metrics grid grid-cols-3 divide-x divide-sep" role="list" aria-label="Today at a glance">
-            <div role="listitem" className="min-w-0 px-2 first:pl-0">
-              <CalendarDays size={15} className="mb-1 text-accent" aria-hidden />
-              <span className="tnum block text-[1.55rem] font-semibold leading-tight">{briefing.metrics.classesToday}</span>
-              <span className="block text-[0.75rem] leading-tight text-label-2">Active class{briefing.metrics.classesToday === 1 ? "" : "es"} today</span>
-            </div>
-            <div role="listitem" className="min-w-0 px-2">
-              <Clock size={15} className="mb-1 text-orange" aria-hidden />
-              <span className={`tnum block text-[1.55rem] font-semibold leading-tight ${briefing.metrics.urgentDeadlines ? "text-orange" : ""}`}>{briefing.metrics.urgentDeadlines}</span>
-              <span className="block text-[0.75rem] leading-tight text-label-2">Urgent deadline{briefing.metrics.urgentDeadlines === 1 ? "" : "s"}</span>
-            </div>
-            <div role="listitem" className="min-w-0 px-2 last:pr-0">
-              <Sparkles size={15} className="mb-1 text-green" aria-hidden />
-              <span className="tnum block text-[1.55rem] font-semibold leading-tight">{briefing.metrics.bestFreeSlotMinutes}<wbr /><span className="ml-0.5 text-xs font-medium">min</span></span>
-              <span className="block text-[0.75rem] leading-tight text-label-2">Best free slot</span>
-            </div>
+          <div className="today-metrics grid grid-cols-3 gap-2" role="list" aria-label="Today at a glance">
+            <button
+              type="button"
+              role="listitem"
+              onClick={() => {
+                const cal = document.querySelector('[data-widget="calendar"]');
+                if (cal) cal.scrollIntoView({ behavior: "smooth", block: "start" });
+                else router.push("/timetable");
+              }}
+              className="today-metric-tile press"
+            >
+              <span className="flex w-full items-center justify-between gap-1.5">
+                <CalendarDays size={15} className="shrink-0 text-accent" aria-hidden />
+                <span className="tnum text-[1.35rem] font-semibold leading-none">{briefing.metrics.classesToday}</span>
+              </span>
+              <span className="block text-[0.73rem] leading-tight text-label-2">Active class{briefing.metrics.classesToday === 1 ? "" : "es"} today</span>
+            </button>
+            <button
+              type="button"
+              role="listitem"
+              onClick={() => router.push("/assignments")}
+              className="today-metric-tile press"
+            >
+              <span className="flex w-full items-center justify-between gap-1.5">
+                <Clock size={15} className="shrink-0 text-orange" aria-hidden />
+                <span className={`tnum text-[1.35rem] font-semibold leading-none ${briefing.metrics.urgentDeadlines ? "text-orange" : ""}`}>{briefing.metrics.urgentDeadlines}</span>
+              </span>
+              <span className="block text-[0.73rem] leading-tight text-label-2">Urgent deadline{briefing.metrics.urgentDeadlines === 1 ? "" : "s"}</span>
+            </button>
+            <button
+              type="button"
+              role="listitem"
+              onClick={() => openAgent(briefing.metrics.bestFreeSlotMinutes > 0
+                ? `Help me plan my ${briefing.metrics.bestFreeSlotMinutes} minute free slot today`
+                : "Help me find free time in my schedule today")}
+              className="today-metric-tile press"
+            >
+              <span className="flex w-full items-center justify-between gap-1.5">
+                <Sparkles size={15} className="shrink-0 text-green" aria-hidden />
+                <span className="tnum text-[1.35rem] font-semibold leading-none">{briefing.metrics.bestFreeSlotMinutes}<wbr /><span className="ml-0.5 text-[0.7rem] font-medium">min</span></span>
+              </span>
+              <span className="block text-[0.73rem] leading-tight text-label-2">Best free slot</span>
+            </button>
           </div>
           <div className="briefing-deadlines mt-3 space-y-1.5 border-t border-sep pt-2.5 text-[0.82rem]">
             {briefing.nextClass && briefing.nextCommitment?.kind !== "class" && (

@@ -35,6 +35,8 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SPRING, SPRING_FAST, useMediaQuery } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
+import { ActiveProcessingRegion, AgentOrb } from "./AgentStatusIndicator";
+import { deriveAgentActivity } from "@/lib/agent-status";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { ActionIcon, ExploreToolsPopover } from "./ExploreToolsPopover";
 import { AbilityIntro, RoutineEditor } from "./AbilityCards";
@@ -44,18 +46,15 @@ import { GEMINI_MODEL_CHOICES, isSelectableGeminiModel, type SelectableGeminiMod
 import { sanitizeJoinedClubs } from "@/lib/clubs";
 import { sanitizeBookings, sanitizeCancelledBookings } from "@/lib/library/policy";
 import {
-  appendTranscript, checkOnDeviceSpeech, createDictationSession, installOnDeviceSpeech,
-  speechRecognitionConstructor, supportsOnDeviceSpeech, type DictationSession,
+  appendTranscript, createAudioRecorderSession, supportsAudioRecording,
+  type DictationSession,
 } from "@/lib/voice-dictation";
 
 type DictationState = "idle" | "starting" | "listening" | "stopping";
-type LocalSpeechStatus = "hidden" | "checking" | "downloadable" | "installing" | "ready" | "unavailable";
-const LOCAL_SPEECH_LANGUAGE = "en-US";
 
 const noSpeechSubscription = () => () => {};
-const browserHasSpeechRecognition = () => Boolean(speechRecognitionConstructor(window));
-const browserHasOnDeviceSpeech = () => supportsOnDeviceSpeech(speechRecognitionConstructor(window));
-const serverHasSpeechRecognition = () => false;
+const browserHasAudioRecording = () => supportsAudioRecording(window);
+const serverHasAudioRecording = () => false;
 const subscribeLocationSearch = (cb: () => void) => {
   window.addEventListener("popstate", cb);
   return () => window.removeEventListener("popstate", cb);
@@ -143,16 +142,11 @@ export function AgentPanel() {
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [dictationState, setDictation] = useState<DictationState>("idle");
-  const supportsDictation = useSyncExternalStore(noSpeechSubscription, browserHasSpeechRecognition, serverHasSpeechRecognition);
-  const supportsLocalSpeech = useSyncExternalStore(noSpeechSubscription, browserHasOnDeviceSpeech, serverHasSpeechRecognition);
-  const dictation = supportsDictation ? dictationState : "unsupported";
-  const [speechMode, setSpeechMode] = useState<"browser" | "on-device">("browser");
-  const [localSpeechStatus, setLocalSpeechStatus] = useState<LocalSpeechStatus>("hidden");
-  const [dictationErrorCode, setDictationErrorCode] = useState<string | null>(null);
-  const [dictationInterim, setDictationInterim] = useState("");
+  const supportsAudioRecordingFlag = useSyncExternalStore(noSpeechSubscription, browserHasAudioRecording, serverHasAudioRecording);
+  const [geminiConfigured, setGeminiConfigured] = useState<"checking" | "ready" | "missing">("checking");
+  const dictation = (supportsAudioRecordingFlag && geminiConfigured === "ready") ? dictationState : "unsupported";
   const [dictationMessage, setDictationMessage] = useState<string | null>(null);
   const [dictationError, setDictationError] = useState<string | null>(null);
-  const [geminiConfigured, setGeminiConfigured] = useState<"checking" | "ready" | "missing">("checking");
   const [serverModel, setServerModel] = useState<string | null>(null);
   const [model, setModel] = useState<SelectableGeminiModel | "">("gemini-2.5-flash");
   const [mode, setMode] = useState<"gemini" | "demo">("demo");
@@ -162,7 +156,6 @@ export function AgentPanel() {
   const speechHasFinal = useRef(false);
   const speechHadError = useRef(false);
   const speechStopWatchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onDeviceRequest = useRef(0);
   const messageInput = useRef<HTMLTextAreaElement>(null);
   const idRef = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
@@ -297,14 +290,12 @@ export function AgentPanel() {
     speech.current = null;
     if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
     speechStopWatchdog.current = null;
-    setDictationInterim("");
     setDictation("idle");
   }, []);
 
   // Release mic when panel closes
   useEffect(() => {
     if (!agentOpen) {
-      onDeviceRequest.current++;
       speech.current?.cancel();
       speech.current = null;
       if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
@@ -313,14 +304,19 @@ export function AgentPanel() {
       queueMicrotask(() => {
         if (!active) return;
         setDictation("idle");
-        setDictationInterim("");
         setDictationError(null);
-        setDictationErrorCode(null);
         setDictationMessage(null);
       });
       return () => { active = false; };
     }
   }, [agentOpen]);
+
+  // Auto-dismiss transient dictation status pills
+  useEffect(() => {
+    if (!dictationMessage) return;
+    const timer = setTimeout(() => setDictationMessage(null), 3500);
+    return () => clearTimeout(timer);
+  }, [dictationMessage]);
 
   // Auto-grow composer textarea
   useEffect(() => {
@@ -330,41 +326,6 @@ export function AgentPanel() {
     el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
   }, [input, agentOpen]);
 
-  const tryOnDeviceSpeech = async () => {
-    const id = ++onDeviceRequest.current;
-    setLocalSpeechStatus("checking");
-    const result = await checkOnDeviceSpeech(speechRecognitionConstructor(window), LOCAL_SPEECH_LANGUAGE);
-    if (onDeviceRequest.current !== id) return;
-    if (result === "available") {
-      setSpeechMode("on-device");
-      setLocalSpeechStatus("ready");
-      setDictationError(null);
-      setDictationErrorCode(null);
-      setDictationMessage("On-device English recognition is ready. Tap the microphone again. Your audio will be processed on this device.");
-    } else if (result === "downloadable" || result === "downloading") {
-      setLocalSpeechStatus("downloadable");
-    } else {
-      setLocalSpeechStatus("unavailable");
-    }
-  };
-
-  const installLocalSpeech = async () => {
-    const id = ++onDeviceRequest.current;
-    setLocalSpeechStatus("installing");
-    const installed = await installOnDeviceSpeech(speechRecognitionConstructor(window), LOCAL_SPEECH_LANGUAGE);
-    if (onDeviceRequest.current !== id) return;
-    if (installed) {
-      setSpeechMode("on-device");
-      setLocalSpeechStatus("ready");
-      setDictationError(null);
-      setDictationErrorCode(null);
-      setDictationMessage("English language pack is ready. Tap the microphone again to dictate on this device.");
-    } else {
-      setLocalSpeechStatus("unavailable");
-      setDictationMessage("The browser could not install an on-device speech language pack. You can use your keyboard's dictation or try another browser.");
-    }
-  };
-
   const toggleDictation = () => {
     if (dictation === "starting" || dictation === "listening") {
       const session = speech.current;
@@ -373,61 +334,45 @@ export function AgentPanel() {
       speechStopWatchdog.current = setTimeout(() => {
         if (speech.current !== session) return;
         cancelDictation();
-        setDictationError("Speech recognition did not finish. Try again or type your question.");
+        setDictationError("Voice transcription did not finish. Try again or type your question.");
         messageInput.current?.focus();
-      }, 5_000);
+      }, 25_000);
       session.stop();
       return;
     }
     if (dictation !== "idle" || running) return;
-    const Recognition = speechRecognitionConstructor(window);
-    if (!Recognition) {
-      setDictationError("Voice recognition is unavailable in this browser. You can still type your message.");
-      return;
-    }
 
     setDictationMessage(null);
     setDictationError(null);
-    setDictationErrorCode(null);
-    setDictationInterim("");
     speechHasFinal.current = false;
     speechHadError.current = false;
     setDictation("starting");
-    let session: DictationSession;
-    try {
-      session = createDictationSession(Recognition, speechMode === "on-device" ? LOCAL_SPEECH_LANGUAGE : navigator.language || "en-MY", {
-        onStart: () => setDictation((current) => current === "stopping" ? current : "listening"),
-        onInterim: setDictationInterim,
-        onFinal: (spoken) => {
-          speechHasFinal.current = true;
-          setInput((current) => appendTranscript(current, spoken));
-          setDictationMessage("Transcript added. Check the wording before sending.");
-        },
-        onError: (message, code) => {
-          speechHadError.current = true;
-          setDictationError(code === "network" && speechMode === "on-device"
-            ? "On-device recognition could not start. Try the browser service or type instead."
-            : message);
-          setDictationErrorCode(code ?? null);
-        },
-        onEnd: () => {
-          if (speech.current !== session) return;
-          speech.current = null;
-          if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
-          speechStopWatchdog.current = null;
-          setDictation("idle");
-          setDictationInterim("");
-          if (!speechHasFinal.current && !speechHadError.current) {
-            setDictationMessage("No words were recognized. You can try again or type your message.");
-          }
-          messageInput.current?.focus();
-        },
-      }, { processLocally: speechMode === "on-device" });
-    } catch {
-      setDictation("idle");
-      setDictationError("This browser could not open its speech recognition service. You can retry or type instead.");
-      return;
-    }
+    const session = createAudioRecorderSession({
+      onStart: () => setDictation((current) => current === "stopping" ? current : "listening"),
+      onFinal: (spoken) => {
+        speechHasFinal.current = true;
+        setInput((current) => appendTranscript(current, spoken));
+        setDictationMessage("Transcript added");
+      },
+      onError: (message) => {
+        speechHadError.current = true;
+        setDictationError(message);
+      },
+      onEnd: () => {
+        if (speech.current !== session) return;
+        speech.current = null;
+        if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
+        speechStopWatchdog.current = null;
+        setDictation("idle");
+        if (!speechHasFinal.current && !speechHadError.current) {
+          setDictationMessage("No speech detected");
+        }
+        messageInput.current?.focus();
+      },
+    }, {
+      model: model === "" ? undefined : model,
+      onAutoStop: () => setDictation("stopping"),
+    });
     speech.current = session;
     session.start();
   };
@@ -1477,6 +1422,7 @@ export function AgentPanel() {
                   setInput(val);
                   if (!val.trim()) setPrefillHint(null);
                   setDictationMessage(null);
+                  setDictationError(null);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -1489,7 +1435,6 @@ export function AgentPanel() {
                 readOnly={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
                 placeholder="Ask Compass a question…"
                 aria-label="Message Compass"
-                aria-describedby="voice-dictation-hint"
                 autoFocus={desktop}
                 className="chat-input block max-h-36 w-full min-w-0 resize-none bg-transparent px-1 py-2 text-[1rem] leading-snug placeholder:text-label-3"
               />
@@ -1498,17 +1443,37 @@ export function AgentPanel() {
                   <Plus size={21} strokeWidth={1.8} aria-hidden="true" /><span className="text-xs font-medium">Tools</span>
                 </button>
                 <span className="flex-1" />
-              <button
-                type="button"
-                onClick={toggleDictation}
-                disabled={running || dictation === "unsupported" || dictation === "stopping"}
-                aria-label={dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "Stop voice dictation" : dictation === "unsupported" ? "Voice dictation unavailable" : "Start voice dictation"}
-                aria-pressed={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
-                title={dictation === "unsupported" ? "Voice recognition isn't supported in this browser" : dictation === "listening" || dictation === "starting" ? "Stop listening" : "Dictate a message"}
-                className={`chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "bg-red-soft text-red" : "text-label-2"}`}
-              >
-                {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <Loader2 size={18} className="animate-spin" /> : dictation === "starting" || dictation === "listening" ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}
-              </button>
+              <div className="group/mic relative shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleDictation}
+                  disabled={running || dictation === "unsupported" || dictation === "stopping"}
+                  aria-label={dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "Stop voice dictation" : dictation === "unsupported" ? "Voice dictation unavailable" : "Start voice dictation"}
+                  aria-pressed={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
+                  className={`chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" ? "bg-red-soft text-red ring-1 ring-red/25" : dictation === "stopping" ? "bg-surface-2 text-label-2" : "text-label-2"}`}
+                >
+                  {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <AgentOrb state="composing" /> : dictation === "starting" || dictation === "listening" ? <AgentOrb state="listening" tone="danger" /> : <Mic size={19} />}
+                </button>
+                <div
+                  role={dictationError ? "alert" : "status"}
+                  className={`pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(240px,calc(100vw-3rem))] rounded-full border border-sep bg-surface px-3 py-1 text-[0.76rem] font-medium shadow-md transition-opacity duration-150 ${
+                    dictationError
+                      ? "text-red opacity-100"
+                      : (dictation === "starting" || dictation === "listening" || dictation === "stopping" || dictationMessage)
+                        ? "text-label opacity-100"
+                        : "text-label opacity-0 group-hover/mic:opacity-100 group-focus-within/mic:opacity-100"
+                  }`}
+                >
+                  {dictationError
+                    ? dictationError
+                    : dictation === "unsupported"
+                      ? (geminiConfigured === "checking" && supportsAudioRecordingFlag ? "Checking voice..." : "Voice input unavailable")
+                      : dictation === "starting" ? "Starting mic..."
+                      : dictation === "listening" ? "Listening..."
+                      : dictation === "stopping" ? "Transcribing..."
+                      : dictationMessage ?? "Record audio"}
+                </div>
+              </div>
               {running ? (
                 <button type="button" onClick={stop} aria-label="Stop" className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-label text-bg"><Square size={14} fill="currentColor" /></button>
               ) : (
@@ -1516,34 +1481,6 @@ export function AgentPanel() {
               )}
               </div>
             </div>
-            {dictationError && <p role="alert" className="mt-2 px-2 text-[0.77rem] text-red">{dictationError}</p>}
-            {dictationErrorCode === "network" && speechMode === "browser" && (
-              <div className="mt-2 space-y-2 rounded-xl bg-surface-2 px-3 py-2.5 text-[0.77rem] text-label-2">
-                <p>This is the browser&apos;s speech connection, not the Gemini API. You can still type or use the device&apos;s built-in keyboard dictation.</p>
-                {supportsLocalSpeech && (localSpeechStatus === "hidden" || localSpeechStatus === "checking") && (
-                  <button type="button" onClick={() => void tryOnDeviceSpeech()} disabled={localSpeechStatus === "checking"} className="press btn btn-sm btn-plain">
-                    {localSpeechStatus === "checking" ? "Checking on-device speech..." : "Try on-device speech (English)"}
-                  </button>
-                )}
-                {localSpeechStatus === "downloadable" && (
-                  <button type="button" onClick={() => void installLocalSpeech()} className="press btn btn-sm btn-plain">Install English speech pack</button>
-                )}
-                {localSpeechStatus === "installing" && <p role="status">Installing the browser&apos;s English speech pack...</p>}
-                {localSpeechStatus === "unavailable" && <p>On-device English recognition is unavailable in this browser. Try Safari or your keyboard&apos;s dictation feature.</p>}
-              </div>
-            )}
-            {speechMode === "on-device" && (
-              <p className="mt-2 px-2 text-[0.74rem] text-label-2">On-device English recognition selected. <button type="button" onClick={() => { cancelDictation(); setSpeechMode("browser"); setLocalSpeechStatus("hidden"); setDictationError(null); setDictationErrorCode(null); setDictationMessage("Browser speech service selected. Tap the microphone to try again."); }} className="press font-semibold text-accent underline">Use browser speech instead</button></p>
-            )}
-            <p id="voice-dictation-hint" role="status" className="mt-2 px-2 text-[0.74rem] leading-relaxed text-label-2">
-              {dictation === "unsupported" ? "Voice dictation is not supported in this browser. You can still type your message."
-                : dictation === "starting" ? "Requesting microphone access..."
-                : dictation === "listening" ? `Listening${dictationInterim ? `: ${dictationInterim}` : ". Speak now, then press Stop."}`
-                : dictation === "stopping" ? "Finishing your transcript..."
-                : dictationMessage ?? (speechMode === "on-device"
-                  ? "On-device English speech selected. Review the recognized text before pressing Send."
-                  : "Demo data only. Voice dictation may process audio online.")}
-            </p>
             </div>
           </form>
         </div>
@@ -1591,8 +1528,8 @@ function AgentBubble({
   const [open, setOpen] = useState(false);
   const suggest = m.cards.find((c): c is Extract<AgentCard, { kind: "suggest" }> => c.kind === "suggest");
   const hasTrace = m.plan.length > 0 || m.tools.length > 0;
-  const activeTool = m.tools.find((t) => t.status === "running");
   const doneToolCount = m.tools.filter((t) => t.status === "done").length;
+  const activity = deriveAgentActivity(m);
 
   const duration = m.elapsedMs === undefined ? null : m.elapsedMs < 1000
     ? `${m.elapsedMs} ms`
@@ -1600,7 +1537,7 @@ function AgentBubble({
       ? `${(m.elapsedMs / 1000).toFixed(1)} s`
       : `${Math.floor(m.elapsedMs / 60_000)}m ${Math.floor(m.elapsedMs / 1000) % 60}s`;
   const traceLabel = !m.done
-    ? (activeTool ? "Checking campus information…" : m.text ? "Writing response…" : "Preparing your answer…")
+    ? activity.label
     : m.status === "stopped" ? "Stopped"
       : m.status === "error" ? "Execution details"
         : duration ? `Worked for ${duration}` : "Execution details";
@@ -1611,68 +1548,79 @@ function AgentBubble({
     ? (suggest?.prompts ?? extraSuggestions) : [];
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
 
+  const traceDisclosure = (
+    <div>
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}
+        aria-label={m.done ? `${traceLabel}. ${traceToolCount}` : traceLabel}
+        className="press-row inline-flex min-h-9 max-w-full items-center gap-2 rounded-md px-1 text-left text-[0.8rem] font-medium text-label-2 hover:bg-surface-2">
+        {!m.done && activity.orbState && <AgentOrb state={activity.orbState} />}
+        <span>{traceLabel}</span>
+        <ChevronRight size={13} aria-hidden="true" className={open ? "shrink-0 rotate-90" : "shrink-0"} />
+      </button>
+      {!m.done && <span role="status" className="sr-only">{activity.label}</span>}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} className="overflow-hidden">
+            <div className="ml-1 border-l border-sep py-2 pl-3">
+              {m.plan.length > 0 && (
+                <>
+                  <p className="mb-1.5 text-xs font-semibold text-label-2">Planned steps</p>
+                  <ol className="space-y-1.5 pb-2">
+                    {m.plan.map((step, i) => (
+                      <li key={step} className="flex items-center gap-2 text-[0.82rem]" style={{ color: i <= m.step ? "var(--label)" : "var(--label-3)" }}>
+                        <span className="grid h-4 w-4 shrink-0 place-items-center" aria-hidden="true">
+                          {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step && !m.done ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
+                        </span>
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+              {m.tools.length > 0 && (
+                <>
+                  <p className="mb-1.5 text-xs font-semibold text-label-2">Tool results</p>
+                  <ul aria-label="Actual tool execution results" className="space-y-2">
+                    {m.tools.map((tool) => (
+                      <li key={tool.id} className="flex items-start gap-2 text-xs leading-5">
+                        <span className="mt-0.5 shrink-0" aria-hidden="true">
+                          {tool.status === "running" ? <Loader2 size={12} className="animate-spin text-accent" /> : tool.status === "stopped" ? <Square size={11} className="text-orange" /> : <Check size={12} className="text-green" strokeWidth={3} />}
+                        </span>
+                        <span className="min-w-0 break-words text-label-2">
+                          <span className="font-semibold text-label">{tool.tool}</span>
+                          <span className="block">Source / input: {tool.input}</span>
+                          {tool.output && <span className="block">Result: {tool.output}</span>}
+                          {tool.elapsedMs !== undefined && <span className="block">Tool runtime: {tool.elapsedMs < 1 ? "<1" : tool.elapsedMs} ms</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+
   return (
     <motion.div data-agent-response={m.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={SPRING} className="flex min-w-0 flex-col gap-3">
       {!m.done && !hasTrace && (
-        <div role="status" className="flex items-center gap-2 py-1 text-sm text-label-2">
-          <Loader2 size={15} className="animate-spin text-accent" />
-          <span>{activeTool ? `Running ${activeTool.tool}...` : m.text ? "Writing response..." : "Checking your plans..."}</span>
-        </div>
+        <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
+          <div role="status" className="flex items-center gap-2.5 py-0.5 text-sm text-label-2">
+            {activity.orbState && <AgentOrb state={activity.orbState} />}
+            <span>{activity.label}</span>
+          </div>
+        </ActiveProcessingRegion>
       )}
 
       {hasTrace && (
-        <div>
-          <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}
-            aria-label={m.done ? `${traceLabel}. ${traceToolCount}` : traceLabel}
-            className="press-row inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-md px-1 text-left text-[0.8rem] font-medium text-label-2 hover:bg-surface-2">
-            {!m.done && <Loader2 size={13} aria-hidden="true" className="shrink-0 animate-spin" />}
-            <span>{traceLabel}</span>
-            <ChevronRight size={13} aria-hidden="true" className={open ? "shrink-0 rotate-90" : "shrink-0"} />
-          </button>
-          <AnimatePresence initial={false}>
-            {open && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} className="overflow-hidden">
-                <div className="ml-1 border-l border-sep py-2 pl-3">
-                  {m.plan.length > 0 && (
-                    <>
-                      <p className="mb-1.5 text-xs font-semibold text-label-2">Planned steps</p>
-                      <ol className="space-y-1.5 pb-2">
-                        {m.plan.map((step, i) => (
-                          <li key={step} className="flex items-center gap-2 text-[0.82rem]" style={{ color: i <= m.step ? "var(--label)" : "var(--label-3)" }}>
-                            <span className="grid h-4 w-4 shrink-0 place-items-center" aria-hidden="true">
-                              {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step && !m.done ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
-                            </span>
-                            {step}
-                          </li>
-                        ))}
-                      </ol>
-                    </>
-                  )}
-                  {m.tools.length > 0 && (
-                    <>
-                      <p className="mb-1.5 text-xs font-semibold text-label-2">Tool results</p>
-                      <ul aria-label="Actual tool execution results" className="space-y-2">
-                        {m.tools.map((tool) => (
-                          <li key={tool.id} className="flex items-start gap-2 text-xs leading-5">
-                            <span className="mt-0.5 shrink-0" aria-hidden="true">
-                              {tool.status === "running" ? <Loader2 size={12} className="animate-spin text-accent" /> : tool.status === "stopped" ? <Square size={11} className="text-orange" /> : <Check size={12} className="text-green" strokeWidth={3} />}
-                            </span>
-                            <span className="min-w-0 break-words text-label-2">
-                              <span className="font-semibold text-label">{tool.tool}</span>
-                              <span className="block">Source / input: {tool.input}</span>
-                              {tool.output && <span className="block">Result: {tool.output}</span>}
-                              {tool.elapsedMs !== undefined && <span className="block">Tool runtime: {tool.elapsedMs < 1 ? "<1" : tool.elapsedMs} ms</span>}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        !m.done ? (
+          <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
+            {traceDisclosure}
+          </ActiveProcessingRegion>
+        ) : traceDisclosure
       )}
 
       {m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && (

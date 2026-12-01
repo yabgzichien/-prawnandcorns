@@ -5,12 +5,9 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 812 });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.getByRole("combobox", { name: "Appearance" })).toBeHidden();
-    await page.getByRole("button", { name: "Today settings" }).click();
-    const theme = page.getByRole("group", { name: "Appearance" });
-    await theme.getByRole("button", { name: "Light" }).click();
-    await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
-    await page.getByRole("button", { name: "Today settings" }).click();
+    await expect(page.getByRole("combobox", { name: "Appearance" })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Appearance" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Customise", exact: true })).toBeVisible();
     const quick = page.getByRole("group", { name: "Campus quick actions" });
     await expect(quick).toBeHidden();
     await page.getByRole("button", { name: "Quick actions" }).click();

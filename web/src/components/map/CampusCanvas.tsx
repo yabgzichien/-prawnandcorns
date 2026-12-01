@@ -191,6 +191,8 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
 
   const soft = (v: number, lo: number, hi: number, dim: number) => (v < lo ? lo + rubberband(v - lo, dim) : v > hi ? hi + rubberband(v - hi, dim) : v);
 
+  const [dragging, setDragging] = useState(false);
+
   const onDown = (e: React.PointerEvent) => {
     touched.current = true;
     stopAnims(); // grab a moving map and it stops under your finger
@@ -204,6 +206,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
       const [a, b] = [...ptrs.current.values()];
       gesture.current.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: sc.get() };
       gesture.current.moved = true;
+      setDragging(true);
     }
   };
 
@@ -222,7 +225,9 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
       zoomAt(mid.x, mid.y, target / sc.get());
       return;
     }
-    if (!gs.moved && Math.hypot(e.clientX - gs.startX, e.clientY - gs.startY) < 7) return; // hysteresis before committing to a drag
+    const dragThreshold = e.pointerType === "touch" ? 12 : 9;
+    if (!gs.moved && Math.hypot(e.clientX - gs.startX, e.clientY - gs.startY) < dragThreshold) return; // hysteresis before committing to a drag
+    if (!gs.moved) setDragging(true);
     gs.moved = true;
     gs.rawX += cur.x - prev.x;
     gs.rawY += cur.y - prev.y;
@@ -241,7 +246,8 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     if (!gs) return;
     if (ptrs.current.size > 0) return;
     gesture.current = null;
-    if (!gs.moved && performance.now() - gs.t0 < 500) { onSelect(gs.target); return; }
+    setDragging(false);
+    if (e.type !== "pointercancel" && !gs.moved && performance.now() - gs.t0 < 500) { onSelect(gs.target); return; }
     // momentum: carry the finger's release velocity into the motion, clamped with an elastic edge
     const first = gs.hist[0], last = gs.hist[gs.hist.length - 1];
     const dt = first && last && last.t > first.t ? (last.t - first.t) / 1000 : 0;
@@ -270,7 +276,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const showLabel = (p: Place) => (p.kind === "teaching" || p.id === "B1" ? true : bucket >= 1 && (p.kind !== "residence" || bucket >= 2));
 
   return (
-    <div ref={box} className="absolute inset-0 touch-none select-none overflow-hidden" style={{ background: "var(--bg)", cursor: "grab", opacity: ready ? 1 : 0, transition: "opacity .4s" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDouble} role="application" aria-label="Interactive campus map. Use the list beside the map to browse places with a keyboard.">
+    <div ref={box} className="absolute inset-0 touch-none select-none overflow-hidden" style={{ background: "var(--bg)", cursor: dragging ? "grabbing" : "grab", opacity: ready ? 1 : 0, transition: "opacity .4s" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDouble} role="application" aria-label="Interactive campus map. Use the list beside the map to browse places with a keyboard.">
       <svg ref={svg} width="100%" height="100%" className="block" aria-hidden>
         <g ref={g}>
           <Static />

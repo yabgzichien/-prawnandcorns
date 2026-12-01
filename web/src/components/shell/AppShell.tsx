@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, GraduationCap, Home, Mail, MoreHorizontal, Plug, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { useApp } from "@/lib/state";
-import { PwaInstall } from "./PwaInstall";
 import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { DemoBadge } from "@/components/ui/kit";
 import { AgentPanel } from "@/components/agent/AgentPanel";
@@ -97,7 +96,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="flex-1 whitespace-nowrap text-left text-[0.9rem] font-medium">Ask Compass</span>
           <kbd className="rounded-md bg-white/20 px-1.5 py-0.5 font-mono text-[0.7rem]">⌘K</kbd>
         </button>
-        <div className="sidebar-install"><PwaInstall /></div>
         <button onClick={resetDemo} className="sidebar-reset press mt-2 flex min-h-[36px] items-center justify-center gap-2 rounded-xl text-[0.8rem] font-semibold text-label-2"><RotateCcw size={14} /> Reset demo</button>
         <div className="sidebar-footer mt-1 flex items-center justify-between px-1">
           <DemoBadge />

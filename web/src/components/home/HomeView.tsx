@@ -3,7 +3,7 @@
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, Reorder, useDragControls } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, ChevronDown, Ellipsis, CalendarClock, CalendarDays, Clock, ListTodo, GripVertical, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowUp, ChevronDown, CalendarClock, CalendarDays, Clock, ListTodo, GripVertical, RotateCcw, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useApp, WIDGET_META, DEFAULT_WIDGETS, type WidgetPref } from "@/lib/state";
 import { STUDENT } from "@/lib/data/academics";
 import { dayLong, dateShort, DEMO_NOW, timeOf } from "@/lib/time";
@@ -12,7 +12,6 @@ import { packWidgets, WIDGET_SIZES, type WidgetId, type WidgetSize } from "@/lib
 import { SUGGESTIONS } from "@/lib/agent";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/kit";
-import { ThemeControl, ThemeChoices } from "@/components/shell/ThemeControl";
 import { DailyBriefing } from "./DailyBriefing";
 import { WIDGETS } from "./widgets";
 
@@ -34,7 +33,6 @@ export function HomeView() {
   const inBrowser = useSyncExternalStore(() => () => {}, () => true, () => false);
   const [customise, setCustomise] = useState(false);
   const [ask, setAsk] = useState("");
-  const [homeOptions, setHomeOptions] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const compact = useMediaQuery("(max-width: 767px)");
   const [inlineAskVisible, setInlineAskVisible] = useState(false);
@@ -48,18 +46,7 @@ export function HomeView() {
     observer.observe(form);
     return () => observer.disconnect();
   }, [compact]);
-  const settingsRef = useRef<HTMLDivElement>(null);
-  const settingsButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!homeOptions) return;
-    const dismiss = (e: PointerEvent) => { if (!settingsRef.current?.contains(e.target as Node)) setHomeOptions(false); };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); setHomeOptions(false); settingsButton.current?.focus(); }
-    };
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", dismiss); document.removeEventListener("keydown", escape); };
-  }, [homeOptions]);
+  const customButtonRef = useRef<HTMLButtonElement>(null);
   const demoHour = Number(timeOf(DEMO_NOW).slice(0, 2));
   const greeting = demoHour < 12 ? "Good morning" : demoHour < 18 ? "Good afternoon" : "Good evening";
   const desktop = useMediaQuery("(min-width: 1024px)");
@@ -77,9 +64,14 @@ export function HomeView() {
         className="home-search card mb-3 p-2 pl-3"
         style={{ boxShadow: "var(--shadow-md)" }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <Sparkles size={20} className="shrink-0 text-accent" aria-hidden />
           <input value={ask} onChange={(e) => setAsk(e.target.value)} aria-label="Ask Compass" placeholder="Ask about your day" className="min-w-0 flex-1 bg-transparent py-3 text-[1.05rem] tracking-[-0.01em] outline-none placeholder:text-label-3" />
+          {ask.trim().length > 0 && (
+            <button type="button" onClick={() => setAsk("")} aria-label="Clear search" className="press grid h-9 w-9 shrink-0 place-items-center rounded-full text-label-2 hover:bg-surface-2 hover:text-label">
+              <X size={16} aria-hidden />
+            </button>
+          )}
           <button aria-label={compact && inlineAskVisible ? "Ask Compass" : "Ask"} className="press btn btn-primary home-ask-button"><Sparkles size={17} className="hidden sm:block" /> <span className="hidden sm:inline">Ask</span><ArrowUp size={18} className="sm:hidden" /></button>
         </div>
       </motion.form>
@@ -99,14 +91,19 @@ export function HomeView() {
           <h1 className="t-display" style={{ letterSpacing: "0.005em" }}>{greeting}, {STUDENT.first}.</h1>
           <p className="home-date"><CalendarDays size={19} /> {dayLong(DEMO_NOW)} {dateShort(DEMO_NOW)} <span className="home-date-divider" /> {STUDENT.semester}</p>
         </div>
-        <div className="today-header-controls" ref={settingsRef}>
-          {compact ? <>
-            <button ref={settingsButton} type="button" aria-label="Today settings" aria-expanded={homeOptions} aria-controls={homeOptions ? "today-settings" : undefined} onClick={() => setHomeOptions(v => !v)} className="today-settings-trigger press grid h-11 w-11 place-items-center rounded-full text-label-2"><Ellipsis size={22} aria-hidden /></button>
-            {homeOptions && <div id="today-settings" className="today-settings-panel" role="region" aria-label="Today settings">
-              <button type="button" onClick={() => { setHomeOptions(false); setCustomise(true); }} aria-label="Customise" className="press today-settings-row"><SlidersHorizontal size={18} aria-hidden /><span>Customise dashboard</span></button>
-              <div className="today-settings-theme"><p className="text-xs font-semibold text-label-2">Appearance</p><ThemeChoices /></div>
-            </div>}
-          </> : <div className="today-header-actions"><ThemeControl /><button onClick={() => setCustomise(true)} aria-expanded={customise} className="press btn btn-plain home-customise"><SlidersHorizontal size={17} /> Customise</button></div>}
+        <div className="today-header-controls">
+          <button
+            ref={customButtonRef}
+            type="button"
+            onClick={() => setCustomise(true)}
+            aria-expanded={customise}
+            aria-label="Customise"
+            data-active={customise || undefined}
+            className="press btn home-customise"
+          >
+            <SlidersHorizontal size={16} className="home-customise-icon shrink-0" aria-hidden />
+            <span>Customise</span>
+          </button>
         </div>
       </header>
 
@@ -125,14 +122,15 @@ export function HomeView() {
       </div>
 
       {visible.length === 0 && (
-        <div className="card grid place-items-center px-6 py-14 text-center">
+        <div className="card grid place-items-center gap-3 px-6 py-14 text-center">
           <p className="t-headline">Your dashboard is empty</p>
-          <p className="t-sub mt-1">Switch cards on with Customise, or ask Compass to build it for you.</p>
+          <p className="t-sub max-w-sm">Switch cards on with Customise, or ask Compass to build it for you.</p>
+          <button type="button" onClick={() => setCustomise(true)} className="press btn btn-tint mt-1"><SlidersHorizontal size={16} aria-hidden /> Customise widgets</button>
         </div>
       )}
 
       {inBrowser && createPortal(<MotionConfig reducedMotion="user">
-        <CustomiseSheet open={customise} onClose={() => { setCustomise(false); if (compact) requestAnimationFrame(() => settingsButton.current?.focus({preventScroll:true})); }} widgets={widgets} setWidgets={setWidgets} resize={desktop ? resize : undefined} onAsk={(p) => { setCustomise(false); openAgent(p); }} />
+        <CustomiseSheet open={customise} onClose={() => { setCustomise(false); requestAnimationFrame(() => customButtonRef.current?.focus({ preventScroll: true })); }} widgets={widgets} setWidgets={setWidgets} resize={desktop ? resize : undefined} onAsk={(p) => { setCustomise(false); openAgent(p); }} />
       </MotionConfig>, document.body)}
     </div>
   );

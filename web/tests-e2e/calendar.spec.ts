@@ -81,8 +81,7 @@ test("desktop cards pack in reading order and keep keyboard-selected sizes after
     return !!cal && !!a && !!b && !!c && [a, b, c].every((box) => box.width === cal.width)
       && a.y >= cal.y + cal.height && b.y >= a.y + a.height && c.y >= b.y + b.height;
   }).toBe(true);
-  await page.getByRole("button", { name: "Today settings" }).click();
-  await page.getByRole("button", { name: "Customise" }).click();
+  await page.getByRole("button", { name: "Customise", exact: true }).click();
   await expect(panel.getByRole("combobox", { name: /^Resize/ })).toHaveCount(0);
 });
 

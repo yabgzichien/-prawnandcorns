@@ -21,7 +21,7 @@ export default function MorePage() {
     </section>
     <h2 className="mb-2 px-1 text-sm font-semibold text-label-2">Settings</h2>
     <section className="card divide-y divide-sep px-3" aria-label="Settings">
-      <Link href="/connections" className="press flex min-h-14 items-center gap-3 py-2"><Plug size={21} className="shrink-0 text-accent" aria-hidden /><span className="min-w-0 flex-1 font-medium">Connections</span><ChevronRight size={18} className="text-label-2" aria-hidden /></Link>
+      <Link href="/connections" className="group press press-row -mx-1 flex min-h-14 items-center gap-3 rounded-xl px-2 py-2"><Plug size={21} className="shrink-0 text-accent" aria-hidden /><span className="min-w-0 flex-1 font-medium">Connections</span><ChevronRight size={18} className="text-label-2 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden /></Link>
       <div className="flex min-h-14 flex-wrap items-center gap-3 py-2"><SunMoon size={21} className="shrink-0 text-accent" aria-hidden /><span className="flex-1 font-medium">Appearance</span><ThemeControl /></div>
       <PwaInstall />
     </section>

@@ -131,7 +131,18 @@ function HitAreas({ onSelect }: { onSelect: (id: string) => void }) {
         const [x, z] = placeWorld(p);
         const r = radiusWorld(p) * 0.85;
         return (
-          <mesh key={p.id} position={[x, 5, z]} material={mat} onClick={(e) => { e.stopPropagation(); onSelect(p.id); }} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={() => (document.body.style.cursor = "")}>
+          <mesh
+            key={p.id}
+            position={[x, 5, z]}
+            material={mat}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (e.delta > 6) return;
+              onSelect(p.id);
+            }}
+            onPointerOver={() => (document.body.style.cursor = "pointer")}
+            onPointerOut={() => (document.body.style.cursor = "")}
+          >
             <cylinderGeometry args={[r, r, 12, 12]} />
           </mesh>
         );

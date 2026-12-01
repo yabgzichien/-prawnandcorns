@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Box, Building2, Check, Coffee, Compass, Dumbbell, Landmark, Layers, Minus, Plus, Moon, PanelRight, Search, Sun, Sunset, Trees, X } from "lucide-react";
+import { BookOpen, Box, Building2, Check, Coffee, Compass, Dumbbell, Landmark, Layers, Maximize2, Minimize2, Minus, Plus, Moon, PanelRight, Search, Sun, Sunset, Trees, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { CampusCanvas, type CanvasHandle } from "./CampusCanvas";
 import { InteriorView } from "@/components/inside/InteriorView";
@@ -38,11 +38,33 @@ const ALL_KINDS = Object.keys(KIND_META) as PlaceKind[];
 
 const floorOrder = (f: string) => (f === "Ground" ? 0 : f === "Outdoor" ? 0 : Number(f.replace(/\D/g, "")) || 0);
 
+function modeForLocalTime(date = new Date()): Mode {
+  const minutes = date.getHours() * 60 + date.getMinutes();
+  if (minutes >= 6 * 60 && minutes < 17 * 60 + 30) return "day";
+  if (minutes >= 17 * 60 + 30 && minutes < 19 * 60 + 30) return "sunset";
+  return "night";
+}
+
 export function MapView({ embedded = false }: { embedded?: boolean }) {
   const params = useSearchParams();
   const trip = useMemo(() => campusTrip(params.get("from"), params.get("via"), params.get("to"), params.get("outbound"), params.get("onward")), [params]);
   const [dismissedTrip, setDismissedTrip] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const tripKey = params.toString();
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [fullscreen]);
   const activeTrip = dismissedTrip === tripKey ? null : trip;
   const desktop = useMediaQuery("(min-width: 1024px)");
   const canvas = useRef<CanvasHandle>(null);
@@ -58,9 +80,16 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
   const [view, setView] = useState<"2d" | "3d">(params.get("view") === "3d" ? "3d" : "2d");
   const [visited3d, setVisited3d] = useState(params.get("view") === "3d");
   const [mode3d, setMode3d] = useState<Mode | null>(["day", "sunset", "night"].includes(params.get("mode") ?? "") ? (params.get("mode") as Mode) : null);
+  const [autoMode, setAutoMode] = useState<Mode>("day");
+  useEffect(() => {
+    const sync = () => setAutoMode(modeForLocalTime());
+    sync();
+    const id = window.setInterval(sync, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   const [names3d, setNames3d] = useState(false);
   const [flyNonce, setFlyNonce] = useState(0);
-  const mode: Mode = mode3d ?? "day";
+  const mode: Mode = mode3d ?? autoMode;
   // "View inside": a building's floors in their own viewer over the map (?inside=A1&room=A1-G03 opens it)
   const [inside, setInside] = useState<{ place: string; room: string | null } | null>(() => {
     const p = params.get("inside");
@@ -167,8 +196,14 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
 
   const toggleKind = (k: PlaceKind) => setKinds((s) => { const n = new Set(s); if (n.has(k)) { if (n.size > 1) n.delete(k); } else n.add(k); return n; });
 
+  const compactBottom = embedded && !fullscreen;
+
   return (
-    <div className={`relative overflow-hidden ${embedded ? "h-[720px] max-h-[78dvh] min-h-[620px] rounded-[24px]" : "h-[calc(100dvh)]"}`} style={{ background: "var(--bg)" }}>
+    <div
+      data-map-fullscreen={fullscreen || undefined}
+      className={`overflow-hidden ${fullscreen ? "fixed inset-0 z-[70] h-dvh w-screen rounded-none" : `relative ${embedded ? "h-[720px] max-h-[78dvh] min-h-[620px] rounded-[24px]" : "h-[calc(100dvh)]"}`}`}
+      style={{ background: "var(--bg)" }}
+    >
       {/* The 3D scene is parked (paused, hidden) when you switch back to 2D, not unmounted: it re-opens instantly and its HTML labels never tear down mid-render. */}
       {visited3d && (
         <div className={view === "3d" ? "absolute inset-0" : "hidden"} aria-hidden={view !== "3d"}>
@@ -184,12 +219,25 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       )}
       {view === "2d" && <CampusCanvas ref={canvas} inset={panelOpen ? (desktop ? { right: 400, top: 96 } : { bottom: 300, top: 120 }) : { top: desktop ? 96 : 120 }} selected={selected} kinds={kinds} pins={pins} onSelect={(id) => choose(id, null)} />}
 
-      <button onClick={() => { if (activeTrip) { setDismissedTrip(tripKey); setPanelOpen(true); } else setPanelOpen(v => !v); }} aria-pressed={panelOpen && !activeTrip} aria-label={panelOpen ? "Hide route and places" : "Show route and places"} title={panelOpen ? "Hide route and places" : "Show route and places"} className="press glass-thick absolute right-3 top-3 z-30 grid h-[44px] w-[44px] place-items-center rounded-full" style={{ color: panelOpen ? "var(--accent)" : "var(--label)" }}>
-            <PanelRight size={20} />
-          </button>
+      <div className="absolute right-3 top-3 z-30 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setFullscreen((v) => !v)}
+          aria-pressed={fullscreen}
+          aria-label={fullscreen ? "Exit full screen" : "Full screen map"}
+          title={fullscreen ? "Exit full screen" : "Full screen map"}
+          className="press glass-thick grid h-[44px] w-[44px] place-items-center rounded-full"
+          style={{ color: fullscreen ? "var(--accent)" : "var(--label)" }}
+        >
+          {fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+        </button>
+        <button onClick={() => { if (activeTrip) { setDismissedTrip(tripKey); setPanelOpen(true); } else setPanelOpen(v => !v); }} aria-pressed={panelOpen && !activeTrip} aria-label={panelOpen ? "Hide route and places" : "Show route and places"} title={panelOpen ? "Hide route and places" : "Show route and places"} className="press glass-thick grid h-[44px] w-[44px] place-items-center rounded-full" style={{ color: panelOpen ? "var(--accent)" : "var(--label)" }}>
+          <PanelRight size={20} />
+        </button>
+      </div>
 
       {/* Search + layers */}
-      <div data-hub-first-row="" className={`pointer-events-none absolute left-3 right-[64px] top-3 z-10 flex flex-col gap-2`}>
+      <div data-hub-first-row="" className={`pointer-events-none absolute left-3 right-[112px] top-3 z-10 flex flex-col gap-2`}>
         <div className="pointer-events-auto relative max-w-[460px]">
           <label className="glass-thick flex items-center gap-2 rounded-full py-1 pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-accent">
             <Search size={18} className="text-label-2" />
@@ -222,8 +270,8 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
               <button onClick={() => setNames3d((v) => !v)} aria-pressed={names3d} className="press glass flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.8rem] font-semibold" style={{ opacity: names3d ? 1 : 0.7 }}>{names3d ? "Hide names" : "Show names"}</button>
               <button
                 onClick={() => setMode3d(NEXT_MODE[mode])}
-                aria-label={`Time of day: ${mode}. Switch to ${NEXT_MODE[mode]}`}
-                title={`Time of day: ${mode}`}
+                aria-label={`Time of day: ${mode}${mode3d === null ? " (auto)" : ""}. Switch to ${NEXT_MODE[mode]}`}
+                title={`Time of day: ${mode}${mode3d === null ? " (auto)" : ""}`}
                 className="press glass grid h-[36px] w-[36px] shrink-0 place-items-center overflow-hidden rounded-full"
               >
                 <AnimatePresence mode="popLayout" initial={false}>
@@ -258,7 +306,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       </section>}
 
       {/* Zoom + attribution */}
-      {view === "2d" && <div className={`absolute right-3 z-10 flex flex-col gap-2 lg:left-3 lg:right-auto ${panelOpen ? (embedded ? "bottom-[calc(42dvh+1.5rem)] lg:bottom-5" : "bottom-[100px] lg:bottom-5") : (embedded ? "bottom-3 lg:bottom-5" : "bottom-[100px] lg:bottom-5")}`}>
+      {view === "2d" && <div className={`absolute right-3 z-10 flex flex-col gap-2 lg:left-3 lg:right-auto ${panelOpen ? (compactBottom ? "bottom-[calc(42dvh+1.5rem)] lg:bottom-5" : "bottom-[100px] lg:bottom-5") : (compactBottom ? "bottom-3 lg:bottom-5" : "bottom-[100px] lg:bottom-5")}`}>
         <div className="glass flex flex-col overflow-hidden rounded-2xl">
           <button aria-label="Zoom in" onClick={() => canvas.current?.zoomBy(1.6)} className="press-row grid h-11 w-11 place-items-center"><Plus size={19} /></button>
           <span className="mx-2 h-px bg-sep" />
@@ -267,14 +315,14 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
           <button aria-label="Reset view" onClick={() => { choose(null); canvas.current?.reset(); }} className="press-row grid h-11 w-11 place-items-center"><Compass size={18} /></button>
         </div>
       </div>}
-      <p className={`glass pointer-events-none absolute left-3 z-10 max-w-[calc(100%-5rem)] rounded-full px-3 py-1 text-[0.7rem] text-label-2 lg:bottom-5 ${panelOpen && embedded ? "bottom-[calc(42dvh+1.5rem)]" : embedded ? "bottom-3" : "bottom-[100px]"} ${view === "2d" ? "lg:left-[72px]" : "lg:left-3"}`}>Map © OpenStreetMap contributors. Building details and room labels are demo data.</p>
+      <p className={`glass pointer-events-none absolute left-3 z-10 max-w-[calc(100%-5rem)] rounded-full px-3 py-1 text-[0.7rem] text-label-2 lg:bottom-5 ${panelOpen && compactBottom ? "bottom-[calc(42dvh+1.5rem)]" : compactBottom ? "bottom-3" : "bottom-[100px]"} ${view === "2d" ? "lg:left-[72px]" : "lg:left-3"}`}>Map © OpenStreetMap contributors. Building details and room labels are demo data.</p>
 
       {/* Detail panel : a side card on desktop, a bottom card on phones */}
       <AnimatePresence>
       {panelOpen && !activeTrip && <motion.aside
         key="panel"
         initial={{ opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 28 }} transition={SPRING}
-        className={`glass-thick absolute z-20 flex flex-col overflow-hidden rounded-[28px] left-3 right-3 max-h-[42dvh] lg:bottom-3 lg:left-auto lg:right-3 lg:top-[64px] lg:max-h-none lg:w-[384px] ${embedded ? "bottom-3" : "bottom-[96px]"}`}
+        className={`glass-thick absolute z-20 flex flex-col overflow-hidden rounded-[28px] left-3 right-3 max-h-[42dvh] lg:bottom-3 lg:left-auto lg:right-3 lg:top-[64px] lg:max-h-none lg:w-[384px] ${compactBottom ? "bottom-3" : "bottom-[96px]"}`}
         aria-label="Place details"
       >
         <AnimatePresence mode="wait" initial={false}>

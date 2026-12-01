@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 test("appearance overrides system, persists across reload and navigation, then returns to system", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.getByRole("combobox", { name: "Appearance" })).toHaveCount(0);
+  await page.goto("/more", { waitUntil: "networkidle" });
   const appearance = page.getByRole("combobox", { name: "Appearance" });
   const root = page.locator("html");
   await expect(appearance).toHaveValue("system");
@@ -14,7 +16,7 @@ test("appearance overrides system, persists across reload and navigation, then r
   await expect(root).toHaveCSS("color-scheme", "light");
   await page.goto("/hub?section=map");
   await expect(root).toHaveCSS("color-scheme", "light");
-  await page.goto("/");
+  await page.goto("/more", { waitUntil: "networkidle" });
   await appearance.selectOption("dark");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(root).toHaveCSS("color-scheme", "dark");
@@ -60,10 +62,10 @@ test("quiet widgets, individual notice disclosure and mobile agenda are accessib
   for (const id of ["calendar", "alerts", "attention", "plans"]) {
     await expect(page.locator(`[data-widget="${id}"] .home-widget-art`)).toHaveCount(0);
   }
-  await page.getByRole("button", { name: "Today settings" }).click();
-  const appearance = page.getByRole("group", { name: "Appearance" });
   for (const [theme, factor] of [["light", 1], ["dark", .5]] as const) {
-    await appearance.getByRole("button", { name: theme === "light" ? "Light" : "Dark" }).click();
+    await page.goto("/more", { waitUntil: "networkidle" });
+    await page.getByRole("combobox", { name: "Appearance" }).selectOption(theme);
+    await page.goto("/", { waitUntil: "networkidle" });
     for (const [id, opacity] of [["fees", .07], ["progress", .07], ["clubs", .12], ["find", .06]] as const) {
       const art = page.locator(`[data-widget="${id}"] .home-widget-art`);
       await expect(art).toHaveAttribute("aria-hidden", "true");

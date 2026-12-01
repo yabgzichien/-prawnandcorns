@@ -2,7 +2,8 @@
 
 import { motion } from "motion/react";
 import { useState } from "react";
-import { AlertTriangle, CalendarDays, CheckCircle2, Landmark, Loader2, Mail, Plug, RefreshCw, Unplug, BookOpen } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, Landmark, Mail, Plug, RefreshCw, Unplug, BookOpen } from "lucide-react";
+import { AgentOrb } from "@/components/agent/AgentStatusIndicator";
 import { CONNECTORS } from "@/lib/connectors/connectors";
 import { SPRING } from "@/lib/hooks";
 import { useCampus } from "@/lib/sync/CampusProvider";
@@ -25,7 +26,7 @@ export function ConnectionsView() {
         sub="Compass reads four invented campus systems, the same way it would read the real ones. Each is read only and none is a real XMUM system."
         action={
           <button onClick={() => void syncNow()} disabled={!connected.length || syncing} className="press btn btn-primary disabled:opacity-40">
-            {syncing ? <Loader2 size={17} className="animate-spin" /> : <RefreshCw size={17} />} {syncing ? "Syncing" : "Sync now"}
+            {syncing ? <AgentOrb state="connecting" inverted /> : <RefreshCw size={17} />} {syncing ? "Syncing" : "Sync now"}
           </button>
         }
       />
