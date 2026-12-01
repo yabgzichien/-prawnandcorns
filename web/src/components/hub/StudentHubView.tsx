@@ -3,7 +3,7 @@
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
-import { BookOpen, CalendarDays, Shapes, CalendarRange, CheckSquare, ChevronRight, Landmark, Library, LifeBuoy, MapPin, Users, X } from "lucide-react";
+import { BookOpen, CalendarDays, Shapes, CalendarRange, CheckSquare, ChevronRight, Landmark, Library, LifeBuoy, MapPin, Users, ChevronUp } from "lucide-react";
 import { AssignmentsView } from "@/components/pages/AssignmentsView";
 import { ClubsView } from "@/components/pages/ClubsView";
 import { CoursesView } from "@/components/pages/CoursesView";
@@ -104,8 +104,9 @@ export function StudentHubView() {
       const target = content.offsetHeight;
       if (lastTarget === target) return;
       lastTarget = target;
-      frame.style.overflow = reduceMotion ? "visible" : "clip";
-      if (reduceMotion) panelHeight.jump(target);
+      const mapOwnsHeight = selected === "map";
+      frame.style.overflow = reduceMotion || mapOwnsHeight ? "visible" : "clip";
+      if (reduceMotion || mapOwnsHeight) panelHeight.jump(target);
       else animate(panelHeight, target, {
         duration: 0.18, ease: [0.2, 0.8, 0.25, 1],
         onComplete: () => { frame.style.overflow = "visible"; },
@@ -164,15 +165,15 @@ export function StudentHubView() {
 
   return (
     <div className="hub-page" style={{ "--hub-nav-cover": `${open ? navHeight : 0}px` } as CSSProperties}>
-      <header className="workspace-header">
-        <div className="workspace-header-copy">
+      <header className="workspace-header relative">
+        <div className={`workspace-header-copy ${selected ? "pr-14" : ""}`}>
           <div className="mb-2 flex flex-wrap items-center gap-2"><p className="t-eyebrow">Your campus, in one place</p><DemoBadge /></div>
           <h1 className="workspace-title">Student hub</h1>
           <p className="t-sub mt-2 max-w-2xl">Choose a campus service.</p>
         </div>
         {selected && (
-          <button onClick={() => select(null)} className="press btn btn-plain" aria-label="Collapse selected section">
-            <X size={16} /> Collapse
+          <button onClick={() => select(null)} className="press glass grid h-11 w-11 place-items-center rounded-full absolute right-0 top-9 sm:top-5" aria-label="Collapse selected section" title="Collapse section">
+            <ChevronUp size={20} />
           </button>
         )}
       </header>

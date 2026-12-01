@@ -1,6 +1,6 @@
 "use client";
 
-import { animate, useMotionValue, useMotionValueEvent, type AnimationPlaybackControls } from "motion/react";
+import { animate, useMotionValue, useMotionValueEvent, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOUNDS, CAMPUS_BOUNDARY, GEO, type EN } from "@/lib/data/campus-geo";
 import { PLACES, footprintOf, placeCenter, placeRadius, type Place, type PlaceKind } from "@/lib/data/campus";
@@ -78,6 +78,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const ty = useMotionValue(0);
   const sc = useMotionValue(1);
   const anims = useRef<AnimationPlaybackControls[]>([]);
+  const reduceMotion = useReducedMotion();
   const [ready, setReady] = useState(false);
   const [bucket, setBucket] = useState(0);
 
@@ -113,15 +114,23 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
 
   const springTo = useCallback((x: number, y: number, s: number, duration = 0.7) => {
     stopAnims();
-    const cfg = { type: "spring", bounce: 0, duration } as const;
-    anims.current = [animate(tx, x, cfg), animate(ty, y, cfg), animate(sc, s, cfg)];
-  }, [sc, tx, ty]);
+    if (reduceMotion) { tx.set(x); ty.set(y); sc.set(s); return; }
+    const fromX=tx.get(), fromY=ty.get(), fromScale=sc.get(), startSize={...size.current};
+    // A single progress animation preserves the center if a disclosure resizes the viewport mid-flight.
+    anims.current = [animate(0, 1, {type:"spring",bounce:0,duration,onUpdate:k=>{
+      tx.set(fromX+(x-fromX)*k+(size.current.w-startSize.w)/2);
+      ty.set(fromY+(y-fromY)*k+(size.current.h-startSize.h)/2);
+      sc.set(fromScale+(s-fromScale)*k);
+    }})];
+  }, [sc, tx, ty, reduceMotion]);
 
   const fitView = useCallback((animated: boolean) => {
     const { w, h } = size.current;
     const i = insetRef.current ?? {};
-    const vw = w - (i.right ?? 0), vh = h - (i.bottom ?? 0) - (i.top ?? 0);
-    const s = Math.min(vw / (CORE.maxE - CORE.minE), vh / (CORE.maxN - CORE.minN)) * 0.94;
+    const vw = Math.max(1,w - (i.right ?? 0)), vh = Math.max(1,h - (i.bottom ?? 0) - (i.top ?? 0));
+    const fitW = vw / (CORE.maxE - CORE.minE), fitH = vh / (CORE.maxN - CORE.minN);
+    // In a narrow map, use some horizontal panning rather than a tiny campus floating in empty space.
+    const s = (w < 600 ? Math.min(fitW * 1.35, Math.max(fitW, fitH)) : Math.min(fitW, fitH)) * 0.94;
     const cx = (CORE.minE + CORE.maxE) / 2, cy = -(CORE.minN + CORE.maxN) / 2;
     const x = vw / 2 - cx * s, y = (i.top ?? 0) + vh / 2 - cy * s;
     if (animated) springTo(x, y, s, 0.8);
@@ -163,13 +172,16 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   useEffect(() => {
     const el = box.current!;
     const ro = new ResizeObserver(([e]) => {
-      const first = size.current.w === 0;
-      size.current = { w: e.contentRect.width, h: e.contentRect.height };
-      if (first && size.current.w > 0) { fitView(false); setReady(true); }
+      const previous = size.current;
+      const next = { w: e.contentRect.width, h: e.contentRect.height };
+      if (next.w <= 0 || next.h <= 0) return;
+      size.current = next;
+      if (!touched.current || previous.w === 0) { fitView(false); setReady(true); }
+      else { tx.set(tx.get() + (next.w-previous.w)/2); ty.set(ty.get() + (next.h-previous.h)/2); }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fitView]);
+  }, [fitView, tx, ty]);
 
   // wheel / trackpad pinch
   useEffect(() => {
@@ -257,6 +269,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
       animate(mv, mv.get(), { type: "inertia", velocity: v, power: 0.9, timeConstant: 260, min, max, bounceStiffness: 260, bounceDamping: 36 });
     // if released outside bounds, spring home from there; otherwise coast
     const outside = tx.get() < b.xMin || tx.get() > b.xMax || ty.get() < b.yMin || ty.get() > b.yMax;
+    if (reduceMotion) { tx.set(Math.min(b.xMax, Math.max(b.xMin, tx.get()))); ty.set(Math.min(b.yMax, Math.max(b.yMin, ty.get()))); return; }
     if (outside) {
       const cfg = { type: "spring", bounce: 0, duration: 0.45, velocity: 0 } as const;
       anims.current = [animate(tx, Math.min(b.xMax, Math.max(b.xMin, tx.get())), cfg), animate(ty, Math.min(b.yMax, Math.max(b.yMin, ty.get())), cfg)];
@@ -276,7 +289,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const showLabel = (p: Place) => (p.kind === "teaching" || p.id === "B1" ? true : bucket >= 1 && (p.kind !== "residence" || bucket >= 2));
 
   return (
-    <div ref={box} className="absolute inset-0 touch-none select-none overflow-hidden" style={{ background: "var(--bg)", cursor: dragging ? "grabbing" : "grab", opacity: ready ? 1 : 0, transition: "opacity .4s" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDouble} role="application" aria-label="Interactive campus map. Use the list beside the map to browse places with a keyboard.">
+    <div ref={box} className="absolute inset-0 touch-none select-none overflow-hidden" style={{ background: "var(--map-ground)", cursor: dragging ? "grabbing" : "grab", opacity: ready ? 1 : 0, transition: reduceMotion ? "none" : "opacity .18s" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDouble} role="application" aria-label="Interactive campus map. Use the list beside the map to browse places with a keyboard.">
       <svg ref={svg} width="100%" height="100%" className="block" aria-hidden>
         <g ref={g}>
           <Static />

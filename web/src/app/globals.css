@@ -1429,3 +1429,8 @@ button:disabled,
     transform: none;
   }
 }
+
+/* Map motion: one layout owner, persistent map layers. No movement in reduced-motion mode. */
+.map-height-transition { transition: height var(--motion-layout) cubic-bezier(.2,.8,.25,1); overflow-anchor: none; }
+.map-layer { transition: opacity var(--motion-disclosure) ease-out; }
+@media (prefers-reduced-motion: reduce) { .map-height-transition, .map-layer { transition: none; } }

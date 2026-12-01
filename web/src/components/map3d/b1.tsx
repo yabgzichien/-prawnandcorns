@@ -488,13 +488,13 @@ export function B1Building({ glow }: { glow: number }) {
   const { pos, rotY } = B1_PLACE;
   return (
     <group position={[pos[0], 0, pos[1]]} rotation-y={rotY} scale={[UNITS_PER_M, UNITS_PER_M * LIFT, UNITS_PER_M]}>
-      <mesh geometry={geo.paint} castShadow receiveShadow>
+      <mesh geometry={geo.paint} userData={{ arBuildingRole: "b1-solid" }} castShadow receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.85} />
       </mesh>
-      <mesh geometry={geo.glazed} castShadow receiveShadow>
+      <mesh geometry={geo.glazed} userData={{ arBuildingRole: "main-wall" }} castShadow receiveShadow>
         <meshStandardMaterial {...walls.glazed} emissive="#ffffff" emissiveIntensity={glow} roughness={0.7} />
       </mesh>
-      <mesh geometry={geo.hall} castShadow receiveShadow>
+      <mesh geometry={geo.hall} userData={{ arBuildingRole: "main-wall" }} castShadow receiveShadow>
         <meshStandardMaterial {...walls.hall} emissive="#ffffff" emissiveIntensity={glow} roughness={0.8} />
       </mesh>
       <mesh geometry={geo.glass} receiveShadow>
