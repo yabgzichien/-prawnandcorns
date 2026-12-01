@@ -27,8 +27,14 @@ const PART: Record<Part, string> = {
   countertop: "#383d38",
   steelFrame: "#939993",
   woodChair: "#ece6d8",
+  darkWoodChair: "#493a31",
+  woodTable: "#806347",
+  tableBase: "#171a1b",
+  cassette: "#e4e5e2",
+  downlight: "#fff5c8",
+  linearLight: "#fff7d9",
   darkChair: "#2c3138",
-  bench: "#df6a28",
+  bench: "#cf573c",
   column: "#f4f1ea",
   sink: "#c7ced4",
   fridge: "#bcd4de",
@@ -379,6 +385,20 @@ function DiningCeiling({ hall, y }: { hall: Space; y: number }) {
   );
 }
 
+/** Flat, plain ceiling on Level 2; the model keeps its underside visible from inside the room. */
+function ServiceCeiling({ hall, y }: { hall: Space; y: number }) {
+  const geometry = useMemo(() => {
+    const shape = new THREE.Shape(hall.shape.map(([x, z]) => new THREE.Vector2(x, z)));
+    return new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+  }, [hall]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry} position-y={y + WALL_H + 0.82} raycast={noRaycast}>
+      <meshBasicMaterial color="#f3f4f2" />
+    </mesh>
+  );
+}
+
 const Floor = memo(function Floor({ interior, level, selected, hovered, colors, dark, onSelect, onHover }: FloorProps) {
   const lv = interior.levels[level];
   function selectLift(event: ThreeEvent<MouseEvent>) {
@@ -387,7 +407,8 @@ const Floor = memo(function Floor({ interior, level, selected, hovered, colors, 
     onSelect("D6-G-lift");
   }
   const y = level * interior.storey;
-  const joinedTableHall = lv.spaces.find(s => s.furniture === "dining-rows");
+  const coveHall = lv.spaces.find(s => s.furniture === "dining-rows" || s.furniture === "dining-benches");
+  const looseDiningHall = lv.spaces.find(s => s.furniture === "dining-loose");
   const dishReturn = lv.spaces.find(s => s.furniture === "dish-return");
   const striped = lv.floorStyle === "striped";
   const textures = useMemo(() => {
@@ -503,8 +524,9 @@ const Floor = memo(function Floor({ interior, level, selected, hovered, colors, 
       <mesh geometry={geo.slab} raycast={noRaycast} receiveShadow>
         <meshStandardMaterial color={striped && textures.floor ? "#ffffff" : colors.slab} map={textures.floor ?? undefined} roughness={0.85} />
       </mesh>
-      {joinedTableHall && <DiningCeiling hall={joinedTableHall} y={y} />}
+      {coveHall && <DiningCeiling hall={coveHall} y={y} />}
       {dishReturn && <DiningCeiling hall={dishReturn} y={y} />}
+      {lv.ceilingStyle === "flat-services" && looseDiningHall && <ServiceCeiling hall={looseDiningHall} y={y} />}
       {lv.spaces.map((s) => (
         <SpaceFloor key={s.id} space={s} y={y} color={tint(s)} opacity={floorOpacity(s)} onSelect={onSelect} onHover={onHover} />
       ))}
@@ -588,7 +610,7 @@ const Floor = memo(function Floor({ interior, level, selected, hovered, colors, 
         </mesh>
       )}
       {[...geo.furniture].map(([part, pieces]) => (
-        <Pieces key={`${part}-${pieces.length}`} pieces={pieces} color={colors.part(part)} y={y} round={part === "round" || part === "column"} />
+        <Pieces key={`${part}-${pieces.length}`} pieces={pieces} color={colors.part(part)} y={y} round={part === "round" || part === "column" || part === "downlight"} />
       ))}
     </group>
   );
@@ -788,7 +810,7 @@ export default function InteriorScene({ interior, level, selected, focus, dark, 
         touches={{ ONE: navigation === "pan" ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
       />
       <Rig focus={focus} reduced={reduced} interior={interior} level={level} inset={inset} />
-      <Projector items={items} els={els} selected={selected} showRooms={labels} avoidOverlap={interior.place === "CANTEEN" && level === 0} />
+      <Projector items={items} els={els} selected={selected} showRooms={labels} avoidOverlap={interior.place === "CANTEEN" && (level === 0 || level === 2)} />
     </Canvas>
       {/* labels stop at clipTop so they never show between the controls laid over the top of the view */}
       <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden", clipPath: clipTop ? `inset(${clipTop}px 0 0 0)` : undefined }}>

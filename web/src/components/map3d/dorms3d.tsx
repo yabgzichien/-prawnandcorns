@@ -563,6 +563,12 @@ function buildRound(parts: Parts, pts: P2[], interior: Interior) {
     parts.white.push(column(x, z, 0.48, f1Top - 0.5, 0.5));
   }
 
+  // Set the slim terrace supports behind the planted edge of the upper floor.
+  for (const point of ground.facadeColumns ?? []) {
+    const [x, z] = campusPoint(point);
+    parts.white.push(column(x * 0.96, z * 0.96, 0.24, f2Top - f2Base, f2Base));
+  }
+
   // Low white roofline, low roof core and roof-edge greenery
   parts.white.push(walls(scaleAbout(pts, c0, 1.07), 14.2, roofTop, 4, 4));
   parts.white.push(cap(scaleAbout(pts, c0, 1.07), roofTop));
