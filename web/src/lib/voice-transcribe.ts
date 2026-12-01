@@ -170,3 +170,16 @@ export async function transcribeAudioWithGemini(options: {
     : "";
   return transcript;
 }
+
+
+/** One fallback attempt for provider routing errors, rate limits or temporary unavailability. */
+export async function transcribeAudioWithFallback(options: Parameters<typeof transcribeAudioWithGemini>[0] & { fallbackModel?: string }): Promise<string> {
+  const deadline = AbortSignal.timeout(30_000);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  try {
+    return await transcribeAudioWithGemini({ ...options, signal });
+  } catch (error) {
+    if (!options.fallbackModel || options.fallbackModel === options.model || signal.aborted || !(error instanceof Error) || !/request failed \(HTTP (404|429|503)\)/.test(error.message)) throw error;
+    return transcribeAudioWithGemini({ ...options, model: options.fallbackModel, signal });
+  }
+}

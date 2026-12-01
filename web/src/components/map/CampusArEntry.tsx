@@ -20,8 +20,8 @@ export function CampusArEntry({mode}: {mode: CampusArMode}) {
     let quickLook = false;
     try { quickLook = link.relList.supports('ar'); } catch { /* unsupported browser */ }
     const controller = new AbortController();
-    // Detailed exports are local development assets until real-device QA passes.
-    const wantsDetail = process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).get('ar') === 'detail';
+    // Load the current scene in production as well; the lightweight daytime model remains a fallback.
+    const wantsDetail = new URLSearchParams(location.search).get('ar') !== 'lite';
     async function resolveLaunch() {
       for (const detail of wantsDetail ? [true, false] : [false]) {
         const candidate = campusArLaunch(navigator.userAgent, navigator.maxTouchPoints, quickLook, location.origin, detail, mode);

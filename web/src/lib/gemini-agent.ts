@@ -610,7 +610,7 @@ export async function runGeminiWithFallback(options: Parameters<typeof runGemini
   } catch (error) {
     if (!options.fallbackModel || options.fallbackModel === primary ||
         !(error instanceof Error) ||
-        (!/^(?:Gemini|OpenRouter) request failed \(HTTP (?:503|429)\)/.test(error.message) && error.name !== "TimeoutError") || options.signal?.aborted) {
+        (!/^(?:Gemini|OpenRouter) request failed \(HTTP (?:404|503|429)\)/.test(error.message) && error.name !== "TimeoutError") || options.signal?.aborted) {
       throw error;
     }
     options.onEvent?.({ type: "reset" });
