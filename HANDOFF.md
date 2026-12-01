@@ -398,6 +398,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 2 Dec 2026, integrate PR #7 building camera flight with the current map
+
+- Resolved PR #7 against main at c31d26d. Retained the separate map toolbar, first-frame 2D fallback, campus AR entry, compact mobile Inside action and room directory. Both Inside buttons use the same camera transition, and the mobile approach uses the unobstructed viewport.
+- Preserved the existing Today briefing and AR handoff notes. Prepared the merge using a temporary Git index without switching or altering either active checkout.
+- Copy check and production build passed. The unit suite passed 428 with one live-model skip. ESLint reported the existing fonts warning and no errors. Five focused Chromium tests passed against the production build, including the A2 entry and return and the compact mobile action with reduced motion. Physical Safari and touch hardware were not checked.
+
 ### 1 Dec 2026, restored the screenshot-matching Today briefing
 
 - The screenshot matches the `DailyBriefing.tsx` implementation and Today styles from `8161282`: a prominent next-study-session card, three summary metrics, and next-class and next-deadline rows. Replayed the revert on top of the newer `origin/main` so the separate campus AR changes and their handoff history remain included.
@@ -589,6 +596,21 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Updated DailyBriefing.tsx and globals.css to place the summary and expanded details on one content-sized cream sheet with sage corner tape.
 - Copy check and production build passed. Unit tests reported 387 passed and one skipped. Lint reported two existing warnings and zero errors.
 - Browser appearance and expansion remain unverified. Chromium download failed DNS resolution, the e2e server encountered an existing dev server, and installed Chrome timed out reaching localhost:3000.
+
+### 1 Dec 2026, return from the interior with the reverse camera flight
+
+- Compared a fade alone with replaying the exterior camera path in reverse. Keep the approach pose parked behind the floor viewer, fade the viewer out, and fly back to the original map angle. Test Back, Escape, restoration of focus and reduced motion before submitting the map PR.
+- Rebased the scoped change onto GitHub main at 8161282 and preserved the upstream full-screen map and automatic day/night controls. Changed MapView, Campus3D, CampusScene, InteriorView, InteriorScene and the new interior-transition browser test.
+- On this base, copy check, production build and 417 unit tests passed, with one live model skip. Lint had one existing font warning. All four focused Chromium tests passed, including intermediate return opacity and focus restoration. Safari and physical hardware are unverified. The broader run starts separately; see the PR for its result.
+
+
+### 1 Dec 2026, fly from the campus map into a building
+
+- Compared fading the existing hard cut, combining both models in one scene, and flying the live campus camera before blending to the floor viewer. Use the live fly-in and match the indoor angle to the approach. The separately modeled floor remains available on demand, and the handoff can wait for its first frame.
+- Acceptance: orbit the exterior, enter A2-203, see the approach and the selected Level 2 room, and return to the same campus view. Verify reduced motion, 2D entry, deep links and a narrow viewport. An approximate floor model does not provide a navigable route through the facade.
+- Updated MapView, Campus3D, CampusScene, InteriorView and InteriorScene. The campus camera uses its live position and target, stops at the approach while the floor viewer draws its first frame, and then restores the original pose. The indoor camera uses the building's orientation and selected room. Escape cancels a pending entry. The 2D link and reduced motion preference open the viewer directly.
+- Verified with 399 unit tests passed and one live Gemini check skipped, copy check, TypeScript, lint with one existing font warning, and all three focused Chromium interior tests. Interactive Chromium checks covered a rotated night view, a 390px emulated viewport, reduced motion, cancellation, room selection and the return pose. Review files are in the sibling outputs/compass-view-inside folder.
+- The broader Chromium run was stopped after 40 passes, four failures in bottom navigation, calendar, the campus console demo and workspace layout, and one interrupted check. This change was not proposed for merge, and the production build, Safari and physical devices were not tested. Retained the primary main checkout with local edits and no linked worktrees.
 
 ### 30 Nov 2026, resume the interrupted main merge
 

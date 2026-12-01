@@ -77,6 +77,10 @@ function Intro({ start }: { start: Start }) {
   useFrame(({ invalidate }, dt) => {
     const s = state.current;
     if (s.done || !s.from || !s.to || !controls) return;
+    if (!controls.enabled) {
+      s.done = true;
+      return;
+    }
     // The scene draws only on request ("demand"): ask for the next frame while the swoop runs.
     invalidate();
     s.t = Math.min(1, s.t + dt / 2.6);

@@ -2,11 +2,11 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { animate, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { MapControls as MapControlsImpl } from "three-stdlib";
-import CampusScene, { type CameraView } from "@/components/map3d/CampusScene";
-import { fromReal, UNITS_PER_M } from "@/components/map3d/geo";
+import CampusScene, { type CameraView, type Vec3 } from "@/components/map3d/CampusScene";
+import { A_FRONT_SIDE, BLOCKS, fromReal, UNITS_PER_M } from "@/components/map3d/geo";
 import type { Mode } from "@/components/map3d/atmosphere";
 import { dormHeight } from "@/components/map3d/dorms3d";
 import { PLACES, placeCenter, placeRadius, type Place } from "@/lib/data/campus";
@@ -90,6 +90,85 @@ function Flyer({ target, nonce, rightInset }: { target: Place | null; nonce: num
     controls.addEventListener("start", stop);
     return () => { controls.removeEventListener("start", stop); anim.stop(); };
   }, [nonce, target, controls, camera, invalidate, rightInset, size.width, reduceMotion]);
+  return null;
+}
+
+/** Approach the shell with the live camera, then hand off to the separate floor model. */
+function EntryFlight({ place, inset, flying, returning, onApproach, onReturned }: {
+  place: Place;
+  inset: { right: number; bottom: number };
+  flying: boolean;
+  returning: boolean;
+  onApproach: (direction: Vec3) => void;
+  onReturned: () => void;
+}) {
+  const { camera, invalidate, size } = useThree();
+  const controls = useThree((state) => state.controls) as MapControlsImpl | null;
+  const flight = useRef<{
+    from: THREE.Vector3; fromTarget: THREE.Vector3; to: THREE.Vector3; toTarget: THREE.Vector3;
+    direction: Vec3; elapsed: number;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!controls) return;
+    const from = camera.position.clone();
+    const fromTarget = controls.target.clone();
+    const rotation = camera.quaternion.clone();
+    const block = BLOCKS.find((b) => b.name === place.id);
+    const [x, z] = block?.pos ?? placeWorld(place);
+    const height = heightM(place) * UNITS_PER_M;
+    const center = new THREE.Vector3(x, height * 0.65, z);
+    const offset = from.clone().sub(center);
+    const heading = offset.lengthSq() > 0.001 ? new THREE.Spherical().setFromVector3(offset) : new THREE.Spherical(1, 1, Math.PI / 4);
+    const pitch = THREE.MathUtils.clamp(heading.phi, 0.48, 1.08);
+    const distance = Math.max(radiusWorld(place) * 0.8, height * 0.8, 8);
+    const to = new THREE.Vector3().setFromSphericalCoords(distance, pitch, heading.theta).add(center);
+    to.y = Math.max(to.y, height + 1);
+    const toTarget = center.clone();
+    const right = new THREE.Vector3(Math.cos(heading.theta), 0, -Math.sin(heading.theta));
+    const tanHalfFov = camera instanceof THREE.PerspectiveCamera ? Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) : 0.27;
+    const screenScale = distance * tanHalfFov / Math.max(size.height, 1);
+    toTarget.addScaledVector(right, inset.right * screenScale);
+    toTarget.y -= inset.bottom * screenScale;
+
+    // Floor plans use their own axes, with +Z facing the front of the building.
+    const front = block ? block.rotY + Math.PI / 2 - THREE.MathUtils.degToRad(A_FRONT_SIDE[place.id]) : -Math.PI / 2;
+    const direction = new THREE.Vector3().setFromSphericalCoords(1, pitch, heading.theta - front).toArray();
+    flight.current = { from, fromTarget, to, toTarget, direction, elapsed: 0 };
+    invalidate();
+
+    return () => {
+      flight.current = null;
+      // Discard momentum left over from a drag before handing the original pose back.
+      const damping = controls.enableDamping;
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = damping;
+      camera.position.copy(from);
+      camera.quaternion.copy(rotation);
+      controls.target.copy(fromTarget);
+      controls.update();
+      invalidate();
+    };
+    // Snapshot the live view and viewport once for this entry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera, controls, place, invalidate]);
+
+  useEffect(() => { if (returning) invalidate(); }, [returning, invalidate]);
+  useFrame((_, dt) => {
+    const move = flight.current;
+    if (!move || !controls || (!flying && !returning)) return;
+    const delta = Math.min(dt, 0.2) / (returning ? 0.95 : 1.12);
+    move.elapsed = THREE.MathUtils.clamp(move.elapsed + (returning ? -delta : delta), 0, 1);
+    const t = move.elapsed;
+    const eased = t * t * (3 - 2 * t);
+    camera.position.lerpVectors(move.from, move.to, eased);
+    controls.target.lerpVectors(move.fromTarget, move.toTarget, eased);
+    camera.lookAt(controls.target);
+    invalidate();
+    if (flying && t === 1) onApproach(move.direction);
+    if (returning && t === 0) onReturned();
+  });
   return null;
 }
 
@@ -223,20 +302,23 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onFail, onReady, initialView, intro, paused }: {
+export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onFail, onReady, initialView, intro, paused, flightPlace, flying, returning, entryInset, onApproach, onReturned }: {
   mode: Mode; labels: boolean; selected: string | null; pins: Pin3D[]; flyNonce: number; rightInset: number;
   onSelect: (id: string) => void; onFail: (e: Error) => void; onReady: () => void; initialView?: CameraView; intro: boolean; paused: boolean;
+  flightPlace: string | null; flying: boolean; returning: boolean; onReturned: () => void; entryInset: { right: number; bottom: number }; onApproach: (direction: Vec3) => void;
 }) {
   const place = selected ? PLACES.find((p) => p.id === selected) ?? null : null;
   const placeById = useMemo(() => Object.fromEntries(PLACES.map((p) => [p.id, p])), []);
+  const entryPlace = flightPlace ? placeById[flightPlace] : null;
   return (
-    <CampusScene className="absolute inset-0" mode={mode} labels={labels} camera={initialView} intro={intro} paused={paused} onFail={onFail}>
+    <CampusScene className="absolute inset-0" mode={mode} labels={labels} camera={initialView} intro={intro} paused={paused} interactive={!entryPlace} onFail={onFail}>
       <FirstFrame onReady={onReady} />
       <HitAreas onSelect={onSelect} />
       {place && <SelectionRing place={place} />}
       {pins.map((pin) => <PinMarker key={pin.id} pin={pin} p={placeById[pin.place]} />)}
       <DebugStats />
-      <Flyer target={place} nonce={flyNonce} rightInset={rightInset} />
+      <Flyer target={entryPlace ? null : place} nonce={flyNonce} rightInset={rightInset} />
+      {entryPlace && <EntryFlight place={entryPlace} inset={entryInset} flying={flying} returning={returning} onApproach={onApproach} onReturned={onReturned} />}
     </CampusScene>
   );
 }

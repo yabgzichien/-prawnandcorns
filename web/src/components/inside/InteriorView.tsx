@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Box, ChevronDown, ChevronUp, ExternalLink, Info, Map as MapIcon, Move, Orbit, RotateCcw, Tag, X } from "lucide-react";
 import { canUseWebGL } from "@/components/map3d/webgl";
+import type { Vec3 } from "@/components/map3d/CampusScene";
 import { ROOM_BY_CODE } from "@/lib/data/campus";
 import { CORNER_LABEL, centroid, findSpace, INTERIOR_BY_PLACE, INTERIORS, TOUR_URL, type Space } from "@/lib/data/interiors";
 import { LIBRARY_ROOM_BY_ID } from "@/lib/library/rooms";
@@ -36,6 +37,9 @@ export type InteriorViewProps = {
   /** A room to open on: its code (A1-G03, N201) or id. */
   room?: string | null;
   dark: boolean;
+  entryDirection?: Vec3;
+  onEntered?: () => void;
+  returning?: boolean;
   onClose: () => void;
 };
 
@@ -50,10 +54,10 @@ function useWebGL() {
  * Inside a building: a 3D view of one floor (or a flat plan), a floor picker, and a list of the floor's rooms. Fills
  * the map's box; the map stays underneath.
  */
-export function InteriorView({ place: initialPlace, room, dark, onClose }: InteriorViewProps) {
+export function InteriorView({ place: initialPlace, room, dark, entryDirection, onEntered, returning = false, onClose }: InteriorViewProps) {
   const reduceMotion = useReducedMotion();
   const transition = { duration: reduceMotion ? 0 : 0.24, ease: [0.2,0.8,0.25,1] as const };
-  const [directoryOpen,setDirectoryOpen]=useState(false);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const desktop = useMediaQuery("(min-width: 1024px)");
   const opening = useMemo(() => (room ? findSpace(room, initialPlace) : null), [room, initialPlace]);
   const [place, setPlace] = useState(initialPlace);
@@ -63,18 +67,24 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
   const [labels, setLabels] = useState(true);
   const [navigation, setNavigation] = useState<"rotate" | "pan">("rotate");
   const webgl = useWebGL();
+  const [failed, setFailed] = useState(false);
+  const [mode, setMode] = useState<"3d" | "plan">("3d");
+  const [drewScene, setDrewScene] = useState(false);
+  const [entryBuilding, setEntryBuilding] = useState(entryDirection ? initialPlace : null);
+  const onFirstFrame = useCallback(() => setDrewScene(true), []);
+  const show3d = webgl && !failed && mode === "3d";
+  const ready = !entryDirection || drewScene || !show3d;
+  const visible = ready && !returning;
   // keyboard focus moves into the viewer when it opens (so Escape and Tab work here) and goes back where it was on close
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    if (!ready) return;
     const before = document.activeElement as HTMLElement | null;
     back.current?.focus({ preventScroll: true });
     return () => {
       if (before?.isConnected) before.focus({ preventScroll: true });
     };
-  }, []);
-  const [failed, setFailed] = useState(false);
-  const [mode, setMode] = useState<"3d" | "plan">("3d");
-  const show3d = webgl && !failed && mode === "3d";
+  }, [ready]);
   const lv = interior.levels[level];
   const tourHref = lv.tourUrl ?? interior.tourUrl ?? TOUR_URL;
   const y = level * interior.storey;
@@ -110,6 +120,7 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
 
   const switchTo = (p: string) => {
     if (p === place) return;
+    setEntryBuilding(null);
     setDirectoryOpen(false);
     setPlace(p);
     setLevel(0);
@@ -142,12 +153,18 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
   );
 
   return (
-    <section
-      className="absolute inset-0 z-40 flex flex-col overflow-hidden"
+    <motion.section
+      className={`absolute inset-0 z-40 flex flex-col overflow-hidden ${visible ? "" : "pointer-events-none"}`}
       style={{ background: "var(--bg)" }}
+      inert={!visible}
+      initial={entryDirection || !reduceMotion ? { opacity: 0 } : false}
+      animate={{ opacity: visible ? 1 : 0 }}
+      exit={entryDirection ? undefined : { opacity: 0, pointerEvents: "none" }}
+      transition={entryDirection ? { duration: 0.36, ease: "easeInOut" } : transition}
+      onAnimationComplete={() => { if (visible) onEntered?.(); }}
       aria-label={`Inside ${interior.name}`}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
+        if (e.key === "Escape") { e.stopPropagation(); onClose(); }
       }}
     >
       {/* the building, in the part of the box the panel leaves free */}
@@ -161,6 +178,8 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
             dark={dark}
             labels={labels}
             navigation={navigation}
+            entryDirection={place === entryBuilding ? entryDirection : undefined}
+            onFirstFrame={entryDirection ? onFirstFrame : undefined}
             onSelect={(id) => pick(id, false)}
             onFail={() => setFailed(true)}
             clipTop={desktop ? 112 : 0}
@@ -212,7 +231,7 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
         {webgl && !failed && (
           <div role="group" aria-label="View" className="glass flex rounded-full p-0.5">
             {(["3d", "plan"] as const).map((m) => (
-              <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m} className="press flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[0.78rem] font-bold" style={{ background: mode === m ? "var(--accent)" : "transparent", color: mode === m ? "var(--accent-fg)" : "var(--label-2)" }}>
+              <button key={m} onClick={() => { if (m === "plan") setEntryBuilding(null); setMode(m); }} aria-pressed={mode === m} className="press flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[0.78rem] font-bold" style={{ background: mode === m ? "var(--accent)" : "transparent", color: mode === m ? "var(--accent-fg)" : "var(--label-2)" }}>
                 {m === "3d" ? <Box size={14} /> : <MapIcon size={14} />} {m === "3d" ? "3D" : "Plan"}
               </button>
             ))}
@@ -324,6 +343,6 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
       </AnimatePresence>
 
       <p className="sr-only" aria-live="polite">{`${interior.name}, ${lv.label}${lv.title ? `, ${lv.title}` : ""}.${sel ? ` Selected ${sel.code ?? sel.name}.` : ""}`}</p>
-    </section>
+    </motion.section>
   );
 }

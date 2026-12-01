@@ -2,13 +2,14 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Box, Building2, Check, ChevronDown, ChevronUp, Coffee, Compass, Dumbbell, Landmark, Layers, Maximize2, Minimize2, Minus, Plus, PanelRight, Search, Route, SlidersHorizontal, MapPin, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { CampusCanvas, type CanvasHandle } from "./CampusCanvas";
 import { CampusArEntry } from "./CampusArEntry";
 import { InteriorView } from "@/components/inside/InteriorView";
 import { defaultView, viewFor, type Pin3D } from "./Campus3D";
+import type { Vec3 } from "@/components/map3d/CampusScene";
 import { canUseWebGL } from "@/components/map3d/webgl";
 import type { Mode } from "@/components/map3d/atmosphere";
 import { useApp } from "@/lib/state";
@@ -37,6 +38,12 @@ const KIND_META: Record<PlaceKind, { label: string; icon: typeof Building2; colo
 const ALL_KINDS = Object.keys(KIND_META) as PlaceKind[];
 
 const floorOrder = (f: string) => (f === "Ground" ? 0 : f === "Outdoor" ? 0 : Number(f.replace(/\D/g, "")) || 0);
+type InteriorDestination = { place: string; room: string | null };
+type InteriorVisit =
+  | { phase: "flying"; destination: InteriorDestination }
+  | { phase: "revealing"; destination: InteriorDestination; direction: Vec3 }
+  | { phase: "inside"; destination: InteriorDestination; direction?: Vec3 }
+  | { phase: "returning"; destination: InteriorDestination; direction: Vec3 };
 
 function modeForLocalTime(date = new Date()): Mode {
   const minutes = date.getHours() * 60 + date.getMinutes();
@@ -59,7 +66,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFullscreen(false);
+      if (e.key === "Escape" && !e.defaultPrevented) setFullscreen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -107,10 +114,32 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
   const [flyNonce, setFlyNonce] = useState(0);
   const mode: Mode = mode3d ?? autoMode;
   // "View inside": a building's floors in their own viewer over the map (?inside=A1&room=A1-G03 opens it)
-  const [inside, setInside] = useState<{ place: string; room: string | null } | null>(() => {
-    const p = params.get("inside");
-    return p && hasInterior(p) ? { place: p, room: params.get("room") } : null;
+  const [visit, setVisit] = useState<InteriorVisit | null>(() => {
+    const place = params.get("inside");
+    return place && hasInterior(place) ? { phase: "inside", destination: { place, room: params.get("room") } } : null;
   });
+  const entering = visit?.phase === "flying" || visit?.phase === "revealing";
+  const inside = visit && visit.phase !== "flying" ? visit : null;
+  const finishEntry = useCallback(() => {
+    setVisit((current) => current?.phase === "revealing" ? { ...current, phase: "inside" } : current);
+  }, []);
+  const openInterior = useCallback((direction: Vec3) => {
+    setVisit((current) => current?.phase === "flying" ? { ...current, phase: "revealing", direction } : current);
+  }, []);
+  const closeInterior = () => {
+    setVisit((current) => {
+      if (current?.phase === "returning") return current;
+      if (!reduceMotion && current && current.phase !== "flying" && current.direction) {
+        return { ...current, phase: "returning", direction: current.direction };
+      }
+      return null;
+    });
+  };
+  const finishReturn = useCallback(() => {
+    setVisit((current) => current?.phase === "returning" ? null : current);
+  }, []);
+  const flightPlace = visit && (visit.phase !== "inside" || visit.direction) ? visit.destination.place : null;
+  const returning = visit?.phase === "returning";
 
   const viewRef = useRef<"2d" | "3d">("2d");
   useEffect(() => { viewRef.current = shownView; }, [shownView]);
@@ -208,7 +237,18 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
   const panelVisible = panelOpen && !activeTrip;
   const compactPlace = panelVisible && !!place;
   const expandedPanel = panelVisible && (!place || placeDetailsExpanded);
-  const showInside = () => { if (place) setInside({ place: place.id, room: room && findSpace(room.code, place.id) ? room.code : null }); };
+  const showInside = (event: MouseEvent<HTMLButtonElement>) => {
+    if (!place || entering || returning) return;
+    // Safari does not focus a clicked button automatically.
+    event.currentTarget.focus({ preventScroll: true });
+    const destination = { place: place.id, room: room && findSpace(room.code, place.id) ? room.code : null };
+    if (shownView === "3d" && !reduceMotion) {
+      setVisit({ phase: "flying", destination });
+      void import("@/components/inside/InteriorScene").catch(() => {});
+    } else {
+      setVisit({ phase: "inside", destination });
+    }
+  };
   const closePlace = () => { choose(null); setPanelOpen(false); };
   const toggleRoutePanel = () => {
     if (activeTrip) { setDismissedTrip(tripKey); setPanelOpen(true); }
@@ -221,6 +261,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       data-map-fullscreen={fullscreen || undefined}
       className={`flex flex-col overflow-hidden ${embedded && !fullscreen ? "map-height-transition" : ""} ${fullscreen ? "fixed inset-0 z-[70] h-dvh w-screen rounded-none" : `relative ${embedded ? `${expandedPanel ? "h-[calc(clamp(430px,67svh,630px)+160px)]" : "h-[clamp(430px,67svh,630px)]"} rounded-[24px] lg:h-[720px] lg:max-h-[78dvh] lg:min-h-[620px]` : "h-[calc(100dvh)]"}`}`}
       style={{ background: "var(--bg)" }}
+      onKeyDown={(event) => { if (event.key === "Escape" && entering) { event.stopPropagation(); closeInterior(); } }}
     >
       {/* Controls live outside the interactive canvas. Only map navigation overlays the scene. */}
       <div className="relative z-30 shrink-0 space-y-2 border-b border-sep bg-surface p-2 sm:p-3" data-map-toolbar="true">
@@ -268,7 +309,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
           <div className="flex min-w-0 items-center gap-1.5">
           <div role="tablist" aria-label="Map view" className="flex shrink-0 items-center gap-1.5">
             {(["2d", "3d"] as const).map((v) => (
-              <button key={v} role="tab" aria-selected={view === v} onClick={() => { if (v === view) return; if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } setView(v); if (v === "3d") { setVisited3d(true); if (selected) setFlyNonce((n) => n + 1); } }} className="press glass relative isolate grid h-11 w-[52px] shrink-0 place-items-center rounded-full text-[0.8rem] font-semibold uppercase" style={{ color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{view===v && <motion.span layoutId="map-view-active" transition={disclosureTransition} className="absolute inset-0 -z-10 rounded-full bg-accent"/>}{v}</button>
+              <button key={v} role="tab" aria-selected={view === v} onClick={() => { if (v === view) return; if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } setVisit(null); setView(v); if (v === "3d") { setVisited3d(true); if (selected) setFlyNonce((n) => n + 1); } }} className="press glass relative isolate grid h-11 w-[52px] shrink-0 place-items-center rounded-full text-[0.8rem] font-semibold uppercase" style={{ color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{view===v && <motion.span layoutId="map-view-active" transition={disclosureTransition} className="absolute inset-0 -z-10 rounded-full bg-accent"/>}{v}</button>
             ))}
           </div>
           <CampusArEntry mode={mode} />
@@ -292,13 +333,25 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       {visited3d && (
         <div data-map-layer="3d" className={`map-layer absolute inset-0 ${shownView === "3d" ? "z-[2] opacity-100" : "z-[2] opacity-0 pointer-events-none"}`} inert={shownView !== "3d"} aria-hidden={shownView !== "3d"}>
         <Campus3D
-          paused={view !== "3d"}
+          paused={view !== "3d" || Boolean(flightPlace && (visit?.phase === "revealing" || visit?.phase === "inside"))}
           mode={mode} labels={names3d} selected={selected} pins={pins3d} flyNonce={flyNonce} rightInset={desktop && panelOpen ? 400 : 0}
           initialView={camParam ?? (selected ? viewFor(PLACE_BY_ID[selected]) : deepView) ?? defaultView(desktop, panelOpen)}
           intro={!(camParam || selected || deepView)}
           onSelect={(id) => choose(id, null)}
           onReady={mark3dReady}
-          onFail={() => { setView("2d"); setVisited3d(false); setReady3d(false); showToast("3D map isn't available on this device. Showing the 2D map."); }}
+          flightPlace={flightPlace}
+          flying={visit?.phase === "flying"}
+          returning={returning}
+          onReturned={finishReturn}
+          entryInset={{ right: desktop && panelVisible ? 400 : 0, bottom: 0 }}
+          onApproach={openInterior}
+          onFail={() => {
+            setVisit((current) => current && current.phase !== "returning" ? { phase: "inside", destination: current.destination } : null);
+            setView("2d");
+            setVisited3d(false);
+            setReady3d(false);
+            showToast("3D map isn't available on this device. Showing the 2D map.");
+          }}
         />
         </div>
       )}
@@ -340,7 +393,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{room ? room.code : place.name}</span><span className="block truncate text-xs text-label-2">{room ? `${place.name}, ${room.floor}` : place.approximate ? "Approximate location" : `${rooms.length} ${rooms.length===1?"room":"rooms"}`}</span></span>
             {placeDetailsExpanded ? <ChevronDown size={15} className="shrink-0 text-label-2"/> : <ChevronUp size={15} className="shrink-0 text-label-2"/>}
           </button>
-          {hasInterior(place.id) && <button type="button" onClick={showInside} aria-label={room && findSpace(room.code,place.id) ? `View ${room.code} inside` : "View inside"} className="press btn btn-primary min-h-11 shrink-0 gap-1.5 px-3 text-xs"><Box size={16}/>Inside</button>}
+          {hasInterior(place.id) && <button type="button" onClick={showInside} aria-disabled={entering || returning} aria-label={room && findSpace(room.code,place.id) ? `View ${room.code} inside` : "View inside"} className="press btn btn-primary min-h-11 shrink-0 gap-1.5 px-3 text-xs"><Box size={16}/>Inside</button>}
           <button type="button" aria-label="Close selected place" title="Close selected place" onClick={closePlace} className="press grid h-11 w-9 shrink-0 place-items-center rounded-full text-label-2"><X size={18}/></button>
         </div>
       </motion.section>}
@@ -370,7 +423,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
 
               {hasInterior(place.id) && (
                 <div className="mx-5 mb-3 hidden lg:block">
-                  <button onClick={showInside} className="press btn btn-primary w-full">
+                  <button onClick={showInside} aria-disabled={entering || returning} className="press btn btn-primary w-full">
                     <Box size={17} /> {room && findSpace(room.code, place.id) ? `View ${room.code} inside` : "View inside"}
                   </button>
                 </div>
@@ -439,7 +492,9 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       </AnimatePresence>
 
       </div>
-      <AnimatePresence initial={false}>{inside && <motion.div key="interior" className="absolute inset-0 z-40" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0,pointerEvents:"none"}} transition={disclosureTransition}><InteriorView key={`${inside.place}-${inside.room ?? ""}`} place={inside.place} room={inside.room} dark={mode === "night"} onClose={() => setInside(null)} /></motion.div>}</AnimatePresence>
+      <AnimatePresence initial={false}>
+        {inside && <InteriorView key={`${inside.destination.place}-${inside.destination.room ?? ""}`} place={inside.destination.place} room={inside.destination.room} dark={mode === "night"} entryDirection={inside.direction} onEntered={finishEntry} returning={returning} onClose={closeInterior} />}
+      </AnimatePresence>
     </div>
   );
 }
