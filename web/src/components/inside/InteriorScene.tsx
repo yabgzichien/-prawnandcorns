@@ -6,10 +6,10 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { centroid, type Interior, type Pt, type Space, type SpaceKind } from "@/lib/data/interiors";
+import { centroid, type Interior, type Pt, type Space, type SpaceKind, type WallStyle } from "@/lib/data/interiors";
 import { FLOOR, SELECTED } from "./colors";
 import { labelText } from "./labels";
-import { furnish, outerWalls, railing, roomWalls, stairSteps, WALL_H, type Part, type Piece, type Wall } from "./layout";
+import { furnish, outerWalls, perimeterColumns, railing, roomWalls, stairSteps, WALL_H, WALL_T, type Part, type Piece, type Wall } from "./layout";
 
 // The inside of one building, one floor at a time, at true metre scale. Loaded only when "View inside" is opened.
 
@@ -19,25 +19,79 @@ const LAYER: Record<SpaceKind, number> = {
   classroom: 5, study: 5, office: 5, lab: 5, shop: 5,
 };
 const PART: Record<Part, string> = {
+  atmBody: "#737a82",
+  atmScreen: "#7ca6bb",
   desk: "#c08a52",
   chair: "#2f7f86",
+  counterBase: "#a8a593",
+  countertop: "#383d38",
+  steelFrame: "#939993",
+  woodChair: "#ece6d8",
+  darkWoodChair: "#493a31",
+  woodTable: "#806347",
+  tableBase: "#171a1b",
+  cassette: "#e4e5e2",
+  downlight: "#fff5c8",
+  linearLight: "#fff7d9",
+  darkChair: "#2c3138",
+  bench: "#cf573c",
+  column: "#f4f1ea",
+  sink: "#c7ced4",
+  fridge: "#bcd4de",
   shelf: "#a87a4c",
   counter: "#b6452e",
   table: "#c9995f",
+  lightTable: "#e6dcc5",
   round: "#d2a25f",
   pillar: "#f4f1ea",
   seat: "#7b2b2b",
-  step: "#ddd7cb",
+  step: "#e9e7e1",
 };
 
-type Palette = { bg: string; slab: string; wall: string; outer: string; rail: string; floor: (k: SpaceKind) => string; part: (p: Part) => string };
+type Palette = {
+  bg: string;
+  slab: string;
+  wall: string;
+  outer: string;
+  rail: string;
+  brick: string;
+  planter: string;
+  fascia: string;
+  glass: string;
+  floor: (k: SpaceKind) => string;
+  part: (p: Part) => string;
+};
 
 function palette(dark: boolean): Palette {
   const night = new THREE.Color("#16211b");
   const mix = (hex: string, k: number) => `#${new THREE.Color(hex).lerp(night, k).getHexString()}`;
   return dark
-    ? { bg: "#0b130f", slab: "#2c3630", wall: "#cfd3cc", outer: "#8d978f", rail: "#9fb3a6", floor: (k) => mix(FLOOR[k], 0.5), part: (p) => mix(PART[p], 0.25) }
-    : { bg: "#eef4ea", slab: "#ddd6c8", wall: "#fbfaf6", outer: "#e9e2d2", rail: "#7d8a84", floor: (k) => FLOOR[k], part: (p) => PART[p] };
+    ? {
+        bg: "#0b130f",
+        slab: "#2c3630",
+        wall: "#cfd3cc",
+        outer: "#8d978f",
+        rail: "#9fb3a6",
+        brick: "#7d4431",
+        planter: "#355d30",
+        fascia: "#c8372d",
+        glass: "#4c7a89",
+        floor: (k) => mix(FLOOR[k], 0.5),
+        part: (p) => mix(PART[p], 0.25),
+      }
+    : {
+        bg: "#eef4ea",
+        slab: "#ddd6c8",
+        wall: "#fbfaf6",
+        outer: "#e9e2d2",
+        rail: "#7d8a84",
+        brick: "#a85a40",
+        planter: "#4f8a42",
+        fascia: "#c8372d",
+        glass: "#8ec0cf",
+        floor: (k) => FLOOR[k],
+        part: (p) => PART[p],
+      };
 }
 
 /** An outline in the building's frame as a THREE.Shape lying in x and -z (it is turned flat later). */
@@ -49,14 +103,142 @@ function toShape(points: Pt[], holes: Pt[][] = []): THREE.Shape {
 
 const flat = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2);
 
-function wallGeometry(walls: Wall[], y: number): THREE.BufferGeometry | null {
+function planarUV(g: THREE.BufferGeometry, scale = 4.8) {
+  const pos = g.getAttribute("position");
+  const uv = g.getAttribute("uv");
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / scale, pos.getZ(i) / scale);
+  uv.needsUpdate = true;
+  return g;
+}
+
+function makeCanvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, repeat = false): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  draw(ctx);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+  }
+  return t;
+}
+
+function stripedFloorTexture(dark: boolean) {
+  return makeCanvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = dark ? "#30363b" : "#e9e8e4";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = dark ? "#24292d" : "#a6aaaf";
+    ctx.fillRect(64, 0, 64, 256);
+    ctx.fillRect(192, 0, 64, 256);
+    ctx.strokeStyle = dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)";
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 256; k += 32) {
+      ctx.beginPath();
+      ctx.moveTo(k, 0);
+      ctx.lineTo(k, 256);
+      ctx.moveTo(0, k);
+      ctx.lineTo(256, k);
+      ctx.stroke();
+    }
+  }, true);
+}
+
+function brickWallTexture(dark: boolean) {
+  return makeCanvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = dark ? "#52463d" : "#e8e0d4";
+    ctx.fillRect(0, 0, 256, 256);
+    const shades = dark ? ["#6d3b29", "#78422f", "#643525"] : ["#b26447", "#a4583d", "#bc6e50"];
+    const rows = 8;
+    const cols = 4;
+    const rh = 256 / rows;
+    const cw = 256 / cols;
+    for (let r = 0; r < rows; r++) {
+      const shift = (r % 2) * (cw / 2);
+      for (let c = -1; c <= cols; c++) {
+        ctx.fillStyle = shades[(r * 3 + c + 4) % shades.length];
+        ctx.fillRect(c * cw + shift + 2, r * rh + 2, cw - 4, rh - 4);
+      }
+    }
+  }, true);
+}
+
+function stallSignboardTexture() {
+  return makeCanvasTexture(512, 128, (ctx) => {
+    ctx.fillStyle = "#faf6ea";
+    ctx.fillRect(0, 0, 512, 128);
+    const panels = ["#1b2540", "#f4c947", "#d95d39", "#f2b830"];
+    const pw = 512 / panels.length;
+    panels.forEach((bg, i) => {
+      const x = i * pw;
+      ctx.fillStyle = bg;
+      ctx.fillRect(x + 4, 8, pw - 8, 112);
+      ctx.fillStyle = i === 0 ? "#f5d76e" : "#ffffff";
+      ctx.fillRect(x + 14, 18, pw - 28, 22);
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      for (let k = 0; k < 4; k++) {
+        ctx.fillRect(x + 14 + k * 24, 52, 18, 24);
+        ctx.fillRect(x + 14 + k * 24, 84, 18, 20);
+      }
+    });
+  });
+}
+
+function fascia3ETexture() {
+  return makeCanvasTexture(256, 64, (ctx) => {
+    ctx.fillStyle = "#c8372d";
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 34px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("3E", 128, 33);
+  });
+}
+
+function facadeSignTexture(style: "noticeboard" | "building-sign" | "men-sign" | "women-sign") {
+  return makeCanvasTexture(256, 128, (ctx) => {
+    ctx.fillStyle = style === "noticeboard" ? "#d1c7b1" : "#26364c";
+    ctx.fillRect(0, 0, 256, 128);
+    if (style !== "noticeboard") {
+      ctx.fillStyle = "#fff";
+      ctx.font = style === "building-sign" ? "bold 92px sans-serif" : "bold 52px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(style === "building-sign" ? "D6" : style === "men-sign" ? "MEN" : "WOMEN", 128, 66);
+      return;
+    }
+    ctx.fillStyle = "#31543b";
+    ctx.fillRect(4, 4, 248, 120);
+    ["#deb88e", "#f2eadd", "#c8d7da", "#ead5a8", "#d0d9bc"].forEach((color, i) => {
+      const x = 12 + i * 42;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, 12, 32, 51);
+      ctx.fillRect(x, 70, 32, 39);
+      ctx.fillStyle = "#62706a";
+      for (const y of [27, 33, 39, 84, 90, 96]) ctx.fillRect(x + 5, y, 22, 2);
+    });
+  });
+}
+
+function wallGeometry(walls: Wall[], y: number, tileW?: number, tileH?: number): THREE.BufferGeometry | null {
   const parts = walls
     .filter((w) => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) > 0.02)
     .map((w) => {
       const [dx, dz] = [w.b[0] - w.a[0], w.b[1] - w.a[1]];
-      const g = new THREE.BoxGeometry(Math.hypot(dx, dz) + w.t, w.h, w.t);
+      const len = Math.hypot(dx, dz) + w.t;
+      const g = new THREE.BoxGeometry(len, w.h, w.t);
+      if (tileW) {
+        const uv = g.getAttribute("uv");
+        const th = tileH ?? w.h;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (len / tileW), uv.getY(i) * (w.h / th));
+      }
       g.rotateY(-Math.atan2(dz, dx));
-      g.translate((w.a[0] + w.b[0]) / 2, y + w.h / 2, (w.a[1] + w.b[1]) / 2);
+      g.translate((w.a[0] + w.b[0]) / 2, y + (w.y ?? 0) + w.h / 2, (w.a[1] + w.b[1]) / 2);
       return g;
     });
   return parts.length ? mergeGeometries(parts) : null;
@@ -90,7 +272,7 @@ function Pieces({ pieces, color, y, round }: { pieces: Piece[]; color: string; y
   );
 }
 
-function SpaceFloor({ space, y, color, onSelect, onHover }: { space: Space; y: number; color: string; onSelect: (id: string) => void; onHover: (id: string | null) => void }) {
+function SpaceFloor({ space, y, color, opacity = 1, onSelect, onHover }: { space: Space; y: number; color: string; opacity?: number; onSelect: (id: string) => void; onHover: (id: string | null) => void }) {
   const geo = useMemo(() => flat(new THREE.ShapeGeometry(toShape(space.shape, space.holes))), [space]);
   useEffect(() => () => geo.dispose(), [geo]);
   return (
@@ -109,7 +291,7 @@ function SpaceFloor({ space, y, color, onSelect, onHover }: { space: Space; y: n
       onPointerOut={() => onHover(null)}
       receiveShadow
     >
-      <meshStandardMaterial color={color} roughness={0.85} />
+      <meshStandardMaterial color={color} roughness={0.85} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
     </mesh>
   );
 }
@@ -136,20 +318,32 @@ function labelItems(interior: Interior, level: number): LabelItem[] {
  * Moves the label layer's elements (plain HTML over the canvas, one layer for all of them) to their places on screen
  * after every frame, and shows rooms' labels when the floor has few rooms, when you come close, or when selected.
  */
-function Projector({ items, els, selected, showRooms }: { items: LabelItem[]; els: { current: (HTMLDivElement | null)[] }; selected: string | null; showRooms: boolean }) {
+function Projector({ items, els, selected, showRooms, avoidOverlap }: { items: LabelItem[]; els: { current: (HTMLDivElement | null)[] }; selected: string | null; showRooms: boolean; avoidOverlap: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => invalidate(), [items, selected, showRooms, invalidate]);
   const v = useMemo(() => new THREE.Vector3(), []);
   const crowded = items.filter((i) => i.room).length > 16;
+  const order = useMemo(() => items.map((_, index) => index).sort((a, b) => {
+    const priority = (item: LabelItem) => item.id === selected ? 2 : item.front ? 1 : 0;
+    return priority(items[b]) - priority(items[a]);
+  }), [items, selected]);
   useFrame(({ camera, size }) => {
-    items.forEach((it, k) => {
+    const occupied: { x: number; y: number; w: number; h: number }[] = [];
+    order.forEach(k => {
+      const it = items[k];
       const el = els.current[k];
       if (!el) return;
       v.copy(it.at).project(camera);
-      const behind = v.z > 1;
+      const x = ((v.x + 1) / 2) * size.width;
+      const y = ((1 - v.y) / 2) * size.height;
       const near = camera.position.distanceTo(it.at) < 46;
-      const show = !behind && (it.front || it.id === selected || (showRooms && (!it.room || !crowded || near)));
-      el.style.transform = `translate(${((v.x + 1) / 2) * size.width}px, ${((1 - v.y) / 2) * size.height}px) translate(-50%, -50%)`;
+      let show = v.z <= 1 && (it.front || it.id === selected || (showRooms && (!it.room || !crowded || near)));
+      if (show && avoidOverlap) {
+        const w = el.offsetWidth + 4, h = el.offsetHeight + 3;
+        show = !occupied.some(box => Math.abs(box.x - x) < (box.w + w) / 2 && Math.abs(box.y - y) < (box.h + h) / 2);
+        if (show) occupied.push({ x, y, w, h });
+      }
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       const o = show ? "1" : "0";
       if (el.style.opacity !== o) el.style.opacity = o;
     });
@@ -163,28 +357,153 @@ type FloorProps = {
   selected: string | null;
   hovered: string | null;
   colors: Palette;
+  dark: boolean;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 };
 
-const Floor = memo(function Floor({ interior, level, selected, hovered, colors, onSelect, onHover }: FloorProps) {
+/** Only the underside is drawn, so the same hall works at eye level and as an open plan. */
+function DiningCeiling({ hall, y }: { hall: Space; y: number }) {
+  const surfaces = useMemo(() => {
+    const [cx, cz] = centroid(hall.shape);
+    const outline = (scale: number) => hall.shape.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * scale, cz + (z - cz) * scale));
+    const ceiling = new THREE.Shape(outline(1));
+    const cove = new THREE.Shape(outline(0.9));
+    cove.holes.push(new THREE.Path(outline(0.88)));
+    return [ceiling, cove].map(shape => new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2));
+  }, [hall]);
+  useEffect(() => () => surfaces.forEach(g => g.dispose()), [surfaces]);
+  return (
+    <group position-y={y + WALL_H + 0.5}>
+      <mesh geometry={surfaces[0]} raycast={noRaycast}>
+        <meshStandardMaterial color="#f1ecdd" emissive="#756f5c" emissiveIntensity={0.5} />
+      </mesh>
+      <mesh geometry={surfaces[1]} position-y={-0.025} raycast={noRaycast}>
+        <meshBasicMaterial color="#fff4bf" />
+      </mesh>
+    </group>
+  );
+}
+
+/** Flat, plain ceiling on Level 2; the model keeps its underside visible from inside the room. */
+function ServiceCeiling({ hall, y }: { hall: Space; y: number }) {
+  const geometry = useMemo(() => {
+    const shape = new THREE.Shape(hall.shape.map(([x, z]) => new THREE.Vector2(x, z)));
+    return new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+  }, [hall]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry} position-y={y + WALL_H + 0.82} raycast={noRaycast}>
+      <meshBasicMaterial color="#f3f4f2" />
+    </mesh>
+  );
+}
+
+const Floor = memo(function Floor({ interior, level, selected, hovered, colors, dark, onSelect, onHover }: FloorProps) {
   const lv = interior.levels[level];
+  function selectLift(event: ThreeEvent<MouseEvent>) {
+    if (event.delta > 6) return;
+    event.stopPropagation();
+    onSelect("D6-G-lift");
+  }
   const y = level * interior.storey;
+  const coveHall = lv.spaces.find(s => s.furniture === "dining-rows" || s.furniture === "dining-benches");
+  const looseDiningHall = lv.spaces.find(s => s.furniture === "dining-loose");
+  const dishReturn = lv.spaces.find(s => s.furniture === "dish-return");
+  const striped = lv.floorStyle === "striped";
+  const textures = useMemo(() => {
+    const hasRuns = (lv.wallRuns?.length ?? 0) > 0;
+    return {
+      floor: striped ? stripedFloorTexture(dark) : null,
+      brick: hasRuns ? brickWallTexture(dark) : null,
+      signboard: hasRuns ? stallSignboardTexture() : null,
+      fascia: hasRuns ? fascia3ETexture() : null,
+      noticeboard: lv.facadeColumns ? facadeSignTexture("noticeboard") : null,
+      buildingSign: lv.facadeColumns ? facadeSignTexture("building-sign") : null,
+      men: lv.facadeColumns ? facadeSignTexture("men-sign") : null,
+      women: lv.facadeColumns ? facadeSignTexture("women-sign") : null,
+    };
+  }, [striped, dark, lv.wallRuns, lv.facadeColumns]);
+  useEffect(
+    () => () => {
+      textures.floor?.dispose();
+      textures.brick?.dispose();
+      textures.signboard?.dispose();
+      textures.fascia?.dispose();
+      textures.noticeboard?.dispose();
+      textures.buildingSign?.dispose();
+      textures.men?.dispose();
+      textures.women?.dispose();
+    },
+    [textures],
+  );
   const geo = useMemo(() => {
-    const slab = flat(new THREE.ExtrudeGeometry(toShape(interior.footprint, lv.holes), { depth: 0.3, bevelEnabled: false })).translate(0, y - 0.3, 0);
-    const walls = wallGeometry(lv.spaces.flatMap(roomWalls), y);
-    const outer = wallGeometry(outerWalls(interior.footprint), y);
+    const slabBase = flat(new THREE.ExtrudeGeometry(toShape(interior.footprint, lv.holes), { depth: 0.3, bevelEnabled: false })).translate(0, y - 0.3, 0);
+    const slab = striped ? planarUV(slabBase, 4.8) : slabBase;
+    const byStyle = new Map<WallStyle, Wall[]>();
+    for (const r of lv.wallRuns ?? []) {
+      const list = byStyle.get(r.style) ?? [];
+      list.push({ a: r.a, b: r.b, h: r.h ?? WALL_H, t: r.t ?? WALL_T, y: r.y });
+      byStyle.set(r.style, list);
+    }
+    const walls = wallGeometry([...lv.spaces.flatMap(roomWalls), ...(byStyle.get("wall") ?? [])], y);
+    const outer = lv.openPerimeter ? null : wallGeometry(outerWalls(interior.footprint), y);
     const rails = wallGeometry(lv.holes.flatMap(railing), y);
+    const noticeboardGeo = wallGeometry(byStyle.get("noticeboard") ?? [], y);
+    const buildingSignGeo = wallGeometry(byStyle.get("building-sign") ?? [], y);
+    const menGeo = wallGeometry(byStyle.get("men-sign") ?? [], y);
+    const womenGeo = wallGeometry(byStyle.get("women-sign") ?? [], y);
+    const liftMetalGeo = wallGeometry(byStyle.get("lift-metal") ?? [], y);
+    const liftTrimGeo = wallGeometry(byStyle.get("lift-trim") ?? [], y);
+    const brickGeo = wallGeometry(byStyle.get("brick") ?? [], y, 2.4, 1.6);
+    const glassGeo = wallGeometry(byStyle.get("glass") ?? [], y);
+    // Subdivide each glazed run in its own direction so frames follow the curved hall.
+    const glazingFrames: Wall[] = [];
+    for (const pane of byStyle.get("glass") ?? []) {
+      const dx = pane.b[0] - pane.a[0];
+      const dz = pane.b[1] - pane.a[1];
+      const bays = Math.max(1, Math.round(Math.hypot(dx, dz) / 1.65));
+      glazingFrames.push({ ...pane, y: pane.h - 0.065, h: 0.065, t: pane.t + 0.025 });
+      for (let i = 0; i <= bays; i++) {
+        const x = pane.a[0] + dx * i / bays;
+        const z = pane.a[1] + dz * i / bays;
+        glazingFrames.push({ a: [x - 0.018, z], b: [x + 0.018, z], h: pane.h, t: 0.095 });
+      }
+    }
+    const glazingFrameGeo = wallGeometry(glazingFrames, y);
+    const fasciaGeo = wallGeometry(byStyle.get("redFascia") ?? [], y);
+    const signboardGeo = wallGeometry(byStyle.get("signboard") ?? [], y);
+    const planters = byStyle.get("planter") ?? [];
+    const planterCurbGeo = wallGeometry(
+      planters.map((p) => ({ ...p, y: 0, h: 0.38, t: p.t + 0.16 })),
+      y,
+    );
+    const planterGeo = wallGeometry(
+      planters.map((p) => ({ ...p, y: 0.36, h: Math.max(0.4, p.h - 0.36) })),
+      y,
+    );
     const furniture = new Map<Part, Piece[]>();
     for (const s of lv.spaces) {
       const pieces = s.kind === "stairs" ? stairSteps(s) : furnish(s);
-      for (const p of pieces) furniture.set(p.part, [...(furniture.get(p.part) ?? []), p]);
+      for (const p of pieces) {
+        const batch = furniture.get(p.part);
+        if (batch) batch.push(p);
+        else furniture.set(p.part, [p]);
+      }
     }
-    return { slab, walls, outer, rails, furniture };
-  }, [interior, lv, y]);
+    if (lv.openPerimeter) {
+      const columns = lv.perimeterColumns
+        ? [...lv.perimeterColumns, ...(lv.facadeColumns ?? [])].map(([x, z]): Piece => ({
+          part: "column", x, z, w: 0.96, d: 0.96, h: interior.storey,
+        }))
+        : perimeterColumns(interior.footprint);
+      furniture.set("column", [...(furniture.get("column") ?? []), ...columns]);
+    }
+    return { slab, walls, outer, rails, brickGeo, noticeboardGeo, buildingSignGeo, menGeo, womenGeo, liftMetalGeo, liftTrimGeo, glassGeo, glazingFrameGeo, fasciaGeo, signboardGeo, planterCurbGeo, planterGeo, furniture };
+  }, [interior, lv, y, striped]);
   useEffect(
     () => () => {
-      for (const g of [geo.slab, geo.walls, geo.outer, geo.rails]) g?.dispose();
+      for (const g of [geo.slab, geo.walls, geo.outer, geo.rails, geo.brickGeo, geo.noticeboardGeo, geo.buildingSignGeo, geo.menGeo, geo.womenGeo, geo.liftMetalGeo, geo.liftTrimGeo, geo.glassGeo, geo.glazingFrameGeo, geo.fasciaGeo, geo.signboardGeo, geo.planterCurbGeo, geo.planterGeo]) g?.dispose();
     },
     [geo],
   );
@@ -194,13 +513,22 @@ const Floor = memo(function Floor({ interior, level, selected, hovered, colors, 
     if (s.id === hovered) return `#${base.lerp(new THREE.Color("#ffffff"), 0.35).getHexString()}`;
     return colors.floor(s.kind);
   };
+  const floorOpacity = (s: Space) => {
+    if (!striped || s.walled) return 1;
+    if (s.id === selected) return 0.65;
+    if (s.id === hovered) return 0.35;
+    return 0;
+  };
   return (
     <group>
       <mesh geometry={geo.slab} raycast={noRaycast} receiveShadow>
-        <meshStandardMaterial color={colors.slab} roughness={0.9} />
+        <meshStandardMaterial color={striped && textures.floor ? "#ffffff" : colors.slab} map={textures.floor ?? undefined} roughness={0.85} />
       </mesh>
+      {coveHall && <DiningCeiling hall={coveHall} y={y} />}
+      {dishReturn && <DiningCeiling hall={dishReturn} y={y} />}
+      {lv.ceilingStyle === "flat-services" && looseDiningHall && <ServiceCeiling hall={looseDiningHall} y={y} />}
       {lv.spaces.map((s) => (
-        <SpaceFloor key={s.id} space={s} y={y} color={tint(s)} onSelect={onSelect} onHover={onHover} />
+        <SpaceFloor key={s.id} space={s} y={y} color={tint(s)} opacity={floorOpacity(s)} onSelect={onSelect} onHover={onHover} />
       ))}
       {geo.walls && (
         <mesh geometry={geo.walls} raycast={noRaycast} castShadow>
@@ -217,8 +545,72 @@ const Floor = memo(function Floor({ interior, level, selected, hovered, colors, 
           <meshStandardMaterial color={colors.rail} roughness={0.4} metalness={0.3} transparent opacity={0.75} />
         </mesh>
       )}
+      {geo.noticeboardGeo && (
+        <mesh name="D6 noticeboard" geometry={geo.noticeboardGeo} raycast={noRaycast}>
+          <meshStandardMaterial map={textures.noticeboard ?? undefined} roughness={0.85} />
+        </mesh>
+      )}
+      {geo.buildingSignGeo && (
+        <mesh name="D6 plaque" geometry={geo.buildingSignGeo} raycast={noRaycast}>
+          <meshStandardMaterial map={textures.buildingSign ?? undefined} roughness={0.65} />
+        </mesh>
+      )}
+      {geo.menGeo && <mesh geometry={geo.menGeo} raycast={noRaycast}>
+        <meshStandardMaterial map={textures.men ?? undefined} roughness={0.8} />
+      </mesh>}
+      {geo.womenGeo && <mesh geometry={geo.womenGeo} raycast={noRaycast}>
+        <meshStandardMaterial map={textures.women ?? undefined} roughness={0.8} />
+      </mesh>}
+      {geo.liftMetalGeo && <mesh name="Lift doors" geometry={geo.liftMetalGeo} onClick={selectLift}>
+        <meshStandardMaterial color="#c1c9cd" metalness={0.68} roughness={0.34} />
+      </mesh>}
+      {geo.liftTrimGeo && <mesh name="Lift frame and call panel" geometry={geo.liftTrimGeo} onClick={selectLift}>
+        <meshStandardMaterial color="#4d565c" metalness={0.45} roughness={0.43} />
+      </mesh>}
+      {geo.brickGeo && (
+        <mesh geometry={geo.brickGeo} raycast={noRaycast} castShadow>
+          <meshStandardMaterial color={textures.brick ? "#ffffff" : colors.brick} map={textures.brick ?? undefined} roughness={0.85} />
+        </mesh>
+      )}
+      {geo.planterCurbGeo && (
+        <mesh geometry={geo.planterCurbGeo} raycast={noRaycast} receiveShadow>
+          <meshStandardMaterial color={dark ? "#5b625d" : "#ebe8e0"} roughness={0.85} />
+        </mesh>
+      )}
+      {geo.planterGeo && (
+        <mesh geometry={geo.planterGeo} raycast={noRaycast} castShadow>
+          <meshStandardMaterial color={colors.planter} roughness={0.9} />
+        </mesh>
+      )}
+      {geo.signboardGeo && (
+        <mesh geometry={geo.signboardGeo} raycast={noRaycast}>
+          <meshStandardMaterial
+            color="#ffffff"
+            map={textures.signboard ?? undefined}
+            emissive="#fff6dd"
+            emissiveMap={textures.signboard ?? undefined}
+            emissiveIntensity={0.45}
+            roughness={0.4}
+          />
+        </mesh>
+      )}
+      {geo.fasciaGeo && (
+        <mesh geometry={geo.fasciaGeo} raycast={noRaycast}>
+          <meshStandardMaterial color={textures.fascia ? "#ffffff" : colors.fascia} map={textures.fascia ?? undefined} roughness={0.5} />
+        </mesh>
+      )}
+      {geo.glazingFrameGeo && (
+        <mesh geometry={geo.glazingFrameGeo} raycast={noRaycast}>
+          <meshStandardMaterial color={colors.rail} roughness={0.4} metalness={0.35} />
+        </mesh>
+      )}
+      {geo.glassGeo && (
+        <mesh geometry={geo.glassGeo} raycast={noRaycast}>
+          <meshStandardMaterial color={colors.glass} roughness={0.2} metalness={0.1} transparent opacity={0.42} depthWrite={false} />
+        </mesh>
+      )}
       {[...geo.furniture].map(([part, pieces]) => (
-        <Pieces key={`${part}-${pieces.length}`} pieces={pieces} color={colors.part(part)} y={y} round={part === "round"} />
+        <Pieces key={`${part}-${pieces.length}`} pieces={pieces} color={colors.part(part)} y={y} round={part === "round" || part === "column" || part === "downlight"} />
       ))}
     </group>
   );
@@ -384,6 +776,7 @@ export default function InteriorScene({ interior, level, selected, focus, dark, 
         selected={selected}
         hovered={hovered}
         colors={colors}
+        dark={dark}
         onSelect={onSelect}
         onHover={setHovered}
       />
@@ -398,7 +791,7 @@ export default function InteriorScene({ interior, level, selected, focus, dark, 
         screenSpacePanning={false}
       />
       <Rig focus={focus} reduced={reduced} />
-      <Projector items={items} els={els} selected={selected} showRooms={labels} />
+      <Projector items={items} els={els} selected={selected} showRooms={labels} avoidOverlap={interior.place === "CANTEEN" && (level === 0 || level === 2)} />
     </Canvas>
       {/* labels stop at clipTop so they never show between the controls laid over the top of the view */}
       <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden", clipPath: clipTop ? `inset(${clipTop}px 0 0 0)` : undefined }}>

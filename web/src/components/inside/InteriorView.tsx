@@ -71,6 +71,7 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
   const [mode, setMode] = useState<"3d" | "plan">("3d");
   const show3d = webgl && !failed && mode === "3d";
   const lv = interior.levels[level];
+  const tourHref = lv.tourUrl ?? interior.tourUrl ?? TOUR_URL;
   const y = level * interior.storey;
   const [focus, setFocus] = useState<Focus>(() => {
     if (opening) {
@@ -284,8 +285,8 @@ export function InteriorView({ place: initialPlace, room, dark, onClose }: Inter
           <div className="mt-5 rounded-2xl bg-surface p-3.5">
             <p className="flex items-start gap-1.5 text-[0.82rem] font-semibold text-orange"><Info size={15} className="mt-0.5 shrink-0" /> Approximate layout, confirm on arrival</p>
             <p className="t-caption mt-1">{interior.summary} Drawn from: {interior.sources.join("; ")}. Not a surveyed floor plan.</p>
-            <a href={TOUR_URL} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[0.85rem] font-semibold text-accent underline-offset-2 hover:underline">
-              Open the official virtual tour <ExternalLink size={13} />
+            <a href={tourHref} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[0.85rem] font-semibold text-accent underline-offset-2 hover:underline">
+              {lv.tourUrl ? `Open ${lv.label} in the official virtual tour` : "Open the official virtual tour"} <ExternalLink size={13} />
             </a>
           </div>
           {!webgl || failed ? <p className="t-caption mt-3">3D isn&rsquo;t available in this browser, so this is the flat plan.</p> : null}

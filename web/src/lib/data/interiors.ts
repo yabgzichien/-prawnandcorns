@@ -32,7 +32,27 @@ export type SpaceKind =
   | "feature";
 
 /** What the viewer furnishes a space with (simple shapes only). */
-export type Furniture = "desks" | "desk" | "round" | "tables" | "dining" | "shelves" | "counter" | "seats" | "pillars" | "none";
+export type Furniture =
+  | "desks"
+  | "desk"
+  | "round"
+  | "tables"
+  | "dining"
+  | "dining-wood"
+  | "dining-loose"
+  | "dining-benches"
+  | "dining-rows"
+  | "cafe-outdoor"
+  | "sink"
+  | "shelves"
+  | "serving-counter"
+  | "dish-return"
+  | "guard-desk"
+  | "atm"
+  | "counter"
+  | "seats"
+  | "pillars"
+  | "none";
 
 export type Corner = "front-left" | "back-left" | "back-right" | "front-right";
 
@@ -53,6 +73,8 @@ export type Space = {
   /** A point on one of the outline's edges where the door is. */
   door?: Pt;
   furniture?: Furniture;
+  /** Rise toward the lower coordinate along the stairway’s long axis. */
+  reverseStairs?: boolean;
   corner?: Corner;
   wing?: Wing;
   seats?: number;
@@ -62,6 +84,9 @@ export type Space = {
   /** Getting-around space (a hall, walkway, stairs): no label and not in the room list, but still tappable. */
   minor?: boolean;
 };
+
+export type WallStyle = "wall" | "brick" | "glass" | "redFascia" | "signboard" | "planter" | "noticeboard" | "building-sign" | "lift-metal" | "lift-trim" | "men-sign" | "women-sign";
+export type WallRun = { a: Pt; b: Pt; h?: number; y?: number; t?: number; style: WallStyle };
 
 export type Level = {
   id: string;
@@ -74,7 +99,15 @@ export type Level = {
   spaces: Space[];
   /** Openings in the floor slab: an open courtyard, an atrium. */
   holes: Pt[][];
+  wallRuns?: WallRun[];
+  facadeColumns?: Pt[];
+  perimeterColumns?: Pt[];
+  openPerimeter?: boolean;
+  floorStyle?: "striped";
+  /** A simple suspended ceiling with visible HVAC and lighting for the level. */
+  ceilingStyle?: "flat-services";
   note?: string;
+  tourUrl?: string;
 };
 
 export type Interior = {
@@ -88,10 +121,15 @@ export type Interior = {
   front: string;
   summary: string;
   sources: string[];
+  tourUrl?: string;
 };
 
 /** The virtual tour and map the layouts were read from. */
 export const TOUR_URL = "https://vt.xmu.edu.my/";
+export const D6_TOUR_EXTERIOR = "https://vt.xmu.edu.my/?scene=66b988ae79c2097a319aeae5";
+export const D6_TOUR_GF = "https://vt.xmu.edu.my/?scene=66c4648d8dd7123b4379356f";
+export const D6_TOUR_1F = "https://vt.xmu.edu.my/?scene=66c4648db0178beb625cd3d4";
+export const D6_TOUR_2F = "https://vt.xmu.edu.my/?scene=66c4648d8dd712deea79356e";
 const SRC_TOUR = "XMUM virtual tour (vt.xmu.edu.my)";
 const SRC_MAP = "XMUM campus map, September 2025";
 const SRC_TEAM = "Team note: A block ground floor classrooms 01 to 12";
@@ -114,14 +152,6 @@ export function ellipse(cx: number, cz: number, rx: number, rz: number, n = 40):
     const t = (2 * Math.PI * i) / n;
     return [cx + rx * Math.cos(t), cz + rz * Math.sin(t)] as Pt;
   });
-}
-
-/** A ring sector round (cx, cz) from radius r0 to r1, angles a0 to a1 (radians, 0 along +x, turning toward +z). */
-function sector(cx: number, cz: number, r0: number, r1: number, a0: number, a1: number, n = 6): Pt[] {
-  const at = (r: number, a: number): Pt => [cx + r * Math.cos(a), cz + r * Math.sin(a)];
-  const outer = Array.from({ length: n + 1 }, (_, i) => at(r1, a0 + ((a1 - a0) * i) / n));
-  const inner = Array.from({ length: n + 1 }, (_, i) => at(r0, a1 - ((a1 - a0) * i) / n));
-  return [...outer, ...inner];
 }
 
 const round2 = (p: Pt): Pt => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
@@ -644,70 +674,394 @@ function localRing(name: string): Pt[] {
   return r.map(([e, n]) => round2([e - ce, -(n - cn)]));
 }
 
-/** `n` food stalls round the north side of a round hall: ring sectors from radius r0 to r1. */
-function stallArc(prefix: string, n: number, r0: number, r1: number, from: number, to: number, label: (i: number) => string): Space[] {
-  const step = (to - from) / n;
-  return Array.from({ length: n }, (_, i) => {
-    const a0 = from + i * step + 0.01;
-    const a1 = from + (i + 1) * step - 0.01;
-    const am = (a0 + a1) / 2;
-    return {
-      id: `${prefix}-stall-${i + 1}`,
-      name: label(i),
-      kind: "food" as const,
-      // one straight edge each way (a trapezoid), so the stall stays convex
-      shape: sector(0, 0, r0, r1, a0, a1, 1).map(round2),
-      walled: true,
-      openFront: true,
-      door: round2([r0 * Math.cos((a1 - a0) / 2) * Math.cos(am), r0 * Math.cos((a1 - a0) / 2) * Math.sin(am)]),
-      furniture: "counter" as const,
-    };
-  });
-}
-
 function d6(): Interior {
   const footprint = localRing("Canteen D6");
   // the round hall: as far as the outline allows all round, less a margin
   const rIn = edgeDistance(footprint, [0, 0]) - 1.5;
   const storey = 5;
-  const north = [-Math.PI + 0.35, -0.35] as const; // the north half of the ring (-z is north)
   const stairs = (prefix: string): Space[] => [
     area(`D6-${prefix}-stairs-w`, "Stairs, west", "stairs", rect(-rIn + 3, -3, -rIn + 7, 4), "none"),
     area(`D6-${prefix}-stairs-e`, "Stairs, east", "stairs", rect(rIn - 7, -3, rIn - 3, 4), "none"),
   ];
-  const dining = (prefix: string, holes: Pt[][] = []) =>
-    area(`D6-${prefix}-dining`, "Dining hall", "food", ellipse(0, 3, rIn - 9, rIn - 12, 36).map(round2), "dining", "Air-conditioned seating.", holes);
-  const level = (id: string, label: string, stalls: number, cuisine: string, extra: Space[]): Level => ({
-    id,
-    label,
-    short: id,
-    title: `${stalls} food stalls`,
+  const level = (opts: {
+    id: string;
+    label: string;
+    diningShape: Pt[];
+    furniture: Furniture;
+    diningDetail: string;
+    note: string;
+    tourUrl: string;
+    stallShapes: Pt[][];
+    additionalSpaces?: Space[];
+    title?: string;
+    wallRuns?: WallRun[];
+    floorStyle?: Level["floorStyle"];
+    ceilingStyle?: Level["ceilingStyle"];
+  }): Level => ({
+    id: opts.id,
+    label: opts.label,
+    short: opts.id,
+    title: opts.title ?? `${opts.stallShapes.length} food stalls`,
     holes: [],
-    note: `${cuisine} (virtual tour). Stalls are numbered here round the hall, not by their real lot numbers.`,
+    note: opts.note,
+    tourUrl: opts.tourUrl,
+    wallRuns: opts.wallRuns,
+    floorStyle: opts.floorStyle,
+    ceilingStyle: opts.ceilingStyle,
     spaces: [
-      ...stallArc(`D6-${id}`, stalls, rIn - 6, rIn, north[0], north[1], (i) => `Stall ${i + 1}`),
-      dining(id),
-      ...stairs(id),
-      ...extra,
+      ...opts.stallShapes.map((shape, i): Space => ({
+            id: `D6-${opts.id}-stall-${i + 1}`,
+            name: `Stall ${i + 1}`,
+            kind: "food",
+            shape,
+            walled: true,
+            openFront: true,
+            door: [(shape[2][0] + shape[3][0]) / 2, shape[2][1]],
+            furniture: "serving-counter",
+          })),
+      ...(opts.additionalSpaces ?? []),
+      area(`D6-${opts.id}-dining`, "Dining hall", "food", opts.diningShape, opts.furniture, opts.diningDetail),
+      ...stairs(opts.id),
     ],
   });
+
+  // Ground floor (from on-site walkthrough reference): straight 4-stall counter bank, long joined table rows,
+  // red-brick side walls with glass doors, curved south glazing, west restrooms/stairs/sink, and east lift/3E store/outdoor tables/stairs/sink.
+  const gfStallDetails = [
+    "Straight food counter bank on the north wall beside the west-end beverage chillers.",
+    "Straight food counter bank along the north side of the dining hall.",
+    "Straight food counter bank along the north side of the dining hall.",
+    "Straight food counter bank on the north wall near the east glass entrance.",
+  ];
+  const gfStallBays = rowX(-12.5, 13.5, -22.5, -14.0, 4);
+  const gfStallGap = 1.5;
+  const hasPassageBefore = (index: number) => index === 1 || index === 3;
+  const gfStalls: Space[] = gfStallBays.map((bay, i) => {
+    const left = bay[0][0] + (hasPassageBefore(i) ? gfStallGap / 2 : 0);
+    const right = bay[1][0] - (hasPassageBefore(i + 1) ? gfStallGap / 2 : 0);
+    return {
+      id: `D6-G-stall-${i + 1}`,
+      name: `Stall ${i + 1}`,
+      kind: "food",
+      shape: rect(left, -22.5, right, -14.0),
+      walled: true,
+      openFront: true,
+      door: [(left + right) / 2, -14.0],
+      furniture: "serving-counter",
+      detail: gfStallDetails[i],
+    };
+  });
+  const gfServicePassages = gfStallBays.flatMap((bay, i) => {
+    if (!hasPassageBefore(i)) return [];
+    const x = bay[0][0];
+    return {
+      ...area(`D6-G-service-passage-${i}`, "Passage toward the kitchen", "corridor",
+        rect(x - gfStallGap / 2, -22.5, x + gfStallGap / 2, -14), "none"),
+      minor: true,
+    };
+  });
+  const gfFrontDoorLine = 15.5;
+  const gfDishReturn = rect(-8.7, gfFrontDoorLine, 8.7, 21);
+  const gfDiningShape = rect(-17.5, -14, 14.5, gfFrontDoorLine);
+  const gfAtm = rect(12.85, 13.6, 14.35, 15.35);
+  const westFacadeColumns: Pt[] = [[-17, 21.3], [-13.5, 24.1], [-8.7, 26]];
+  const gfFacadeColumns: Pt[] = [...westFacadeColumns, ...westFacadeColumns.map(([x, z]): Pt => [-x, z])];
+  const columnRing = footprint.map(([x, z]): Pt => [x * 0.97, z * 0.97]);
+  const gfPerimeterColumns = columnRing.flatMap((a, i): Pt[] => {
+    const b = columnRing[(i + 1) % columnRing.length];
+    const midpoint: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return (Math.hypot(b[0] - a[0], b[1] - a[1]) > 14 ? [a, midpoint] : [a]).filter(([, z]) => z < 20);
+  });
+  const gfPlanterRing = footprint.map(([x, z]): Pt => round2([x * 0.93, z * 0.93]));
+  const gfPerimeterPlanters: WallRun[] = [];
+  for (let i = 0; i < gfPlanterRing.length; i++) {
+    const a = gfPlanterRing[i];
+    const b = gfPlanterRing[(i + 1) % gfPlanterRing.length];
+    const mx = (a[0] + b[0]) / 2;
+    const mz = (a[1] + b[1]) / 2;
+    if (mz > 24 && Math.abs(mx) < 16) continue; // open front colonnade
+    if (mx < -17 && mz < -14 && mz > -22) continue; // restroom block and approach
+    if (mx < -15 && mz >= -14 && mz <= -4) continue; // west pedestrian entry
+    if (mx > 20 && mz < -17 && mz > -24) continue; // 3E storefront and shop footprint
+    if (mx > 15 && mz >= -11 && mz <= 3) continue; // east pedestrian entry
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const length = Math.hypot(dx, dz);
+    const at = (distance: number): Pt => [a[0] + dx * distance / length, a[1] + dz * distance / length];
+    // Allow for the column radius, the full curb envelope including its square end caps, and a clearance margin.
+    const clearance = 1.4;
+    const gaps = [...gfFacadeColumns, ...gfPerimeterColumns].flatMap(([x, z]) => {
+      const along = ((x - a[0]) * dx + (z - a[1]) * dz) / length;
+      const across = ((x - a[0]) * dz - (z - a[1]) * dx) / length;
+      if (Math.abs(across) >= clearance) return [];
+      const halfGap = Math.sqrt(clearance ** 2 - across ** 2);
+      return [[Math.max(0, along - halfGap), Math.min(length, along + halfGap)] as const];
+    }).filter(([start, end]) => start < end).sort(([left], [right]) => left - right);
+    let start = 0;
+    for (const [gapStart, gapEnd] of [...gaps, [length, length]]) {
+      if (gapStart - start > 1.1) gfPerimeterPlanters.push({ a: at(start), b: at(gapStart), h: 0.9, t: 0.95, style: "planter" });
+      start = Math.max(start, gapEnd);
+    }
+  }
+  const gfWallRuns: WallRun[] = [
+    // West red-brick dining wall + doorway gap + ajar glass door
+    { a: [-17.5, -9.0], b: [-17.5, 12.0], t: 0.24, style: "brick" },
+    { a: [-17.5, -9.0], b: [-18.7, -9.8], h: 2.3, t: 0.06, style: "glass" },
+    // East red-brick dining wall + doorway gap + ajar glass door
+    { a: [14.5, -14.0], b: [14.5, -11.6], t: 0.24, style: "brick" },
+    { a: [14.5, -9.0], b: [14.5, 10.0], t: 0.24, style: "brick" },
+    { a: [14.5, -9.0], b: [15.7, -9.8], h: 2.3, t: 0.06, style: "glass" },
+    // Continuous dining-side brick wall and two equally sized restroom entrances opposite it.
+    { a: [-17.5, -11.6], b: [-17.5, -16.5], style: "brick" },
+    { a: [-17.5, -16.5], b: [-21.4, -16.5], style: "brick" },
+    { a: [-21.4, -16.5], b: [-21.4, -11.6], style: "brick" },
+    { a: [-21.4, -11.6], b: [-19.3, -11.6], style: "brick" },
+    { a: [-19.3, -11.6], b: [-19.3, -12.2], style: "brick" },
+    { a: [-19.3, -13.45], b: [-19.3, -14.65], style: "brick" },
+    { a: [-19.3, -15.9], b: [-19.3, -16.5], style: "brick" },
+    { a: [-21.4, -14.05], b: [-19.3, -14.05], style: "brick" },
+    { a: [-19.28, -12.2], b: [-19.28, -13.45], h: 0.35, y: 2.25, style: "men-sign", t: 0.08 },
+    { a: [-19.28, -14.65], b: [-19.28, -15.9], h: 0.35, y: 2.25, style: "women-sign", t: 0.08 },
+    // Passenger lift faces the east covered approach, immediately to the left of 3E.
+    { a: [14, -15.5], b: [14, -21.5], style: "wall" },
+    { a: [14, -21.5], b: [17.5, -21.5], style: "wall" },
+    { a: [17.5, -21.5], b: [17.5, -15.5], style: "wall" },
+    { a: [14, -15.5], b: [14.83, -15.5], style: "wall" },
+    { a: [16.67, -15.5], b: [17.5, -15.5], style: "wall" },
+    { a: [14.83, -15.5], b: [16.67, -15.5], y: 2.32, h: 0.28, style: "wall" },
+    { a: [14.87, -15.5], b: [15.718, -15.5], h: 2.22, t: 0.045, style: "lift-metal" },
+    { a: [15.782, -15.5], b: [16.63, -15.5], h: 2.22, t: 0.045, style: "lift-metal" },
+    { a: [14.81, -15.43], b: [14.87, -15.43], h: 2.32, t: 0.065, style: "lift-trim" },
+    { a: [16.63, -15.43], b: [16.69, -15.43], h: 2.32, t: 0.065, style: "lift-trim" },
+    { a: [14.87, -15.43], b: [16.63, -15.43], y: 2.22, h: 0.10, t: 0.065, style: "lift-trim" },
+    { a: [16.95, -15.36], b: [17.1, -15.36], y: 1.0, h: 0.22, t: 0.05, style: "lift-trim" },
+    { a: [17.00, -15.325], b: [17.05, -15.325], y: 1.08, h: 0.05, t: 0.02, style: "lift-metal" },
+    // Each menu board stops at its stall edge, above the serving counter.
+    ...gfStalls.map(({ shape }): WallRun => ({
+      a: shape[3], b: shape[2], y: 1.95, h: 0.72, t: 0.14, style: "signboard",
+    })),
+    // Central flat glazing, perpendicular returns and recessed glass wings.
+    { a: [-8.7, 21], b: [8.7, 21], style: "glass", t: 0.1 },
+    { a: [-8.7, 21], b: [-8.7, 15.5], style: "glass", t: 0.1 },
+    { a: [8.7, 21], b: [8.7, 15.5], style: "glass", t: 0.1 },
+    { a: [-17.5, 12], b: [-17.5, 15.5], style: "glass", t: 0.1 },
+    { a: [14.5, 10], b: [14.5, 15.5], style: "glass", t: 0.1 },
+    { a: [-17.5, 15.5], b: [-11.1, 15.5], style: "glass", t: 0.1 },
+    { a: [11.1, 15.5], b: [14.5, 15.5], style: "glass", t: 0.1 },
+    { a: [-11.1, 15.5], b: [-11.1, 17.1], h: 2.3, t: 0.06, style: "glass" },
+    { a: [11.1, 15.5], b: [11.1, 17.1], h: 2.3, t: 0.06, style: "glass" },
+    // The brick feature sits outside the central glass, facing the colonnade.
+    { a: [-5.4, 22.3], b: [5.4, 22.3], style: "brick", t: 0.26 },
+    { a: [-1.4, 22.45], b: [1.55, 22.45], y: 0.9, h: 1.25, t: 0.045, style: "noticeboard" },
+    { a: [2.9, 22.45], b: [4.3, 22.45], y: 1.45, h: 0.72, t: 0.045, style: "building-sign" },
+    // 3E Convenience Store glass storefront and red fascia header
+    { a: [17.7, -15.5], b: [20.1, -15.5], h: 2.1, t: 0.08, style: "glass" },
+    { a: [22.1, -15.5], b: [24.5, -15.5], h: 2.1, t: 0.08, style: "glass" },
+    { a: [17.7, -15.5], b: [24.5, -15.5], y: 2.1, h: 0.6, t: 0.16, style: "redFascia" },
+    ...gfPerimeterPlanters,
+  ];
+  const groundFloor: Level = {
+    id: "G",
+    label: "Ground floor",
+    short: "G",
+    title: "4 food stalls, 3E store and covered colonnade",
+    holes: [],
+    openPerimeter: true,
+    floorStyle: "striped",
+    wallRuns: gfWallRuns,
+    facadeColumns: gfFacadeColumns,
+    perimeterColumns: gfPerimeterColumns,
+    tourUrl: D6_TOUR_GF,
+    note: "Four stalls face rows of pale tables and metal-framed chairs. The red 3E storefront opens onto covered café seating. This schematic approximates distances, compass orientation and fixture positions.",
+    spaces: [
+      ...gfStalls,
+      ...gfServicePassages,
+      area("D6-G-security-desk", "Security desk", "feature", rect(-5.1, 22.65, -2.3, 24.25),
+        "guard-desk", "Security desk outside the dining hall, to the left of the noticeboard."),
+      area("D6-G-dish-return", "Dish return", "feature", gfDishReturn, "dish-return",
+        "Return used dishes and empty trays in the full area behind the D6 front wall."),
+      area("D6-G-atm", "ATM", "feature", gfAtm, "atm",
+        "In the far-right glass corner of the dining hall when facing the D6 entrance from outside."),
+      area("D6-G-restrooms", "Restrooms", "feature", rect(-19.3, -16.5, -17.5, -11.6), "none",
+        "Enter from the west covered approach. Both restroom doors are on the left as you walk in."),
+      area("D6-G-men", "Men", "feature", rect(-21.4, -14.05, -19.3, -11.6), "none",
+        "Men's restroom entrance off the external corridor."),
+      area("D6-G-women", "Women", "feature", rect(-21.4, -16.5, -19.3, -14.05), "none",
+        "Women's restroom entrance off the external corridor."),
+      area("D6-G-lift", "Lift", "feature", rect(14.0, -21.5, 17.5, -15.5), "none",
+        "Passenger lift facing the covered approach immediately to the left of 3E Convenience Store."),
+      room("D6-G-store", "3E Convenience Store", "shop", rect(17.7, -22.0, 24.5, -15.5), [21.1, -15.5], "shelves", {
+        openFront: true,
+        detail: "Ground-floor convenience store beside the lift in the east covered foyer, with outdoor café seating in front.",
+      }),
+      {
+        ...area(
+          "D6-G-dining",
+          "Dining hall",
+          "food",
+          gfDiningShape,
+          "dining-rows",
+          "Dining tables face the stalls. The straight central glazing turns at right angles to recessed entrances on each side. The dish return sits inside the central windows.",
+        ),
+        holes: [
+          gfAtm,
+          rect(-11.8, 12.0, -8.6, 15.4),
+          rect(8.6, 12.0, 11.8, 15.4),
+        ],
+      },
+      {
+        ...area(
+          "D6-G-outdoor-seating",
+          "Outdoor seating",
+          "food",
+          rect(17.7, -14.5, 25.0, -9.2),
+          "cafe-outdoor",
+          "Covered outdoor square tables and black metal chairs outside 3E Convenience Store and the lift.",
+        ),
+        minor: true,
+      },
+      {
+        ...area(
+          "D6-G-entrance-w",
+          "West foyer",
+          "entrance",
+          rect(-23.8, -11.55, -18.2, -6.5),
+          "none",
+          "Covered west colonnade approach leading to the glass dining door, restrooms, wash basin and west stairs.",
+        ),
+        minor: true,
+      },
+      {
+        ...area(
+          "D6-G-entrance-e",
+          "East foyer",
+          "entrance",
+          rect(20.5, -8.2, 26.5, -2.5),
+          "none",
+          "Covered east colonnade approach leading to 3E Convenience Store, the lift, the east glass dining door, wash basin and east stairs.",
+        ),
+        minor: true,
+      },
+      {
+        ...area(
+          "D6-G-sink-w",
+          "Wash basin, west",
+          "feature",
+          rect(-19.2, -5.5, -17.7, 5.5),
+          "sink",
+          "Long stainless-steel hand-washing sink along the west brick wall beneath the stairs.",
+        ),
+        minor: true,
+      },
+      {
+        ...area(
+          "D6-G-stairs-w",
+          "Stairs, west",
+          "stairs",
+          rect(-23.2, -5.5, -19.5, 9.5),
+          "none",
+        ),
+        reverseStairs: true,
+      },
+      {
+        ...area(
+          "D6-G-sink-e",
+          "Wash basin, east",
+          "feature",
+          rect(14.7, -5.5, 16.2, 5.5),
+          "sink",
+          "Long stainless-steel hand-washing sink along the east brick wall beneath the stairs.",
+        ),
+        minor: true,
+      },
+      {
+        ...area(
+          "D6-G-stairs-e",
+          "Stairs, east",
+          "stairs",
+          rect(16.5, -5.5, 20.2, 8.5),
+          "none",
+        ),
+        reverseStairs: true,
+      },
+    ],
+  };
+
+  // Left and right as seen from the dining hall, facing the counters.
+  const firstFloorCounters = [
+    rect(-14, -22, -8, -14), rect(-6, -22, 0, -14),
+    rect(0, -22, 6, -14), rect(8, -22, 14, -14),
+  ];
+  const upperCounters = rowX(-10, 11, -23, -15, 6);
   return {
     place: "CANTEEN",
     name: "D6 Cafeteria",
     footprint,
     storey,
+    tourUrl: D6_TOUR_EXTERIOR,
     levels: [
-      level("G", "Ground floor", 4, "Asian and Thai food, drinks, snacks and desserts", [
-        room("D6-G-store", "Convenience store", "shop", sector(0, 0, rIn - 7, rIn, Math.PI / 2 - 0.45, Math.PI / 2 + 0.45, 1).map(round2), round2([0, (rIn - 7) * Math.cos(0.45)]), "shelves", {
-          detail: "The cafeteria's convenience store (tour: 17 lots including a convenience store). Its floor is assumed.",
-          assumed: true,
-        }),
-      ]),
-      level("1", "Level 1", 5, "Mixed rice, nasi lemak, chicken rice, Chinese mala, herbal tea and Chinese Muslim noodles", []),
-      level("2", "Level 2", 7, "Malaysian, Western, Chinese and Middle Eastern food", []),
+      groundFloor,
+      level({
+        id: "1",
+        label: "Level 1",
+        stallShapes: firstFloorCounters,
+        additionalSpaces: [0, 2].map(i => area(
+          `D6-1-passage-${i + 1}`, `Kitchen passage between stalls ${i + 1} and ${i + 2}`, "corridor",
+          rect(firstFloorCounters[i][1][0], -22, firstFloorCounters[i + 1][0][0], -14), "none",
+        )),
+        diningShape: ellipse(0, 3, rIn - 9, rIn - 12, 36).map(round2),
+        furniture: "dining-benches",
+        floorStyle: "striped",
+        wallRuns: [
+          ...firstFloorCounters.map((shape): WallRun => ({
+            a: shape[3], b: shape[2], y: 2, h: 0.85, t: 0.12, style: "signboard",
+          })),
+          { a: [-22, 7], b: [-18, 18], style: "glass", h: 3.05 },
+          { a: [-18, 18], b: [-8, 24], style: "glass", h: 3.05 },
+          { a: [-8, 24], b: [8, 24], style: "glass", h: 3.05 },
+          { a: [8, 24], b: [18, 18], style: "glass", h: 3.05 },
+          { a: [18, 18], b: [22, 7], style: "glass", h: 3.05 },
+        ],
+        diningDetail: "Air-conditioned seating with orange bench-table rows flanking a central aisle toward the counters, with white round columns among the tables.",
+        note: "Four stalls face the dining hall. Kitchen passages run between stalls 1 and 2 and between stalls 3 and 4. Stalls 2 and 3 share a wall. Orange bench-table rows flank a central aisle toward the counters, with white round columns among the tables. Counter dimensions, stair positions, aisle widths and floor height are approximate.",
+        tourUrl: D6_TOUR_1F,
+      }),
+      level({
+        id: "2",
+        label: "Level 2",
+        title: "6 food stalls and a Muslim-friendly restaurant",
+        diningShape: ellipse(0, 1.5, 16, 14, 40).map(round2),
+        stallShapes: upperCounters,
+        additionalSpaces: [
+          area("D6-2-return", "Dish return", "feature", rect(-17.5, -21, -12.8, -15), "dish-return",
+            "Return dishes to the left of the passage when facing the counters."),
+          area("D6-2-passage", "Restroom and kitchen passage", "entrance", rect(-12.8, -23, -10, -15), "none",
+            "The passage between the dish return and Stall 1 leads toward the restrooms and kitchen."),
+          room("D6-2-stall-7", "Muslim-friendly restaurant", "food", rect(11, -25, 21, -18.5),
+            [16, -18.5], "tables", { detail: "Walk past the right end of the counter row and into the recessed entrance." }),
+        ],
+        furniture: "dining-loose",
+        diningDetail: "Loose dining tables with individual dark wood chairs and dark bases, arranged around white columns.",
+        floorStyle: "striped",
+        ceilingStyle: "flat-services",
+        wallRuns: [
+          ...upperCounters.map((shape): WallRun => ({
+            a: shape[3], b: shape[2], y: 2.0, h: 1.05, t: 0.12, style: "signboard",
+          })),
+          { a: [-12.8, -15], b: [-12.8, -23], style: "wall" },
+          { a: [21, -15], b: [21, -18.5], style: "wall" },
+          // Glazed perimeter bays keep the dining room visually open toward the exterior.
+          { a: [-25.0, 12.2], b: [-22.0, 22.2], h: 3.05, t: 0.08, style: "glass" },
+          { a: [-22.0, 22.2], b: [-5.5, 29.0], h: 3.05, t: 0.08, style: "glass" },
+          { a: [-5.5, 29.0], b: [8.5, 27.4], h: 3.05, t: 0.08, style: "glass" },
+          { a: [8.5, 27.4], b: [20.0, 18.5], h: 3.05, t: 0.08, style: "glass" },
+          { a: [20.0, 18.5], b: [25.0, 8.0], h: 3.05, t: 0.08, style: "glass" },
+        ],
+        note: "Malaysian, Western, Chinese and Middle Eastern food (virtual tour: 7 tenant lots). Facing the six adjoining stalls, the passage to the restrooms and kitchen is on the left, with the dish return beyond it. The Muslim-friendly restaurant is set back on the right. Loose dark wood tables and chairs sit in a bright glazed dining hall with white columns, a flat service ceiling and a simplified gray striped tile floor. Stall labels are generic; dimensions and fixture positions are approximate.",
+        tourUrl: D6_TOUR_2F,
+      }),
     ],
     front: "the south (the hostels of Zone D are round it)",
-    summary: "Three-level cafeteria in the middle of Zone D: 17 lots including a convenience store.",
+    summary: "Three-level cafeteria in the middle of Zone D: The model shows GF (4 stalls plus 3E Convenience Store), 1F (4 stalls) and 2F (6 stalls and a Muslim-friendly restaurant).",
     sources: [SRC_TOUR, SRC_MAP, SRC_OSM],
   };
 }

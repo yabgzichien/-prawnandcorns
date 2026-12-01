@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { fromReal, UNITS_PER_M, type World } from "./geo";
+import { INTERIOR_BY_PLACE, type Interior } from "@/lib/data/interiors";
 import { DORMS_M } from "./dorms";
 import { groundY } from "./terrain";
 import { dormPlanting } from "./dormLand";
@@ -20,7 +21,8 @@ import { colored, jitter, palmGeometry, PlantInstances } from "./vegetation";
  *    terracotta hip roof on an open red frame.
  *  - D: seven storeys, white concrete bands and red brick bays with black balcony rails, tile eaves, taller brick
  *    stair cores.
- *  - LY3 / D6: low halls under big terracotta hip roofs, open red pillars below and a glazed storey above.
+ *  - LY3: low hall under a big terracotta hip roof, open red pillars below and a glazed storey above.
+ *  - D6: three-storey circular pavilion with a low white roofline, tall white perimeter columns, curved glazing on 1F and greenery along the upper terrace and roof edge.
  * Everything is modelled in metres, in a frame whose axes are the world's (x north, z east) about the building's
  * centre, then scaled by UNITS_PER_M and merged into one mesh per material (about eight draw calls in all).
  */
@@ -253,8 +255,8 @@ const hallBase = (seed: number) =>
 const RED = "#b3262a";
 const TILE = "#c4502b";
 
-type Parts = Record<"shaft" | "podium" | "dwall" | "glass" | "base" | "cream" | "white" | "tile" | "red" | "roofTop" | "green" | "brick" | "dark" | "lantern", THREE.BufferGeometry[]>;
-const newParts = (): Parts => ({ shaft: [], podium: [], dwall: [], glass: [], base: [], cream: [], white: [], tile: [], red: [], roofTop: [], green: [], brick: [], dark: [], lantern: [] });
+type Parts = Record<"shaft" | "podium" | "dwall" | "glass" | "base" | "cream" | "white" | "tile" | "red" | "roofTop" | "green" | "brick" | "dark" | "lantern" | "liftMetal", THREE.BufferGeometry[]>;
+const newParts = (): Parts => ({ shaft: [], podium: [], dwall: [], glass: [], base: [], cream: [], white: [], tile: [], red: [], roofTop: [], green: [], brick: [], dark: [], lantern: [], liftMetal: [] });
 
 type Layout = { name: string; kind: "ly" | "d" | "hall" | "round"; pts: P2[]; centre: World; centreEN: [number, number]; height: number };
 
@@ -358,7 +360,7 @@ function buildD(parts: Parts, pts: P2[]) {
 }
 
 /** One place for every building's height (metres), so labels, pins and the fly-to camera agree with the models. */
-export const DORM_H = { ly: 21 * FLOOR + 9, d: 7 * FLOOR + 5, cafeteria: 27, round: 27 } as const;
+export const DORM_H = { ly: 21 * FLOOR + 9, d: 7 * FLOOR + 5, cafeteria: 27, round: 16 } as const;
 export function dormHeight(name: string): number {
   if (name === "LY3") return DORM_H.cafeteria;
   if (name === "Canteen D6") return DORM_H.round;
@@ -485,28 +487,96 @@ function buildCafeteria(parts: Parts, pts: P2[]) {
   parts.red.push(box(0, 0, 1.1, 2.6, 1.1, top0 + 7.0, rot));
 }
 
-/** Canteen D6: round plan. Pillar ring, glazed band, a double-eaved cone roof with a drum and spire, terrace planters. */
-function buildRound(parts: Parts, pts: P2[]) {
+function column(cx: number, cz: number, r: number, h: number, y0: number, segs = 10) {
+  const g = new THREE.CylinderGeometry(r, r, h, segs).toNonIndexed();
+  const uv = g.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, 0.5);
+  g.translate(cx, y0 + h / 2, cz);
+  return g;
+}
+
+/** Canteen D6: three-storey round pavilion with tall white columns, curved glazing, a low white roofline and terrace/roof-edge greenery. */
+function buildRound(parts: Parts, pts: P2[], interior: Interior) {
   const c0: P2 = [0, 0];
-  const base = 6.0, glassTop = 10.6;
-  parts.cream.push(walls(scaleAbout(pts, c0, 1.04), 0, 0.5, 4, 4));
-  parts.base.push(walls(scaleAbout(pts, c0, 0.88), 0.5, base, 9.6, 6));
-  for (const [x, z] of scaleAbout(pts, c0, 0.97)) parts.red.push(box(x, z, 0.9, base, 0.9, 0));
-  parts.cream.push(walls(pts, base - 0.5, base + 0.5, 4, 4));
-  parts.glass.push(walls(scaleAbout(pts, c0, 0.94), base + 0.5, glassTop, 9.6, 4.1));
-  parts.green.push(walls(scaleAbout(pts, c0, 1.34), 0, 1.0, 4, 4)); // planter wall round the terrace
-  parts.red.push(walls(scaleAbout(pts, c0, 1.13), glassTop - 0.6, glassTop - 0.1, 4, 4));
-  // lower roof, a drum of glass above it, then the upper cone with a spire
-  parts.tile.push(band(pts, 1.13, glassTop - 0.3, 0.62, glassTop + 4.4));
-  parts.glass.push(walls(scaleAbout(pts, c0, 0.6), glassTop + 4.4, glassTop + 7.6, 9.6, 3.2));
-  parts.red.push(band(pts, 0.74, glassTop + 7.5, 0.7, glassTop + 8.0));
-  parts.tile.push(band(pts, 0.74, glassTop + 7.6, 0.06, glassTop + 14.4));
-  parts.red.push(box(0, 0, 0.6, 5.5, 0.6, glassTop + 14.2));
-  for (const [x, z] of scaleAbout(pts, c0, 1.1)) parts.lantern.push(lanternBall(x, glassTop - 1.3, z, 0.5));
-  for (let i = 0; i < pts.length; i += 2) {
-    const [x, z] = scaleAbout(pts, c0, 1.12)[i];
-    parasolTable(parts, x * 1.12, z * 1.12, (["tile", "white", "red"] as const)[i % 3]);
+  const gfTop = 5.0;
+  const f1Base = 5.3;
+  const f1Top = 9.8;
+  const f2Base = 10.3;
+  const f2Top = 14.3;
+  const roofTop = 15.1;
+
+  // The campus map and the cutaway share the ground-floor entrances, glazing and planters.
+  parts.white.push(walls(scaleAbout(pts, c0, 1.04), 0, 0.5, 4, 4));
+  parts.white.push(cap(scaleAbout(pts, c0, 1.04), 0.5));
+  const ground = interior.levels[0];
+  // The campus mesh uses north/east about the mean OSM vertex. Interiors use east/south about the polygon centroid.
+  const meanEast = interior.footprint.reduce((sum, p) => sum + p[0], 0) / interior.footprint.length;
+  const meanSouth = interior.footprint.reduce((sum, p) => sum + p[1], 0) / interior.footprint.length;
+  const campusPoint = ([east, south]: P2): P2 => [meanSouth - south, east - meanEast];
+  const storeyScale = (gfTop - 0.5) / 2.6;
+  for (const run of ground.wallRuns ?? []) {
+    const [ax, az] = campusPoint(run.a);
+    const [bx, bz] = campusPoint(run.b);
+    const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+    const len = Math.hypot(bx - ax, bz - az);
+    const angle = -Math.atan2(bz - az, bx - ax);
+    const y = 0.5 + (run.y ?? 0) * storeyScale;
+    const h = (run.h ?? 2.6) * storeyScale;
+    if (run.style === "glass") {
+      const pane = prism(cx, cz, len / 2, 0.08, angle, y, y + h, 8, h);
+      parts.glass.push(pane.sides);
+    } else if (run.style === "planter") {
+      parts.white.push(box(cx, cz, len, 0.34, 0.96, 0.5, angle));
+      parts.green.push(box(cx, cz, len, 0.57, 0.86, 0.84, angle));
+    } else if (run.style === "brick" || run.style === "redFascia" || run.style === "wall" || run.style === "lift-metal" || run.style === "lift-trim") {
+      const material = run.style === "brick" ? parts.brick
+        : run.style === "redFascia" ? parts.red
+        : run.style === "lift-metal" ? parts.liftMetal
+        : run.style === "lift-trim" ? parts.dark : parts.white;
+      material.push(box(cx, cz, len, h, run.t ?? 0.24, y, angle));
+    }
   }
+  for (const room of ground.spaces.filter(s => s.walled)) {
+    const outline = room.shape.map(campusPoint);
+    parts.base.push(walls(outline, 0.5, gfTop - 0.35, 8, 4.5));
+  }
+
+  // White 1F slab fascia and prominent curved 1F glazing
+  parts.white.push(walls(scaleAbout(pts, c0, 1.02), 4.7, f1Base, 4, 4));
+  parts.white.push(cap(scaleAbout(pts, c0, 1.02), f1Base));
+  parts.glass.push(walls(scaleAbout(pts, c0, 0.94), f1Base, f1Top, 9.6, 4.5));
+
+  // Cantilevered 2F terrace slab with upper-terrace greenery and recessed 2F glazing
+  parts.white.push(walls(scaleAbout(pts, c0, 1.06), 9.5, f2Base, 4, 4));
+  parts.white.push(cap(scaleAbout(pts, c0, 1.06), f2Base));
+  parts.green.push(walls(scaleAbout(pts, c0, 1.04), f2Base, 11.0, 4, 4));
+  parts.green.push(band(pts, 1.04, 11.0, 0.95, 11.05));
+  parts.glass.push(walls(scaleAbout(pts, c0, 0.89), f2Base, f2Top, 9.6, 4.0));
+
+  // Keep the covered front approach open between the two groups of tall columns.
+  for (const point of ground.perimeterColumns ?? []) {
+    const [x, z] = campusPoint(point);
+    parts.white.push(column(x, z, 0.48, 13.9, 0.5));
+  }
+  for (const point of ground.facadeColumns ?? []) {
+    const [x, z] = campusPoint(point);
+    parts.white.push(column(x, z, 0.48, f1Top - 0.5, 0.5));
+  }
+
+  // Set the slim terrace supports behind the planted edge of the upper floor.
+  for (const point of ground.facadeColumns ?? []) {
+    const [x, z] = campusPoint(point);
+    parts.white.push(column(x * 0.96, z * 0.96, 0.24, f2Top - f2Base, f2Base));
+  }
+
+  // Low white roofline, low roof core and roof-edge greenery
+  parts.white.push(walls(scaleAbout(pts, c0, 1.07), 14.2, roofTop, 4, 4));
+  parts.white.push(cap(scaleAbout(pts, c0, 1.07), roofTop));
+  parts.white.push(walls(scaleAbout(pts, c0, 0.78), roofTop, 15.5, 4, 4));
+  parts.white.push(cap(scaleAbout(pts, c0, 0.78), 15.5));
+  parts.green.push(walls(scaleAbout(pts, c0, 1.03), roofTop, 15.7, 4, 4));
+  parts.green.push(band(pts, 1.03, 15.7, 0.94, 15.75));
+
 }
 
 function useDormParts() {
@@ -521,7 +591,7 @@ function useDormParts() {
       if (name.startsWith("LY") && name !== "LY3") buildLY(bp, pts);
       else if (name === "LY3") buildCafeteria(bp, pts);
       else if (name.startsWith("D") && name !== "Canteen D6") buildD(bp, pts);
-      else buildRound(bp, pts);
+      else buildRound(bp, pts, INTERIOR_BY_PLACE.CANTEEN);
       const centre = fromReal(c[0], c[1]);
       perBuilding.push({ parts: bp, centre, y: groundY(centre[0], centre[1]), name, height });
     }
@@ -558,6 +628,7 @@ export function Dorms({ glow, lite = false }: { glow: number; lite?: boolean }) 
       roofTop: new THREE.MeshStandardMaterial({ color: "#8a4a36", roughness: 0.8 }),
       green: new THREE.MeshStandardMaterial({ color: "#5c8a47", roughness: 0.9 }),
       brick: new THREE.MeshStandardMaterial({ color: "#a9472b", roughness: 0.85 }),
+      liftMetal: new THREE.MeshStandardMaterial({ color: "#c1c9cd", metalness: 0.55, roughness: 0.38 }),
       dark: new THREE.MeshStandardMaterial({ color: "#2b2d33", roughness: 0.9 }),
       lantern: new THREE.MeshStandardMaterial({ color: "#d92b2b", emissive: new THREE.Color("#ff5a2a"), roughness: 0.5 }),
     } satisfies Record<keyof Parts, THREE.Material>;
