@@ -130,9 +130,10 @@ test("P1: Daily Briefing clearly separates Next study session, Next class, and N
   await page.goto("/", { waitUntil: "networkidle" });
   const briefing = page.getByRole("region", { name: "Daily briefing" });
   await expect(briefing).toBeVisible();
+  await expect(briefing.getByText("ENG1101 Lecture", { exact: true })).toBeVisible();
+  await expect(briefing.getByText("Lab 6: Loops & Arrays", { exact: true })).toBeVisible();
+  await briefing.getByRole("button", { name: "Details", exact: true }).click();
   await expect(briefing).toContainText("2 active classes today");
-  await expect(briefing).toContainText("(1 cancelled)");
-  await expect(briefing).toContainText("Next study session: Lab 6: Loops & Arrays at 13:30");
-  await expect(briefing).toContainText("Next class: ENG1101 Lecture at 16:00");
-  await expect(briefing).toContainText("Next deadline: Lab 6: Loops & Arrays");
+  await expect(briefing).toContainText("1 cancelled");
+  await expect(briefing).toContainText("Lab 6: Loops & Arrays, Today, 13:30");
 });

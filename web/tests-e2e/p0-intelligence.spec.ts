@@ -16,17 +16,17 @@ test("P0.2 daily briefing prioritises today's commitments, explains why, and upd
 
   const briefing = page.getByRole("region", { name: "Daily briefing" });
   await expect(briefing).toBeVisible();
+  await expect(briefing.getByText("ENG1101 Lecture", { exact: true })).toBeVisible();
+  await expect(briefing.getByText("Lab 6: Loops & Arrays", { exact: true })).toBeVisible();
+  await briefing.getByRole("button", { name: "Details", exact: true }).click();
   await expect(briefing).toContainText("2 active classes today");
-  await expect(briefing).toContainText("(1 cancelled)");
+  await expect(briefing).toContainText("1 cancelled");
   await expect(briefing).toContainText("urgent deadline");
-  await expect(briefing).toContainText("160-min free slot");
-  await expect(briefing).toContainText("Next class: ENG1101 Lecture at 16:00");
-  await expect(briefing).toContainText("Next deadline: Lab 6: Loops & Arrays");
+  await expect(briefing).toContainText("160 min");
   await expect(briefing).toContainText("Leave by");
 
-  await briefing.getByRole("button", { name: "Why & details" }).click();
-  await expect(briefing).toContainText("Most urgent academic task");
-  await expect(briefing).toContainText("Relevant changes today");
+  await expect(briefing).toContainText("Additional deadlines");
+  await expect(briefing).toContainText("Class changes");
   await expect(briefing).toContainText("MAT1101 Tutorial");
 
   await briefing.getByRole("button", { name: "View today's plan" }).click();
@@ -85,6 +85,7 @@ test("P0.3 + cross-feature integration: briefing -> club event what-if -> leave 
   // 1. Daily Briefing surfaces Lab 6 and offers Ask Compass
   const briefing = page.getByRole("region", { name: "Daily briefing" });
   await expect(briefing).toContainText("Lab 6: Loops & Arrays");
+  await briefing.getByRole("button", { name: "Details", exact: true }).click();
   await briefing.getByRole("button", { name: "Open assistant" }).click();
 
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
@@ -155,6 +156,7 @@ test("Gemini failure falls back gracefully and P0 UI fits narrow 375px mobile vi
   await page.goto("/", { waitUntil: "networkidle" });
 
   const briefing = page.getByRole("region", { name: "Daily briefing" });
+  await briefing.getByRole("button", { name: "Details", exact: true }).click();
   await expect(briefing).toContainText("Deterministic brief");
   expect(await briefing.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
@@ -168,3 +170,39 @@ test("Gemini failure falls back gracefully and P0 UI fits narrow 375px mobile vi
   await expect(simCard).toBeVisible();
   expect(await simCard.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
+
+for (const width of [1440, 375]) {
+  test(`Daily briefing fits at ${width}px with Details open and closed`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/briefing", (route) => route.fulfill({ json: { configured: false } }));
+    await page.goto("/");
+    const paper = page.getByRole("region", { name: "Daily briefing" });
+    const toggle = paper.getByRole("button", { name: "Details", exact: true });
+    const assistant = paper.getByRole("button", { name: "Open assistant" });
+    await expect(assistant).toBeHidden();
+    const collapsed = await paper.boundingBox();
+    for (const expanded of [true, false]) {
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", String(expanded));
+      await expect(assistant).toBeVisible({ visible: expanded });
+      const layout = await paper.evaluate((el) => ({
+        height: el.clientHeight,
+        fits: el.scrollWidth <= el.clientWidth + 1,
+        rows: new Set(Array.from(el.querySelectorAll(".briefing-facts > div"), (item) => item.getBoundingClientRect().top)).size,
+      }));
+      expect(layout.fits).toBe(true);
+      expect(layout.rows).toBe(1);
+      if (expanded) {
+        expect(layout.height).toBeGreaterThan(collapsed!.height);
+        const columns = paper.locator(".briefing-detail-columns > section");
+        const left = await columns.first().boundingBox();
+        const right = await columns.last().boundingBox();
+        if (width === 1440) expect(right!.y).toBe(left!.y);
+        else expect(right!.y).toBeGreaterThanOrEqual(left!.y + left!.height);
+        await paper.getByText("Why these suggestions?", { exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await expect(paper.getByText("Deterministic brief", { exact: true })).toBeVisible();
+      }
+    }
+  });
+}

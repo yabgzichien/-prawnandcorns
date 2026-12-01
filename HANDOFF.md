@@ -38,7 +38,7 @@ Handbook rule 7: projects must not access, collect, disclose or include any Pers
 
 ## 2. Repository layout and branches
 
-**Windows main checkout, 30 Nov 2026:** `C:\Users\ASUS\Documents\GitHub\-prawnandcorns` has the merge from `1c4a744` into `16b814b` in progress. The working files are resolved and verified on the existing dev server at `http://localhost:3000/`. Git denied writes to `.git/index.lock`, so the resolutions are still unstaged. See the first entry in section 15 for the checks and remaining work. The original worktree notes below describe the earlier campus connectors checkout.
+**Windows main checkout, 1 Dec 2026:** Local main is back at 316a3ac with the original uncommitted Today briefing and Ask Compass edits restored. It is nine commits behind origin/main by request. See section 15 for the backup and checks. The original worktree notes below describe the earlier campus connectors checkout.
 
 - Git repo root: `/Users/yang/Project/XMUMAI_Comp/prawnsandcorns`. The web app is in `web/` (Next.js 16.4.6, React 19.3, Tailwind 4, `motion` for animation, `three` / react-three-fiber for the 3D map, Playwright for e2e).
 - Branch history, oldest first: `main` (front-end prototype and 3D map) -> `feat/compass-planning-mvp` by David (Gemini tool loop, deterministic study planner, approval card, Playwright e2e) -> **`feat/campus-connectors`** (everything in this handoff).
@@ -398,6 +398,102 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 1 Dec 2026, restored the Windows checkout to before the pull
+
+- Returned local main to 316a3ac and reapplied the original local edits from autostash 12eb88c. Verified the tracked working files matched that snapshot before updating this handoff. The nine upstream commits remain on origin/main, and the merged local edits and their verification notes are saved in stash a474ca9.
+- Copy and diff checks passed. Unit tests reported 387 passed and one skipped. ESLint reported zero errors and two existing warnings. The production build passed after clearing two generated Next.js route type files that still referenced routes from the pulled version. The briefing layout tests passed at 1440 px and 375 px in installed headless Chrome 158. Playwright's Chromium download failed DNS resolution. The full browser suite and physical devices were not checked.
+
+### 1 Dec 2026, matching inline Compass greeting
+
+- `AgentPanel.tsx` uses the expanded greeting's bold Instrument Serif, italic student name and word spacing in the inline Today chat at its existing size. Removed the unused inline Newsreader rule from `globals.css`.
+- Verified the inline greeting in desktop Chrome on `localhost:3000`. Copy check, diff check, unit tests (387 passes, one skip) and production build passed. Lint reported two existing warnings and zero errors. Playwright Chromium installation failed DNS resolution, and the standard end-to-end suite stopped at the existing dev server lock. Other browsers and physical devices were not checked.
+
+### 1 Dec 2026, Instrument Serif greeting in expanded Compass
+
+- `layout.tsx` loads Instrument Serif in upright and italic styles. `AgentPanel.tsx` uses upright for the greeting and italic for the student name in the expanded chat. The heading uses synthetic bold and slightly wider word spacing at its existing responsive size.
+- Visually verified the bold upright and italic greeting in desktop Chrome on `localhost:3000`. Copy check, diff check, unit tests (387 passes, one skip) and production build passed. Lint reported zero errors and two existing warnings. Playwright Chromium installation failed DNS resolution, and the regular end-to-end suite stopped at the existing dev server lock. Narrow widths and other browsers were not checked for this revision.
+
+### 1 Dec 2026, slow blue drift in expanded Compass
+
+- `AgentPanel.tsx` gives the expanded chat a softly translucent blue background that drifts back and forth over 24 seconds per direction using the existing theme color. Reduced motion keeps the layer still. The original greeting font and responsive size are retained after removing the Dancing Script trial.
+- Copy and diff checks passed. Unit tests during the update reported 387 passes and one skip, and lint reported two existing warnings and zero errors. The regular end-to-end run stopped at the existing dev server lock after the Chromium download failed DNS resolution.
+- Final production build passed. Installed headless Chrome 158 checked the built app at 1440 px and 375 px, including the gradient opacity, movement, reduced-motion fallback and unchanged greeting sizes. Other browsers and physical devices remain unverified.
+
+### 1 Dec 2026, expanded chat background on live localhost
+
+- Moved the gradient from `globals.css` onto the expanded chat content in `AgentPanel.tsx` and strengthened the blue at the edges using the same theme tokens. Confirmed the gray background on the existing Chrome tab before editing and the blue gradient on that same `localhost:3000` tab afterwards, with an existing conversation open.
+- Copy check, unit tests, production build and diff check passed. Unit tests reported 387 passes and one skip. Lint reported two existing warnings and zero errors. The standard end-to-end run stopped at the existing dev server lock and the Chromium download failed DNS resolution. Mobile, dark mode and other browsers were not rechecked for this revision.
+
+### 1 Dec 2026, powder-blue background in expanded Compass
+
+- `globals.css` adds three soft radial gradients to the fullscreen and mobile fullscreen chat, using existing blue and surface tokens for both color schemes. The inline and desktop side layouts keep their existing backgrounds.
+- Copy check, unit tests and production build passed. Unit tests reported 387 passes and one skip. Lint reported zero errors and two existing warnings. Installed headless Chrome 158 checked the built app at 1440 px and 375 px through local asset routing, including the dark surface and the inline background.
+- Playwright Chromium installation failed DNS resolution. The standard end-to-end run could not start alongside the existing dev server, which also timed out in Chrome. Other browsers and physical devices are unverified.
+
+### 1 Dec 2026, solid greeting in expanded Compass
+
+- Removed `ParticleHeadline.tsx` and restored a solid text heading in `AgentPanel.tsx`. The expanded greeting keeps the slightly larger responsive font, and the inline greeting uses its existing styling.
+- Copy check, diff check and production build passed. Unit tests reported 387 passes and one skip, and lint reported two existing warnings. Installed headless Chrome 158 verified the solid heading and all four shortcuts at 1440, 760 and 360 px. Playwright Chromium installation failed DNS resolution, and the standard E2E run could not start alongside the existing dev server. Live localhost, other browsers and physical devices were unverified.
+
+### 1 Dec 2026, denser particles and responsive expanded greeting
+
+- `ParticleHeadline.tsx` increases the desktop font slightly, uses a denser grid of square particles, and adds a gentle idle drift while retaining the local pointer push. `AgentPanel.tsx` keeps the headline mounted when the expanded window narrows. History closes when it would become an overlay during resize and can still be reopened.
+- Copy check passed. Unit tests reported 387 passes and one skip. Playwright Chromium installation failed DNS resolution, and the standard E2E run could not start alongside the existing dev server.
+- Final lint and production build passed with two existing lint warnings. Installed headless Chrome 158 verified a 60.18 px headline with 1060 particles at 1440 px, idle drift, local scattering and return, resize through 1000, 760 and 360 px, and the reduced-motion fallback. Live localhost, other browsers and physical devices were unverified in this pass.
+
+### 1 Dec 2026, smaller particle headline with clearer gaps
+
+- Updated `ParticleHeadline.tsx` to use spaced square dots and follow the heading's rendered line breaks. Reduced the fourfold draft to a single line at the standard desktop width after feedback. The fallback text uses hidden visibility during animation, and the heading retains its accessible name. The subtitle and quick tasks use their existing layout.
+- Copy check passed. Unit tests reported 387 passes and one skip. Lint completed with two existing warnings. The Playwright browser download failed DNS resolution, and the standard E2E run could not start alongside the existing dev server.
+- Final production build passed. Installed headless Chrome 158 verified the 53.1 px single-line heading at 1440 px, gaps between dots, local scattering and return, hidden backing text, and reduced-motion fallback. The user's Chrome tab on localhost showed only square particles during scattering. Other browsers and physical touch devices were unverified.
+
+### 1 Dec 2026, larger particle headline without visible backing text
+
+- `ParticleHeadline.tsx` sizes the expanded desktop greeting to about one fifth of the dialog width and sets the accessible text to zero opacity while the canvas is visible. The plain heading renders when the effect is unavailable or reduced motion is enabled. The earlier canvas layout fix keeps it out of document flow to prevent blank scrolling.
+- Copy check, unit tests, lint and production build passed. Lint reported two existing warnings. In installed headless Chrome 158, the production heading occupied 20.5% of the dialog at 1440 px. Nearby dots moved and returned, distant dots stayed still, the backing text stayed invisible during motion, and reduced motion restored the plain heading. Live localhost and physical touch devices were unverified in this pass.
+- Chromium installation failed DNS resolution. The standard E2E run stopped because the existing localhost dev server prevented a second server from starting.
+
+### 1 Dec 2026, expanded Compass particle headline
+
+- Chose one canvas over individual DOM particles to keep animation work local and preserve the real heading. Acceptance checks cover localized pointer movement, return to the resting shape, plain text on touch or reduced motion, and readable narrow layouts.
+
+### 1 Dec 2026, Ask Compass powder-blue frame
+
+- Updated `globals.css` and styling classes in `AgentPanel.tsx` for the inline Today panel. Added a flat powder-blue frame and matching header, model controls and help button. Kept the conversation and composer white in light mode and used the existing dark-mode tokens. Layout and chat logic stayed the same.
+- Copy check, production build and `git diff --check` passed. Unit tests reported 387 passes and one skip. Lint reported zero errors and two existing warnings. Installed headless Google Chrome 158 checked the production assets at 1440 px and 375 px in light mode and at 375 px in dark mode. Confirmed unchanged geometry, the four shortcuts, help, input hint, footer and a demo reply.
+- The standard E2E run stopped at browser launch after the Playwright Chromium download failed DNS resolution. The local production server timed out in Chrome, so the focused check served the built assets through Playwright request routing. Live localhost, the Latest button interaction, other browsers and physical devices remain unverified.
+
+### 1 Dec 2026, corrected desktop briefing columns
+
+- DailyBriefing.tsx now sets the responsive grid directly on the details wrapper. Two sections fit across when each has at least 16.5rem. Removed redundant grid declarations from globals.css.
+- Exercised the 1440px and 375px Playwright layout cases in installed Chrome against an isolated Next.js development server. The user's existing browser tab and other browsers were not verified. The development console also logged a motion hydration warning outside the briefing.
+
+### 1 Dec 2026, expanded Daily briefing details
+
+- Chose two columns on the existing notepad over stacked cards for easier comparison. Check assignment and date alignment at desktop width, stacked groups on phones, and keyboard access to both explanations.
+- Updated DailyBriefing.tsx, globals.css and briefing.ts to group the existing briefing data, expose assignment overdue status and place explanations behind a native disclosure. Updated p0-intelligence.spec.ts and exploratory-regressions.spec.ts for the new headings, layout and keyboard behavior.
+- Copy check and production build passed. Unit tests had 387 passes and one skip. Lint had two existing warnings. All four targeted briefing tests passed on the production build in installed Google Chrome, including side-by-side sections at 1440px and stacking at 375px without horizontal overflow. The Chromium download was unavailable and the existing port 3000 timed out. Other browsers, physical devices and the full end-to-end suite remain unverified.
+
+### 1 Dec 2026, horizontal Daily briefing facts
+
+- Updated globals.css and the briefing layout assertion in p0-intelligence.spec.ts. All three facts share one row with vertical dividers at both widths. Narrow cards hide decorative icons to leave room for the text.
+- Production build passed. Inspected Chrome screenshots at 1440px and 375px. Both targeted expand and collapse tests passed. Used installed Chrome because the Playwright Chromium download failed. Other browsers were not checked.
+
+
+### 1 Dec 2026, Daily briefing layout
+
+- Chose inline Details over a separate panel so the date and priority stay visible. Check that the same paper grows, the three columns stack at narrow dashboard widths, and both states fit without horizontal overflow.
+- Updated DailyBriefing.tsx, globals.css and briefing.ts. The existing ranked assignments, timetable changes, commitments and calculated study window supply the summary and expanded details. Updated briefing assertions in p0-intelligence.spec.ts and exploratory-regressions.spec.ts.
+- Verified the production build in installed Google Chrome. All four targeted briefing cases passed, including expand and collapse at 1440px and 375px, column geometry and overflow. The Playwright Chromium download was unavailable. Other browsers and physical devices were not tested.
+- Copy check and build passed. Unit tests had 387 passes and one skip. Lint found zero errors and two existing warnings. The full Chrome suite stopped on its first failure waiting for the assistant dialog Demo button, leaving 143 cases unrun.
+
+
+### 1 Dec 2026, Daily briefing notepad
+
+- Updated DailyBriefing.tsx and globals.css to place the summary and expanded details on one content-sized cream sheet with sage corner tape.
+- Copy check and production build passed. Unit tests reported 387 passed and one skipped. Lint reported two existing warnings and zero errors.
+- Browser appearance and expansion remain unverified. Chromium download failed DNS resolution, the e2e server encountered an existing dev server, and installed Chrome timed out reaching localhost:3000.
 
 ### 30 Nov 2026, resume the interrupted main merge
 

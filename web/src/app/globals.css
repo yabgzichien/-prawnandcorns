@@ -650,19 +650,27 @@ body {
 }
 
 .today-agent {
+  --today-agent-frame: var(--surface-3);
+  --today-agent-outline: color-mix(in srgb, var(--accent) 28%, var(--surface));
   background: var(--surface);
-  border: 1px solid rgb(51 83 125 / 0.32);
+  border: 1px solid var(--today-agent-outline);
   border-radius: var(--radius-card);
-  box-shadow: 0 14px 28px -13px rgb(33 63 104 / 0.28), 0 3px 8px -4px rgb(33 63 104 / 0.14);
+  box-shadow: inset 3px 0 var(--today-agent-frame), inset -3px 0 var(--today-agent-frame);
 }
 
-.today-agent-header {
-  border-start-start-radius: inherit;
-  border-start-end-radius: inherit;
+.today-agent-header,
+.today-agent-model-controls,
+.today-agent-help {
+  background: var(--today-agent-frame);
+}
+
+.today-agent-help {
+  box-shadow: inset 0 0 0 1px var(--sep);
 }
 
 .today-agent-model-divider {
   position: relative;
+  background: linear-gradient(var(--today-agent-frame) calc(100% - 0.375rem), transparent 0);
 }
 
 .today-agent-model-divider::after {
@@ -670,12 +678,8 @@ body {
   position: absolute;
   inset: auto 1.25rem 0.375rem;
   height: 1px;
-  background: rgb(82 116 153 / 0.3);
+  background: var(--today-agent-outline);
   pointer-events: none;
-}
-
-.today-agent .today-agent-greeting {
-  font-family: "Newsreader", Georgia, serif;
 }
 
 /* Prevent page scrolling behind modal confirmation dialogs (modern-web-guidance: dialog). */
@@ -743,15 +747,6 @@ dialog::backdrop {
   .compass-assistant-surface {
     color: var(--label);
     background: var(--glass);
-  }
-
-  .today-agent {
-    border-color: var(--sep);
-    box-shadow: var(--shadow-md);
-  }
-
-  .today-agent-model-divider::after {
-    background: var(--sep);
   }
 
   .home-campus-art {
@@ -825,5 +820,63 @@ dialog::backdrop {
     @starting-style {
       opacity: 0;
     }
+  }
+}
+
+.home-briefing {
+  position: relative;
+  margin-top: 12px;
+  border: 1px solid color-mix(in srgb, var(--label) 16%, transparent);
+  border-radius: 14px;
+  background: linear-gradient(115deg,
+    color-mix(in srgb, var(--surface) 88%, #bd987a),
+    color-mix(in srgb, var(--surface) 82%, #c7a88c));
+  box-shadow: 0 3px 0 -1px color-mix(in srgb, var(--surface) 78%, #a59d91),
+    0 6px 12px -5px rgb(50 54 59 / 28%);
+}
+
+.home-briefing::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 3px;
+  width: 53px;
+  height: 14px;
+  transform: rotate(-37deg);
+  background: linear-gradient(175deg, #adb7aabf, #c5cfc2eb);
+  clip-path: polygon(0 4%, 100% 0, 98% 22%, 100% 42%, 98% 63%, 100% 96%, 0 100%, 2% 75%, 0 57%, 2% 32%);
+  pointer-events: none;
+}
+
+.home-briefing {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.briefing-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.briefing-facts > div + div {
+  border-inline-start: 1px solid var(--sep);
+  padding-inline-start: 1rem;
+}
+.briefing-facts > div {
+  padding-inline-end: .75rem;
+}
+@container (max-width: 32rem) {
+  .briefing-facts > div { padding-inline-end: .375rem; }
+  .briefing-facts > div + div { padding-inline-start: .5rem; }
+  .briefing-facts svg { display: none; }
+}
+.briefing-detail-columns > section + section {
+  border-block-start: 1px solid var(--sep);
+  padding-block-start: .75rem;
+}
+@container (min-width: 34rem) {
+  .briefing-detail-columns > section + section {
+    border-block-start: 0;
+    padding-block-start: 0;
+    border-inline-start: 1px solid var(--sep);
+    padding-inline-start: 1rem;
   }
 }

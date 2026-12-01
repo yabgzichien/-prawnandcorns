@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -1110,7 +1110,22 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const lastAgentMsg = lastAgentIndex >= 0 ? (msgs[lastAgentIndex] as PersistedAgentMessage) : undefined;
   const derivedSuggestions = deriveFollowUpSuggestions(lastAgentMsg, memoryView);
 
-  const isFullscreenDesktop = desktop && (inline ? todayFullscreen : layoutMode === "fullscreen");
+  const isExpanded = inline ? todayFullscreen : layoutMode === "fullscreen";
+  const isFullscreenDesktop = desktop && isExpanded;
+  const useSerifGreeting = isInline || isExpanded;
+  const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!isExpanded) return;
+    const query = window.matchMedia("(min-width: 900px)");
+    const closeOverlayOnResize = (event: MediaQueryListEvent) => {
+      if (!event.matches) setHistoryOpen(false);
+    };
+    query.addEventListener("change", closeOverlayOnResize);
+    return () => query.removeEventListener("change", closeOverlayOnResize);
+  }, [isExpanded]);
+
   const panelWidthClass = isFullscreenDesktop
     ? undefined
     : historyOpen
@@ -1139,7 +1154,24 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           />
         )}
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className={`flex min-w-0 flex-1 flex-col overflow-hidden ${showFullscreenBackground ? "relative isolate bg-surface" : ""}`}>
+          {showFullscreenBackground && (
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-[7%] -z-10"
+              style={{
+                opacity: 0.75,
+                background: `
+                  radial-gradient(ellipse 48% 76% at 6% 78%, var(--map-water), transparent 78%),
+                  radial-gradient(ellipse 36% 82% at 77% 6%, var(--map-water), transparent 76%),
+                  radial-gradient(ellipse 44% 62% at 94% 75%, var(--map-water), transparent 76%)
+                `,
+              }}
+              initial={reduceMotion ? false : { x: "-3%", y: "-2%" }}
+              animate={reduceMotion ? { x: "0%", y: "0%" } : { x: "3%", y: "2%" }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 24, ease: "easeInOut", repeat: Infinity, repeatType: "reverse" }}
+            />
+          )}
           <header className={`flex shrink-0 items-center gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 lg:pt-5 ${isInline ? "today-agent-header" : ""}`}>
             <button
               type="button"
@@ -1220,16 +1252,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             </button>}
           </header>
 
-          <div className={`flex shrink-0 flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5 ${isInline && geminiConfigured === "missing" ? "today-agent-model-divider" : ""}`} role="group" aria-label="Assistant model mode">
+          <div className={`flex shrink-0 flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5 ${isInline ? "today-agent-model-controls" : ""} ${isInline && geminiConfigured === "missing" ? "today-agent-model-divider" : ""}`} role="group" aria-label="Assistant model mode">
             <button type="button" onClick={() => setMode("gemini")} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
             <button type="button" onClick={() => setMode("demo")} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
             {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
             {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
-            <button type="button" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen} className="press btn btn-sm btn-plain ml-auto">What can Compass do?</button>
+            <button type="button" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen} className={`press btn btn-sm btn-plain ml-auto ${isInline ? "today-agent-help" : ""}`}>What can Compass do?</button>
           </div>
 
           {geminiConfigured === "ready" && mode === "gemini" && (
-            <div className="flex min-w-0 flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5">
+            <div className={`flex min-w-0 flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5 ${isInline ? "today-agent-model-controls" : ""}`}>
               <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Gemini model</label>
               <select
                 id="compass-gemini-model"
@@ -1304,7 +1336,18 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               </div>}
               {msgs.length === 0 ? (
                 <div className={`mx-auto w-full ${isInline ? "max-w-lg pt-2" : `pt-8 sm:pt-14 ${isFullscreenDesktop ? "max-w-2xl" : "max-w-lg"}`}`}>
-                  <h3 className={`t-title ${isInline ? "today-agent-greeting !text-[1.8rem]" : "!text-[1.75rem]"}`}>What&apos;s next, {STUDENT.first}?</h3>
+                  <h3
+                    className={`t-title ${isInline ? "!text-[1.8rem]" : isExpanded ? "" : "!text-[1.75rem]"}`}
+                    style={useSerifGreeting ? {
+                      fontFamily: '"Instrument Serif", Georgia, serif',
+                      fontSynthesis: "weight",
+                      fontSize: isExpanded ? "clamp(1.75rem, calc((100vw - 24px) * 0.0465), 8.5rem)" : undefined,
+                      wordSpacing: "0.06em",
+                      overflowWrap: isExpanded ? "anywhere" : undefined,
+                    } : undefined}
+                  >
+                    What&apos;s next, {useSerifGreeting ? <span className="italic">{STUDENT.first}</span> : STUDENT.first}?
+                  </h3>
                   <p className="t-sub mt-1.5 text-[0.9rem]">
                     {activeConv.temporary
                       ? "Temporary chat: messages and memory stay in this window only and will not appear in History."
