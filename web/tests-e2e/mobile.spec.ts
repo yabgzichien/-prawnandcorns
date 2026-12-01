@@ -42,6 +42,7 @@ test("study plan can be edited, validated, saved, reloaded and removed", async (
   await page.goto("/", { waitUntil: "networkidle" });
   await page.getByRole("button", {name:"Ask Compass", exact:true}).click();
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week. I have a meeting on Wednesday evening.");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();
@@ -49,6 +50,8 @@ test("study plan can be edited, validated, saved, reloaded and removed", async (
   await expect(dialog.getByText(/18:00.*21:00/).first()).toBeVisible();
 
   const inputs = dialog.locator('input[type="datetime-local"]');
+  await expect(inputs).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Edit times" }).click();
   await expect(inputs).toHaveCount(6);
   const originalStart = await inputs.nth(0).inputValue();
   const originalEnd = await inputs.nth(1).inputValue();
@@ -77,6 +80,7 @@ test("storage failure does not claim the plan was saved", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.getByRole("button", {name:"Ask Compass", exact:true}).click();
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week. I have a meeting on Wednesday evening.");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();
@@ -97,6 +101,7 @@ test("rejecting a plan never creates a saved Home schedule", async ({ page }) =>
   await page.goto("/", { waitUntil: "networkidle" });
   await page.getByRole("button", {name:"Ask Compass", exact:true}).click();
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week. I have a meeting on Wednesday evening.");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();

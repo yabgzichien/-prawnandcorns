@@ -8,6 +8,7 @@ test("gap planner computes a demo gap and shows actual executed tool results", a
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("I have 45 minutes free, can I eat at D6?");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
@@ -36,6 +37,7 @@ test("recovery proposes a move and only changes browser plans on approval", asyn
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("Help me recover my day and resolve schedule conflicts");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
@@ -61,6 +63,7 @@ test("a presenter triggers a fictional make-up class and the agent recovers the 
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
@@ -94,6 +97,7 @@ test("gap card fits a narrow mobile viewport", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("I have 45 minutes free, can I eat at D6?");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();

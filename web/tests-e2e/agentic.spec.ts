@@ -18,6 +18,7 @@ const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(loca
 async function open(page: Page) {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
+  await assistant(page).getByText("Assistant settings", { exact: true }).click();
   await assistant(page).getByRole("button", { name: "Demo", exact: true }).click();
 }
 async function ask(page: Page, text: string) {
@@ -28,6 +29,7 @@ async function ask(page: Page, text: string) {
 test("the assistant introduces itself and shows four things to try that run", async ({ page }) => {
   await open(page);
   await expect(assistant(page).getByRole("heading", { name: /What's next/ })).toBeVisible();
+  await assistant(page).getByText("Assistant settings", { exact: true }).click();
   await assistant(page).getByRole("button", { name: "What can Compass do?" }).click();
   const abilities = assistant(page).getByRole("group", { name: "What Compass can do" });
   await expect(abilities.getByRole("button")).toHaveCount(4);
@@ -35,12 +37,13 @@ test("the assistant introduces itself and shows four things to try that run", as
   await expect(assistant(page).getByRole("textbox", { name: "Message Compass" })).toHaveValue("I have a meeting this Thursday from 3pm to 5pm");
   await assistant(page).getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant(page).getByLabel("New calendar entry")).toBeVisible({ timeout: 15000 });
-  await expect(assistant(page).getByRole("button", { name: "What can Compass do?" })).toBeVisible();
+  await expect(abilities).toBeHidden();
 });
 
 test("the intro does not scroll sideways at 320 pixels", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await open(page);
+  await assistant(page).getByText("Assistant settings", { exact: true }).click();
   await assistant(page).getByRole("button", { name: "What can Compass do?" }).click();
   await expect(assistant(page).getByRole("group", { name: "What Compass can do" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
