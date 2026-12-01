@@ -18,7 +18,7 @@ test("resolveAiProviderConfig prioritizes OPENROUTER_API_KEY and falls back to G
   });
   assert.equal(orConfig.configured, true);
   assert.equal(orConfig.provider, "openrouter");
-  assert.equal(orConfig.model, "google/gemini-2.5-flash");
+  assert.equal(orConfig.model, DEFAULT_OPENROUTER_MODEL);
   assert.equal(orConfig.fallbackModel, "google/gemini-2.5-flash-lite");
 
   const gemConfig = resolveAiProviderConfig({
@@ -51,12 +51,12 @@ test("resolveRequestModelAndFallback maps UI model choices when OpenRouter is ac
     fallbackModel: DEFAULT_OPENROUTER_FALLBACK_MODEL,
   });
   assert.deepEqual(resolveRequestModelAndFallback("gemini-2.5-flash", config), {
-    model: "google/gemini-2.5-flash",
+    model: DEFAULT_OPENROUTER_MODEL,
     fallbackModel: "google/gemini-2.5-flash-lite",
   });
   assert.deepEqual(resolveRequestModelAndFallback("gemini-4-hydrogen", config), {
     model: "google/gemini-2.5-pro",
-    fallbackModel: "google/gemini-2.5-flash",
+    fallbackModel: DEFAULT_OPENROUTER_MODEL,
   });
   assert.equal(resolveRequestModelAndFallback("unknown-model", config), null);
 });

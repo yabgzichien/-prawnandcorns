@@ -423,13 +423,13 @@ function GableBlock({ position, rotY, s, seed, glow, front, east }: BlockProps &
   for (const m of [wall, tower, centre]) m.emissiveIntensity = glow;
   return (
     <group position={position} rotation-y={rotY}>
-      <mesh geometry={geo.stone} castShadow receiveShadow>
+      <mesh geometry={geo.stone} userData={{ arBuildingRole: "main-stone" }} castShadow receiveShadow>
         <meshStandardMaterial color="#d3cab9" roughness={0.9} />
       </mesh>
-      <mesh geometry={geo.walls} material={wall} castShadow receiveShadow />
-      <mesh geometry={geo.towers} material={tower} castShadow receiveShadow />
-      <mesh geometry={geo.centre} material={centre} castShadow receiveShadow />
-      <mesh geometry={geo.trim} castShadow receiveShadow>
+      <mesh geometry={geo.walls} material={wall} userData={{ arBuildingRole: "main-wall-courtyard" }} castShadow receiveShadow />
+      <mesh geometry={geo.towers} material={tower} userData={{ arBuildingRole: "main-wall" }} castShadow receiveShadow />
+      <mesh geometry={geo.centre} material={centre} userData={{ arBuildingRole: "main-wall" }} castShadow receiveShadow />
+      <mesh geometry={geo.trim} userData={{ arBuildingRole: "main-trim" }} castShadow receiveShadow>
         <meshStandardMaterial color="#f4efe4" roughness={0.8} />
       </mesh>
       <mesh geometry={geo.roofs} castShadow receiveShadow>
@@ -740,12 +740,12 @@ function FlatBlock({ position, rotY, hx, hz, seed, glow }: BlockProps & { hx: nu
   storey.emissiveIntensity = glow;
   return (
     <group position={position} rotation-y={rotY}>
-      <mesh geometry={geo.stone} castShadow receiveShadow>
+      <mesh geometry={geo.stone} userData={{ arBuildingRole: "main-stone" }} castShadow receiveShadow>
         <meshStandardMaterial color="#d3cab9" roughness={0.9} />
       </mesh>
-      <mesh geometry={geo.walls} material={wall} castShadow receiveShadow />
-      <mesh geometry={geo.centre} material={centre} receiveShadow />
-      <mesh geometry={geo.trim} castShadow receiveShadow>
+      <mesh geometry={geo.walls} material={wall} userData={{ arBuildingRole: "main-wall" }} castShadow receiveShadow />
+      <mesh geometry={geo.centre} material={centre} userData={{ arBuildingRole: "main-wall" }} receiveShadow />
+      <mesh geometry={geo.trim} userData={{ arBuildingRole: "main-trim" }} castShadow receiveShadow>
         <meshStandardMaterial color="#f4efe4" roughness={0.8} />
       </mesh>
       <mesh geometry={geo.roofs} castShadow receiveShadow>

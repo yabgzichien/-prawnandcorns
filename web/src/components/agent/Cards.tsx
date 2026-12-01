@@ -376,15 +376,14 @@ function StudyPlanCard({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-sep bg-surface shadow-[var(--shadow-sm)]" aria-label="Review proposed study plan">
-      <div className="flex items-start justify-between gap-2 border-b border-sep bg-surface-2/60 px-3.5 py-3">
-        <div>
+      <div className="border-b border-sep bg-surface-2/60 px-3.5 py-3">
+        <div className="min-w-0">
           <h3 className="text-[0.95rem] font-semibold">Proposed study plan</h3>
           <p className="t-caption">
             {historical ? "Historical proposal, revalidated against current plans. " : ""}
             Demo data in Malaysia time (UTC+8)
           </p>
         </div>
-        {alreadySavedInPlan ? <Pill tone="green">Already saved</Pill> : <Pill tone="orange">Not saved</Pill>}
       </div>
       <div className="p-3 sm:p-4">
       {card.proposal.assumptions.map((assumption) => <p key={assumption} className="mb-3 rounded-lg bg-orange-soft px-3 py-2 text-[0.8rem] text-orange">Assumption: {assumption}</p>)}
@@ -441,7 +440,7 @@ function StudyPlanCard({
       </div>}
       {saveError && <p className="mt-3 text-[0.8rem] text-red" role="alert">{saveError}</p>}
       <div className="mt-2 border-t border-sep pt-3" aria-label="Study plan review actions">
-        {sessions.length > 0 && <p className="t-caption mb-2">Saves to your study plan in this browser.</p>}
+        {!alreadySavedInPlan && <p className="t-caption mb-2">{sessions.length > 0 ? "Not saved yet. Confirm to save in this browser." : "Nothing saved."}</p>}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {sessions.length > 0 && <button type="button" disabled={issues.length > 0 || alreadySavedInPlan} className="press btn btn-primary min-h-11 justify-center disabled:cursor-not-allowed disabled:opacity-40" onClick={() => {
             const result = confirmStudyPlan(sessions, card.proposal.blocked);

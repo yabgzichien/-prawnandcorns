@@ -188,29 +188,29 @@ const Labels = memo(function Labels({ names }: { names: boolean }) {
 });
 
 /** Everything that never changes after mount, so a caller's re-render (new markers) skips it. */
-const Campus = memo(function Campus({ mode, lite }: { mode: Mode; lite: boolean }) {
+export const CampusGeometry = memo(function CampusGeometry({ mode, lite, brightNight = false, liveLighting = false }: { mode: Mode; lite: boolean; brightNight?: boolean; liveLighting?: boolean }) {
   const look = MODES[mode];
   return (
     <>
-      <Atmosphere look={look} mode={mode} lite={lite} />
       <Slab />
-      <Ground lite={lite} />
+      <Ground lite={lite} nightLighting={liveLighting && mode === "night"} />
       <Plateau />
       <Basement glow={look.windows} />
       <Lakes />
       <Duck />
       <Blocks glow={look.windows} />
-      <Dorms glow={look.windows} lite={lite} />
+      <Dorms glow={look.windows} lite={lite} brightNight={brightNight && mode === "night"} />
       <B1Building glow={look.windows} />
       <Grandstand />
       <TrackFixtures glow={look.lamps} />
-      <SportsCourts glow={look.lamps} />
+      <SportsCourts glow={look.lamps} bakedLighting={liveLighting && mode === "night"} />
       <Statue />
       <Flag />
       <Bridge />
       <MainGate glow={look.windows} />
       <Vegetation lite={lite} />
       <Lamps glow={look.lamps} />
+      <LakefrontStage night={mode === "night"} dusk={mode === "sunset"} lite={lite} live={false} />
     </>
   );
 });
@@ -397,8 +397,8 @@ export default function CampusScene({
             gl.toneMapping = THREE.NeutralToneMapping;
           }}
         >
-          <Campus mode={mode} lite={isLite} />
-          <LakefrontStage night={mode === "night"} dusk={mode === "sunset"} lite={isLite} live={false} />
+          <Atmosphere look={look} mode={mode} lite={isLite} />
+          <CampusGeometry mode={mode} lite={isLite} brightNight liveLighting />
           <Labels names={labels} />
           {children}
           <MapControls

@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { animate } from "motion/react";
+import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { MapControls as MapControlsImpl } from "three-stdlib";
@@ -57,6 +57,7 @@ export type Pin3D = { id: string; place: string; label: string; tone: "accent" |
 function Flyer({ target, nonce, rightInset }: { target: Place | null; nonce: number; rightInset: number }) {
   const { camera, controls, invalidate, size } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: MapControlsImpl | null; invalidate: () => void; size: { width: number } };
   const last = useRef(nonce);
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
     if (!controls || !target || nonce === last.current) return;
     last.current = nonce;
@@ -75,6 +76,7 @@ function Flyer({ target, nonce, rightInset }: { target: Place | null; nonce: num
     const fromT = controls.target.clone();
     const fromP = camera.position.clone();
     const toP = to.clone().addScaledVector(dir, dist);
+    if (reduceMotion) { controls.target.copy(to); camera.position.copy(toP); controls.update(); invalidate(); return; }
     const stop = () => anim.stop();
     const anim = animate(0, 1, {
       type: "spring", bounce: 0, duration: 1.1,
@@ -87,7 +89,7 @@ function Flyer({ target, nonce, rightInset }: { target: Place | null; nonce: num
     });
     controls.addEventListener("start", stop);
     return () => { controls.removeEventListener("start", stop); anim.stop(); };
-  }, [nonce, target, controls, camera, invalidate, rightInset, size.width]);
+  }, [nonce, target, controls, camera, invalidate, rightInset, size.width, reduceMotion]);
   return null;
 }
 
@@ -287,9 +289,22 @@ function PinMarker({ pin, p }: { pin: Pin3D; p: Place }) {
   );
 }
 
-export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onFail, initialView, intro, paused, flightPlace, flying, returning, entryInset, onApproach, onReturned }: {
+/** Signal only after a real scene frame, not when the JavaScript module loads. */
+function FirstFrame({ onReady }: { onReady: () => void }) {
+  const sent = useRef(false);
+  const raf = useRef<number>(0);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useFrame(() => {
+    if (sent.current) return;
+    sent.current = true;
+    raf.current = requestAnimationFrame(onReady);
+  });
+  return null;
+}
+
+export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onFail, onReady, initialView, intro, paused, flightPlace, flying, returning, entryInset, onApproach, onReturned }: {
   mode: Mode; labels: boolean; selected: string | null; pins: Pin3D[]; flyNonce: number; rightInset: number;
-  onSelect: (id: string) => void; onFail: (e: Error) => void; initialView?: CameraView; intro: boolean; paused: boolean;
+  onSelect: (id: string) => void; onFail: (e: Error) => void; onReady: () => void; initialView?: CameraView; intro: boolean; paused: boolean;
   flightPlace: string | null; flying: boolean; returning: boolean; onReturned: () => void; entryInset: { right: number; bottom: number }; onApproach: (direction: Vec3) => void;
 }) {
   const place = selected ? PLACES.find((p) => p.id === selected) ?? null : null;
@@ -297,6 +312,7 @@ export default function Campus3D({ mode, labels, selected, pins, flyNonce, right
   const entryPlace = flightPlace ? placeById[flightPlace] : null;
   return (
     <CampusScene className="absolute inset-0" mode={mode} labels={labels} camera={initialView} intro={intro} paused={paused} interactive={!entryPlace} onFail={onFail}>
+      <FirstFrame onReady={onReady} />
       <HitAreas onSelect={onSelect} />
       {place && <SelectionRing place={place} />}
       {pins.map((pin) => <PinMarker key={pin.id} pin={pin} p={placeById[pin.place]} />)}

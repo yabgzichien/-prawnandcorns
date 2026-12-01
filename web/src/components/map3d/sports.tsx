@@ -423,7 +423,7 @@ function useFenceCutaway() {
 }
 
 /** Courts' posts, nets, goals and hoops, fences round each block, and floodlights. */
-export function SportsCourts({ glow }: { glow: number }) {
+export function SportsCourts({ glow, bakedLighting = false }: { glow: number; bakedLighting?: boolean }) {
   const mats = useMaterials();
   const cells = useMemo(() => SPORTS.flatMap(courtCells), []);
   const glowTex = useMemo(makeGlow, []);
@@ -453,7 +453,7 @@ export function SportsCourts({ glow }: { glow: number }) {
           </group>
         );
       })}
-      <Floodlights glow={glow} glowTex={glowTex} />
+      <Floodlights glow={glow} glowTex={glowTex} bakedLighting={bakedLighting} />
       <ParkedCars />
       <OutdoorGym />
     </group>
@@ -621,7 +621,7 @@ function Floodlight({
 }
 
 /** Tall lights at the outer corners of the court area, lit at dusk and night. */
-function Floodlights({ glow, glowTex }: { glow: number; glowTex: THREE.Texture }) {
+function Floodlights({ glow, glowTex, bakedLighting }: { glow: number; glowTex: THREE.Texture; bakedLighting: boolean }) {
   const { spots, center } = useMemo(() => {
     const xs = SPORTS.flatMap((b) => b.x);
     const zs = SPORTS.flatMap((b) => b.z);
@@ -644,13 +644,14 @@ function Floodlights({ glow, glowTex }: { glow: number; glowTex: THREE.Texture }
         <Floodlight key={i} at={p} target={center} glow={glow} />
       ))}
       {/* light falling on the courts at night */}
-      {glow > 0 &&
+      {glow > 0 && !bakedLighting &&
         SPORTS.map((b, i) => (
           <mesh
             key={i}
             position={[(b.x[0] + b.x[1]) / 2, 0.06, (b.z[0] + b.z[1]) / 2]}
             rotation-x={-Math.PI / 2}
             renderOrder={2}
+            userData={{ arSkipGlow: true }}
           >
             <planeGeometry args={[(b.x[1] - b.x[0]) * 1.5, (b.z[1] - b.z[0]) * 1.5]} />
             <meshBasicMaterial

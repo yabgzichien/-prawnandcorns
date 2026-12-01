@@ -1,7 +1,7 @@
 import { isAllowedAgentOrigin } from "@/lib/agent-origin";
 import { resolveAiProviderConfig, resolveRequestModelAndFallback } from "@/lib/ai-provider";
 import { readJsonBodyWithinLimit, RequestBodyTooLargeError } from "@/lib/request-body";
-import { MAX_AUDIO_BYTES, parseAudioDataUrl, transcribeAudioWithGemini } from "@/lib/voice-transcribe";
+import { MAX_AUDIO_BYTES, parseAudioDataUrl, transcribeAudioWithFallback } from "@/lib/voice-transcribe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,11 +37,12 @@ export async function POST(request: Request) {
       return Response.json({ error: "Send a short WebM, MP4, OGG, WAV or MP3 audio clip." }, { status: 400, headers });
     }
     const resolved = resolveRequestModelAndFallback(raw?.model, config);
-    const transcript = await transcribeAudioWithGemini({
+    const transcript = await transcribeAudioWithFallback({
       audio,
       apiKey: config.apiKey,
       provider: config.provider,
       model: resolved?.model ?? config.model,
+      fallbackModel: resolved?.fallbackModel ?? config.fallbackModel,
       signal: request.signal,
     });
     return Response.json({ transcript, saved: false, data: "fictional_demo" }, { headers });
@@ -52,9 +53,9 @@ export async function POST(request: Request) {
     if (error instanceof SyntaxError) {
       return Response.json({ error: "Invalid JSON." }, { status: 400, headers });
     }
-    const message = error instanceof Error && /^(?:Gemini|OpenRouter) (?:request failed \(HTTP \d+\)|returned)/.test(error.message)
-      ? error.message
-      : "Compass could not transcribe that audio clip. Type your question instead.";
-    return Response.json({ error: message }, { status: 502, headers });
+    if (error instanceof Error && /request failed \(HTTP 429\)/.test(error.message)) {
+      return Response.json({ error: "Voice transcription is busy right now. Try again in a moment or type your question." }, { status: 429, headers });
+    }
+    return Response.json({ error: "Voice transcription is unavailable right now. Try again or type your question." }, { status: 502, headers });
   }
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openRouterAudioFormat, parseAudioDataUrl, sanitizeTranscript, transcribeAudioWithGemini } from "../src/lib/voice-transcribe.ts";
+import { openRouterAudioFormat, parseAudioDataUrl, sanitizeTranscript, transcribeAudioWithFallback, transcribeAudioWithGemini } from "../src/lib/voice-transcribe.ts";
 
 test("parseAudioDataUrl accepts bounded supported audio data URLs and strips codec params", () => {
   const parsed = parseAudioDataUrl("data:audio/webm;codecs=opus;base64,SGVsbG8=");
@@ -59,4 +59,34 @@ test("transcribeAudioWithGemini formats OpenRouter input_audio requests and maps
   assert.equal(messages[0].content[1].type, "input_audio");
   assert.equal(messages[0].content[1].input_audio?.format, "m4a");
   assert.equal(transcript, "Book a study room");
+});
+
+
+test("voice transcription falls back once on a provider rate limit", async () => {
+  const models: string[] = [];
+  const result = await transcribeAudioWithFallback({ audio: { mime: "audio/mp4", data: "AAAA" }, apiKey: "test-key", provider: "openrouter", model: "google/gemini-2.5-flash", fallbackModel: "google/gemini-2.5-flash-lite", fetcher: async (_, init) => {
+    models.push(JSON.parse(String(init?.body)).model);
+    return models.length === 1 ? new Response(null, {status:429}) : Response.json({choices:[{message:{content:'{"transcript":"Check my timetable"}'}}]});
+  }});
+  assert.deepEqual(models,["google/gemini-2.5-flash","google/gemini-2.5-flash-lite"]);
+  assert.equal(result,"Check my timetable");
+});
+
+test("voice fallback stops after two rate limits and never retries auth errors", async () => {
+  for (const status of [404,429,401]) {
+    let calls=0;
+    await assert.rejects(transcribeAudioWithFallback({audio:{mime:"audio/mp4",data:"AAAA"},apiKey:"test-key",provider:"openrouter",model:"google/gemini-2.5-flash",fallbackModel:"google/gemini-2.5-flash-lite",fetcher:async()=>{calls++;return new Response(null,{status});}}),new RegExp(String(status)));
+    assert.equal(calls,status===429||status===404?2:1);
+  }
+});
+
+
+test("voice transcription recovers from an unavailable OpenRouter model", async () => {
+  const seen: string[] = [];
+  const result = await transcribeAudioWithFallback({audio:{mime:"audio/webm",data:"AAAA"},apiKey:"test-key",provider:"openrouter",model:"google/gemini-2.5-flash",fallbackModel:"google/gemini-3.1-flash-lite",fetcher:async(_,init)=>{
+    seen.push(JSON.parse(String(init?.body)).model);
+    return seen.length===1?new Response(null,{status:404}):Response.json({choices:[{message:{content:'{"transcript":"Check my timetable."}'}}]});
+  }});
+  assert.equal(result,"Check my timetable.");
+  assert.deepEqual(seen,["google/gemini-2.5-flash","google/gemini-3.1-flash-lite"]);
 });

@@ -10,7 +10,9 @@ test("3D room entry fades back to the original campus view", async ({ page, cont
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await context.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 4 }));
   await page.goto("/hub?section=map&view=3d&focus=A2-203&perf=0");
-  await expect(page.locator("canvas").first()).toBeVisible({ timeout: 35_000 });
+  const scene = page.locator('[data-map-layer="3d"]');
+  await expect(scene).toHaveAttribute("aria-hidden", "false", { timeout: 35_000 });
+  await expect(scene.locator("canvas")).toBeVisible();
   const open = page.getByRole("button", { name: "View A2-203 inside" });
   await open.click();
   const viewer = page.locator('section[aria-label="Inside Block A2"]');
@@ -31,6 +33,19 @@ test("3D room entry fades back to the original campus view", async ({ page, cont
     });
   });
   expect(samples.some((opacity) => opacity > 0 && opacity < 1)).toBe(true);
+  await expect(viewer).toHaveCount(0);
+  await expect(open).toBeFocused();
+});
+
+test("the compact mobile Inside action works with reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/hub?section=map&focus=A2-203");
+  const place = page.getByRole("region", { name: "Selected place" });
+  const open = place.getByRole("button", { name: "View A2-203 inside" });
+  await open.click();
+  const viewer = page.getByRole("region", { name: "Inside Block A2" });
+  await expect(viewer.getByRole("button", { name: "Back to the campus map" })).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
   await expect(open).toBeFocused();
 });
