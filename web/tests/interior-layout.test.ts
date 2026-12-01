@@ -8,7 +8,7 @@ const length = (w: { a: [number, number]; b: [number, number] }) => Math.hypot(w
 const perimeter = (s: Space) => s.shape.reduce((sum, p, i) => sum + Math.hypot(s.shape[(i + 1) % s.shape.length][0] - p[0], s.shape[(i + 1) % s.shape.length][1] - p[1]), 0);
 
 test("a classroom's walls run round it with one door gap", () => {
-  const g05 = room("A2-G05");
+  const g05 = room("A4-G05");
   const walls = roomWalls(g05);
   assert.equal(walls.length, g05.shape.length + 1, "the door edge is split in two");
   const built = walls.reduce((sum, w) => sum + length(w), 0);
@@ -20,7 +20,7 @@ test("an open study room has no wall on its door side, and open areas have none 
   const s221 = room("S221", "A3");
   assert.ok(s221.openFront);
   assert.equal(roomWalls(s221).length, s221.shape.length - 1);
-  const courtyard = INTERIORS.find((i) => i.place === "A1")!.levels[0].spaces.find((s) => s.kind === "courtyard")!;
+  const courtyard = INTERIORS.find((i) => i.place === "A5")!.levels[1].spaces.find((s) => s.kind === "porch")!;
   assert.deepEqual(roomWalls(courtyard), []);
 });
 
@@ -62,6 +62,14 @@ test("D6 floor furnishings match GF joined rows, 1F orange benches, and 2F loose
   assert.equal(facade.length, 6);
   const [west, east] = [facade.slice(0, 3), facade.slice(3)];
   assert.deepEqual(east, west.map(([x, z]) => [-x, z]));
+  const frontHedges = gfLevel.wallRuns!.filter(r => r.style === "planter" && Math.max(r.a[1], r.b[1]) >= -1);
+  assert.equal(frontHedges.length, 4, "two paired side hedges per side, no extra front hedges");
+  for (const hedge of frontHedges) {
+    assert.ok(Math.max(hedge.a[1], hedge.b[1]) <= 17.1);
+    assert.ok(frontHedges.some(other => other.a[0] === -hedge.a[0] && other.a[1] === hedge.a[1] &&
+      other.b[0] === -hedge.b[0] && other.b[1] === hedge.b[1]));
+    assert.ok([hedge.a, hedge.b].every(p => inside(d6.footprint,p) && edgeDistance(d6.footprint,p) > 0.56));
+  }
   const columns = [...facade, ...gfLevel.perimeterColumns!];
   for (const column of columns) {
     assert.ok(inside(d6.footprint, column) && edgeDistance(d6.footprint, column) >= 0.48);

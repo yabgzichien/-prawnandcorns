@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student hub spotlight | XMUM Compass</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#213f68;font:16px/1.45 system-ui;--label:#213f68;--label-2:#425b78;--accent:#527499;--sep:#cfdae6;--hub-orb:#edf4fa;--hub-icon-bg:#e9f1fa}main{max-width:1120px;margin:auto;padding:clamp(18px,4vw,56px)}header p{color:var(--label-2);margin:.5rem 0}h1{font: bold clamp(2.6rem,6vw,4.5rem)/1 Georgia,serif;margin:.6rem 0}fieldset{margin:1.5rem 0;padding:1rem;border:1px solid var(--sep);border-radius:16px;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}label{display:flex;align-items:center;gap:.5rem}input{accent-color:var(--accent)}button{font:inherit}.hub-tile-title{font-family:"Abril Fatface",Georgia,serif}
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+.hub-tile {
+  position: relative;
+  display: grid;
+  min-height: 218px;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+  border: 1px solid var(--sep);
+  border-radius: 26px;
+  padding: 1.5rem;
+  text-align: left;
+  color: var(--label);
+  box-shadow: 0 10px 28px rgb(33 63 104 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.7);
+  cursor: pointer;
+}
+.hub-tile:hover, .hub-tile:focus-visible { z-index: 1; }
+.hub-tile-green { background: linear-gradient(135deg, #ffffff 0%, #f8fbfe 100%); }
+.hub-tile-cream { background: linear-gradient(135deg, #ffffff 0%, #fbfcfe 100%); }
+.hub-tile::after {
+  content: "";
+  position: absolute;
+  width: 9rem;
+  height: 9rem;
+  right: -3.5rem;
+  top: -4.5rem;
+  border-radius: 999px;
+  background: var(--hub-orb);
+  pointer-events: none;
+}
+.hub-tile-icon {
+  grid-column: 1 / -1;
+  display: grid;
+  width: 3.6rem;
+  height: 3.6rem;
+  place-items: center;
+  border-radius: 17px;
+  background: var(--hub-icon-bg);
+  color: var(--accent);
+}
+.hub-tile-icon svg { width: 2rem; height: 2rem; stroke-width: 1.9; }
+.hub-tile-copy { align-self: end; min-width: 0; }
+.hub-tile-title {
+  display: block;
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 720;
+}
+.hub-tile-summary { display: block; margin-top: 0.45rem; color: var(--label-2); font-size: 0.94rem; line-height: 1.35; }
+.hub-tile-chevron { align-self: end; display: grid; width: 2rem; height: 2rem; place-items: center; }
+.hub-tile-chevron svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.2; }
+
+/* Shared Student Hub spotlight */
+.hub-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .hub-tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    color: var(--spot-colour, #6199cc);
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    box-shadow: inset 0 0 0 2px currentColor;
+    mask-image: radial-gradient(circle var(--spot-size, 230px) at var(--spot-x, 0px) var(--spot-y, 0px), black, transparent);
+    opacity: 0;
+    transition: opacity 180ms ease-out;
+  }
+  .hub-grid[data-lit] .hub-tile::before { opacity: var(--spot-intensity, .7); }
+  .hub-tile > span { position: relative; }
+}
+
+@media(max-width:900px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.hub-grid{grid-template-columns:1fr}.hub-tile{min-height:160px}}
+</style><main><header><p>XMUM Compass / Interaction demo</p><h1>Student hub</h1><p>Move across the cards and gaps to explore the spotlight.</p></header><fieldset><legend>Spotlight settings</legend><label>Size <input id="size" type="range" min="80" max="440" value="230"><output for="size">230 px</output></label><label>Colour <input id="colour" type="color" value="#6199cc"></label><label>Intensity <input id="intensity" type="range" min="0" max="100" value="70"><output for="intensity">70%</output></label></fieldset><div class="hub-grid"><button class="hub-tile hub-tile-green"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-days" aria-hidden="true"><path d="M8 2v3"></path><path d="M16 2v3"></path><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="M8 13h.01"></path><path d="M12 13h.01"></path><path d="M16 13h.01"></path><path d="M8 17h.01"></path><path d="M12 17h.01"></path><path d="M16 17h.01"></path></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">Timetable</strong><span class="hub-tile-summary">Your week, class changes and calendar export.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="hub-tile hub-tile-cream"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-square-check-big lucide-check-square" aria-hidden="true"><path d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344"></path><path d="m9 11 3 3L22 4"></path></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">Assignments</strong><span class="hub-tile-summary">Track coursework, deadlines and Moodle status.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="hub-tile hub-tile-green"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-map-pin" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">Campus map</strong><span class="hub-tile-summary">Search buildings, rooms and key campus places.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="hub-tile hub-tile-cream"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"></path></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">Courses</strong><span class="hub-tile-summary">See your semester, degree outlook and GE credits.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="hub-tile hub-tile-green"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">Clubs & events</strong><span class="hub-tile-summary">Browse events, clubs and activities around campus.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="hub-tile hub-tile-cream"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-landmark" aria-hidden="true"><path d="M10 18v-7"></path><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"></path><path d="M14 18v-7"></path><path d="M18 18v-7"></path><path d="M3 22h18"></path><path d="M6 18v-7"></path></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">Finance</strong><span class="hub-tile-summary">Review balances, instalments and payment history.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="hub-tile hub-tile-green"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-library" aria-hidden="true"><path d="m16 6 4 14"></path><path d="M12 6v14"></path><path d="M8 8v12"></path><path d="M4 4v16"></path></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">Library rooms</strong><span class="hub-tile-summary">Reserve a study or discussion room and see where it is.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="hub-tile hub-tile-cream"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-range" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M16 2v3"></path><path d="M3 9h18"></path><path d="M8 2v3"></path><path d="M17 13h-6"></path><path d="M13 17H7"></path><path d="M7 13h.01"></path><path d="M17 17h.01"></path></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">Club events</strong><span class="hub-tile-summary">Ask for rooms, chairs and equipment for a club event in one application.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="hub-tile hub-tile-green"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-life-buoy" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path><circle cx="12" cy="12" r="4"></circle></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">Help desk</strong><span class="hub-tile-summary">Report a leak, air-con or other hostel fault as an AskA ticket.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<button class="hub-tile hub-tile-cream"><span class="hub-tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shapes" aria-hidden="true"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"></path><rect x="3" y="14" width="7" height="7" rx="1"></rect><circle cx="17.5" cy="17.5" r="3.5"></circle></svg></span><span class="hub-tile-copy"><strong class="hub-tile-title">GE planner</strong><span class="hub-tile-summary">Plan next semester's general electives, checked against your timetable and credits.</span></span><span class="hub-tile-chevron" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></button></div><p role="status"></p></main><script>
+const grid=document.querySelector('.hub-grid');
+    const media = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const hide = () => { delete grid.dataset.lit; };
+    const move = (event) => {
+      if (!media.matches || event.pointerType !== "mouse") return hide();
+      for (const tile of grid.querySelectorAll(".hub-tile")) {
+        const rect = tile.getBoundingClientRect();
+        tile.style.setProperty("--spot-x", (event.clientX - rect.left) + "px");
+        tile.style.setProperty("--spot-y", (event.clientY - rect.top) + "px");
+      }
+      grid.dataset.lit = "";
+    };
+    grid.addEventListener("pointermove", move);
+    grid.addEventListener("pointerdown", move);
+    grid.addEventListener("pointerleave", hide);
+    grid.addEventListener("pointercancel", hide);
+    media.addEventListener("change", hide);
+
+document.querySelector('fieldset').addEventListener('input',({target})=>{
+ const {id,value}=target;
+ const formatted=id==='size'?value+'px':id==='intensity'?value/100:value;
+ grid.style.setProperty('--spot-'+(id==='size'?'size':id),formatted);
+ const output=document.querySelector('output[for="'+id+'"]');
+ if(output)output.value=value+(id==='size'?' px':'%');
+});
+grid.addEventListener('click',event=>{
+ const card=event.target.closest('button');
+ if(card)document.querySelector('[role=status]').textContent=card.querySelector('strong').textContent+' selected.';
+});
+</script></html>

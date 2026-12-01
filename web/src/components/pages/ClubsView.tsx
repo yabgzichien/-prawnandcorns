@@ -20,7 +20,7 @@ export function ClubsView() {
   return (
     <div>
       <PageHeader eyebrow="ECA" title="Clubs & events" sub="Find your people. Meeting times are checked against your timetable."
-        action={<button onClick={() => openAgent("I like robotics and photography — which clubs fit?")} className="press btn btn-primary"><Sparkles size={17} /> Match me</button>} />
+        action={<button onClick={() => openAgent("I like robotics and photography. Which clubs fit?")} className="press btn btn-primary"><Sparkles size={17} /> Match me</button>} />
 
       <Stagger className="space-y-8">
         <Item>
@@ -67,7 +67,7 @@ export function ClubsView() {
                       aria-pressed={on}
                       className={`press btn btn-sm mt-4 ${on ? "btn-plain" : c.recruiting ? "btn-primary" : "btn-tint"}`}
                     >
-                      {on ? <><Check size={15} strokeWidth={3} /> Joined</> : <><Plus size={15} strokeWidth={3} /> {c.recruiting ? "Join" : "Join waitlist"}</>}
+                      {on ? <><Check size={15} strokeWidth={3} /> {c.recruiting ? "Interest saved" : "Waitlisted"}</> : <><Plus size={15} strokeWidth={3} /> {c.recruiting ? "Join" : "Join waitlist"}</>}
                     </button>
                   </motion.article>
                 );

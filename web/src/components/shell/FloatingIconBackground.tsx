@@ -84,25 +84,10 @@ export function FloatingIconBackground() {
         zIndex: 0,
         overflow: "hidden",
         pointerEvents: "none",
-        background: "linear-gradient(180deg, color-mix(in srgb, var(--bg) 90%, white), var(--bg))",
+        background: "var(--bg)",
       }}
     >
-      <style>{`
-        @keyframes compass-background-float {
-          from { transform: translate3d(0, 12px, 0) rotate(var(--icon-rotation)); }
-          to { transform: translate3d(0, calc(-1 * var(--float-distance)), 0) rotate(var(--icon-rotation)); }
-        }
-        .floating-icon-background .floating-icon {
-          animation: compass-background-float var(--float-duration) ease-in-out var(--float-delay) infinite alternate;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .floating-icon-background .floating-icon {
-            animation: none !important;
-            transform: rotate(var(--icon-rotation)) !important;
-          }
-        }
-      `}</style>
-      {ITEMS.map(({ Icon, left, top, size, rotation, duration, delay, drift }, index) => (
+      {ITEMS.map(({ Icon, left, top, size, rotation, }, index) => (
         <span
           className="floating-icon"
           key={index}
@@ -111,17 +96,13 @@ export function FloatingIconBackground() {
             "--icon-top": `${top}%`,
             "--icon-size": `${size}px`,
             "--icon-rotation": `${rotation}deg`,
-            "--float-duration": `${duration}s`,
-            "--float-delay": `${delay}s`,
-            "--float-distance": `${drift}px`,
             position: "absolute",
             left: `${left}%`,
             top: `${top}%`,
             width: `${size}px`,
             height: `${size}px`,
-            color: "color-mix(in srgb, var(--label) 14%, transparent)",
-            transform: `translate3d(0, 12px, 0) rotate(${rotation}deg)`,
-            willChange: "transform",
+            color: "color-mix(in srgb, var(--label) 5%, transparent)",
+            transform: `rotate(${rotation}deg)`,
           } as React.CSSProperties}
         >
           <Icon size={size} strokeWidth={1.35} />

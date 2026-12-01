@@ -7,8 +7,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, GraduationCap, Home, Mail, MoreHorizontal, Plug, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { useApp } from "@/lib/state";
-import { SPRING } from "@/lib/hooks";
-import { Sheet } from "@/components/ui/Sheet";
+import { PwaInstall } from "./PwaInstall";
+import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { DemoBadge } from "@/components/ui/kit";
 import { AgentPanel } from "@/components/agent/AgentPanel";
 import { UpdatesBanner } from "./UpdatesBanner";
@@ -31,14 +31,13 @@ const active = (path: string, href: string) => (href === "/" ? path === "/" : pa
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { openAgent, agentOpen, closeAgent, toast, resetDemo, askaDraft, closeAskaTicket, eventDraft, closeEventApplication } = useApp();
-  const [moreAt, setMoreAt] = useState<string | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const more = moreAt === path; // the sheet belongs to the page it was opened on, so navigating closes it
-  const setMore = (v: boolean) => setMoreAt(v ? path : null);
+  const [sidebarPreference, setSidebarPreference] = useState<boolean | null>(null);
+  const compactWide = useMediaQuery("(max-width: 1279px)");
+  const sidebarCollapsed = sidebarPreference ?? compactWide;
   const fullBleed = false;
 
   const toggleSidebar = () => {
-    setSidebarCollapsed((collapsed) => !collapsed);
+    setSidebarPreference(!sidebarCollapsed);
   };
 
   useEffect(() => {
@@ -64,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Sidebar (desktop): a heavier material separates structure from content */}
       <aside className="app-sidebar glass-thick fixed inset-y-3 left-3 z-30 hidden w-[248px] flex-col rounded-[28px] p-3 lg:flex" aria-label="Primary">
-        <button type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} className="sidebar-toggle press absolute grid h-11 w-9 place-items-center rounded-full border border-sep bg-surface text-accent shadow-md" title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
+        <button type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} className="sidebar-toggle absolute grid h-11 w-11 place-items-center rounded-full border border-sep bg-surface text-accent shadow-md" title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
           {sidebarCollapsed ? <ChevronRight size={19} /> : <ChevronLeft size={19} />}
         </button>
         <Link href="/" aria-label="XMUM Compass home" className="sidebar-brand press mb-3 flex items-center gap-3 rounded-2xl px-3 py-3">
@@ -82,22 +81,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </Link>
         <nav className="sidebar-nav flex flex-1 flex-col gap-1">
-          {NAV.map(({ href, label, icon: Icon }) => {
+          {[...NAV, { href: "/more", label: "More", icon: MoreHorizontal }].map(({ href, label, icon: Icon }) => {
             const on = active(path, href);
             return (
-              <Link key={href} href={href} aria-label={label} title={sidebarCollapsed ? label : undefined} aria-current={on ? "page" : undefined} className="press relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[0.95rem] font-medium tracking-[-0.006em]" style={{ color: on ? "var(--accent)" : "var(--label)" }}>
+              <Link key={href} href={href} aria-label={label} title={sidebarCollapsed ? label : undefined} aria-current={on ? "page" : undefined} className="press relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[0.9rem] font-medium tracking-[-0.006em]" style={{ color: on ? "var(--accent)" : "var(--label)" }}>
                 {on && <motion.span layoutId="nav-pill" transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="absolute inset-0 rounded-xl bg-accent-soft" />}
-                <Icon size={19} strokeWidth={on ? 2.4 : 1.9} className="relative" />
-                <span className="relative">{label}</span>
+                <Icon size={19} strokeWidth={on ? 2.4 : 1.9} className="relative shrink-0" />
+                <span className="relative whitespace-nowrap">{label}</span>
               </Link>
             );
           })}
         </nav>
-        <button onClick={() => openAgent()} aria-label="Ask Compass" title={sidebarCollapsed ? "Ask Compass" : undefined} className="sidebar-ask press mt-2 flex min-h-[48px] items-center gap-3 rounded-2xl bg-accent px-4 text-accent-fg">
-          <Sparkles size={18} strokeWidth={2.4} />
-          <span className="flex-1 text-left font-semibold tracking-[-0.01em]">Ask Compass</span>
+        <button onClick={() => openAgent()} aria-label="Ask Compass" title={sidebarCollapsed ? "Ask Compass" : undefined} className="sidebar-ask press mt-2 flex min-h-[44px] items-center gap-3 rounded-xl bg-accent px-3 text-accent-fg">
+          <Sparkles size={19} strokeWidth={2.2} className="shrink-0" />
+          <span className="flex-1 whitespace-nowrap text-left text-[0.9rem] font-medium">Ask Compass</span>
           <kbd className="rounded-md bg-white/20 px-1.5 py-0.5 font-mono text-[0.7rem]">⌘K</kbd>
         </button>
+        <div className="sidebar-install"><PwaInstall /></div>
         <button onClick={resetDemo} className="sidebar-reset press mt-2 flex min-h-[36px] items-center justify-center gap-2 rounded-xl text-[0.8rem] font-semibold text-label-2"><RotateCcw size={14} /> Reset demo</button>
         <div className="sidebar-footer mt-1 flex items-center justify-between px-1">
           <DemoBadge />
@@ -108,46 +108,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {/* Tab bar (phone): translucent layer, content scrolls under it */}
-      <nav className="glass fixed inset-x-3 bottom-3 z-30 flex min-w-0 items-center justify-between overflow-hidden rounded-[26px] px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 lg:hidden" style={{ width: "calc(100vw - 1.5rem)" }} aria-label="Primary">
-        {NAV.filter((n) => TABS.includes(n.href)).map(({ href, label, icon: Icon }) => {
-          const on = active(path, href);
-          return (
-            <Link key={href} href={href} aria-label={label} aria-current={on ? "page" : undefined} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: on ? "var(--accent)" : "var(--label-2)" }}>
-              <Icon size={22} strokeWidth={on ? 2.4 : 1.9} />
-              <span className="max-w-full break-all text-center leading-tight">{label.replace("Campus map", "Map")}</span>
-            </Link>
-          );
-        })}
-        <button onClick={() => setMore(true)} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: !TABS.includes(path) && path !== "/" ? "var(--accent)" : "var(--label-2)" }}>
-          <MoreHorizontal size={22} />
-          More
-        </button>
-      </nav>
-
-      {/* Ask button (phone) */}
-      <AnimatePresence>
-        {!agentOpen && (
-          <motion.button initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={SPRING} onClick={() => openAgent()} aria-label="Ask Compass" className="press fixed bottom-[92px] right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-4 pr-5 text-accent-fg shadow-lg lg:hidden" style={{ boxShadow: "var(--shadow-md)" }}>
-            <Sparkles size={20} strokeWidth={2.4} /> <span className="font-semibold">Ask</span>
-          </motion.button>
-        )}
-      </AnimatePresence>
-
-      <Sheet open={more} onClose={() => setMore(false)} label="More">
-        <div className="overflow-y-auto px-4 pb-8 pt-2">
-          <h2 className="t-headline px-2 pb-3">More</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {NAV.filter((n) => !TABS.includes(n.href)).map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} className="press flex min-h-[64px] items-center gap-3 rounded-2xl bg-surface p-4 font-semibold">
-                <Icon size={20} className="text-accent" /> {label}
-              </Link>
-            ))}
-          </div>
-          <button onClick={() => { resetDemo(); setMoreAt(null); }} className="press mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-surface font-semibold text-label-2"><RotateCcw size={16} /> Reset demo</button>
-          <div className="mt-4 flex justify-center"><DemoBadge /></div>
+      {/* Real page destinations only; the assistant is a separate action. */}
+      <nav className="mobile-primary-nav compass-bottom-nav" aria-label="Primary">
+        <div className="compass-bottom-nav-inner" data-active-tab={path === "/" ? 0 : path.startsWith("/hub") ? 1 : path.startsWith("/mail") ? 2 : 3}>
+          <span className="compass-bottom-nav-indicator" aria-hidden="true" />
+          {[...NAV.filter(n => TABS.includes(n.href)), { href: "/more", label: "More", icon: MoreHorizontal }].map(({ href, label, icon: Icon }) => {
+            const on = href === "/more" ? path === "/more" || path === "/connections" : active(path, href);
+            return <Link key={href} href={href} aria-label={label} aria-current={on ? "page" : undefined} className={`compass-bottom-nav-item ${on ? "is-active" : ""}`}>
+              <span className="compass-bottom-nav-icon" aria-hidden="true"><Icon size={24} strokeWidth={1.8} /></span>
+              <span className="compass-bottom-nav-label">{label === "Student hub" ? "Hub" : label === "Mail assistant" ? "Mail" : label}</span>
+            </Link>;
+          })}
         </div>
-      </Sheet>
+      </nav>
+      {!agentOpen && <button type="button" onClick={() => openAgent()} aria-label="Ask Compass" className="compass-ask-fab press lg:hidden"><Sparkles size={24} strokeWidth={1.9} aria-hidden /></button>}
 
       <UpdatesBanner />
       <AgentPanel />

@@ -18,6 +18,7 @@ import { classesOn, TODAY_IDX } from "@/lib/schedule";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { SPRING, SPRING_FAST, useMediaQuery } from "@/lib/hooks";
 import { Pill } from "@/components/ui/kit";
+import { campusTrip, tripExtent } from "@/lib/campus-trip";
 
 // three.js loads only when the 3D view is opened, so the rest of the app stays light.
 const Campus3D = dynamic(() => import("./Campus3D"), {
@@ -39,6 +40,10 @@ const floorOrder = (f: string) => (f === "Ground" ? 0 : f === "Outdoor" ? 0 : Nu
 
 export function MapView({ embedded = false }: { embedded?: boolean }) {
   const params = useSearchParams();
+  const trip = useMemo(() => campusTrip(params.get("from"), params.get("via"), params.get("to"), params.get("outbound"), params.get("onward")), [params]);
+  const [dismissedTrip, setDismissedTrip] = useState<string | null>(null);
+  const tripKey = params.toString();
+  const activeTrip = dismissedTrip === tripKey ? null : trip;
   const desktop = useMediaQuery("(min-width: 1024px)");
   const canvas = useRef<CanvasHandle>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -94,6 +99,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
   }, [view]);
 
   const choose = useCallback((placeId: string | null, r: Room | null = null, fly = true) => {
+    setDismissedTrip(tripKey);
     setSelected(placeId);
     setRoom(r);
     if (placeId) setPanelOpen(true);
@@ -102,14 +108,14 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       if (viewRef.current === "2d") canvas.current?.focus(placeCenter(p), Math.max(placeRadius(p), 22), inset());
       else setFlyNonce((n) => n + 1);
     }
-  }, [inset]);
+  }, [inset, tripKey]);
 
   // deep links: /hub?section=map&focus=A3-G01 or &q=library
   const focusParam = params.get("focus");
   const qParam = params.get("q");
   useEffect(() => {
     const code = focusParam ?? qParam;
-    if (!code) return;
+    if (!code || trip) return;
     const timer = setTimeout(() => {
       const r = findRoom(code);
       if (r) { choose(r.place, r); return; }
@@ -117,13 +123,31 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       if (hit) choose(hit.place.id, hit.type === "room" ? hit.room : null);
     }, 450); // let the map finish its first fit so the fly-to reads as a deliberate move
     return () => clearTimeout(timer);
-  }, [focusParam, qParam, choose]);
+  }, [focusParam, qParam, choose, trip]);
+
+  useEffect(() => {
+    if (!activeTrip || view !== "2d") return;
+    const timer = setTimeout(() => {
+      setPanelOpen(false);
+      const extent = tripExtent(activeTrip);
+      canvas.current?.focus(extent.center, extent.radius, { top: 130, bottom: 155 });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [activeTrip, view]);
 
   const results = useMemo(() => (query.trim() ? searchCampus(query, 7) : []), [query]);
 
   const route = useMemo(() => classesOn(TODAY_IDX, campus.classes).filter((c) => c.status !== "cancelled"), [campus.classes]);
   const pins = useMemo(() => {
     const list: { id: string; place: string; at: [number, number]; label: string; tone?: "accent" | "green" | "orange" }[] = [];
+    if (activeTrip) {
+      activeTrip.stops.forEach((s,i) => {
+        const existing = list.find(p => p.place === s.place.id);
+        if (existing) existing.label += "/" + (i+1);
+        else list.push({ id: "trip-"+i, place: s.place.id, at: s.at, label: String(i+1), tone: "accent" });
+      });
+      return list;
+    }
     if (showRoute) {
       const seen = new Map<string, string[]>();
       route.forEach((c, i) => {
@@ -135,7 +159,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
     }
     if (selected) list.push({ id: "sel", place: selected, at: placeCenter(PLACE_BY_ID[selected]), label: room ? room.code.split("-")[1] ?? "S" : "S", tone: "accent" });
     return list;
-  }, [route, showRoute, selected, room]);
+  }, [route, showRoute, selected, room, activeTrip]);
 
   const pins3d = useMemo<Pin3D[]>(() => pins.map((p) => ({ id: p.id, place: p.place, label: p.label, tone: p.tone === "green" ? "green" : "accent" })), [pins]);
   const place = selected ? PLACE_BY_ID[selected] : null;
@@ -154,18 +178,18 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
           initialView={camParam ?? (selected ? viewFor(PLACE_BY_ID[selected]) : deepView) ?? defaultView(desktop, panelOpen)}
           intro={!(camParam || selected || deepView)}
           onSelect={(id) => choose(id, null)}
-          onFail={() => { setView("2d"); setVisited3d(false); showToast("3D map isn't available on this device — showing the 2D map"); }}
+          onFail={() => { setView("2d"); setVisited3d(false); showToast("3D map isn't available on this device. Showing the 2D map."); }}
         />
         </div>
       )}
       {view === "2d" && <CampusCanvas ref={canvas} inset={panelOpen ? (desktop ? { right: 400, top: 96 } : { bottom: 300, top: 120 }) : { top: desktop ? 96 : 120 }} selected={selected} kinds={kinds} pins={pins} onSelect={(id) => choose(id, null)} />}
 
-      <button onClick={() => setPanelOpen((v) => !v)} aria-pressed={panelOpen} aria-label={panelOpen ? "Hide route and places" : "Show route and places"} title={panelOpen ? "Hide route and places" : "Show route and places"} className="press glass-thick absolute right-3 top-3 z-30 grid h-[44px] w-[44px] place-items-center rounded-full" style={{ color: panelOpen ? "var(--accent)" : "var(--label)" }}>
+      <button onClick={() => { if (activeTrip) { setDismissedTrip(tripKey); setPanelOpen(true); } else setPanelOpen(v => !v); }} aria-pressed={panelOpen && !activeTrip} aria-label={panelOpen ? "Hide route and places" : "Show route and places"} title={panelOpen ? "Hide route and places" : "Show route and places"} className="press glass-thick absolute right-3 top-3 z-30 grid h-[44px] w-[44px] place-items-center rounded-full" style={{ color: panelOpen ? "var(--accent)" : "var(--label)" }}>
             <PanelRight size={20} />
           </button>
 
       {/* Search + layers */}
-      <div className={`pointer-events-none absolute left-3 right-[64px] top-3 z-10 flex flex-col gap-2`}>
+      <div data-hub-first-row="" className={`pointer-events-none absolute left-3 right-[64px] top-3 z-10 flex flex-col gap-2`}>
         <div className="pointer-events-auto relative max-w-[460px]">
           <label className="glass-thick flex items-center gap-2 rounded-full py-1 pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-accent">
             <Search size={18} className="text-label-2" />
@@ -225,6 +249,14 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
         </div>
       </div>
 
+      {activeTrip && view === "2d" && <section aria-label="Campus trip preview" className="glass-thick absolute bottom-3 left-3 right-3 z-20 rounded-2xl p-3 sm:left-auto sm:w-[340px]">
+        <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Your campus trip</h2><button type="button" aria-label="Close trip preview" onClick={() => { setDismissedTrip(tripKey); canvas.current?.reset(); }} className="press grid h-8 w-8 place-items-center rounded-full bg-surface-2"><X size={15}/></button></div>
+        <div className="mt-1 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start gap-1 text-center">
+          {activeTrip.stops.map((s,i) => <div key={i} className="contents">{i>0 && <span className="pt-2 text-[0.68rem] text-label-2">{i===1?activeTrip.outbound:activeTrip.onward}m</span>}<div className="min-w-0"><span className="mx-auto grid h-6 w-6 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-fg">{i+1}</span><p className="mt-1 break-words text-xs font-medium">{s.code==="CANTEEN"?"D6":s.code}</p></div></div>)}
+        </div>
+        <p className="mt-2 text-xs text-label-2">Estimated walk times. The lake footbridge is marked on the map. Pins are locations, not verified walking directions.</p>
+      </section>}
+
       {/* Zoom + attribution */}
       {view === "2d" && <div className={`absolute right-3 z-10 flex flex-col gap-2 lg:left-3 lg:right-auto ${panelOpen ? (embedded ? "bottom-[calc(42dvh+1.5rem)] lg:bottom-5" : "bottom-[100px] lg:bottom-5") : (embedded ? "bottom-3 lg:bottom-5" : "bottom-[100px] lg:bottom-5")}`}>
         <div className="glass flex flex-col overflow-hidden rounded-2xl">
@@ -237,9 +269,9 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       </div>}
       <p className={`glass pointer-events-none absolute left-3 z-10 max-w-[calc(100%-5rem)] rounded-full px-3 py-1 text-[0.7rem] text-label-2 lg:bottom-5 ${panelOpen && embedded ? "bottom-[calc(42dvh+1.5rem)]" : embedded ? "bottom-3" : "bottom-[100px]"} ${view === "2d" ? "lg:left-[72px]" : "lg:left-3"}`}>Map © OpenStreetMap contributors. Building details and room labels are demo data.</p>
 
-      {/* Detail panel — a side card on desktop, a bottom card on phones */}
+      {/* Detail panel : a side card on desktop, a bottom card on phones */}
       <AnimatePresence>
-      {panelOpen && <motion.aside
+      {panelOpen && !activeTrip && <motion.aside
         key="panel"
         initial={{ opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 28 }} transition={SPRING}
         className={`glass-thick absolute z-20 flex flex-col overflow-hidden rounded-[28px] left-3 right-3 max-h-[42dvh] lg:bottom-3 lg:left-auto lg:right-3 lg:top-[64px] lg:max-h-none lg:w-[384px] ${embedded ? "bottom-3" : "bottom-[96px]"}`}
@@ -253,7 +285,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
                 <div className="min-w-0 flex-1">
                   <h2 className="t-headline">{place.name}</h2>
                   <p className="t-sub">{place.blurb}</p>
-                  {place.approximate && <p className="t-caption mt-1 text-orange">Approximate — confirm on arrival</p>}
+                  {place.approximate && <p className="t-caption mt-1 text-orange">Approximate. Confirm on arrival.</p>}
                 </div>
                 <button aria-label="Close details" onClick={() => { choose(null); setPanelOpen(false); }} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3"><X size={16} /></button>
               </div>

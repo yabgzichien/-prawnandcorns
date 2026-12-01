@@ -1,9 +1,17 @@
 "use client";
 
-import { centroid, type Interior, type Pt, type Space, type WallStyle } from "@/lib/data/interiors";
+import { centroid, levelOutline, type Interior, type Pt, type Space, type WallStyle } from "@/lib/data/interiors";
 import { FLOOR, SELECTED } from "./colors";
 import { labelText } from "./labels";
 import { furnish } from "./layout";
+
+function planLabel(space: Space) {
+  if (space.id === "D6-G-store") return "3E";
+  if (space.id === "D6-2-passage") return "Passage";
+  if (space.id === "D6-2-stall-7") return "Restaurant";
+  if (space.id.startsWith("D6-2-stall-")) return space.name.replace("Stall ", "");
+  return labelText(space);
+}
 
 const RUN_COLOR: Record<WallStyle, string> = {
   wall: "#525c55",
@@ -20,31 +28,25 @@ const RUN_COLOR: Record<WallStyle, string> = {
   planter: "#4f8a42",
 };
 
-function planLabel(space: Space) {
-  if (space.id === "D6-G-store") return "3E";
-  if (space.id === "D6-2-passage") return "Passage";
-  if (space.id === "D6-2-stall-7") return "Restaurant";
-  if (space.id.startsWith("D6-2-stall-")) return space.name.replace("Stall ", "");
-  return labelText(space);
-}
-
 /**
  * A flat plan of one floor: the fallback where WebGL is missing, and the "Plan" view. The room list beside it is the
  * keyboard and screen reader route; this drawing is a picture with tap targets.
  */
 export function FloorPlan2D({ interior, level, selected, onSelect, dark }: { interior: Interior; level: number; selected: string | null; onSelect: (id: string) => void; dark: boolean }) {
   const lv = interior.levels[level];
-  const xs = interior.footprint.map((p) => p[0]);
-  const zs = interior.footprint.map((p) => p[1]);
+  const outline = levelOutline(interior, level);
+  const xs = outline.map((p) => p[0]);
+  const zs = outline.map((p) => p[1]);
   const pad = 4;
   const [x0, x1, z0, z1] = [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...zs) - pad, Math.max(...zs) + pad + 3];
   const path = (pts: Pt[], holes: Pt[][] = []) =>
     [pts, ...holes].map((ring) => `M${ring.map(([x, z]) => `${x.toFixed(2)},${z.toFixed(2)}`).join("L")}Z`).join(" ");
   const ink = dark ? "#e8efe6" : "#1d2a22";
-  const crowded = lv.spaces.filter((s) => s.walled).length > 16;
+  // a traced floor gives its rooms short labels that fit, so they can all be shown
+  const crowded = !lv.footprint && !lv.spaces.some((s) => s.label) && lv.spaces.filter((s) => s.walled).length > 16;
   return (
     <svg viewBox={`${x0} ${z0} ${x1 - x0} ${z1 - z0}`} className="h-full w-full" role="img" aria-label={`Floor plan of ${interior.name}, ${lv.label}`}>
-      <path d={path(interior.footprint, lv.holes)} fill={lv.floorStyle === "striped" ? "url(#d6-gray-tiles)" : dark ? "#26302a" : "#ddd6c8"} fillRule="evenodd" stroke={ink} strokeOpacity={0.35} strokeWidth={0.4} />
+      <path d={path(outline, lv.holes)} fill={lv.floorStyle === "striped" ? "url(#d6-gray-tiles)" : dark ? "#26302a" : "#ddd6c8"} fillRule="evenodd" stroke={ink} strokeOpacity={0.35} strokeWidth={0.4} />
       {lv.floorStyle === "striped" && (
         <defs>
           <pattern id="d6-gray-tiles" width="5.2" height="5.2" patternUnits="userSpaceOnUse" patternTransform="rotate(0)">
@@ -103,7 +105,7 @@ export function FloorPlan2D({ interior, level, selected, onSelect, dark }: { int
           const labelZ = s.id === "D6-2-passage" ? -23.9 : s.id === "D6-G-restrooms" ? Math.max(...s.shape.map(([, localZ]) => localZ)) + 0.9 : z;
           const label = planLabel(s);
           return (
-            <text key={s.id} x={x} y={labelZ} textAnchor="middle" dominantBaseline="middle" fontSize={s.id === "D6-G-men" || s.id === "D6-G-women" ? 0.66 : s.walled ? 1.5 : 1.3} fontWeight={s.walled ? 700 : 500} fill={ink} style={{ pointerEvents: "none" }}>
+            <text key={s.id} x={x} y={labelZ} textAnchor="middle" dominantBaseline="middle" fontSize={s.id === "D6-G-men" || s.id === "D6-G-women" ? 0.66 : lv.spaces.some((s) => s.label) ? 1.3 : s.walled ? 1.5 : 1.3} fontWeight={s.walled ? 700 : 500} fill={ink} style={{ pointerEvents: "none" }}>
               {label}
             </text>
           );

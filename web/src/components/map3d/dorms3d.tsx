@@ -12,7 +12,7 @@ import { thinForLite } from "./plants";
 import { colored, jitter, palmGeometry, PlantInstances } from "./vegetation";
 
 /*
- * The student residences and the dining halls: Lingyun (LY1–LY9 and the hall LY3), Block D (D1–D5) and Canteen D6.
+ * The student residences and the dining halls: Lingyun (LY1 to LY9 and the hall LY3), Block D (D1 to D5) and Canteen D6.
  *
  * Footprints are the OpenStreetMap outlines in dorms.ts (real metres), put into the world with fromReal. What they
  * look like comes from the official XMUM Accommodation Photobook and the aerial photos the team supplied:

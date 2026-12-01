@@ -1,5 +1,7 @@
 import { runGeminiWithFallback } from "@/lib/gemini-agent";
 import { createDemoExecutor, sanitizeDemoContext } from "@/lib/gemini-tools";
+import { computeScheduleStamp, formatMemoryForGemini } from "@/lib/agent-memory";
+import { buildCampusContext } from "@/lib/agent-tools/server-context";
 import { isAllowedAgentOrigin } from "@/lib/agent-origin";
 import { readJsonBodyWithinLimit, RequestBodyTooLargeError } from "@/lib/request-body";
 import { GEMINI_MODEL_CHOICES, fallbackForGeminiModel, isSelectableGeminiModel, resolveGeminiModel } from "@/lib/gemini-model-selection";
@@ -8,8 +10,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Study sessions, reminders, change ids and event ids are the only things the browser sends. They fit well inside this.
-const MAX_BODY = 40_000;
+// Study sessions, reminders, change ids, event ids and bounded session memory fit inside this.
+const MAX_BODY = 48_000;
 
 const headers = { "Cache-Control": "no-store" };
 const MODEL = () => process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
@@ -45,13 +47,77 @@ export async function POST(request: Request) {
     const model = resolveGeminiModel(body.model, MODEL());
     if (model === null) return Response.json({ error: "Unsupported Gemini model selection." }, { status: 400, headers });
     const context = sanitizeDemoContext(body.context);
-    const result = await runGeminiWithFallback({
-      prompt, apiKey: process.env.GEMINI_API_KEY!, model,
-      fallbackModel: isSelectableGeminiModel(body.model) ? fallbackForGeminiModel(body.model) : FALLBACK_MODEL(),
-      signal: request.signal,
-      executeTool: createDemoExecutor({ prompt, context, apiKey: process.env.GEMINI_API_KEY!, model: MODEL(), signal: request.signal }),
+    const rebuilt = buildCampusContext(context);
+    const currentStamp = computeScheduleStamp({
+      classes: rebuilt.data.classes,
+      submitted: context.submitted,
+      studySessions: context.studySessions,
+      personalEvents: context.personalEvents,
+      bookings: context.library.bookings,
+      cancelledBookings: context.library.cancelledBookings,
+      asOf: context.campus.asOf,
     });
-    return Response.json({ ...result, saved: false, mode: "gemini", data: "fictional_demo" }, { headers });
+    const scheduleChanged = Boolean(context.memory?.scheduleStamp && context.memory.scheduleStamp !== currentStamp);
+    const memoryContext = formatMemoryForGemini(context.memory, scheduleChanged);
+    const fallbackModel = isSelectableGeminiModel(body.model) ? fallbackForGeminiModel(body.model) : FALLBACK_MODEL();
+    const wantsStream = body.stream === true;
+
+    if (!wantsStream) {
+      const result = await runGeminiWithFallback({
+        prompt, apiKey: process.env.GEMINI_API_KEY!, model, fallbackModel, memoryContext,
+        signal: request.signal,
+        executeTool: createDemoExecutor({ prompt, context, apiKey: process.env.GEMINI_API_KEY!, model: MODEL(), signal: request.signal }),
+      });
+      return Response.json({ ...result, saved: false, mode: "gemini", data: "fictional_demo" }, { headers });
+    }
+
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (chunk: Record<string, unknown>) => {
+          if (request.signal.aborted) return;
+          try {
+            controller.enqueue(encoder.encode(`${JSON.stringify(chunk)}\n`));
+          } catch {}
+        };
+        try {
+          const result = await runGeminiWithFallback({
+            prompt,
+            apiKey: process.env.GEMINI_API_KEY!,
+            model,
+            fallbackModel,
+            memoryContext,
+            stream: true,
+            signal: request.signal,
+            executeTool: createDemoExecutor({ prompt, context, apiKey: process.env.GEMINI_API_KEY!, model: MODEL(), signal: request.signal }),
+            onEvent: (ev) => send(ev as unknown as Record<string, unknown>),
+          });
+          send({ type: "final", ...result, saved: false, mode: "gemini", data: "fictional_demo" });
+          send({ type: "done" });
+        } catch (error) {
+          if (!request.signal.aborted) {
+            const rawMsg = error instanceof Error ? error.message : "Gemini could not complete the request.";
+            const safeMsg = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+              ? "Gemini did not respond before the request timeout. Please retry or select Demo mode."
+              : /^(Gemini request failed \(HTTP \d+\)|Gemini returned|Gemini did not|Gemini exceeded|Gemini reached|Invalid Gemini|Enter a question|Gemini API key)/.test(rawMsg)
+                ? rawMsg
+                : "Unable to complete the AI request. Try again or switch to Demo mode.";
+            send({ type: "error", error: safeMsg });
+          }
+        } finally {
+          try { controller.close(); } catch {}
+        }
+      },
+    });
+
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   } catch (error) {
     if (error instanceof RequestBodyTooLargeError) return Response.json({ error: "Request too large." }, { status: 413, headers });
     if (error instanceof SyntaxError) return Response.json({ error: "Invalid JSON." }, { status: 400, headers });

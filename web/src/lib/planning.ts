@@ -76,7 +76,7 @@ export function validateStudySessions(
       continue;
     }
     if (start < finite(now)) errors.push(`${label}: cannot start before the demo clock.`);
-    if (end <= start || end - start < HALF_HOUR || end - start > 3 * HOUR) errors.push(`${label}: use a 30–180 minute session.`);
+    if (end <= start || end - start < HALF_HOUR || end - start > 3 * HOUR) errors.push(`${label}: use a 30 to 180 minute session.`);
     if (!studyHours(start, end)) errors.push(`${label}: sessions must stay between 09:00 and 21:00 MYT on one day.`);
     if (task && end > finite(task.due)) errors.push(`${label}: ends after its assignment deadline.`);
     const busy = [...classes, ...saved];
@@ -133,9 +133,12 @@ export function tryConfirmStudyPlan(
   classes: BusyBlock[],
   assumedBlocks: BusyBlock[],
   now: string,
+  /** The weekly plan allows three sessions. A plan for one goal may carry up to twelve. */
+  options: { maxProposed?: number } = {},
 ): { ok: true; sessions: StudySession[] } | { ok: false; error: string } {
-  if (proposed.length === 0 || proposed.length > 3 || existing.length + proposed.length > 50) {
-    return { ok: false, error: "Choose between one and three study sessions (50 saved maximum)." };
+  const maxProposed = options.maxProposed ?? 3;
+  if (proposed.length === 0 || proposed.length > maxProposed || existing.length + proposed.length > 50) {
+    return { ok: false, error: `Choose between one and ${maxProposed === 3 ? "three" : maxProposed} study sessions (50 saved maximum).` };
   }
   if (proposed.some((session) => existing.some((saved) => saved.id === session.id))) {
     return { ok: false, error: "This study plan has already been saved." };
@@ -148,12 +151,12 @@ export function tryConfirmStudyPlan(
 function assumedMeetings(prompt: string, weekStart: number): { blocked: BusyBlock[]; assumptions: string[]; unresolved: boolean } {
   if (!/\b(meeting|appointment|commitment|event)\b/i.test(prompt)) return { blocked: [], assumptions: [], unresolved: false };
   const match = prompt.match(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b[\s\S]{0,30}\bevening\b/i);
-  if (!match) return { blocked: [], assumptions: ["Please give the meeting day and time. This demo only understands a named weekday evening (blocked 18:00–21:00); no study sessions were proposed."], unresolved: true };
+  if (!match) return { blocked: [], assumptions: ["Please give the meeting day and time. This demo only understands a named weekday evening (blocked 18:00 to 21:00); no study sessions were proposed."], unresolved: true };
   const day = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].indexOf(match[1].toLowerCase());
   const start = weekStart + day * DAY + 18 * HOUR;
   return {
     blocked: [{ label: `${match[1]} evening meeting (assumed)`, start: asMalaysiaIso(start), end: asMalaysiaIso(start + 3 * HOUR) }],
-    assumptions: [`${match[1]} evening has no exact time. Temporarily blocked 18:00–21:00 MYT; verify the meeting time before confirming.`],
+    assumptions: [`${match[1]} evening has no exact time. Temporarily blocked 18:00 to 21:00 MYT; verify the meeting time before confirming.`],
     unresolved: false,
   };
 }

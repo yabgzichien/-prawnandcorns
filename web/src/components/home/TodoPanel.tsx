@@ -52,7 +52,7 @@ export function TodoPanel({ onEdit }: { onEdit: (ref: EntryRef) => void }) {
   );
 
   return (
-    <section aria-label="To-do list" className="mt-5 border-t border-sep pt-4">
+    <section aria-label="To-do list" className="mt-5 border-t border-sep pt-4 [&>:last-child]:pr-7">
       <h3 className="t-headline mb-2 flex items-center gap-2 !text-[1.05rem]"><ListChecks size={18} className="text-accent" aria-hidden /> To-do {hydrated && <span className="t-caption font-semibold">{open.length} open</span>}</h3>
       <form onSubmit={add} className="flex items-center gap-2 rounded-full bg-surface-2 py-1 pl-4 pr-1 ring-1 ring-sep focus-within:ring-2 focus-within:ring-accent">
         <input value={text} onChange={(e) => { setText(e.target.value); setError(""); }} aria-label="New to-do" enterKeyHint="done" autoComplete="off" maxLength={120} placeholder="Add a to-do, then press Enter" className="min-h-[40px] min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-label-3" />
@@ -60,7 +60,7 @@ export function TodoPanel({ onEdit }: { onEdit: (ref: EntryRef) => void }) {
       </form>
       {error && <p role="alert" className="mt-1 text-[0.85rem] font-semibold text-red">{error}</p>}
 
-      {hydrated && open.length === 0 && <p className="t-sub mt-3">Nothing to do. Add one above, or tell Compass, for example &ldquo;remind me to print my lab report tomorrow&rdquo;.</p>}
+      {hydrated && open.length === 0 && <p className="t-sub mt-3">No open to-dos.</p>}
       <ul className="mt-2">
         <AnimatePresence initial={false}>{open.map(row)}</AnimatePresence>
       </ul>

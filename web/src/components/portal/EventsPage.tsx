@@ -19,12 +19,13 @@ export function EventsPage() {
   const triggered = useTriggered();
   const [group, setGroup] = useState<EventGroup | "All">("All");
   const [query, setQuery] = useState("");
+  const [showGuide, setShowGuide] = useState(false);
   const shown = useMemo(() => SCENARIO_EVENTS.filter((e) => (group === "All" || e.group === group) && `${e.title} ${e.summary} ${e.group}`.toLowerCase().includes(query.trim().toLowerCase())), [group, query]);
 
   return (
     <>
       <PageTitle title="Demo console" crumbs={["E-Services", "Announcements"]} />
-      <p className="mb-5 max-w-3xl text-[0.92rem] leading-relaxed text-[var(--p-muted)]">Pretend to be a lecturer or an office. Each button changes the invented campus systems. Open Compass in another window, connect its systems, then trigger events here and watch Compass notice within a second.</p>
+      <p className="mb-5 max-w-3xl text-[0.92rem] leading-relaxed text-[var(--p-muted)]">Trigger a fictional campus update, then review it in Compass.</p>
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
@@ -59,7 +60,7 @@ export function EventsPage() {
                       <h3 className="text-[0.95rem] font-semibold leading-snug tracking-[-0.01em]">{event.title}</h3>
                     </div>
                   </div>
-                  <p className="mt-2 flex-1 text-[0.82rem] leading-snug text-[var(--p-muted)]">{event.summary}</p>
+                  <details className="mt-2 flex-1 text-[0.82rem] text-[var(--p-muted)]"><summary className="cursor-pointer select-none">What changes?</summary><p className="mt-1 leading-snug">{event.summary}</p></details>
                   <p className="mt-2 flex items-center gap-1.5 text-[0.74rem] text-[var(--p-muted)]"><SIcon size={13} aria-hidden />Shows in {SHOWS_IN[event.system]}</p>
                   <div className="mt-3 flex items-center justify-between gap-2">
                     {done ? <span className="text-[0.78rem] font-semibold text-[var(--p-success)]">Done, number {order}</span> : <span />}
@@ -78,13 +79,15 @@ export function EventsPage() {
               <ol className="list-decimal space-y-1.5 pl-5 text-[0.85rem]">{triggered.map((id) => <li key={id}>{EVENT_BY_ID[id]?.title ?? id}</li>)}</ol>
             )}
           </PCard>
-          <PCard title={<span className="inline-flex items-center gap-2"><ListChecks size={17} className="text-[var(--p-primary)]" aria-hidden />Suggested run</span>} bodyClass="p-4">
+          <PCard title={<span className="inline-flex items-center gap-2"><ListChecks size={17} className="text-[var(--p-primary)]" aria-hidden />Suggested run</span>} action={<PButton small variant="light" onClick={() => setShowGuide(v => !v)}>{showGuide ? "Hide" : "Show"}</PButton>} bodyClass="p-4">
+            {!showGuide && <p className="text-sm text-[var(--p-muted)]">Connect, plan, trigger, recover.</p>}
+            {showGuide && (
             <ol className="list-decimal space-y-2 pl-5 text-[0.84rem] leading-snug text-[var(--p-muted)]">
               <li>In Compass, connect all four systems, ask for a study plan and confirm it.</li>
               <li>Here, trigger the Lab 6 deadline change.</li>
               <li>In Compass, tap Review on the banner, approve the fixes, then press Undo.</li>
               <li>Open Library Rooms in the side menu to close a room your student has booked.</li>
-            </ol>
+            </ol>)}
           </PCard>
         </aside>
       </div>

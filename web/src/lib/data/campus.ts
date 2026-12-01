@@ -3,7 +3,7 @@ import { LIBRARY_ROOMS } from "../library/rooms.ts";
 import { CONFIRMED_INTERIOR_ROOMS } from "./interiors.ts";
 
 // Building footprints come from OpenStreetMap (© OpenStreetMap contributors, ODbL).
-// What each block is used for, and every room label below, is DEMO data — approximate, not an official directory.
+// What each block is used for, and every room label below, is DEMO data : approximate, not an official directory.
 
 export type PlaceKind = "teaching" | "residence" | "sports" | "food" | "landmark";
 

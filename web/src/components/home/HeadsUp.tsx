@@ -49,7 +49,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
     const alert = byId.get(id);
     const overdue = Date.parse(a.due) <= DEMO_NOW.getTime();
     const warning = alert && !seen.has(seenKey(alert)) ? alert : undefined;
-    const detail = warning?.detail ?? `${COURSE_BY_ID[a.courseId]?.code ?? a.courseId}, ${dueLabel(new Date(a.due))}`;
+    const detail = warning?.kind === "unsubmitted" ? warning.detail : `${COURSE_BY_ID[a.courseId]?.code ?? a.courseId}, ${dueLabel(new Date(a.due))}`;
     return { id, title: a.title, assignment: a, warning, detail, at: a.due,
       level: alert?.level ?? (overdue ? "urgent" as const : "info" as const),
       kind: overdue ? "overdue" as const : "deadline" as const, href: "/hub?section=assignments" };
@@ -69,7 +69,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
   const urgent = items.filter((a) => a.level === "urgent").length;
 
   return (
-    <div>
+    <div className="relative">
       <CardTitle
         icon={<AlarmClock size={18} className="text-accent" />}
         title={WIDGET_META.attention.title}
@@ -77,7 +77,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
       />
 
       {hydrated && (
-        <ul className="mt-3 grid grid-cols-1 gap-2" aria-label="Deadline and exam alerts">
+        <ul className="mt-1 divide-y divide-sep" aria-label="Deadline and exam alerts">
           <AnimatePresence initial={false}>
             {shown.map((a) => {
               const I = KIND_ICON[a.kind];
@@ -86,12 +86,12 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
               const lv = LEVEL[a.level];
               return (
                 <motion.li key={a.id} layout={!reduce} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0, marginTop: -8 }} transition={SPRING}
-                  className="flex items-start gap-3 rounded-2xl bg-surface-2 p-3">
+                  className="flex items-start gap-2 py-2.5">
                   {assignment ? <button type="button" aria-label={`Mark ${assignment.title} done in Compass`} aria-pressed={done} onClick={() => toggleSubmitted(assignment.id)} className="press mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-sep text-green">{done && <Check size={17} />}</button> : <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: lv.bg, color: lv.fg }}><I size={17} /></span>}
                   <Link href={a.href} className="press min-w-0 flex-1">
                     <span className="mb-0.5 inline-block rounded-full px-2 text-[0.7rem] font-bold uppercase tracking-wide" style={{ background: lv.bg, color: lv.fg }}>{a.kind === "overdue" ? "Overdue" : lv.label}</span>
                     <span className="block text-[0.93rem] font-semibold leading-snug tracking-[-0.01em] [overflow-wrap:anywhere]">{a.title}</span>
-                    <span className="t-caption block [overflow-wrap:anywhere]">{a.detail}</span>
+                    <span className="t-caption block [overflow-wrap:anywhere]">{a.detail}</span>{assignment?.note && a.kind === "overdue" && <span className="block text-xs text-orange">{assignment.note}</span>}
                     {assignment && markedHereOnly(assignment, submitted, data) && <span className="t-caption block font-semibold text-orange">{MOODLE_NOT_SUBMITTED}</span>}
                   </Link>
                   {warning && <button type="button" onClick={() => hide(warning)} aria-label={`Dismiss alert: ${a.title}`} title="Hide until it gets closer" className="press grid h-9 w-9 shrink-0 place-items-center rounded-full text-label-2"><X size={16} /></button>}
@@ -99,7 +99,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
               );
             })}
           </AnimatePresence>
-          {items.length === 0 && <li className="t-sub rounded-2xl bg-surface-2 p-3">Nothing urgent. Hidden alerts come back when they get closer.</li>}
+          {items.length === 0 && <li className="t-sub rounded-2xl bg-surface-2 p-3">Nothing urgent.</li>}
         </ul>
       )}
       {hydrated && items.length > limit && (
@@ -107,7 +107,7 @@ export function NeedsAttention({ size }: { size: WidgetSize }) {
           {all ? "Show fewer" : "View all"} <ChevronDown size={15} className={all ? "rotate-180" : ""} />
         </button>
       )}
-      {(size !== "compact" || all) && <p className="t-caption mt-2"><strong>{status.label}.</strong> {status.detail} {phase && <>{phase.detail} <button type="button" onClick={() => hide(phase)} className="text-accent">Dismiss semester alert</button> </>}Demo semester dates and exam timetable. Deadlines from {data.live.includes("moodle") ? "Moodle (demo sync)" : "the demo data"}.</p>}
+      {(size !== "compact" || all) && <details className="mt-3 border-t border-sep pt-2"><summary className="cursor-pointer text-xs font-semibold text-label-2">{status.label}.</summary><p className="t-caption mt-1">{status.detail} {phase && <>{phase.detail} <button type="button" onClick={() => hide(phase)} className="text-accent">Dismiss semester alert</button> </>}Demo semester dates and exam timetable. Deadlines from {data.live.includes("moodle") ? "Moodle (demo sync)" : "the demo data"}.</p></details>}
     </div>
   );
 }

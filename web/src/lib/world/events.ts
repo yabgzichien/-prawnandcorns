@@ -10,6 +10,17 @@ import type { ScenarioEvent } from "./types.ts";
  */
 export const SCENARIO_EVENTS: ScenarioEvent[] = [
   {
+    id: "recovery-monday-makeup",
+    title: "Add a Monday make-up class at 14:00",
+    group: "Academic Centre",
+    system: "ac",
+    summary: "A fictional make-up lecture runs 14:00 to 15:00 in A1-210. It may clash with a previously confirmed study plan.",
+    effects: [
+      { op: "addClass", session: { id: "c-recovery-demo", courseId: "eng1101", day: 0, start: "14:00", end: "15:00", kind: "Lecture", room: "A1-210", status: "makeup", noticeId: "ac-n-recovery" } },
+      { op: "addAnnouncement", notice: { id: "ac-n-recovery", system: "ac", kind: "cancellation", courseId: "eng1101", title: "Monday make-up lecture announced", body: "A make-up ENG1101 lecture is on Monday 23 Nov, 14:00 to 15:00 in A1-210.", posted: "2026-11-23T13:28:00+08:00", source: "Academic Centre (demo)" } },
+    ],
+  },
+  {
     id: "move-class-tue",
     title: "Move Tuesday's CST1103 lecture to A1-210",
     group: "Lecturer",
@@ -41,22 +52,22 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
   },
   {
     id: "cancel-lecture-makeup",
-    title: "Cancel Friday's ENG1101 lecture, add a Saturday make-up",
+    title: "Cancel Friday's ENG1101 lecture, add a Thursday make-up",
     group: "Academic Centre",
     system: "ac",
-    summary: "One class is cancelled and a make-up class appears on Saturday morning.",
+    summary: "One class is cancelled and a make-up class appears on Thursday at noon.",
     effects: [
       { op: "cancelClass", classId: "c10" },
       {
         op: "addClass",
-        session: { id: "c12", courseId: "eng1101", day: 5, start: "10:00", end: "12:00", kind: "Lecture", room: "A3-201", status: "makeup", noticeId: "ac-n-makeup" },
+        session: { id: "c12", courseId: "eng1101", day: 3, start: "12:00", end: "14:00", kind: "Lecture", room: "A3-201", status: "makeup", noticeId: "ac-n-makeup" },
       },
       {
         op: "addAnnouncement",
         notice: {
           id: "ac-n-makeup", system: "ac", kind: "cancellation", courseId: "eng1101",
-          title: "ENG1101 Friday lecture cancelled, make-up on Saturday",
-          body: "The Fri 27 Nov 09:00 ENG1101 lecture is cancelled. A make-up lecture is on Sat 28 Nov, 10:00 in A3-201.",
+          title: "ENG1101 Friday lecture cancelled, make-up on Thursday",
+          body: "The Fri 27 Nov 09:00 ENG1101 lecture is cancelled. A make-up lecture is on Thu 26 Nov, 12:00 in A3-201.",
           posted: "2026-11-23T13:26:00+08:00", source: "Academic Centre (demo)",
         },
       },

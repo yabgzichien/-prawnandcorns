@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, type HTMLMotionProps } from "motion/react";
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { SPRING } from "@/lib/hooks";
 import type { Tone } from "@/lib/data/academics";
 
@@ -25,13 +25,13 @@ export const featureTitleStyle: CSSProperties = {
 
 export function PageHeader({ eyebrow, title, sub, action, titleStyle }: { eyebrow?: string; title: string; sub?: string; action?: ReactNode; titleStyle?: CSSProperties }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 pb-6 pt-2">
-      <div className="min-w-0">
+    <header className="workspace-header">
+      <div className="workspace-header-copy">
         {eyebrow && <p className="t-eyebrow mb-2">{eyebrow}</p>}
-        <h1 className="t-title break-words" style={titleStyle}>{title}</h1>
+        <h1 className="workspace-title" style={titleStyle ? { ...titleStyle, fontFamily: "inherit", fontSize: "var(--type-page)", WebkitTextStroke: "0", letterSpacing: "-.025em" } : undefined}>{title}</h1>
         {sub && <p className="t-sub mt-2 max-w-xl text-pretty">{sub}</p>}
       </div>
-      {action}
+      {action && <div className="workspace-action">{action}</div>}
     </header>
   );
 }
@@ -46,7 +46,7 @@ export function DemoBadge({ className = "" }: { className?: string }) {
 
 export function Pill({ tone = "blue", children, className = "" }: { tone?: Tone; children: ReactNode; className?: string }) {
   const t = toneClass[tone];
-  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-5 ${t.bg} ${t.fg} ${className}`}>{children}</span>;
+  return <span className={`inline-flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.75rem] [overflow-wrap:anywhere] font-semibold leading-5 ${t.bg} ${t.fg} ${className}`}>{children}</span>;
 }
 
 export function Card({ children, className = "", ...rest }: { children: ReactNode; className?: string } & HTMLMotionProps<"section">) {
@@ -60,16 +60,19 @@ export function Card({ children, className = "", ...rest }: { children: ReactNod
 export function CardTitle({ icon, title, action }: { icon?: ReactNode; title: string; action?: ReactNode }) {
   return (
     <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-3">
-      <h2 className="t-headline flex min-w-0 items-center gap-2 break-words">{icon}<span className="card-title-text">{title}</span></h2>
+      <h2 className="shared-card-title flex min-w-0 items-center gap-2 break-words">{icon}<span className="card-title-text">{title}</span></h2>
       {action}
     </div>
   );
 }
 
 /** Staggered arrival for lists of blocks. Spring, no overshoot. */
+export const SkipStaggerEntrance = createContext(false);
+
 export function Stagger({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const skipEntrance = useContext(SkipStaggerEntrance);
   return (
-    <motion.div className={className} initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045 } } }}>
+    <motion.div data-stagger="" className={className} initial={skipEntrance ? false : "hidden"} animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045 } } }}>
       {children}
     </motion.div>
   );
@@ -84,7 +87,7 @@ export function Item({ children, className = "" }: { children: ReactNode; classN
 
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="press relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200" style={{ background: checked ? "var(--green)" : "var(--surface-3)" }}>
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="press relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200" style={{ background: checked ? "var(--green)" : "var(--surface-3)" }}>
       <motion.span layout transition={{ type: "spring", bounce: 0, duration: 0.3 }} className="absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-md" style={{ left: checked ? 22 : 2 }} />
     </button>
   );
@@ -94,7 +97,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   return (
     <div role="tablist" aria-label={label} className="relative inline-flex max-w-full flex-wrap rounded-full bg-surface-3 p-1">
       {options.map((o) => (
-        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className="press relative z-10 min-h-[34px] rounded-full px-2 text-[0.875rem] font-semibold sm:px-4" style={{ color: value === o.value ? "var(--label)" : "var(--label-2)" }}>
+        <button type="button" key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className="press relative z-10 min-h-[34px] rounded-full px-2 text-[0.875rem] font-semibold sm:px-4" style={{ color: value === o.value ? "var(--label)" : "var(--label-2)" }}>
           {value === o.value && <motion.span layoutId={`seg-${label}`} transition={{ type: "spring", bounce: 0, duration: 0.35 }} className="absolute inset-0 -z-10 rounded-full bg-surface shadow-sm" />}
           {o.label}
         </button>

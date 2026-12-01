@@ -11,7 +11,7 @@ import { CardTitle } from "@/components/ui/kit";
 
 /** What the student has saved in this browser: the study plan, then reminders, library bookings and calendar entries. */
 export function PlansWidget({ size }: { size: WidgetSize }) {
-  const { hydrated, studySessions, removeStudySession, reminders, personalEvents, removeReminder, removeEvent, bookings, cancelLibraryBooking } = useApp();
+  const { openAgent, hydrated, studySessions, removeStudySession, reminders, personalEvents, removeReminder, removeEvent, bookings, cancelLibraryBooking } = useApp();
   const [all, setAll] = useState(false);
   const entries = [
     ...reminders.map((r) => ({ key: `r-${r.id}`, kind: "Reminder", title: r.title, at: r.at, when: `${dayShort(new Date(r.at))} ${dateShort(new Date(r.at))}, ${timeOf(new Date(r.at))}`, remove: () => removeReminder(r.id) })),
@@ -25,9 +25,9 @@ export function PlansWidget({ size }: { size: WidgetSize }) {
 
   return (
     <div>
-      <CardTitle title="My plans" action={<span className="t-caption">Saved in this browser (demo data, MYT)</span>} />
+      <CardTitle title="My plans" action={<span className="t-caption">Saved on this device</span>} />
       {hydrated && sessions.length === 0 && entries.length === 0 && (
-        <p className="t-sub">Nothing saved yet. Study plans, reminders, library bookings and calendar entries you confirm will show here.</p>
+        <div className="py-2"><p className="text-sm font-medium">No plans yet</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => openAgent("Help me plan my study time")} className="press btn btn-sm btn-tint">Plan study time</button><button type="button" onClick={() => openAgent()} className="press btn btn-sm btn-plain">Get help</button></div></div>
       )}
 
       <div className={size === "wide" ? "home-plans-wide" : undefined}>
@@ -39,7 +39,7 @@ export function PlansWidget({ size }: { size: WidgetSize }) {
                 <li key={session.id} className="flex items-center justify-between gap-3 px-2 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-[0.92rem] font-semibold">{session.title}</p>
-                    <p className="t-caption">{session.start.slice(0, 10)}, {session.start.slice(11, 16)}–{session.end.slice(11, 16)}</p>
+                    <p className="t-caption">{session.start.slice(0, 10)}, {session.start.slice(11, 16)} to {session.end.slice(11, 16)}</p>
                   </div>
                   <button type="button" onClick={() => removeStudySession(session.id)} aria-label={`Remove saved study session for ${session.title}`} className="press btn btn-sm btn-plain shrink-0"><X size={15} /> Remove</button>
                 </li>

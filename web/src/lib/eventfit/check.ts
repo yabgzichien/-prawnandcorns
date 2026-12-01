@@ -70,7 +70,8 @@ export function busyOn(date: string, s: FitSources): Busy[] {
   return out.sort((a, b) => a.start.localeCompare(b.start));
 }
 
-const hoursPhrase = (mins: number) => mins < 60 ? `${mins} minutes` : mins < 60 * 36 ? `${Math.round(mins / 60)} hours` : `${Math.round(mins / 1440)} days`;
+const unitPhrase = (value: number, unit: string) => `${value} ${unit}${value === 1 ? "" : "s"}`;
+const hoursPhrase = (mins: number) => mins < 60 ? unitPhrase(mins, "minute") : mins < 60 * 36 ? unitPhrase(Math.round(mins / 60), "hour") : unitPhrase(Math.round(mins / 1440), "day");
 
 export function checkEventFit(f: Pick<EventFields, "date" | "start" | "end">, s: FitSources = {}): FitResult {
   const now = s.now ?? DEMO_NOW;
@@ -114,6 +115,13 @@ export function checkEventFit(f: Pick<EventFields, "date" | "start" | "end">, s:
       const next = ymd(Date.parse(e.start)) === addDays(f.date, 1);
       warnings.push({ kind: "exam", text: `Your ${examName(e)} is ${next ? "the next day" : `${hoursPhrase(after)} later`}, ${dateLabel(ymd(Date.parse(e.start)))} at ${timeOf(new Date(e.start))}.` });
     }
+  }
+
+  // An exam earlier the same day is just as much a reason to think twice as one the next morning.
+  for (const e of s.exams ?? EXAMS) {
+    if (ymd(Date.parse(e.start)) !== f.date) continue;
+    const examEnd = new Date(e.end);
+    if (examEnd > now && examEnd.getTime() <= start.getTime()) warnings.push({ kind: "exam", text: `Your ${examName(e)} is earlier the same day, ${timeOf(new Date(e.start))} to ${timeOf(examEnd)}.` });
   }
 
   const phase = phaseOfDate(f.date).phase;

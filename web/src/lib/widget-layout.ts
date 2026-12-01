@@ -5,16 +5,16 @@ export const WIDGET_SIZES = ["compact", "standard", "wide"] as const;
 export type WidgetSize = (typeof WIDGET_SIZES)[number];
 export type WidgetPref = { id: WidgetId; hidden: boolean; size?: WidgetSize };
 
-/** Today starts as the master calendar alone. Every other card is one switch away in Customise. */
+/** Initial dashboard. Explicit saved visibility and ordering take precedence. */
 export const DEFAULT_WIDGETS: WidgetPref[] = [
   { id: "calendar", hidden: false },
-  { id: "alerts", hidden: true },
-  { id: "attention", hidden: true },
+  { id: "attention", hidden: false },
+  { id: "alerts", hidden: false },
+  { id: "plans", hidden: false },
   { id: "clubs", hidden: true },
   { id: "find", hidden: true },
   { id: "fees", hidden: true },
   { id: "progress", hidden: true },
-  { id: "plans", hidden: true },
 ];
 
 /** What Today showed before the master calendar existed. A saved layout equal to this was never customised. */
@@ -54,7 +54,7 @@ export function mergeWidgets(raw: unknown): WidgetPref[] {
     if (!pref || id === "calendar") continue;
     merged.set(pref.id, (merged.get(pref.id) ?? true) && hidden);
   }
-  for (const w of DEFAULT_WIDGETS) if (!merged.has(w.id)) merged.set(w.id, w.hidden);
+  for (const w of DEFAULT_WIDGETS) if (!merged.has(w.id)) merged.set(w.id, true);
   return [...merged].map(([id, hidden]) => {
     const size = id === "calendar" ? undefined : sizes.get(id);
     return size ? { id, hidden, size } : { id, hidden };

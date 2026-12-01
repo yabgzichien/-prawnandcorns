@@ -1,6 +1,7 @@
 import { dateLabel, isTime } from "../events/checks.ts";
-import { parseDate, parseTimes } from "../events/request.ts";
-import { isDate, ymd } from "../library/policy.ts";
+import { parseTimes } from "../events/request.ts";
+import { isDate } from "../library/policy.ts";
+import { hasExplicitClockTime, parseRelativeDate } from "../relative-date.ts";
 import { DEMO_NOW } from "../time.ts";
 import { hourAfter, type EntryDraft } from "./entries.ts";
 
@@ -24,6 +25,8 @@ const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|jul
 const ROOM = /\b([AB]\d-(?:G\d{2}|L\d|\d{3}))\b|\b(B1 Hall|Lakeside Walk|Lakefront Caf[eé]|Library)\b/i;
 const QUESTION = /^\s*(what|when|where|which|who|why|how|can|could|should|do|does|did|is|are|am|will|would)\b/i;
 const TODO_WORD = /\b(remind me|reminder|to-?do|todo|task|don'?t (?:let me )?forget|need to|have to|must|should|note to self)\b/;
+const EXPLICIT_TASK_WORD = /\b(remind me|reminder|to-?do|todo|task|don'?t (?:let me )?forget|buy|print|email|call|pay|submit|finish|read|check|bring|pick up|collect)\b/;
+const ACTIVITY_GO = /\b(?:go(?:ing)?|head(?:ing)?)\s+(?:to\s+)?[a-z]/;
 const STATEMENT = /\b(i have|i've got|i have got|i got|i'm having|i am having|we have|there'?s|there is|i will have|i'll have)\b/;
 const ADD_VERB = /^\s*(?:please\s+|can you\s+|could you\s+)?(?:add|put|schedule|save|block|set up|create|note(?: down)?)\b/;
 const TASKISH = /\b(due|deadline|submit|hand in|assignment|homework|report|essay)\b/;
@@ -61,7 +64,8 @@ function titleOf(raw: string): string {
   s = s.replace(new RegExp(`\\b(?:on\\s+|by\\s+|due\\s+|before\\s+)?(?:\\d{1,2}(?:st|nd|rd|th)?\\s*(?:of\\s+)?${MONTH}|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?)\\b`, "ig"), " ");
   s = s.replace(/\b(?:on\s+|by\s+|due\s+|before\s+)?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, " ");
   s = s.replace(new RegExp(`\\b(?:(?:on|by|due|before|this|next|coming)\\s+)*${WEEKDAY}\\b`, "ig"), " ");
-  s = s.replace(/\b(?:(?:on|by|due|before)\s+)?(?:day after tomorrow|tomorrow|today|tonight)\b/ig, " ");
+  s = s.replace(/\b(?:(?:on|by|due|before)\s+)?(?:day after tomorrow|day before yesterday|yesterday|tomorrow|later today|later tonight|later this (?:morning|afternoon|evening|night)|this (?:morning|afternoon|evening|night)|today|tonight)\b/ig, " ");
+  s = s.replace(/\blater\b(?!\s+(?:this\s+week|in\s+the\s+week|next\s+week|this\s+month|next\s+month))/ig, " ");
   s = s.replace(/\s+/g, " ").trim();
   for (let i = 0; i < 3; i++) {
     s = s.replace(/^(?:on|at|by|for|due|from|in|to|a|an|the|my|and)\s+/i, "").replace(/\s+(?:on|at|by|for|due|from|in|to|and|this|next|a|an|the)$/i, "").replace(/^[,.:;\s-]+|[,.:;\s-]+$/g, "");
@@ -84,10 +88,14 @@ export function parsePlanRequest(text: string, now: Date = DEMO_NOW): PlanReadin
   const none: PlanReading = { isRequest: false, kind: "event", draft: { kind: "event", title: "", date: "", start: "", end: "", place: "" }, missing: [], assumedEnd: false, notes: [] };
   if (!t || QUESTION.test(t) || t.endsWith("?")) return none;
 
-  const today = ymd(now.getTime());
-  let date = parseDate(t, now);
-  const rolled = !!date && date < today && !/\b20\d{2}\b/.test(t);
-  if (rolled) { const next = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`; if (isDate(next)) date = next; }
+  const rel = parseRelativeDate(t, now, {
+    rollPastMonthDay: true,
+    includeLaterAsToday: true,
+    bareSameWeekdayNextWeek: true,
+    nextWeekdayAlwaysNextWeek: true,
+  });
+  const date = rel?.date ?? "";
+  const rolled = Boolean(rel?.rolledYear);
   const range = parseTimes(t);
   const start = range.start || singleTime(t);
   const hasWhen = !!date || !!start;
@@ -98,7 +106,8 @@ export function parsePlanRequest(text: string, now: Date = DEMO_NOW): PlanReadin
   const isRequest = (todoWord && (hasWhen || /\b(remind|add|put|note|to-?do|todo|task)\b/.test(t))) || ((statement || explicitAdd) && hasWhen) || (explicitAdd && /\b(calendar|to-?do|todo|schedule)\b/.test(t));
   if (!isRequest) return none;
 
-  const kind: "event" | "todo" = todoWord || (TASKISH.test(t) && !range.end) ? "todo" : "event";
+  const activityEvent = ACTIVITY_GO.test(t) && !EXPLICIT_TASK_WORD.test(t) && !TASKISH.test(t);
+  const kind: "event" | "todo" = (todoWord && !activityEvent) || (TASKISH.test(t) && !range.end) ? "todo" : "event";
   const title = titleOf(raw);
   const place = kind === "event" ? placeOf(raw) : "";
   let end = range.end;
@@ -111,6 +120,7 @@ export function parsePlanRequest(text: string, now: Date = DEMO_NOW): PlanReadin
   if (kind === "event" && !isTime(draft.start)) missing.push("start");
   const notes: string[] = [];
   if (assumedEnd) notes.push("You did not say when it ends, so I assumed one hour. Change it if that is wrong.");
+  if (kind === "event" && !isTime(draft.start)) notes.push("No start time was given. Pick a time below before saving, or switch to To-do.");
   if (rolled) notes.push(`That date has already passed this year, so I used ${dateLabel(draft.date)} next year.`);
   return { isRequest: true, kind, draft, missing, assumedEnd, notes };
 }
@@ -118,15 +128,28 @@ export function parsePlanRequest(text: string, now: Date = DEMO_NOW): PlanReadin
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /**
- * Fields a model passed to a tool. Anything malformed is dropped and then read from the student's own words, never guessed.
+ * Fields a model passed to a tool. Anything malformed, drifted away from the demo clock, or invented without
+ * the student stating a time is dropped and read from the student's own words.
  * The result is still only a proposal: the student sees and edits it before anything is saved.
  */
 export function readingFromArgs(args: Record<string, unknown>, request: string, now: Date = DEMO_NOW): PlanReading {
   const fromWords = parsePlanRequest(request, now);
+  const relDate = parseRelativeDate(request, now, {
+    rollPastMonthDay: true,
+    includeLaterAsToday: true,
+    bareSameWeekdayNextWeek: true,
+    nextWeekdayAlwaysNextWeek: true,
+  });
   const kind: "event" | "todo" = args.kind === "todo" ? "todo" : args.kind === "event" ? "event" : fromWords.isRequest ? fromWords.kind : "event";
-  const date = typeof args.date === "string" && isDate(args.date) ? args.date : fromWords.draft.date;
-  const start = typeof args.start === "string" && isTime(args.start) ? args.start : fromWords.draft.start;
-  let end = typeof args.end === "string" && isTime(args.end) ? args.end : kind === "event" ? fromWords.draft.end : "";
+  // Anchor date strictly to the student's words + DEMO_NOW so model system-clock drift (e.g. 2026-11-30 for "later") is rejected.
+  const date = relDate?.date ?? (fromWords.draft.date || "");
+  const explicitTime = hasExplicitClockTime(request) || Boolean(fromWords.draft.start);
+  const start = explicitTime
+    ? (typeof args.start === "string" && isTime(args.start) ? args.start : fromWords.draft.start)
+    : "";
+  let end = explicitTime
+    ? (typeof args.end === "string" && isTime(args.end) ? args.end : kind === "event" ? fromWords.draft.end : "")
+    : "";
   let assumedEnd = false;
   if (kind === "event" && isTime(start) && (!isTime(end) || end <= start)) { end = hourAfter(start); assumedEnd = true; }
   const title = clean(args.title, 120) || fromWords.draft.title;
@@ -135,5 +158,8 @@ export function readingFromArgs(args: Record<string, unknown>, request: string, 
   if (!title) missing.push("title");
   if (kind === "event" && !draft.date) missing.push("date");
   if (kind === "event" && !isTime(draft.start)) missing.push("start");
-  return { isRequest: true, kind, draft, missing, assumedEnd, notes: assumedEnd ? ["No end time was given, so one hour was assumed. Change it if that is wrong."] : [] };
+  const notes: string[] = [];
+  if (assumedEnd) notes.push("No end time was given, so one hour was assumed. Change it if that is wrong.");
+  if (kind === "event" && !isTime(draft.start)) notes.push("No start time was given. Pick a time below before saving, or switch to To-do.");
+  return { isRequest: true, kind, draft, missing, assumedEnd, notes };
 }

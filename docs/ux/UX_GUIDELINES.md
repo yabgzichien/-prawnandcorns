@@ -5,7 +5,7 @@
 ## Copy and tone
 
 - Write plain English appropriate for a student-facing app. Start with what happened and what the student should do next.
-- Avoid decorative middle-dot separators and typographic bullet glyphs. Use natural language, accessible labels and standard Markdown hyphen lists.
+- Avoid decorative middle-dot separators, typographic bullet glyphs and long dashes. Use complete sentences, commas or colons; use "to" in time ranges. Use natural language, accessible labels and standard Markdown hyphen lists.
 - Keep real states distinct: `Suggested`, `Not saved`, `Saved in this browser`, `Failed`, and `Unavailable` must not be conflated.
 - Avoid invented confidence claims such as "fully synced" when data only exists in localStorage.
 - Use short summaries in the assistant, with detailed actions in the editable card. Do not repeat an entire schedule above its card.
@@ -20,6 +20,8 @@
 6. **Failure:** Preserve user input where possible, show one relevant next action and never report success just because a request was sent.
 
 ## Project-specific design system
+
+Follow [Compass Design System 1.0](DESIGN_SYSTEM.md) for the shared adaptive layout, spacing, component and acceptance contract.
 
 - Preserve semantic CSS variables in `web/src/app/globals.css`: `--bg`, `--surface`, `--label`, `--accent`, status colors and motion behavior.
 - Reuse existing controls and spacing where practical. No automatic adoption of CCC Connect palettes or components.

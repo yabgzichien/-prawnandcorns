@@ -3,12 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 /** Today starts as the master calendar alone. These specs use a fresh layout, not the older cards the other specs switch on. */
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => {
-    try { const k = "xmum-compass:v1"; const s = JSON.parse(localStorage.getItem(k) ?? "{}"); if (!sessionStorage.getItem("cal-spec")) { delete s.widgets; localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem("cal-spec", "1"); } } catch {}
+    try { const k = "xmum-compass:v1"; const s = JSON.parse(localStorage.getItem(k) ?? "{}"); if (!sessionStorage.getItem("cal-spec")) { s.widgets = [{id:"calendar", hidden:false}, ...["alerts","attention","fees","progress","clubs","find","plans"].map(id=>({id,hidden:true}))]; localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem("cal-spec", "1"); } } catch {}
   });
 });
 
 const calendar = (page: Page) => page.getByRole("region", { name: "Master calendar" });
-const open = async (page: Page) => { await page.goto("/", { waitUntil: "networkidle" }); await expect(calendar(page)).toBeVisible(); return calendar(page); };
+const open = async (page: Page, view = "Week") => { await page.goto("/", { waitUntil: "networkidle" }); await expect(calendar(page)).toBeVisible(); if (view === "Week") await calendar(page).getByRole("tab", { name: "Week" }).click(); return calendar(page); };
 
 test("desktop cards pack in reading order and keep keyboard-selected sizes after reload", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 900 });
@@ -61,8 +61,8 @@ test("desktop cards pack in reading order and keep keyboard-selected sizes after
   await expect(attention).toHaveAttribute("data-size", "wide");
   await expect(fees).toHaveAttribute("data-size", "compact");
   await page.getByRole("button", { name: "Customise" }).click();
-  const feeHandle = panel.getByRole("img", { name: "Reorder Fees" });
-  const progressHandle = panel.getByRole("img", { name: "Reorder Degree progress" });
+  const feeHandle = panel.getByRole("button", { name: "Reorder Fees" });
+  const progressHandle = panel.getByRole("button", { name: "Reorder Degree progress" });
   await progressHandle.scrollIntoViewIfNeeded();
   const [from, to] = await Promise.all([progressHandle.boundingBox(), feeHandle.boundingBox()]);
   await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
@@ -81,27 +81,28 @@ test("desktop cards pack in reading order and keep keyboard-selected sizes after
     return !!cal && !!a && !!b && !!c && [a, b, c].every((box) => box.width === cal.width)
       && a.y >= cal.y + cal.height && b.y >= a.y + a.height && c.y >= b.y + b.height;
   }).toBe(true);
+  await page.getByRole("button", { name: "Today settings" }).click();
   await page.getByRole("button", { name: "Customise" }).click();
   await expect(panel.getByRole("combobox", { name: /^Resize/ })).toHaveCount(0);
 });
 
-test("a fresh visit shows only the master calendar, as a week", async ({ page }) => {
-  const cal = await open(page);
+test("a fresh visit shows only the master calendar, as a daily agenda", async ({ page }) => {
+  const cal = await open(page, "Today");
   await expect(page.locator(".home-widget")).toHaveCount(1);
   for (const name of ["Up next", "Due soon", "Class changes", "Today", "Find a room", "Clubs & events"]) await expect(page.getByRole("region", { name, exact: true })).toHaveCount(0);
-  await expect(cal.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
-  await expect(cal.getByRole("heading", { name: "Mon 23 Nov to Sun 29 Nov" })).toBeVisible();
+  await expect(cal.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+  await expect(cal.getByRole("region", { name: /^Today,/ })).toBeVisible();
 });
 
 test("the week grid shows the classes, a Now line, the strip, an overdue notice and the cancelled class in words", async ({ page }) => {
   const cal = await open(page);
   await expect(cal.getByRole("listitem", { name: "Now, 13:20" })).toHaveCount(1);
-  await expect(cal.getByRole("link", { name: /^Class: MAT1101 Tutorial, 14:00 to 16:00, Cancelled$/ })).toBeVisible();
-  await expect(cal.getByRole("link", { name: /^Class: CST1101 Lecture, 10:00 to 12:00$/ })).toBeVisible();
-  await expect(cal.getByRole("link", { name: /^Deadline: Lab 6: Loops & Arrays, 23:59$/ })).toBeVisible();
+  await expect(cal.getByRole("button", { name: /^Class: MAT1101 Tutorial, 14:00 to 16:00, Cancelled$/ })).toBeVisible();
+  await expect(cal.getByRole("button", { name: /^Class: CST1101 Lecture, 10:00 to 12:00$/ })).toBeVisible();
+  await expect(cal.getByRole("button", { name: /^Deadline: Lab 6: Loops & Arrays, 23:59$/ })).toBeVisible();
   await expect(cal.getByText("1 overdue:")).toBeVisible();
-  await expect(cal.getByRole("link", { name: /^Deadline: Vocabulary Quiz 4/ })).toBeVisible();
-  await expect(cal.getByRole("link", { name: /^Campus event: Hack-day/ })).toBeVisible();
+  await expect(cal.getByRole("button", { name: /^Deadline: Vocabulary Quiz 4/ })).toBeVisible();
+  await expect(cal.getByRole("button", { name: /^Campus event: Hack-day/ })).toBeVisible();
 });
 
 test("blocks that overlap in time sit side by side, never on top of each other", async ({ page }) => {
@@ -109,24 +110,31 @@ test("blocks that overlap in time sit side by side, never on top of each other",
     try { const k = "xmum-compass:v1"; const s = JSON.parse(localStorage.getItem(k) ?? "{}"); s.personalEvents = [{ id: "pe-x", title: "Dentist", start: "2026-11-23T10:30:00+08:00", end: "2026-11-23T11:30:00+08:00" }]; localStorage.setItem(k, JSON.stringify(s)); } catch {}
   });
   const cal = await open(page);
-  const a = await cal.getByRole("link", { name: /^Class: CST1101 Lecture, 10:00 to 12:00$/ }).boundingBox();
+  const a = await cal.getByRole("button", { name: /^Class: CST1101 Lecture, 10:00 to 12:00$/ }).boundingBox();
   const b = await cal.getByRole("button", { name: /^Calendar entry: Dentist/ }).boundingBox();
   expect(a && b).toBeTruthy();
   expect(a!.x + a!.width <= b!.x + 1 || b!.x + b!.width <= a!.x + 1, "the two blocks share the day column without covering each other").toBe(true);
 });
 
-test("Previous, Next and Today move the week, and a fee date opens Finance", async ({ page }) => {
+test("Previous, Next and Today move the week, and a fee date opens a popup that leads to Finance", async ({ page }) => {
   const cal = await open(page);
   await cal.getByRole("button", { name: "Next week" }).click();
   await expect(cal.getByRole("heading", { name: "Mon 30 Nov to Sun 6 Dec" })).toBeVisible();
-  await expect(cal.getByRole("link", { name: /^Midterm: MAT1101/ })).toBeVisible();
+  await expect(cal.getByRole("button", { name: /^Midterm: MAT1101/ })).toBeVisible();
   await cal.getByRole("button", { name: "Previous week" }).click();
   await expect(cal.getByRole("heading", { name: "Mon 23 Nov to Sun 29 Nov" })).toBeVisible();
   await cal.getByRole("button", { name: "Next week" }).click();
   await cal.getByRole("button", { name: "Today" }).click();
   await expect(cal.getByRole("heading", { name: "Mon 23 Nov to Sun 29 Nov" })).toBeVisible();
   await cal.getByRole("button", { name: "Next week" }).click();
-  await cal.getByRole("link", { name: /^Fee due: Tuition instalment 2/ }).click();
+  await cal.getByRole("button", { name: /^Fee due: Tuition instalment 2/ }).click();
+  await expect(page).not.toHaveURL(/section=finance/);
+  const popup = page.getByRole("dialog", { name: /^Fee due: Tuition instalment 2/ });
+  await expect(popup).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+  await cal.getByRole("button", { name: /^Fee due: Tuition instalment 2/ }).click();
+  await popup.getByRole("link", { name: /Open Finance/ }).click();
   await expect(page).toHaveURL(/section=finance/);
 });
 
@@ -142,7 +150,7 @@ test("Month shows the weeks, reaches the January exams, and choosing a day opens
   await cal.getByRole("button", { name: /^Tue 5 Jan, 1 item/ }).click();
   await expect(cal.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
   await expect(cal.getByRole("heading", { name: "Mon 4 Jan to Sun 10 Jan" })).toBeVisible();
-  await expect(cal.getByRole("link", { name: /^Final exam: CST1101/ })).toBeVisible();
+  await expect(cal.getByRole("button", { name: /^Final exam: CST1101/ })).toBeVisible();
 });
 
 test("Today shows the daily schedule, next class and its room", async ({ page }) => {
@@ -189,15 +197,15 @@ test("Customise switches the master calendar off and on, and the choice is kept"
   }).toBe(true);
 });
 
-test("Reset to default brings back the calendar alone", async ({ page }) => {
+test("Reset to default restores the upstream default widgets", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Customise" }).click();
   const dialog = page.getByRole("dialog", { name: "Customise dashboard" });
   await dialog.getByRole("switch", { name: "Show Fees" }).click();
   await dialog.getByRole("button", { name: "Reset to default" }).click();
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.locator(".home-widget")).toHaveCount(1);
-  await expect(calendar(page)).toBeVisible();
+  await expect(page.locator(".home-widget")).toHaveCount(4);
+  for (const id of ["calendar","attention","alerts","plans"]) await expect(page.locator(`[data-widget="${id}"]`)).toBeVisible();
 });
 
 test("a saved reminder shows up marked as saved in this browser", async ({ page }) => {

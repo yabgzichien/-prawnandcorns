@@ -144,9 +144,9 @@ export function EcaDeskPage() {
 
       <dl className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Queue summary">
         {[
-          ["Waiting for an answer", `${stats.waiting} of ${stats.applications}`, "applications"],
-          ["Lines still open", String(stats.lines), `of ${stats.total} lines asked for`],
-          ["Oldest request", stats.waiting ? `${stats.oldest} days` : "None", `target ${TARGET_DAYS} days (demo)`],
+          ["Waiting for an answer", `${stats.waiting} of ${stats.applications}`, stats.applications === 1 ? "application" : "applications"],
+          ["Lines still open", String(stats.lines), `of ${stats.total} line${stats.total === 1 ? "" : "s"} asked for`],
+          ["Oldest request", stats.waiting ? `${stats.oldest} day${stats.oldest === 1 ? "" : "s"}` : "None", `target ${TARGET_DAYS} days (demo)`],
           ["Messages to send", `${stats.waiting} not ${stats.lines}`, "one decision for each waiting application, not one email for each open line"],
         ].map(([label, value, hint]) => (
           <div key={label} className="rounded-xl border border-[var(--p-line)] bg-white p-3.5">
@@ -233,7 +233,7 @@ function ApplicationPanel({ app, all, decisions, drafts, setDraft, office, setOf
         </div>
         <h2 className="mt-2 break-words text-[1.2rem] font-bold tracking-[-0.01em]">{app.name}</h2>
         <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[0.86rem] sm:grid-cols-2">
-          {[["Organiser", app.organisers], ["Date and time", `${dateLabel(app.date)}, ${app.start} to ${app.end}`], ["Participants", String(app.participants)], ["Applicant", `${app.applicant.name} (${app.applicant.id})`], ["Adviser", `${app.adviser.name}, ${app.adviser.email}`], ["Received", `${app.submittedAt.slice(0, 10)}, ${ageOf(app)} days ago`]].map(([k, v]) => (
+          {[["Organiser", app.organisers], ["Date and time", `${dateLabel(app.date)}, ${app.start} to ${app.end}`], ["Participants", String(app.participants)], ["Applicant", `${app.applicant.name} (${app.applicant.id})`], ["Adviser", `${app.adviser.name}, ${app.adviser.email}`], ["Received", `${app.submittedAt.slice(0, 10)}, ${ageOf(app)} day${ageOf(app) === 1 ? "" : "s"} ago`]].map(([k, v]) => (
             <div key={k} className="flex gap-2"><dt className="w-[96px] shrink-0 text-[var(--p-muted)]">{k}</dt><dd className="min-w-0 break-words font-medium">{v}</dd></div>
           ))}
         </dl>
@@ -271,7 +271,13 @@ function ApplicationPanel({ app, all, decisions, drafts, setDraft, office, setOf
           <PButton className="sm:ml-auto" onClick={onSend} disabled={dirty.length === 0 && eventChoice === "auto" && !eventNote.trim()}><Send size={15} /> Send one decision{dirty.length ? ` (${dirty.length} line${dirty.length === 1 ? "" : "s"})` : ""}</PButton>
         </div>
         <p className="text-[0.8rem] leading-snug text-[var(--p-muted)]">
-          {app.lines.filter((l) => statusNow(l) === "Pending").length === 0 ? "Every line has an answer." : `${app.lines.filter((l) => statusNow(l) === "Pending").length} lines have no answer yet and stay Pending for the club.`}{" "}
+          {(() => {
+            const pendingLines = app.lines.filter((l) => statusNow(l) === "Pending").length;
+            if (pendingLines === 0) return "Every line has an answer.";
+            return pendingLines === 1
+              ? "1 line has no answer yet and stays Pending for the club."
+              : `${pendingLines} lines have no answer yet and stay Pending for the club.`;
+          })()}{" "}
           {hasAnyDecision(app, decisions) ? "You can change an answer later. The club sees the newest one." : "The club gets one message for the whole event."}
         </p>
         <details className="group text-[0.84rem]">
