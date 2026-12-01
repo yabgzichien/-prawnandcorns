@@ -399,6 +399,25 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 1 Dec 2026, confirmed leave slips are listed on the Help desk page
+
+- `web/src/components/helpdesk/HelpDeskView.tsx` now has a "My leave slips" section (id, dates, reason type, the student's note, proof file name, number of classes covered, "Saved in this browser"). It reads `leaveSlips` from app state, so nothing new is stored. `tests-e2e/leave.spec.ts` now also opens `/helpdesk` after confirming and checks the slip is there. This answers the "slips are not shown anywhere" gap in the entry below; the section 15 note about that gap is now only partly true (no calendar mark, no dashboard widget yet).
+- Ran in `web/`: `npx tsc --noEmit` clean; `npm run check:copy` passed; Playwright Chromium `leave` and `helpdesk` specs, 7 passed. Not rerun: unit tests, lint, build, the full e2e suite (only a list section was added). Not checked at phone width.
+
+### 1 Dec 2026, leave slips: "I cannot attend class, I am sick" opens a leave form instead of drafting an email
+
+- Why: the assistant answered a sick-leave request with an email to the Academic Affairs Office. The university files leave on its own page: a reason, the dates and proof (a doctor's medical certificate if sick, a supporting document for a death in the family or an emergency), then the student sees the classes they will miss and confirms.
+- Added `web/src/lib/leave.ts` (pure: request detection, reason and date reading, `classesMissed` from the weekly demo timetable with the cancelled class marked, warnings for exams and deadlines inside the range, `checkLeave`, slip id, sanitiser) and `web/src/components/agent/LeaveCard.tsx` (reason chips, date inputs, reason text, proof attach, live class list, Confirm). Only the proof's name and size are kept, the file stays on the device.
+- Wired: offline intent `leave` in `agent.ts` (before recovery and gap; skipped when the student says email), card kind `leave` (whitelisted in `gemini-client.ts`, rendered in `Cards.tsx`), Gemini tool `prepare_leave_slip` plus a system prompt line in `gemini-agent.ts` and `gemini-tools.ts`, and `leaveSlips` saved in `xmum-compass:v1` with `submitLeaveSlip` in `state.tsx` (rechecks every rule, 10 slips max). Nothing is sent to a real office; copy says so.
+- Ran in `web/`: `npm run check:copy` passed; `npm test` 371 tests, 370 pass, 1 skipped (live Gemini), 0 fail, including new `tests/leave.test.ts` (9); `npx tsc --noEmit` clean; lint 0 errors, 2 older warnings; `npm run build` passed; Playwright Chromium full suite 122 passed, 1 failed: `campus.spec.ts` "an unclear email becomes a question with a draft" failed once in the full run and passed when rerun alone (looks like timing in that two-window sync test; not investigated further). New `tests-e2e/leave.spec.ts` (2) passes.
+- Not done or unverified: live Gemini was not run for `prepare_leave_slip`. Slips are not shown anywhere after confirming (no list page, no calendar mark, the dashboard does not know about them). The class list repeats the weekly demo timetable for any date, so dates outside the semester still list classes. Proof is not read or checked, only its extension and size. Not looked at on a phone width.
+
+### 1 Dec 2026, leave slips rebased onto origin/main
+
+- The leave slip work above was written on a local `main` that was 9 commits behind `origin/main`, so it was reapplied by hand onto `origin/main` (`0bfd13e`) in a separate worktree. Conflicts were in `state.tsx`, `gemini-client.ts` and `gemini-agent.ts` (origin now has `cancelledBookings`, `isSupportedCard`, and a lecturer absence intent). Only the leave changes were committed; other sessions' uncommitted edits in the main checkout were left alone.
+- Fix found while rebasing: origin's "lecturer absent" intent would have been taken by the leave rule ("Dr Lim is absent today"), so the leave check now runs after it. New e2e `a lecturer who is absent is not a leave request`.
+- Ran in the worktree: `npm run check:copy` and `npm test` 400 tests, 399 pass, 1 skipped, 0 fail; `npx tsc --noEmit` clean; lint 0 errors; `npm run build` compiled. Full Playwright on Chromium: 5 failures (`bottom-nav-fixed` 320px, `calendar-editor-layout` 320x540, `pwa-adaptive` manifest test, and 1024x768 and 1194x834), all 45s timeouts in specs this change does not touch. The same 5 fail on a pristine `origin/main` checkout, so they are not caused by leave slips and are not fixed here. Everything else passed, including the 3 new leave specs.
+
 
 ### 1 Dec 2026, compact Today settings and adaptive mail review
 
