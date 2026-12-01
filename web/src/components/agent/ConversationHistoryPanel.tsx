@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, ArchiveRestore, Check, EyeOff, MessageSquare, Pencil, Pin, PinOff, Search, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Check, MessageSquare, Pencil, Pin, PinOff, Search, Trash2, X } from "lucide-react";
 import {
   groupConversationsByDate,
   previewOfConversation,
@@ -20,7 +20,6 @@ export type ConversationHistoryPanelProps = {
   onTogglePin: (id: string) => void;
   onToggleArchive: (id: string) => void;
   onDelete: (id: string) => void;
-  onStartTemporary: () => void;
   onClose: () => void;
 };
 
@@ -46,7 +45,6 @@ export function ConversationHistoryPanel({
   onTogglePin,
   onToggleArchive,
   onDelete,
-  onStartTemporary,
   onClose,
 }: ConversationHistoryPanelProps) {
   const [query, setQuery] = useState("");
@@ -102,8 +100,8 @@ export function ConversationHistoryPanel({
         key={conv.id}
         className={`group rounded-xl border transition-colors ${
           selected
-            ? "border-accent/40 bg-accent-soft/60"
-            : "border-transparent bg-surface-2 hover:border-sep hover:bg-surface"
+            ? "border-transparent bg-accent-soft/60"
+            : "border-transparent hover:bg-surface"
         }`}
       >
         {isEditing ? (
@@ -160,9 +158,9 @@ export function ConversationHistoryPanel({
                 <span className="min-w-0 flex-1 truncate text-[0.83rem] font-semibold text-label">{conv.title}</span>
                 <span className="shrink-0 text-[0.68rem] tabular-nums text-label-3">{shortWhen(conv.updatedAt)}</span>
               </div>
-              <p className="mt-0.5 line-clamp-2 text-[0.74rem] leading-snug text-label-2">{snippet}</p>
+              {(query.trim() || selected) && <p className="mt-0.5 line-clamp-1 text-[0.74rem] leading-snug text-label-2">{snippet}</p>}
             </button>
-            <div className="mt-1.5 flex items-center justify-end gap-1 border-t border-sep/60 pt-1">
+            <div className="flex items-center justify-end gap-1">
               <button
                 type="button"
                 onClick={() => onTogglePin(conv.id)}
@@ -319,22 +317,8 @@ export function ConversationHistoryPanel({
       </div>
 
       <div className="space-y-2 border-t border-sep p-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            onStartTemporary();
-            if (mobileOverlay) onClose();
-          }}
-          aria-pressed={isTemporary}
-          className={`press flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl px-3 text-[0.78rem] font-semibold ${
-            isTemporary ? "bg-orange-soft text-orange ring-1 ring-orange/30" : "bg-surface text-label-2 ring-1 ring-sep hover:text-label"
-          }`}
-        >
-          <EyeOff size={13} aria-hidden="true" />
-          <span>{isTemporary ? "Temporary chat active" : "Temporary chat"}</span>
-        </button>
         <p className="text-center text-[0.69rem] text-label-3">
-          History stays in this browser only. Reset demo removes all saved chats.
+          Saved on this device only.
         </p>
       </div>
 

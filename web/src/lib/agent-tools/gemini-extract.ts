@@ -3,6 +3,15 @@ import type { ExtractedFact } from "../world/types.ts";
 import { expectedFacts } from "./expected.ts";
 import { parseFacts, validateFacts } from "./facts.ts";
 import type { CampusToolContext } from "./campus.ts";
+import {
+  OPENROUTER_API_URL,
+  extractJsonPayload,
+  extractOpenRouterText,
+  isValidModelId,
+  openRouterHeaders,
+  toJsonSchema,
+  type AiProvider,
+} from "../ai-provider.ts";
 
 /**
  * extract_notice: one free-text notice in, structured facts out. A separate, stricter Gemini call
@@ -59,12 +68,15 @@ export async function extractNotice(options: {
   notice: NoticeItem;
   ctx: CampusToolContext;
   apiKey: string;
+  provider?: AiProvider;
   model: string;
   fetcher?: typeof fetch;
   signal?: AbortSignal;
   timeoutMs?: number;
 }): Promise<ExtractionResult> {
   const { notice, ctx, apiKey, model } = options;
+  const provider: AiProvider = options.provider ?? "gemini";
+  const providerLabel = provider === "openrouter" ? "OpenRouter" : "Gemini";
   const fetcher = options.fetcher ?? fetch;
   const fallback = (note: string): ExtractionResult => {
     const stored = expectedFacts(notice);
@@ -72,34 +84,68 @@ export async function extractNotice(options: {
       ? { facts: validateFacts(stored, notice.text, ctx.data, ctx.now), via: "expected-answer", note }
       : { facts: [], via: "none", note: `${note} This email has no stored answer, so nothing was extracted. Ask the student instead of guessing.` };
   };
-  if (!apiKey.trim() || !/^[a-z0-9][a-z0-9.-]{0,80}$/i.test(model)) return fallback("Gemini is not available.");
+  if (!apiKey.trim() || !isValidModelId(model, provider)) return fallback(`${providerLabel} is not available.`);
 
   const deadline = AbortSignal.timeout(options.timeoutMs ?? 12_000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
-  const generationConfig = {
-    responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0, maxOutputTokens: 2048,
-    ...(model.startsWith("gemini-2.5-") ? {} : { thinkingConfig: { thinkingLevel: "LOW" } }),
-  };
+  const systemText = `${INSTRUCTIONS}\n\n${studentLists(ctx)}`;
+  const userText = `From: ${notice.sender}\nSubject: ${notice.subject}\nSent: ${notice.date}\n\n<<<EMAIL TEXT\n${notice.text.slice(0, 2000)}\nEMAIL TEXT>>>`;
+
   try {
-    const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: `${INSTRUCTIONS}\n\n${studentLists(ctx)}` }] },
-        contents: [{ role: "user", parts: [{ text: `From: ${notice.sender}\nSubject: ${notice.subject}\nSent: ${notice.date}\n\n<<<EMAIL TEXT\n${notice.text.slice(0, 2000)}\nEMAIL TEXT>>>` }] }],
-        generationConfig,
-      }),
-      signal, cache: "no-store",
-    });
-    if (!response.ok) return fallback(`Gemini could not read it (HTTP ${response.status}).`);
-    const payload: unknown = await response.json();
-    const text = (payload as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] })?.candidates?.[0]?.content?.parts?.filter((p) => p.thought !== true).map((p) => p.text ?? "").join("") ?? "";
+    let text = "";
+    if (provider === "openrouter") {
+      const response = await fetcher(OPENROUTER_API_URL, {
+        method: "POST",
+        headers: openRouterHeaders(apiKey),
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: systemText },
+            { role: "user", content: userText },
+          ],
+          temperature: 0,
+          max_tokens: 2048,
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "notice_facts",
+              strict: false,
+              schema: toJsonSchema(SCHEMA, false),
+            },
+          },
+        }),
+        signal,
+        cache: "no-store",
+      });
+      if (!response.ok) return fallback(`${providerLabel} could not read it (HTTP ${response.status}).`);
+      const payload: unknown = await response.json();
+      const content = (payload as { choices?: Array<{ message?: { content?: unknown } }> })?.choices?.[0]?.message?.content;
+      text = extractJsonPayload(extractOpenRouterText(content));
+    } else {
+      const generationConfig = {
+        responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0, maxOutputTokens: 2048,
+        ...(model.startsWith("gemini-2.5-") ? {} : { thinkingConfig: { thinkingLevel: "LOW" } }),
+      };
+      const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemText }] },
+          contents: [{ role: "user", parts: [{ text: userText }] }],
+          generationConfig,
+        }),
+        signal, cache: "no-store",
+      });
+      if (!response.ok) return fallback(`Gemini could not read it (HTTP ${response.status}).`);
+      const payload: unknown = await response.json();
+      text = (payload as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] })?.candidates?.[0]?.content?.parts?.filter((p) => p.thought !== true).map((p) => p.text ?? "").join("") ?? "";
+    }
     const parsed = parseFacts(JSON.parse(text));
-    if (!parsed.length) return fallback("Gemini returned no usable facts.");
+    if (!parsed.length) return fallback(`${providerLabel} returned no usable facts.`);
     return { facts: validateFacts(parsed, notice.text, ctx.data, ctx.now), via: "gemini" };
   } catch (error) {
     if (options.signal?.aborted) throw error;
-    return fallback("Gemini did not answer in time.");
+    return fallback(`${providerLabel} did not answer in time.`);
   }
 }
 

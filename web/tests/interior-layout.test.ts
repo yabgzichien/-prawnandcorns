@@ -44,7 +44,7 @@ test("stairs climb to the next floor", () => {
   assert.ok(steps.every((s, i) => i === 0 || s.h > steps[i - 1].h));
 });
 
-test("D6 floor furnishings match GF joined rows, outdoor cafe, sinks, 1F orange benches with aisle and columns, and 2F open strip", () => {
+test("D6 floor furnishings match GF joined rows, 1F orange benches, and 2F loose dining furniture", () => {
   const d6 = INTERIOR_BY_PLACE.CANTEEN;
   const gfLevel = d6.levels[0];
   const dining = gfLevel.spaces.find((s) => s.id === "D6-G-dining")!;
@@ -110,8 +110,21 @@ test("D6 floor furnishings match GF joined rows, outdoor cafe, sinks, 1F orange 
   }
   const stalls = gfLevel.spaces.filter((s) => s.furniture === "serving-counter");
   const passages = gfLevel.spaces.filter((s) => s.kind === "corridor");
-  assert.equal(passages.length, stalls.length - 1);
-  for (const [i, passage] of passages.entries()) {
+  assert.equal(passages.length, 2);
+  assert.equal(stalls[1].shape[1][0], stalls[2].shape[0][0], "middle GF stalls share an edge");
+  const firstFloorStalls = d6.levels[1].spaces.filter(s => s.furniture === "serving-counter");
+  assert.equal(firstFloorStalls.length, 4);
+  const kitchenPassages = d6.levels[1].spaces.filter(s => s.kind === "corridor");
+  assert.equal(kitchenPassages.length, 2);
+  for (const [i, passage] of kitchenPassages.entries()) {
+    const left = firstFloorStalls[i * 2], right = firstFloorStalls[i * 2 + 1];
+    assert.deepEqual(passage.shape[3], left.shape[2]);
+    assert.deepEqual(passage.shape[2], right.shape[3]);
+    assert.ok(passage.shape[1][0] > passage.shape[0][0]);
+  }
+  assert.deepEqual(firstFloorStalls[1].shape[2], firstFloorStalls[2].shape[3]);
+  for (const [index, passage] of passages.entries()) {
+    const i = index * 2;
     assert.equal(passage.shape[0][0], stalls[i].shape[1][0]);
     assert.equal(passage.shape[1][0], stalls[i + 1].shape[0][0]);
     assert.ok(passage.shape[1][0] - passage.shape[0][0] > 1);
@@ -130,7 +143,9 @@ test("D6 floor furnishings match GF joined rows, outdoor cafe, sinks, 1F orange 
   const gfSinkW = furnish(gfLevel.spaces.find((s) => s.id === "D6-G-sink-w")!);
   const gfSinkE = furnish(gfLevel.spaces.find((s) => s.id === "D6-G-sink-e")!);
   const f1 = furnish(d6.levels[1].spaces.find((s) => s.id === "D6-1-dining")!);
-  const f2 = furnish(d6.levels[2].spaces.find((s) => s.id === "D6-2-dining")!);
+  const level2 = d6.levels[2];
+  const dining2 = level2.spaces.find((s) => s.id === "D6-2-dining")!;
+  const f2 = furnish(dining2);
 
   assert.ok(gf.some((p) => p.part === "woodChair") && gf.some((p) => p.part === "lightTable") && !gf.some((p) => p.part === "bench"));
   assert.ok(gf.some((p) => p.part === "woodChair" && (p.y ?? 0) > 0.7), "GF chairs have raised slatted backs");
@@ -147,11 +162,28 @@ test("D6 floor furnishings match GF joined rows, outdoor cafe, sinks, 1F orange 
 
   assert.ok(f1.some((p) => p.part === "bench") && !f1.some((p) => p.part === "chair" || p.part === "woodChair"));
   assert.ok(f1.some((p) => p.part === "column"), "D6 1F includes white round columns among tables");
-  for (const p of f1.filter((x) => x.part === "table" || x.part === "bench")) {
+  for (const p of f1.filter((x) => x.part === "lightTable" || x.part === "bench")) {
     assert.ok(Math.abs(p.x) >= 2.0, `1F table/bench at x=${p.x} keeps central aisle clear`);
   }
 
-  assert.ok(f2.some((p) => p.part === "woodChair"));
-  const minZ2F = Math.min(...f2.filter((p) => p.part === "table").map((p) => p.z));
-  assert.ok(minZ2F >= -1.0, `2F tables start at z=${minZ2F.toFixed(1)} leaving an open strip before the counters`);
+  const tableXs = f2.filter((p) => p.part === "woodTable").map((p) => p.x);
+  assert.ok(Math.min(...tableXs) < -8 && Math.max(...tableXs) > 8, "2F seats reach both sides of the aisle");
+  assert.ok(f1.some((p) => p.part === "bench" && (p.y ?? 0) > 0.45), "1F benches have raised backs");
+  assert.ok(f2.some((p) => p.part === "woodTable"), "2F tables have dark wood-tone tops");
+  assert.ok(f2.some((p) => p.part === "tableBase"), "2F tables have dark bases");
+  assert.ok(f2.some((p) => p.part === "darkWoodChair"), "2F uses individual dark wood chairs");
+  assert.ok(f2.some((p) => p.part === "column"), "2F has white round columns");
+  const columns2 = f2.filter((p) => p.part === "column");
+  const seatsAndTables2 = f2.filter((p) => ["woodTable", "darkWoodChair", "tableBase"].includes(p.part));
+  for (const column of columns2) for (const seat of seatsAndTables2) {
+    assert.ok(Math.hypot(column.x - seat.x, column.z - seat.z) > 0.55, "2F furniture clears the round columns");
+  }
+  assert.ok(f2.some((p) => p.part === "cassette"));
+  assert.ok(f2.some((p) => p.part === "downlight"));
+  assert.ok(f2.some((p) => p.part === "linearLight"));
+  assert.equal(level2.floorStyle, "striped");
+  assert.equal(level2.ceilingStyle, "flat-services");
+  assert.equal(level2.wallRuns?.filter((r) => r.style === "signboard").length, 6, "one menu board over every adjacent stall");
+  assert.ok((level2.wallRuns?.filter((r) => r.style === "glass").length ?? 0) >= 4, "2F has broad glazed perimeter walls");
+  assert.ok(!f2.some((p) => p.part === "bench"), "2F does not reuse Level 1 orange benches");
 });

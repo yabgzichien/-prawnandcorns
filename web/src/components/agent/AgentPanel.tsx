@@ -1,11 +1,11 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
-  AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown,
-  Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Mic, MicOff,
+  AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight,
+  Copy, Eraser, EyeOff, Plus, Loader2, Maximize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, RotateCcw, Shield, Sparkles, Square, X,
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
@@ -35,6 +35,8 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SPRING, SPRING_FAST, useMediaQuery } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
+import { ActiveProcessingRegion, AgentOrb } from "./AgentStatusIndicator";
+import { deriveAgentActivity } from "@/lib/agent-status";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { ActionIcon, ExploreToolsPopover } from "./ExploreToolsPopover";
 import { AbilityIntro, RoutineEditor } from "./AbilityCards";
@@ -44,18 +46,15 @@ import { GEMINI_MODEL_CHOICES, isSelectableGeminiModel, type SelectableGeminiMod
 import { sanitizeJoinedClubs } from "@/lib/clubs";
 import { sanitizeBookings, sanitizeCancelledBookings } from "@/lib/library/policy";
 import {
-  appendTranscript, checkOnDeviceSpeech, createDictationSession, installOnDeviceSpeech,
-  speechRecognitionConstructor, supportsOnDeviceSpeech, type DictationSession,
+  appendTranscript, createAudioRecorderSession, supportsAudioRecording,
+  type DictationSession,
 } from "@/lib/voice-dictation";
 
 type DictationState = "idle" | "starting" | "listening" | "stopping";
-type LocalSpeechStatus = "hidden" | "checking" | "downloadable" | "installing" | "ready" | "unavailable";
-const LOCAL_SPEECH_LANGUAGE = "en-US";
 
 const noSpeechSubscription = () => () => {};
-const browserHasSpeechRecognition = () => Boolean(speechRecognitionConstructor(window));
-const browserHasOnDeviceSpeech = () => supportsOnDeviceSpeech(speechRecognitionConstructor(window));
-const serverHasSpeechRecognition = () => false;
+const browserHasAudioRecording = () => supportsAudioRecording(window);
+const serverHasAudioRecording = () => false;
 const subscribeLocationSearch = (cb: () => void) => {
   window.addEventListener("popstate", cb);
   return () => window.removeEventListener("popstate", cb);
@@ -94,10 +93,10 @@ function rich(text: string): ReactNode {
 }
 
 function AgentText({ value }: { value: string }) {
-  return <div className="space-y-2 text-[0.97rem] leading-[1.55] tracking-[-0.008em]">
+  return <div className="max-w-[66ch] space-y-3 break-words text-[0.97rem] leading-relaxed">
     {parseAgentText(value).map((block, i) => {
-      if (block.kind === "heading") return <p key={i} className="font-semibold">{rich(block.text)}</p>;
-      if (block.kind === "list") return <ul key={i} className="list-outside list-disc space-y-1 pl-5">
+      if (block.kind === "heading") return <h3 key={i} className="pt-2 text-base font-semibold first:pt-0">{rich(block.text)}</h3>;
+      if (block.kind === "list") return <ul key={i} className="list-outside list-disc space-y-1.5 pl-5">
         {block.items.map((item, j) => <li key={j}>{rich(item)}</li>)}
       </ul>;
       return <p key={i} className="whitespace-pre-line">{rich(block.text)}</p>;
@@ -105,23 +104,20 @@ function AgentText({ value }: { value: string }) {
   </div>;
 }
 
-export function AgentPanel({ inline = false }: { inline?: boolean }) {
+export function AgentPanel() {
   const {
     agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
     personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast,
   } = useApp();
   const eventDecisions = useDecisions();
   const campus = useCampus();
-  const desktop = useMediaQuery("(min-width: 900px)");
+  const desktop = useMediaQuery("(min-width: 1024px)");
 
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [activeConv, setActiveConv] = useState<ConversationRecord>(() => createConversation(STUDENT.id));
   const [restoredIds, setRestoredIds] = useState<Set<string>>(() => new Set());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [layoutMode, setLayoutMode] = useState<AssistantLayoutMode>("side");
-  const [todayFullscreen, setTodayFullscreen] = useState(false);
-  const isInline = inline && !todayFullscreen;
-  const isOpen = agentOpen || inline;
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
@@ -146,16 +142,11 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [dictationState, setDictation] = useState<DictationState>("idle");
-  const supportsDictation = useSyncExternalStore(noSpeechSubscription, browserHasSpeechRecognition, serverHasSpeechRecognition);
-  const supportsLocalSpeech = useSyncExternalStore(noSpeechSubscription, browserHasOnDeviceSpeech, serverHasSpeechRecognition);
-  const dictation = supportsDictation ? dictationState : "unsupported";
-  const [speechMode, setSpeechMode] = useState<"browser" | "on-device">("browser");
-  const [localSpeechStatus, setLocalSpeechStatus] = useState<LocalSpeechStatus>("hidden");
-  const [dictationErrorCode, setDictationErrorCode] = useState<string | null>(null);
-  const [dictationInterim, setDictationInterim] = useState("");
+  const supportsAudioRecordingFlag = useSyncExternalStore(noSpeechSubscription, browserHasAudioRecording, serverHasAudioRecording);
+  const [geminiConfigured, setGeminiConfigured] = useState<"checking" | "ready" | "missing">("checking");
+  const dictation = (supportsAudioRecordingFlag && geminiConfigured === "ready") ? dictationState : "unsupported";
   const [dictationMessage, setDictationMessage] = useState<string | null>(null);
   const [dictationError, setDictationError] = useState<string | null>(null);
-  const [geminiConfigured, setGeminiConfigured] = useState<"checking" | "ready" | "missing">("checking");
   const [serverModel, setServerModel] = useState<string | null>(null);
   const [model, setModel] = useState<SelectableGeminiModel | "">("gemini-2.5-flash");
   const [mode, setMode] = useState<"gemini" | "demo">("demo");
@@ -165,8 +156,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const speechHasFinal = useRef(false);
   const speechHadError = useRef(false);
   const speechStopWatchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onDeviceRequest = useRef(0);
   const messageInput = useRef<HTMLTextAreaElement>(null);
+  const settingsRef = useRef<HTMLDetailsElement>(null);
   const idRef = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
@@ -217,7 +208,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       const savedMode = chatHistoryStore.getLayoutMode(STUDENT.id);
       if (savedMode === "fullscreen") {
         setLayoutMode("fullscreen");
-        if (typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches) {
+        if (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches) {
           setHistoryOpen(true);
         }
       }
@@ -300,14 +291,12 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     speech.current = null;
     if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
     speechStopWatchdog.current = null;
-    setDictationInterim("");
     setDictation("idle");
   }, []);
 
   // Release mic when panel closes
   useEffect(() => {
-    if (!isOpen) {
-      onDeviceRequest.current++;
+    if (!agentOpen) {
       speech.current?.cancel();
       speech.current = null;
       if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
@@ -316,14 +305,19 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       queueMicrotask(() => {
         if (!active) return;
         setDictation("idle");
-        setDictationInterim("");
         setDictationError(null);
-        setDictationErrorCode(null);
         setDictationMessage(null);
       });
       return () => { active = false; };
     }
-  }, [isOpen]);
+  }, [agentOpen]);
+
+  // Auto-dismiss transient dictation status pills
+  useEffect(() => {
+    if (!dictationMessage) return;
+    const timer = setTimeout(() => setDictationMessage(null), 3500);
+    return () => clearTimeout(timer);
+  }, [dictationMessage]);
 
   // Auto-grow composer textarea
   useEffect(() => {
@@ -331,42 +325,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
-  }, [input, agentOpen, isInline]);
-
-  const tryOnDeviceSpeech = async () => {
-    const id = ++onDeviceRequest.current;
-    setLocalSpeechStatus("checking");
-    const result = await checkOnDeviceSpeech(speechRecognitionConstructor(window), LOCAL_SPEECH_LANGUAGE);
-    if (onDeviceRequest.current !== id) return;
-    if (result === "available") {
-      setSpeechMode("on-device");
-      setLocalSpeechStatus("ready");
-      setDictationError(null);
-      setDictationErrorCode(null);
-      setDictationMessage("On-device English recognition is ready. Tap the microphone again. Your audio will be processed on this device.");
-    } else if (result === "downloadable" || result === "downloading") {
-      setLocalSpeechStatus("downloadable");
-    } else {
-      setLocalSpeechStatus("unavailable");
-    }
-  };
-
-  const installLocalSpeech = async () => {
-    const id = ++onDeviceRequest.current;
-    setLocalSpeechStatus("installing");
-    const installed = await installOnDeviceSpeech(speechRecognitionConstructor(window), LOCAL_SPEECH_LANGUAGE);
-    if (onDeviceRequest.current !== id) return;
-    if (installed) {
-      setSpeechMode("on-device");
-      setLocalSpeechStatus("ready");
-      setDictationError(null);
-      setDictationErrorCode(null);
-      setDictationMessage("English language pack is ready. Tap the microphone again to dictate on this device.");
-    } else {
-      setLocalSpeechStatus("unavailable");
-      setDictationMessage("The browser could not install an on-device speech language pack. You can use your keyboard's dictation or try another browser.");
-    }
-  };
+  }, [input, agentOpen]);
 
   const toggleDictation = () => {
     if (dictation === "starting" || dictation === "listening") {
@@ -376,61 +335,45 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       speechStopWatchdog.current = setTimeout(() => {
         if (speech.current !== session) return;
         cancelDictation();
-        setDictationError("Speech recognition did not finish. Try again or type your question.");
+        setDictationError("Voice transcription did not finish. Try again or type your question.");
         messageInput.current?.focus();
-      }, 5_000);
+      }, 25_000);
       session.stop();
       return;
     }
     if (dictation !== "idle" || running) return;
-    const Recognition = speechRecognitionConstructor(window);
-    if (!Recognition) {
-      setDictationError("Voice recognition is unavailable in this browser. You can still type your message.");
-      return;
-    }
 
     setDictationMessage(null);
     setDictationError(null);
-    setDictationErrorCode(null);
-    setDictationInterim("");
     speechHasFinal.current = false;
     speechHadError.current = false;
     setDictation("starting");
-    let session: DictationSession;
-    try {
-      session = createDictationSession(Recognition, speechMode === "on-device" ? LOCAL_SPEECH_LANGUAGE : navigator.language || "en-MY", {
-        onStart: () => setDictation((current) => current === "stopping" ? current : "listening"),
-        onInterim: setDictationInterim,
-        onFinal: (spoken) => {
-          speechHasFinal.current = true;
-          setInput((current) => appendTranscript(current, spoken));
-          setDictationMessage("Transcript added. Check the wording before sending.");
-        },
-        onError: (message, code) => {
-          speechHadError.current = true;
-          setDictationError(code === "network" && speechMode === "on-device"
-            ? "On-device recognition could not start. Try the browser service or type instead."
-            : message);
-          setDictationErrorCode(code ?? null);
-        },
-        onEnd: () => {
-          if (speech.current !== session) return;
-          speech.current = null;
-          if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
-          speechStopWatchdog.current = null;
-          setDictation("idle");
-          setDictationInterim("");
-          if (!speechHasFinal.current && !speechHadError.current) {
-            setDictationMessage("No words were recognized. You can try again or type your message.");
-          }
-          messageInput.current?.focus();
-        },
-      }, { processLocally: speechMode === "on-device" });
-    } catch {
-      setDictation("idle");
-      setDictationError("This browser could not open its speech recognition service. You can retry or type instead.");
-      return;
-    }
+    const session = createAudioRecorderSession({
+      onStart: () => setDictation((current) => current === "stopping" ? current : "listening"),
+      onFinal: (spoken) => {
+        speechHasFinal.current = true;
+        setInput((current) => appendTranscript(current, spoken));
+        setDictationMessage("Transcript added");
+      },
+      onError: (message) => {
+        speechHadError.current = true;
+        setDictationError(message);
+      },
+      onEnd: () => {
+        if (speech.current !== session) return;
+        speech.current = null;
+        if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
+        speechStopWatchdog.current = null;
+        setDictation("idle");
+        if (!speechHasFinal.current && !speechHadError.current) {
+          setDictationMessage("No speech detected");
+        }
+        messageInput.current?.focus();
+      },
+    }, {
+      model: model === "" ? undefined : model,
+      onAutoStop: () => setDictation("stopping"),
+    });
     speech.current = session;
     session.start();
   };
@@ -720,6 +663,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const pic = picture;
     const text = prompt.trim() || (pic ? "Can I go to the event in this picture?" : "");
     if (!text) return;
+    settingsRef.current?.removeAttribute("open");
+    setHelpOpen(false);
     if (pic) { URL.revokeObjectURL(pic.url); setPicture(null); setPictureError(null); }
     setInput("");
     setPrefillHint(null);
@@ -743,13 +688,6 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       void run(agentSeed.prompt);
     }
   }, [agentOpen, agentSeed, run]);
-
-  useEffect(() => {
-    if (inline && agentOpen) {
-      messageInput.current?.focus();
-      closeAgent();
-    }
-  }, [inline, agentOpen, closeAgent]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -995,9 +933,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
   // Keyboard shortcuts when assistant dialog is open
   useEffect(() => {
-    if (!isOpen) return;
+    if (!agentOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (isInline && !messageInput.current?.closest("aside")?.contains(document.activeElement)) return;
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
         newChat();
@@ -1007,36 +944,29 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       } else if (e.key === "Escape" && editingMsgId !== null) {
         e.preventDefault();
         setEditingMsgId(null);
-      } else if (e.key === "Escape" && historyOpen && (isInline || !desktop)) {
+      } else if (e.key === "Escape" && historyOpen && !desktop) {
         e.preventDefault();
         setHistoryOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat]);
+  }, [agentOpen, desktop, editingMsgId, historyOpen, newChat]);
 
   const dismiss = () => {
     cancelDictation();
     setDictationError(null);
     setDictationMessage(null);
-    if (isInline || todayFullscreen) setHistoryOpen(false);
-    setTodayFullscreen(false);
     closeAgent();
   };
 
   const switchLayoutMode = useCallback((nextMode: AssistantLayoutMode) => {
-    if (inline) {
-      setTodayFullscreen(nextMode === "fullscreen");
-      setHistoryOpen(nextMode === "fullscreen");
-      return;
-    }
     setLayoutMode(nextMode);
     chatHistoryStore.setLayoutMode(STUDENT.id, nextMode);
     if (desktop) {
       setHistoryOpen(nextMode === "fullscreen");
     }
-  }, [desktop, inline]);
+  }, [desktop]);
 
   const handleSelectAction = useCallback((action: { mode: "run" | "prefill"; prompt: string; prefillHint?: string }) => {
     if (action.mode === "run") {
@@ -1110,92 +1040,69 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const lastAgentMsg = lastAgentIndex >= 0 ? (msgs[lastAgentIndex] as PersistedAgentMessage) : undefined;
   const derivedSuggestions = deriveFollowUpSuggestions(lastAgentMsg, memoryView);
 
-  const isExpanded = inline ? todayFullscreen : layoutMode === "fullscreen";
-  const isFullscreenDesktop = desktop && isExpanded;
-  const useSerifGreeting = isInline || isExpanded;
-  const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
-  const reduceMotion = useReducedMotion();
-
-  useEffect(() => {
-    if (!isExpanded) return;
-    const query = window.matchMedia("(min-width: 900px)");
-    const closeOverlayOnResize = (event: MediaQueryListEvent) => {
-      if (!event.matches) setHistoryOpen(false);
-    };
-    query.addEventListener("change", closeOverlayOnResize);
-    return () => query.removeEventListener("change", closeOverlayOnResize);
-  }, [isExpanded]);
-
+  const isFullscreenDesktop = desktop && layoutMode === "fullscreen";
   const panelWidthClass = isFullscreenDesktop
     ? undefined
     : historyOpen
       ? "w-[min(840px,calc(100vw-24px))]"
       : "w-[560px]";
 
-  const content = (
+  return (
+    <Sheet
+      open={agentOpen}
+      onClose={dismiss}
+      label="Compass assistant"
+      wide
+      expanded={isFullscreenDesktop}
+      edgeToEdgeOnMobile
+      panelWidthClass={panelWidthClass}
+      surfaceClassName="compass-assistant-surface"
+    >
       <div
-        data-assistant-mode={isInline ? "inline" : desktop ? (isFullscreenDesktop ? "fullscreen" : "side") : "mobile-fullscreen"}
-        className="relative flex min-h-0 flex-1 overflow-hidden rounded-[inherit]"
+        data-assistant-mode={desktop ? layoutMode : "mobile-fullscreen"}
+        className="relative flex min-h-0 flex-1 overflow-hidden"
       >
         {historyOpen && (
           <ConversationHistoryPanel
             conversations={conversations}
             activeId={activeConv.id}
             isTemporary={Boolean(activeConv.temporary)}
-            mobileOverlay={isInline || !desktop}
+            mobileOverlay={!desktop}
             wide={isFullscreenDesktop}
             onSelect={selectConversation}
             onRename={renameConversation}
             onTogglePin={togglePinConversation}
             onToggleArchive={toggleArchiveConversation}
             onDelete={deleteConversationById}
-            onStartTemporary={() => newChat({ temporary: true })}
             onClose={() => setHistoryOpen(false)}
           />
         )}
 
-        <div className={`flex min-w-0 flex-1 flex-col overflow-hidden ${showFullscreenBackground ? "relative isolate bg-surface" : ""}`}>
-          {showFullscreenBackground && (
-            <motion.div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-[7%] -z-10"
-              style={{
-                opacity: 0.75,
-                background: `
-                  radial-gradient(ellipse 48% 76% at 6% 78%, var(--map-water), transparent 78%),
-                  radial-gradient(ellipse 36% 82% at 77% 6%, var(--map-water), transparent 76%),
-                  radial-gradient(ellipse 44% 62% at 94% 75%, var(--map-water), transparent 76%)
-                `,
-              }}
-              initial={reduceMotion ? false : { x: "-3%", y: "-2%" }}
-              animate={reduceMotion ? { x: "0%", y: "0%" } : { x: "3%", y: "2%" }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 24, ease: "easeInOut", repeat: Infinity, repeatType: "reverse" }}
-            />
-          )}
-          <header className={`flex shrink-0 items-center gap-2 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 lg:pt-5 ${isInline ? "today-agent-header" : ""}`}>
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <header className="chat-header flex shrink-0 items-center gap-1 px-3 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))] sm:gap-2 sm:px-5 lg:pt-4">
             <button
               type="button"
               onClick={() => setHistoryOpen((v) => !v)}
               aria-label="Toggle conversation history"
               aria-expanded={historyOpen}
               title="Toggle conversation history (Ctrl/Cmd+Shift+H)"
-              className={`press relative grid h-9 w-9 shrink-0 place-items-center rounded-xl ${historyOpen ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2 ring-1 ring-sep"}`}
+              className="chat-icon press relative grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2"
             >
               <PanelLeft size={17} />
               {!historyOpen && conversations.filter((c) => !c.archived).length > 0 && (
                 <span className="sr-only"> ({conversations.filter((c) => !c.archived).length} saved)</span>
               )}
             </button>
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-fg">
+            <span className="hidden h-8 w-6 shrink-0 place-items-center text-accent lg:grid" aria-hidden="true">
               <Sparkles size={17} strokeWidth={2.4} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <h2 className="t-headline truncate">
-                  {activeConv.temporary ? "Temporary chat" : isInline ? "Ask Compass" : msgs.length > 0 ? activeConv.title : "Compass"}
+                <h2 className="truncate text-base font-semibold">
+                  {activeConv.temporary ? "Temporary chat" : msgs.length > 0 ? activeConv.title : "Compass"}
                 </h2>
                 {activeConv.temporary && (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-orange-soft px-2 py-0.5 text-[0.68rem] font-semibold text-orange">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[0.7rem] font-medium text-orange">
                     <EyeOff size={10} aria-hidden="true" /> Not saved
                   </span>
                 )}
@@ -1204,8 +1111,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 <Shield size={12} className="shrink-0" />
                 <span className="truncate">
                   {mode === "gemini" && geminiConfigured === "ready"
-                    ? `${model || serverModel || "gemini-2.5-flash"} (demo data)`
-                    : "Offline demo mode (fictional data)"}
+                    ? "Gemini"
+                    : "Demo mode"}
                 </span>
               </p>
             </div>
@@ -1214,24 +1121,26 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 type="button"
                 onClick={() => newChat({ temporary: false })}
                 title="New chat (Ctrl/Cmd+Shift+O)"
-                aria-label="New chat"
-                className="press btn btn-sm btn-plain shrink-0"
+                className="chat-icon press inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-label-2" aria-label="New chat"
               >
-                <RotateCcw size={13} aria-hidden="true" /> {!isInline && "New chat"}
+                <Plus size={19} aria-hidden="true" /> <span className="hidden xl:inline">New chat</span>
               </button>
             )}
+            <button type="button" onClick={() => { newChat({ temporary: !activeConv.temporary }); if (!desktop) setHistoryOpen(false); }} aria-label="Temporary chat" aria-pressed={Boolean(activeConv.temporary)} title={activeConv.temporary ? "Exit temporary chat and start a new chat" : "Start a temporary chat (not saved in history)"} className={`chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-lg ${activeConv.temporary ? "bg-orange-soft text-orange" : "text-label-2"}`}>
+              <EyeOff size={18} aria-hidden="true" />
+            </button>
             {desktop && (
-              isFullscreenDesktop ? (
+              layoutMode === "fullscreen" ? (
                 <button
                   type="button"
                   onClick={() => switchLayoutMode("side")}
                   aria-label="Return to side panel"
                   aria-pressed={true}
                   title="Return to side panel mode"
-                  className="press btn btn-sm btn-tint shrink-0"
+                  className="chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2"
                 >
                   <PanelRight size={14} aria-hidden="true" />
-                  <span>Side panel</span>
+                  <span className="sr-only">Side panel</span>
                 </button>
               ) : (
                 <button
@@ -1240,46 +1149,81 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   aria-label="Full screen"
                   aria-pressed={false}
                   title="Open full-screen workspace"
-                  className="press btn btn-sm btn-plain shrink-0"
+                  className="chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2"
                 >
                   <Maximize2 size={14} aria-hidden="true" />
-                  {!isInline && <span>Full screen</span>}
+                  <span className="sr-only">Full screen</span>
                 </button>
               )
             )}
-            {!isInline && <button onClick={dismiss} aria-label="Close assistant" className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3 text-label-2">
+            <button onClick={dismiss} aria-label="Close assistant" className="chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2">
               <X size={17} />
-            </button>}
+            </button>
           </header>
 
-          <div className={`flex shrink-0 flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5 ${isInline ? "today-agent-model-controls" : ""} ${isInline && geminiConfigured === "missing" ? "today-agent-model-divider" : ""}`} role="group" aria-label="Assistant model mode">
-            <button type="button" onClick={() => setMode("gemini")} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
-            <button type="button" onClick={() => setMode("demo")} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
-            {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
-            {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
-            <button type="button" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen} className={`press btn btn-sm btn-plain ml-auto ${isInline ? "today-agent-help" : ""}`}>What can Compass do?</button>
-          </div>
+          <details ref={settingsRef} className="group relative z-40 shrink-0 border-b border-sep bg-surface px-4 pb-1.5 text-xs sm:px-5">
+            <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-2 rounded-md py-1.5 font-medium text-label-2 hover:text-label [&::-webkit-details-marker]:hidden">
+              <span>Assistant settings</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[0.7rem] font-semibold text-label-2 ring-1 ring-sep">
+                  {mode === "gemini" && geminiConfigured === "ready" ? (model || "Gemini") : "Demo"}
+                </span>
+                <ChevronDown size={14} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </span>
+            </summary>
+            <div className="absolute inset-x-0 top-full z-40 border-b border-sep bg-surface-2 px-4 pb-3 pt-2.5 shadow-[var(--shadow-lg)] sm:px-5" style={{ backgroundColor: "var(--surface-2)" }}>
+              <div className="flex flex-wrap items-center gap-2 text-[0.8rem]" role="group" aria-label="Assistant model mode">
+                <button type="button" onClick={(event) => { setMode("gemini"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
+                <button type="button" onClick={(event) => { setMode("demo"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
+                {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
+                {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
+                <button type="button" onClick={(event) => { setHelpOpen((v) => !v); event.currentTarget.closest("details")?.removeAttribute("open"); }} aria-expanded={helpOpen} className="chat-icon press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
+              </div>
+              {geminiConfigured === "ready" && mode === "gemini" && (
+                <div className="flex min-w-0 flex-wrap items-center gap-2 pt-2 text-[0.8rem]">
+                  <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Gemini model</label>
+                  <select
+                    id="compass-gemini-model"
+                    aria-label="Gemini model"
+                    value={model}
+                    disabled={running}
+                    onChange={(event) => {
+                      if (event.target.value === "" && serverModel) setModel("");
+                      else if (isSelectableGeminiModel(event.target.value)) setModel(event.target.value);
+                    }}
+                    className="min-w-0 max-w-full rounded-xl bg-surface-2 px-3 py-1.5 text-[0.8rem] font-semibold text-label ring-1 ring-sep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+                  >
+                    {serverModel && !isSelectableGeminiModel(serverModel) && (
+                      <option value="">Configured ({serverModel})</option>
+                    )}
+                    {GEMINI_MODEL_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+                  </select>
+                </div>
+              )}
 
-          {geminiConfigured === "ready" && mode === "gemini" && (
-            <div className={`flex min-w-0 flex-wrap items-center gap-2 px-4 pb-2.5 text-[0.8rem] sm:px-5 ${isInline ? "today-agent-model-controls" : ""}`}>
-              <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Gemini model</label>
-              <select
-                id="compass-gemini-model"
-                aria-label="Gemini model"
-                value={model}
-                disabled={running}
-                onChange={(event) => {
-                  if (event.target.value === "" && serverModel) setModel("");
-                  else if (isSelectableGeminiModel(event.target.value)) setModel(event.target.value);
-                }}
-                className="min-w-0 max-w-full rounded-xl bg-surface-2 px-3 py-1.5 text-[0.8rem] font-semibold text-label ring-1 ring-sep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
-              >
-                {serverModel && !isSelectableGeminiModel(serverModel) && (
-                  <option value="">Configured ({serverModel})</option>
-                )}
-                {GEMINI_MODEL_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
-              </select>
-              <span className="t-caption">Hydrogen may take longer and requires model access.</span>
+              {msgs.length > 0 && hasClearableMemory && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={(event) => { clearMemoryOnly(); event.currentTarget.closest("details")?.removeAttribute("open"); }}
+                    disabled={running}
+                    aria-label="Clear memory"
+                    title="Clear session memory while keeping messages visible"
+                    className="press inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 font-semibold text-label-2 ring-1 ring-sep hover:text-label disabled:opacity-40"
+                  >
+                    <Eraser size={11} aria-hidden="true" /> Clear memory
+                  </button>
+                </div>
+              )}
+            </div>
+          </details>
+
+          {msgs.length > 0 && contextChips.length > 0 && (
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-sep bg-surface/95 px-4 py-2 text-[0.74rem] sm:px-5" aria-label="Active conversation context">
+              <span className="font-semibold text-label-2">Context:</span>
+              {contextChips.map((chip) => (
+                <span key={chip} className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-label ring-1 ring-sep">{chip}</span>
+              ))}
             </div>
           )}
 
@@ -1297,37 +1241,18 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             </div>
           )}
 
-          {msgs.length > 0 && hasClearableMemory && (
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-sep px-4 pb-2.5 text-[0.74rem] sm:px-5" aria-label="Active conversation context">
-              {contextChips.length > 0 && <span className="font-semibold text-label-2">Context:</span>}
-              {contextChips.map((chip) => (
-                <span key={chip} className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-label ring-1 ring-sep">{chip}</span>
-              ))}
-              <button
-                type="button"
-                onClick={clearMemoryOnly}
-                disabled={running}
-                aria-label="Clear memory"
-                title="Clear session memory while keeping messages visible"
-                className="press ml-auto inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 font-semibold text-label-2 ring-1 ring-sep hover:text-label disabled:opacity-40"
-              >
-                <Eraser size={11} aria-hidden="true" /> Clear memory
-              </button>
-            </div>
-          )}
-
-          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="relative z-0 flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
               ref={scroller}
               onScroll={() => {
                 const el = scroller.current;
                 if (!el) return;
                 const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
-                const near = dist < 96;
+                const near = dist < 140;
                 nearBottomRef.current = near;
-                setShowJumpLatest(!near && el.scrollHeight > el.clientHeight + 120);
+                setShowJumpLatest(!near && el.scrollHeight > el.clientHeight + 180);
               }}
-              className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-5"
+              className="min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-5"
               aria-live="polite"
             >
               {helpOpen && <div className="mx-auto mb-4 max-w-lg space-y-3 rounded-2xl bg-surface-2 p-3.5">
@@ -1335,19 +1260,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 <RoutineEditor />
               </div>}
               {msgs.length === 0 ? (
-                <div className={`mx-auto w-full ${isInline ? "max-w-lg pt-2" : `pt-8 sm:pt-14 ${isFullscreenDesktop ? "max-w-2xl" : "max-w-lg"}`}`}>
-                  <h3
-                    className={`t-title ${isInline ? "!text-[1.8rem]" : isExpanded ? "" : "!text-[1.75rem]"}`}
-                    style={useSerifGreeting ? {
-                      fontFamily: '"Instrument Serif", Georgia, serif',
-                      fontSynthesis: "weight",
-                      fontSize: isExpanded ? "clamp(1.75rem, calc((100vw - 24px) * 0.0465), 8.5rem)" : undefined,
-                      wordSpacing: "0.06em",
-                      overflowWrap: isExpanded ? "anywhere" : undefined,
-                    } : undefined}
-                  >
-                    What&apos;s next, {useSerifGreeting ? <span className="italic">{STUDENT.first}</span> : STUDENT.first}?
-                  </h3>
+                <div className={`mx-auto w-full pt-8 sm:pt-14 ${isFullscreenDesktop ? "max-w-2xl" : "max-w-lg"}`}>
+                  <h3 className="t-title !text-[1.75rem]">What&apos;s next, {STUDENT.first}?</h3>
                   <p className="t-sub mt-1.5 text-[0.9rem]">
                     {activeConv.temporary
                       ? "Temporary chat: messages and memory stay in this window only and will not appear in History."
@@ -1367,23 +1281,12 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                       </button>
                     ))}
                   </div>
-                  <div className="mt-3 flex items-center">
-                    <button
-                      type="button"
-                      popoverTarget={toolsPopoverId}
-                      aria-expanded={toolsOpen}
-                      aria-controls={toolsPopoverId}
-                      className="press inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8rem] font-medium text-label-2 transition-colors hover:bg-surface-2 hover:text-label"
-                    >
-                      <LayoutGrid size={15} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Explore tools</span>
-                    </button>
-                  </div>
+
                 </div>
               ) : (
                 <div className={`mx-auto flex w-full flex-col gap-4 pt-2 ${isFullscreenDesktop ? "max-w-4xl" : "max-w-3xl"}`}>
                   {msgs.map((m, msgIdx) => m.role === "user" ? (
-                    <div key={`${activeConv.id}-${m.id}`} className="flex flex-col items-end gap-1">
+                    <div key={`${activeConv.id}-${m.id}`} className="group/msg flex flex-col items-end gap-1">
                       {editingMsgId === m.id ? (
                         <div className="w-full max-w-md space-y-2 rounded-2xl border border-accent/40 bg-surface p-3 shadow-xs">
                           <textarea
@@ -1434,7 +1337,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                                 setEditDraft(m.text.replace(/\n\nPicture:\s*.*$/i, ""));
                               }}
                               aria-label="Edit prompt"
-                              className="press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.72rem] font-medium text-label-3 hover:text-label"
+                              className="press inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.72rem] font-medium text-label-3 opacity-65 transition-opacity hover:text-label hover:opacity-100 focus-visible:opacity-100 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100"
                             >
                               <Pencil size={11} aria-hidden="true" /> Edit
                             </button>
@@ -1468,26 +1371,28 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             </div>
 
             {showJumpLatest && (
-              <button
-                type="button"
-                onClick={() => {
-                  const el = scroller.current;
-                  if (!el) return;
-                  nearBottomRef.current = true;
-                  setShowJumpLatest(false);
-                  el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-                }}
-                aria-label="Jump to latest message"
-                className="press absolute bottom-3 right-5 z-20 inline-flex items-center gap-1 rounded-full border border-sep bg-surface px-3 py-1.5 text-[0.78rem] font-semibold text-label shadow-md"
-              >
-                <ArrowDown size={13} /> Latest
-              </button>
+              <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-4 sm:px-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = scroller.current;
+                    if (!el) return;
+                    nearBottomRef.current = true;
+                    setShowJumpLatest(false);
+                    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+                  }}
+                  aria-label="Jump to latest message"
+                  className="pointer-events-auto press inline-flex min-h-9 items-center gap-1.5 rounded-full border border-sep bg-surface/95 px-3 py-1.5 text-xs font-semibold text-label shadow-[var(--shadow-md)] backdrop-blur-md hover:bg-surface-2"
+                >
+                  <ArrowDown size={13} /> Latest
+                </button>
+              </div>
             )}
           </div>
 
           <span role="status" className="sr-only">{copyStatusText}</span>
 
-          <form onSubmit={(e) => { e.preventDefault(); void run(input); }} className="shrink-0 border-t border-sep p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <form onSubmit={(e) => { e.preventDefault(); void run(input); }} className="chat-footer shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={isFullscreenDesktop ? "mx-auto w-full max-w-4xl" : "w-full"}>
             {picture && (
               <div className="mb-2 flex items-center gap-3 rounded-2xl bg-surface px-2.5 py-2 ring-1 ring-sep" aria-label="Attached picture">
@@ -1517,7 +1422,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               </div>
             )}
             <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { attachPicture(e.target.files?.[0]); e.target.value = ""; }} />
-            <div className="flex items-end gap-2 rounded-[24px] bg-surface py-1.5 pl-4 pr-1.5 shadow-sm ring-1 ring-sep focus-within:ring-2 focus-within:ring-accent">
+            <div className="chat-composer rounded-[24px] bg-surface px-3 pb-1.5 pt-2 ring-1 ring-sep">
               <textarea
                 ref={messageInput}
                 rows={1}
@@ -1528,6 +1433,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   setInput(val);
                   if (!val.trim()) setPrefillHint(null);
                   setDictationMessage(null);
+                  setDictationError(null);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -1538,99 +1444,60 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   }
                 }}
                 readOnly={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
-                placeholder={desktop ? "Ask anything about campus... (Shift+Enter for new line)" : "Ask anything about campus..."}
+                placeholder="Ask Compass a question…"
                 aria-label="Message Compass"
-                aria-describedby="voice-dictation-hint"
-                autoFocus={!isInline}
-                className="max-h-36 min-w-0 flex-1 resize-none bg-transparent py-2 text-[1rem] leading-snug outline-none placeholder:text-label-3"
+                autoFocus={desktop}
+                className="chat-input block max-h-36 w-full min-w-0 resize-none bg-transparent px-1 py-2 text-[1rem] leading-snug placeholder:text-label-3"
               />
-              {msgs.length > 0 && (
+              <div className="flex items-center gap-1">
+                <button type="button" popoverTarget={toolsPopoverId} disabled={running} aria-label="Explore tools" title="Add a picture or explore tools" aria-expanded={toolsOpen} aria-controls={toolsPopoverId} className="chat-icon press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-2 text-label-2 disabled:opacity-40">
+                  <Plus size={21} strokeWidth={1.8} aria-hidden="true" /><span className="text-xs font-medium">Tools</span>
+                </button>
+                <span className="flex-1" />
+              <div className="group/mic relative shrink-0">
                 <button
                   type="button"
-                  popoverTarget={toolsPopoverId}
-                  disabled={running}
-                  aria-label="Explore tools"
-                  title="Explore tools"
-                  aria-expanded={toolsOpen}
-                  aria-controls={toolsPopoverId}
-                  className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-label disabled:opacity-40"
+                  onClick={toggleDictation}
+                  disabled={running || dictation === "unsupported" || dictation === "stopping"}
+                  aria-label={dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "Stop voice dictation" : dictation === "unsupported" ? "Voice dictation unavailable" : "Start voice dictation"}
+                  aria-pressed={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
+                  className={`chat-icon press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" ? "bg-red-soft text-red ring-1 ring-red/25" : dictation === "stopping" ? "bg-surface-2 text-label-2" : "text-label-2"}`}
                 >
-                  <LayoutGrid size={18} strokeWidth={1.75} aria-hidden="true" />
+                  {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <AgentOrb state="composing" /> : dictation === "starting" || dictation === "listening" ? <AgentOrb state="listening" tone="danger" /> : <Mic size={19} />}
                 </button>
-              )}
-              <button type="button" onClick={() => fileInput.current?.click()} disabled={running} aria-label="Attach an event poster or screenshot" title="Attach an event poster or screenshot" className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-label disabled:opacity-40"><ImagePlus size={18} /></button>
-              <button
-                type="button"
-                onClick={toggleDictation}
-                disabled={running || dictation === "unsupported" || dictation === "stopping"}
-                aria-label={dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "Stop voice dictation" : dictation === "unsupported" ? "Voice dictation unavailable" : "Start voice dictation"}
-                aria-pressed={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
-                title={dictation === "unsupported" ? "Voice recognition isn't supported in this browser" : dictation === "listening" || dictation === "starting" ? "Stop listening" : "Dictate a message"}
-                className={`press grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "bg-red-soft text-red" : "bg-surface-2 text-label"}`}
-              >
-                {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <Loader2 size={18} className="animate-spin" /> : dictation === "starting" || dictation === "listening" ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}
-              </button>
+                <div
+                  role={dictationError ? "alert" : "status"}
+                  className={`pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(240px,calc(100vw-3rem))] rounded-full border border-sep bg-surface px-3 py-1 text-[0.76rem] font-medium shadow-md transition-opacity duration-150 ${
+                    dictationError
+                      ? "text-red opacity-100"
+                      : (dictation === "starting" || dictation === "listening" || dictation === "stopping" || dictationMessage)
+                        ? "text-label opacity-100"
+                        : "text-label opacity-0 group-hover/mic:opacity-100 group-focus-within/mic:opacity-100"
+                  }`}
+                >
+                  {dictationError
+                    ? dictationError
+                    : dictation === "unsupported"
+                      ? (geminiConfigured === "checking" && supportsAudioRecordingFlag ? "Checking voice..." : "Voice input unavailable")
+                      : dictation === "starting" ? "Starting mic..."
+                      : dictation === "listening" ? "Listening..."
+                      : dictation === "stopping" ? "Transcribing..."
+                      : dictationMessage ?? "Record audio"}
+                </div>
+              </div>
               {running ? (
                 <button type="button" onClick={stop} aria-label="Stop" className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-label text-bg"><Square size={14} fill="currentColor" /></button>
               ) : (
                 <button type="submit" aria-label="Send" disabled={(!input.trim() && !picture) || dictation === "starting" || dictation === "listening" || dictation === "stopping"} className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-accent-fg disabled:opacity-30"><ArrowUp size={19} strokeWidth={2.6} /></button>
               )}
-            </div>
-            {dictationError && <p role="alert" className="mt-2 px-2 text-[0.77rem] text-red">{dictationError}</p>}
-            {dictationErrorCode === "network" && speechMode === "browser" && (
-              <div className="mt-2 space-y-2 rounded-xl bg-surface-2 px-3 py-2.5 text-[0.77rem] text-label-2">
-                <p>This is the browser&apos;s speech connection, not the Gemini API. You can still type or use the device&apos;s built-in keyboard dictation.</p>
-                {supportsLocalSpeech && (localSpeechStatus === "hidden" || localSpeechStatus === "checking") && (
-                  <button type="button" onClick={() => void tryOnDeviceSpeech()} disabled={localSpeechStatus === "checking"} className="press btn btn-sm btn-plain">
-                    {localSpeechStatus === "checking" ? "Checking on-device speech..." : "Try on-device speech (English)"}
-                  </button>
-                )}
-                {localSpeechStatus === "downloadable" && (
-                  <button type="button" onClick={() => void installLocalSpeech()} className="press btn btn-sm btn-plain">Install English speech pack</button>
-                )}
-                {localSpeechStatus === "installing" && <p role="status">Installing the browser&apos;s English speech pack...</p>}
-                {localSpeechStatus === "unavailable" && <p>On-device English recognition is unavailable in this browser. Try Safari or your keyboard&apos;s dictation feature.</p>}
               </div>
-            )}
-            {speechMode === "on-device" && (
-              <p className="mt-2 px-2 text-[0.74rem] text-label-2">On-device English recognition selected. <button type="button" onClick={() => { cancelDictation(); setSpeechMode("browser"); setLocalSpeechStatus("hidden"); setDictationError(null); setDictationErrorCode(null); setDictationMessage("Browser speech service selected. Tap the microphone to try again."); }} className="press font-semibold text-accent underline">Use browser speech instead</button></p>
-            )}
-            <p id="voice-dictation-hint" role="status" className="mt-2 px-2 text-[0.74rem] leading-relaxed text-label-2">
-              {dictation === "unsupported" ? "Voice dictation is not supported in this browser. You can still type your message."
-                : dictation === "starting" ? "Requesting microphone access..."
-                : dictation === "listening" ? `Listening${dictationInterim ? `: ${dictationInterim}` : ". Speak now, then press Stop."}`
-                : dictation === "stopping" ? "Finishing your transcript..."
-                : dictationMessage ?? (speechMode === "on-device"
-                  ? "On-device English speech selected. Review the recognized text before pressing Send."
-                  : "Demo data only. Voice dictation may process audio online.")}
-            </p>
+            </div>
             </div>
           </form>
         </div>
-        <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} />
+        <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} onAttach={() => fileInput.current?.click()} />
       </div>
-  );
-
-  return (
-    <>
-      {inline && (
-        <aside id="today-chat" aria-label="Compass assistant" aria-hidden={!isInline || undefined} className="today-agent">
-          {isInline && content}
-        </aside>
-      )}
-      {!isInline && <Sheet
-        open={inline ? todayFullscreen : agentOpen}
-        onClose={dismiss}
-        label="Compass assistant"
-        wide
-        expanded={isFullscreenDesktop}
-        edgeToEdgeOnMobile
-        panelWidthClass={panelWidthClass}
-        surfaceClassName="compass-assistant-surface"
-      >
-        {content}
-      </Sheet>}
-    </>
+    </Sheet>
   );
 }
 
@@ -1671,29 +1538,100 @@ function AgentBubble({
 }) {
   const [open, setOpen] = useState(false);
   const suggest = m.cards.find((c): c is Extract<AgentCard, { kind: "suggest" }> => c.kind === "suggest");
-  const working = !m.done && !m.text;
-  const activeTool = m.tools.find((t) => t.status === "running");
+  const hasTrace = m.plan.length > 0 || m.tools.length > 0;
   const doneToolCount = m.tools.filter((t) => t.status === "done").length;
+  const activity = deriveAgentActivity(m);
 
-  const copyPayload = [
-    m.text.trim(),
-    ...m.cards
-      .filter((c) => c.kind !== "suggest")
-      .map((c) => `[${c.kind}]`),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-
-  const rawSuggestions = isLatest && !running && m.done && m.status !== "error" ? (suggest?.prompts ?? extraSuggestions) : [];
+  const duration = m.elapsedMs === undefined ? null : m.elapsedMs < 1000
+    ? `${m.elapsedMs} ms`
+    : m.elapsedMs < 60_000
+      ? `${(m.elapsedMs / 1000).toFixed(1)} s`
+      : `${Math.floor(m.elapsedMs / 60_000)}m ${Math.floor(m.elapsedMs / 1000) % 60}s`;
+  const traceLabel = !m.done
+    ? activity.label
+    : m.status === "stopped" ? "Stopped"
+      : m.status === "error" ? "Execution details"
+        : duration ? `Worked for ${duration}` : "Execution details";
+  const traceToolCount = `Execution trace: ${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed`;
+  const canCopy = Boolean(m.text.trim());
+  const canRegenerate = isLatest && !running && m.status !== "error" && m.status !== "stopped";
+  const rawSuggestions = isLatest && !running && m.done && m.status !== "error" && m.status !== "stopped"
+    ? (suggest?.prompts ?? extraSuggestions) : [];
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
 
+  const traceDisclosure = (
+    <div>
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}
+        aria-label={m.done ? `${traceLabel}. ${traceToolCount}` : traceLabel}
+        className="press-row inline-flex min-h-9 max-w-full items-center gap-2 rounded-md px-1 text-left text-[0.8rem] font-medium text-label-2 hover:bg-surface-2">
+        {!m.done && activity.orbState && <AgentOrb state={activity.orbState} />}
+        <span>{traceLabel}</span>
+        <ChevronRight size={13} aria-hidden="true" className={open ? "shrink-0 rotate-90" : "shrink-0"} />
+      </button>
+      {!m.done && <span role="status" className="sr-only">{activity.label}</span>}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} className="overflow-hidden">
+            <div className="ml-1 border-l border-sep py-2 pl-3">
+              {m.plan.length > 0 && (
+                <>
+                  <p className="mb-1.5 text-xs font-semibold text-label-2">Planned steps</p>
+                  <ol className="space-y-1.5 pb-2">
+                    {m.plan.map((step, i) => (
+                      <li key={step} className="flex items-center gap-2 text-[0.82rem]" style={{ color: i <= m.step ? "var(--label)" : "var(--label-3)" }}>
+                        <span className="grid h-4 w-4 shrink-0 place-items-center" aria-hidden="true">
+                          {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step && !m.done ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
+                        </span>
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+              {m.tools.length > 0 && (
+                <>
+                  <p className="mb-1.5 text-xs font-semibold text-label-2">Tool results</p>
+                  <ul aria-label="Actual tool execution results" className="space-y-2">
+                    {m.tools.map((tool) => (
+                      <li key={tool.id} className="flex items-start gap-2 text-xs leading-5">
+                        <span className="mt-0.5 shrink-0" aria-hidden="true">
+                          {tool.status === "running" ? <Loader2 size={12} className="animate-spin text-accent" /> : tool.status === "stopped" ? <Square size={11} className="text-orange" /> : <Check size={12} className="text-green" strokeWidth={3} />}
+                        </span>
+                        <span className="min-w-0 break-words text-label-2">
+                          <span className="font-semibold text-label">{tool.tool}</span>
+                          <span className="block">Source / input: {tool.input}</span>
+                          {tool.output && <span className="block">Result: {tool.output}</span>}
+                          {tool.elapsedMs !== undefined && <span className="block">Tool runtime: {tool.elapsedMs < 1 ? "<1" : tool.elapsedMs} ms</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+
   return (
-    <motion.div data-agent-response={m.id} layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="flex min-w-0 flex-col gap-3">
-      {!m.done && (
-        <div role="status" className="flex items-center gap-2 py-1 text-sm text-label-2">
-          <Loader2 size={15} className="animate-spin text-accent" />
-          <span>{activeTool ? `Running ${activeTool.tool}...` : m.text ? "Writing response..." : "Checking your plans..."}</span>
-        </div>
+    <motion.div data-agent-response={m.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={SPRING} className="flex min-w-0 flex-col gap-3">
+      {!m.done && !hasTrace && (
+        <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
+          <div role="status" className="flex items-center gap-2.5 py-0.5 text-sm text-label-2">
+            {activity.orbState && <AgentOrb state={activity.orbState} />}
+            <span>{activity.label}</span>
+          </div>
+        </ActiveProcessingRegion>
+      )}
+
+      {hasTrace && (
+        !m.done ? (
+          <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
+            {traceDisclosure}
+          </ActiveProcessingRegion>
+        ) : traceDisclosure
       )}
 
       {m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && (
@@ -1701,7 +1639,7 @@ function AgentBubble({
       )}
 
       {m.cards.map((c, i) => c.kind === "suggest" ? null : (
-        <motion.div key={`${m.id}-${i}`} initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={SPRING}>
+        <div key={i} className="min-w-0">
           <AgentCardView
             card={c}
             onNavigate={onNavigate}
@@ -1715,7 +1653,7 @@ function AgentBubble({
               onRecheck: c.kind === "smart-gap" ? onRegenerate : undefined,
             }}
           />
-        </motion.div>
+        </div>
       ))}
 
       {m.done && m.status === "stopped" && (
@@ -1744,84 +1682,44 @@ function AgentBubble({
         </div>
       )}
 
-      {!working && (m.plan.length > 0 || m.tools.length > 0) && (
-        <div className="overflow-hidden rounded-xl">
-          <button onClick={() => setOpen(!open)} aria-expanded={open} className="press-row flex min-h-[44px] w-full items-center gap-2 px-1 text-left text-[0.8rem] font-medium text-label-2">
-            {!m.done ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} className="text-green" strokeWidth={3} />}
-            <span className="flex-1">{!m.done ? "Working..." : `Execution trace: ${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed`}</span>
-            <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .25s" }} />
-          </button>
-          <AnimatePresence initial={false}>
-            {open && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} className="overflow-hidden">
-                <p className="px-3.5 pb-1 text-xs text-label-3">Planned steps are separate from executed tool results. No university systems are accessed.</p>
-                <ol className="space-y-1 px-3.5 pb-2.5">
-                  {m.plan.map((p, i) => (
-                    <li key={p} className="flex items-center gap-2 text-[0.82rem]" style={{ color: i <= m.step ? "var(--label)" : "var(--label-3)" }}>
-                      <span className="grid h-4 w-4 shrink-0 place-items-center">
-                        {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step && !m.done ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
-                      </span>
-                      {p}
-                    </li>
-                  ))}
-                </ol>
-                {m.tools.length > 0 && (
-                  <ul aria-label="Actual tool execution results" className="space-y-2 border-t border-sep px-3.5 py-2.5">
-                    {m.tools.map((t) => (
-                      <motion.li key={t.id} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={SPRING_FAST} className="flex items-start gap-2 font-mono text-[0.72rem] leading-5">
-                        <span className="mt-0.5 shrink-0">{t.status === "running" ? <Loader2 size={12} className="animate-spin text-accent" /> : t.status === "stopped" ? <Square size={11} className="text-orange" /> : <Check size={12} className="text-green" strokeWidth={3} />}</span>
-                        <span className="min-w-0 break-words text-label-2"><span className="font-semibold text-label">{t.tool}</span><span className="block">Source / input: {t.input}</span>{t.output && <span className="block text-label-3">Result: {t.output}</span>}{t.elapsedMs !== undefined && <span className="block text-label-3">Tool runtime: {t.elapsedMs < 1 ? "<1" : t.elapsedMs} ms</span>}</span>
-                      </motion.li>
-                    ))}
-                  </ul>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
-
-      {m.done && (
-        <div className="flex flex-wrap items-center gap-1.5 text-[0.75rem] text-label-3">
-          {copyPayload && (
+      {m.done && (canCopy || canRegenerate) && (
+        <div role="group" aria-label="Response actions" className="-ml-1 flex flex-wrap items-center gap-0.5">
+          {canCopy && (
             <button
               type="button"
               onClick={onCopy}
               aria-label="Copy response"
-              className="press inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 font-medium text-label-2 hover:bg-surface-2 hover:text-label"
+              title={copied ? "Copied" : "Copy response"}
+              className="press inline-grid h-10 w-10 place-items-center rounded-md text-label-2 hover:bg-surface-2 hover:text-label"
             >
-              {copied ? <Check size={13} className="text-green" /> : <Copy size={13} />}
-              <span>{copied ? "Copied" : "Copy"}</span>
+              {copied ? <Check size={13} className="text-green" /> : <Copy size={16} aria-hidden="true" />}
             </button>
           )}
-          {isLatest && !running && (
+          {canRegenerate && (
             <button
               type="button"
               onClick={onRegenerate}
               aria-label="Regenerate response"
-              className="press inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 font-medium text-label-2 hover:bg-surface-2 hover:text-label"
+              title="Regenerate response"
+              className="press inline-grid h-10 w-10 place-items-center rounded-md text-label-2 hover:bg-surface-2 hover:text-label"
             >
-              <RotateCcw size={13} />
-              <span>Regenerate</span>
+              <RotateCcw size={16} aria-hidden="true" />
             </button>
-          )}
-          {m.elapsedMs !== undefined && (
-            <span className="ml-auto tabular-nums">{m.elapsedMs < 1000 ? `${m.elapsedMs} ms` : `${(m.elapsedMs / 1000).toFixed(1)} s`}</span>
           )}
         </div>
       )}
 
       {suggestions.length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="Suggested follow-ups">
+        <div role="group" className="flex flex-wrap gap-1.5" aria-label="Suggested follow-ups">
           {suggestions.map((s) => (
             <button
               key={`${s.label}:${s.prompt}`}
               type="button"
               title={s.prompt}
               onClick={() => onSuggest(s.prompt)}
-              className="press btn btn-sm btn-tint"
+              className="press inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-lg border border-sep px-2.5 py-1 text-left text-xs font-medium text-label-2 hover:bg-surface-2 hover:text-label"
             >
-              {s.label}
+              {s.label}<ArrowUp size={12} aria-hidden="true" className="shrink-0 rotate-45" />
             </button>
           ))}
         </div>

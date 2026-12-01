@@ -21,6 +21,7 @@ import { POLICY_NOTE } from "./advice/policy";
 import { assessEntry } from "./plans/assess";
 import type { FitSources } from "./eventfit/check";
 import type { UpdatesProposal } from "./updates/types";
+import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, rangeLabel, type LeaveDraft } from "./leave";
 import { DORM_KIND_LABEL, detectDormIssue, draftTicket, type AskaDraft } from "./aska";
 import { fetchLibraryDay } from "./library/client";
 import { findRooms, parseRoomRequest, type RoomOption } from "./library/search";
@@ -72,6 +73,7 @@ export type AgentCard =
   | { kind: "study-plan"; proposal: StudyProposal }
   | { kind: "updates"; proposal: UpdatesProposal }
   | { kind: "aska"; draft: AskaDraft }
+  | { kind: "leave"; draft: LeaveDraft; datesAssumed: boolean; reasonAssumed: boolean }
   | { kind: "event"; draft: EventDraft; issues: Issue[]; notes: string[]; missing: string[] }
   | { kind: "event-status"; items: { id: string; name: string; date: string; status: LineStatus; answered: number; total: number }[] }
   | { kind: "rooms"; summary: string; options: RoomOption[]; alternatives: boolean }
@@ -204,7 +206,7 @@ async function* say(text: string, signal?: AbortSignal): AsyncGenerator<AgentEve
 const money = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const has = (t: string, re: RegExp) => re.test(t);
 
-type Intent = "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "help";
+type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "help";
 
 function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (ctx?.intentOverride) return ctx.intentOverride;
@@ -212,6 +214,8 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (isSyncReviewPrompt(raw)) return "review";
   if (isRecoveryRequest(raw)) return "recovery";
   if (!ctx?.attachment && isLecturerAbsenceQuery(raw)) return "lecturer-absence";
+  // being away from class goes to the leave page, not to an email, unless the student asks for an email
+  if (!/\b(e-?mail|mail)\b/.test(t) && isLeaveRequest(raw)) return "leave";
   if (!ctx?.attachment && isWhatIfRequest(raw)) return "what-if";
   if (isGapRequest(raw)) return "gap";
   // a routine to keep free ("remember that I play badminton on Tuesday 5 to 7pm"), before anything that reads times
@@ -627,6 +631,29 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "card", card: { kind: "aska", draft } };
         break;
       }
+      case "leave": {
+        yield { type: "plan", steps: ["Work out why you are absent and which days", "Check which classes fall on those days", "Prepare a leave slip for you to confirm"] };
+        yield { type: "step", index: 0 };
+        const made = yield* tool("leave.classify", `"${prompt.slice(0, 48)}"`, () => {
+          const m = draftLeave(prompt, DEMO_NOW);
+          return { output: `${LEAVE_REASON_INFO[m.draft.reason].label}, ${rangeLabel(m.draft.start, m.draft.end)}${m.datesAssumed ? " (assumed)" : ""}`, value: m };
+        }, signal);
+        yield { type: "step", index: 1 };
+        const missed = yield* tool("timetable.classes_on", rangeLabel(made.draft.start, made.draft.end), () => {
+          const m = classesMissed(made.draft.start, made.draft.end).filter((x) => !x.cancelled);
+          return { output: `${m.length} class${m.length === 1 ? "" : "es"} on those days`, value: m };
+        }, signal);
+        yield { type: "step", index: 2 };
+        const info = LEAVE_REASON_INFO[made.draft.reason];
+        yield* say([
+          `Leave is filed on the university's leave page, so there is **no email to write**. I've prepared a leave slip for **${rangeLabel(made.draft.start, made.draft.end)}**${made.datesAssumed ? " (I assumed today, change it if you need another day)" : ""}.`,
+          `Reason: **${info.label}**. You must attach your proof: **${info.proof.toLowerCase()}**. ${info.hint}`,
+          missed.length > 0 ? `You will miss **${missed.length} class${missed.length === 1 ? "" : "es"}** in that time. Check the list on the card, then press **Confirm leave slip**.` : "I found no timetable classes on those days. You can still confirm the slip.",
+          "**Nothing is booked until you confirm.** This demo saves the slip in this browser only and sends nothing to a real office.",
+        ].join("\n\n"), signal);
+        yield { type: "card", card: { kind: "leave", draft: made.draft, datesAssumed: made.datesAssumed, reasonAssumed: made.reasonAssumed } };
+        break;
+      }
       case "study": {
         yield { type: "plan", steps: ["Read fictional deadlines and timetable", "Find free study windows and check conflicts", "Ask you to review and confirm the proposed sessions"] };
         yield { type: "step", index: 0 };
@@ -643,7 +670,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "step", index: 2 };
         if (problems.length) yield* say(`**Heads up:** my own check found a problem, so adjust the times below before saving. ${problems[0]}`, signal);
         yield* say(result.sessions.length
-          ? `I found **${result.sessions.length} possible study sessions** from the fictional timetable. Review or change the times below before saving. **Nothing has been saved yet.** This is a rule-based demo planner, not a live LLM.`
+          ? `I found **${result.sessions.length} possible study sessions** around your classes and deadlines.`
           : result.assumptions.length && !result.skipped.length
             ? "I need a clearer meeting time before I can safely propose a study plan. Please specify the weekday and whether it's in the evening. Nothing was saved."
             : "I couldn't find a feasible study slot before the deadlines in the fictional timetable. Nothing was saved.", signal);
@@ -663,7 +690,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "step", index: 2 };
         if (!goal) {
           const what = reading.missing.map((m) => (m === "effort" ? "how long it will take" : "the deadline"));
-          yield* say(`I read this as **${reading.title || "a goal"}**${reading.deadline ? `, due ${dateLabel(reading.deadline.slice(0, 10))} at ${reading.deadline.slice(11, 16)}` : ""}. ${reading.notes[0] ? `${reading.notes[0]} ` : ""}I still need ${what.join(" and ")}. Choose ${what.length === 1 ? "it" : "them"} on the card and I will plan it. **Nothing is saved.**`, signal);
+          yield* say(`Choose ${what.join(" and ")} below to review your study plan.`, signal);
           yield { type: "card", card: { kind: "goal-plan", reading } };
           break;
         }

@@ -56,8 +56,8 @@ test("the cafeterias, opened straight from a link: D6 has three levels of stalls
   const rooms = d6.getByRole("list", { name: "Rooms on this floor" });
   const tourUrls = [
     [/^Ground floor/, 5, "https://vt.xmu.edu.my/?scene=66c4648d8dd7123b4379356f", /3E Convenience Store/],
-    [/^Level 1/, 5, "https://vt.xmu.edu.my/?scene=66c4648db0178beb625cd3d4", /Orange bench-table rows/],
-    [/^Level 2/, 7, "https://vt.xmu.edu.my/?scene=66c4648d8dd712deea79356e", /open strip/],
+    [/^Level 1/, 4, "https://vt.xmu.edu.my/?scene=66c4648db0178beb625cd3d4", /Orange bench-table rows/],
+    [/^Level 2/, 7, "https://vt.xmu.edu.my/?scene=66c4648d8dd712deea79356e", /loose dark wood tables and chairs/i],
   ] as const;
   for (const [floor, count, href, notePattern] of tourUrls) {
     await d6.getByRole("button", { name: floor }).click();
@@ -65,6 +65,18 @@ test("the cafeterias, opened straight from a link: D6 has three levels of stalls
     await expect(d6.getByText(notePattern).first()).toBeVisible();
     await expect(d6.getByRole("link", { name: /official virtual tour/i })).toHaveAttribute("href", href);
   }
+  await expect(rooms.getByRole("button", { name: /Stall [1-6]/ })).toHaveCount(6);
+  await expect(rooms.getByRole("button", { name: /Muslim-friendly restaurant/ })).toBeVisible();
+  await expect(d6.getByRole("button", { name: "Restroom and kitchen passage" })).toBeVisible();
+  await expect(d6.getByRole("button", { name: "Dish return" })).toBeVisible();
+  await d6.screenshot({ path: "test-results/d6-level2-3d.png" });
+  const level2PlanToggle = d6.getByRole("button", { name: "Plan", exact: true });
+  await level2PlanToggle.click();
+  const level2Plan = d6.getByRole("img", { name: "Floor plan of D6 Cafeteria, Level 2" });
+  await expect(level2Plan).toBeVisible();
+  expect(await level2Plan.locator("rect").count()).toBeGreaterThan(30);
+  await d6.screenshot({ path: "test-results/d6-level2-plan.png" });
+  await d6.getByRole("button", { name: "3D", exact: true }).click();
   await d6.getByRole("button", { name: /^Ground floor/ }).click();
   await expect(rooms.getByRole("button", { name: /3E Convenience Store/ })).toBeVisible();
   await expect(d6.getByRole("button", { name: "Restrooms", exact: true })).toBeVisible();
@@ -75,7 +87,7 @@ test("the cafeterias, opened straight from a link: D6 has three levels of stalls
   await expect(plan).toBeVisible();
   await plan.getByText("Lift", { exact: true }).click({ force: true });
   await expect(d6.getByText(/Passenger lift facing the covered approach/)).toBeVisible();
-  await expect(d6.getByText(/17 tenant lots across GF/i)).toBeVisible();
+  await expect(d6.getByText(/1F \(4 stalls\)/i)).toBeVisible();
   await d6.getByRole("button", { name: "Dish return" }).click();
   await expect(d6.getByText(/Return used dishes and empty trays/)).toBeVisible();
   await d6.getByRole("button", { name: "ATM", exact: true }).click();

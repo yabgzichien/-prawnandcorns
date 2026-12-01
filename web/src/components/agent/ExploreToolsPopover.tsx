@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
+  ImagePlus,
   BookOpen,
   CalendarCheck,
   CalendarClock,
@@ -77,10 +78,12 @@ export function ExploreToolsPopover({
   id,
   onOpenChange,
   onSelectAction,
+  onAttach,
 }: {
   id: string;
   onOpenChange?: (open: boolean) => void;
   onSelectAction: (action: AgentAction) => void;
+  onAttach: () => void;
 }) {
   const popoverRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -154,7 +157,7 @@ export function ExploreToolsPopover({
         <div className="flex items-center justify-between gap-2 border-b border-sep px-4 py-3">
           <div>
             <h3 className="text-[0.94rem] font-semibold text-label">Explore tools</h3>
-            <p className="text-[0.74rem] text-label-2">Choose a campus action without remembering long prompts.</p>
+
           </div>
           <button
             type="button"
@@ -166,6 +169,7 @@ export function ExploreToolsPopover({
           </button>
         </div>
 
+        <button type="button" onClick={() => { hidePopover(); onAttach(); }} aria-label="Attach an event poster or screenshot" className="chat-icon press mx-3 my-2 flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium"><ImagePlus size={19} aria-hidden="true" /><span>Add picture<span className="block text-xs font-normal text-label-2">Event poster or screenshot</span></span></button>
         <div className="flex flex-wrap gap-1 border-b border-sep px-3 py-2" role="group" aria-label="Tool categories">
           <button
             type="button"
@@ -208,12 +212,12 @@ export function ExploreToolsPopover({
                       hidePopover();
                       onSelectAction(action);
                     }}
-                    className="press flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
+                    className="press flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                   >
                     <ActionIcon name={action.icon} size={16} className="shrink-0 text-accent" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[0.84rem] font-medium text-label">{action.label}</span>
-                      <span className="block truncate text-[0.72rem] text-label-2">{action.description}</span>
+                      <span className="sr-only">{action.description}</span>
                     </span>
                     {action.mode === "prefill" && (
                       <PenLine
@@ -231,7 +235,7 @@ export function ExploreToolsPopover({
         </div>
 
         <p className="border-t border-sep px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-[0.71rem] text-label-3">
-          Read-only tools run immediately. Tools with a pencil prefill the message box.
+          Pencil icon: edit before sending.
         </p>
       </div>
     </div>

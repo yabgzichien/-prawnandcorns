@@ -38,7 +38,7 @@ Handbook rule 7: projects must not access, collect, disclose or include any Pers
 
 ## 2. Repository layout and branches
 
-**Windows main checkout, 1 Dec 2026:** Local main is back at 316a3ac with the original uncommitted Today briefing and Ask Compass edits restored. It is nine commits behind origin/main by request. See section 15 for the backup and checks. The original worktree notes below describe the earlier campus connectors checkout.
+**Windows main checkout, 1 Dec 2026:** Local changes were committed and merged with the 12 current commits from origin/main. The conflict resolution keeps the local Daily Briefing implementation and upstream assistant and stylesheet versions, which match the upstream audio dictation API and latest site styles. Section 15 records checks and unverified work. The original worktree notes below describe the earlier campus connectors checkout.
 
 - Git repo root: `/Users/yang/Project/XMUMAI_Comp/prawnsandcorns`. The web app is in `web/` (Next.js 16.4.6, React 19.3, Tailwind 4, `motion` for animation, `three` / react-three-fiber for the 3D map, Playwright for e2e).
 - Branch history, oldest first: `main` (front-end prototype and 3D map) -> `feat/compass-planning-mvp` by David (Gemini tool loop, deterministic study planner, approval card, Playwright e2e) -> **`feat/campus-connectors`** (everything in this handoff).
