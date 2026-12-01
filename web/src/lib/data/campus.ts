@@ -25,7 +25,7 @@ export const PLACES: Place[] = [
   { id: "A4", name: "Block A4", kind: "teaching", osm: "A4", floors: 6, blurb: "Teaching block, classrooms and study rooms" },
   { id: "A5", name: "Block A5", kind: "teaching", osm: "A5", floors: 6, blurb: "Teaching block, computing and electronics labs" },
   { id: "B1", name: "B1 Hall & Sports Complex", kind: "sports", osm: "B1", floors: 3, blurb: "Multi-purpose hall, indoor courts and gym", approximate: true },
-  { id: "CANTEEN", name: "Canteen (D6)", kind: "food", osm: "Canteen D6", floors: 3, blurb: "Three-level cafeteria (GF, 1F, 2F) with 17 tenant lots including a convenience store", approximate: true },
+  { id: "CANTEEN", name: "Canteen (D6)", kind: "food", osm: "Canteen D6", floors: 3, blurb: "Three-level cafeteria (GF, 1F, 2F) with food stalls, a restaurant and a convenience store", approximate: true },
   { id: "CAFE", name: "Lakefront Café", kind: "food", osm: "Musical Island", floors: 1, blurb: "Coffee and light bites by the lake" },
   ...["D1", "D2", "D3", "D4", "D5"].map<Place>((d) => ({ id: d, name: `Residence ${d}`, kind: "residence", osm: d, floors: 7, blurb: "Block D, seven-storey brick-and-white residence", approximate: true })),
   ...["LY1", "LY2", "LY4", "LY5", "LY6", "LY7", "LY8", "LY9"].map<Place>((d) => ({ id: d, name: `Residence ${d}`, kind: "residence", osm: d, floors: 21, blurb: "Lingyun tower, about 20 storeys, red-roofed", approximate: true })),

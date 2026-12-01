@@ -53,7 +53,7 @@
 
 - A1, A2, A4 and A5 each show ground floor rooms G01 to G12, three per corner, around the open courtyard.
 - The library's 43 bookable rooms appear on the level and wing given in `web/src/lib/library/rooms.ts`.
-- D6 shows three levels with 4, 5 and 7 food stalls plus a convenience store; LY3 shows the unmanned mart and a 9-stall cafeteria.
+- D6 shows three levels with 4 GF stalls and a convenience store, 4 Level 1 stalls, and 6 adjoining Level 2 stalls plus a separate restaurant; LY3 shows the unmanned mart and a 9-stall cafeteria.
 - Every room lies inside its building and no two rooms on a floor overlap (unit tests).
 - The viewer opens from the place panel of the campus map, works with mouse, touch and keyboard (floor picker and room list are real buttons), and says the layout is approximate.
 - The campus 3D map's frame rate and lite mode are unaffected because the viewer is a separate, lazily loaded canvas.
@@ -355,6 +355,38 @@ For alerts:
 ### Today dashboard consolidation, 27 November 2026
 
 A daily list inside the full-width calendar keeps classes and saved commitments together. Separate daily cards repeated the same classes. Keep Week as the initial view and retain its date navigation. Show enabled cards below in two equal columns, stacking on mobile. Check for one row per assignment, four initial attention items, independent completion and dismissal, and migration of existing visibility settings.
+
+## UX-ADR-011: D6 Cafeteria exterior and interior corrections from the public virtual tour
+
+**Date:** 27 November 2026
+**Status:** Implemented on branch `feat/d6-cafeteria-map`, pending team review.
+
+**Problem:** The initial D6 model gave the building a terracotta double-cone roof, spire and red pillars, set the place summary to two floors, placed an unconfirmed convenience-store pin on the south side of GF, and furnished every D6 floor identically with teal chairs.
+
+**Evidence and limits:** Inspecting the public XMUM virtual tour scenes (`vt.xmu.edu.my`) supports a three-storey circular white-columned pavilion with a low white roofline, curved 1F glazing and greenery along the upper terrace and roof edge; three cafeteria levels with 4 (GF), 4 (1F, corrected from the supplied photo and on-site account) and 7 (2F, six stalls and a restaurant) food outlets; GF light wood-tone chairs and grouped serving counters; 1F orange bench-table rows flanking an aisle toward the counters with white round columns among the tables; and 2F wood-tone chairs set behind an open strip in front of a long counter frontage. The tour overview mentions 17 tenant lots including a convenience store without confirming which floor or bay holds it, and does not provide surveyed dimensions for the north-facing stall arc, east/west stair positions, aisle widths or floor heights. Tour panoramas remain visual references only; embedding tour media requires official source exports and reuse permission.
+
+**Options reviewed:**
+
+- Keep the assumed GF south-side convenience-store pin with an "assumed" warning after selection. It looks more complete on GF, but puts an unverified pin in a place students may treat as confirmed.
+- Remove the selectable floor pin and state the convenience store in D6's building summary until an official floor plan or permitted on-site check confirms its floor and location. Chosen: honest about what the public tour supports while keeping the 17-lot overview accurate.
+
+**Decision:**
+
+- Update `buildRound` and `DORM_H.round` in `web/src/components/map3d/dorms3d.tsx` to model the three-storey white-columned pavilion (`16 m` height for labels and fly-to camera) instead of the terracotta double-cone roof and red pillars.
+- Keep `CANTEEN` at 3 floors in `web/src/lib/data/campus.ts`, remove `D6-G-store` in `web/src/lib/data/interiors.ts`, keep stall labels generic, add floor-specific public tour links (`D6_TOUR_GF`, `D6_TOUR_1F`, `D6_TOUR_2F`) surfaced in `InteriorView.tsx`, and give D6 distinct furnishings (`dining-wood` on GF and 2F, `dining-benches` with central aisle and white round columns on 1F, and a shifted dining zone on 2F leaving an open strip before the counters).
+- Update `docs/3D_INTERIOR_PHOTO_GUIDE.md` from two floors to three floors and list the unverified dimensions and store check.
+
+**Acceptance:**
+
+- Unit and layout checks verify 3 levels (`G`, `1`, `2`), `[4, 4, 7]` food outlets, the GF convenience store, floor tour links, 1F orange benches with aisle and round columns, and 2F open strip with wood-tone chairs.
+- `npm run check:copy`, `npm test`, `npx tsc --noEmit`, `npm run lint`, and `npm run build` pass, plus `interior.spec.ts` if Chromium is available.
+
+### UX-ADR-011 amendment: Ground floor rebuilt from on-site walkthrough reference (27 November 2026)
+
+On-site walkthrough videos (`IMG_6199.MOV`, `IMG_6200.MOV`, `IMG_6201.MOV`, kept outside the repo) showed that D6 Ground Floor is not a simple enclosed oval behind a perimeter ring: it has a straight 4-stall counter bank facing joined light-wood dining table rows, beverage chillers at the west end, red-brick dining side walls with frameless glass doors, curved floor-to-ceiling south glazing, a covered perimeter colonnade with white round columns and low green hedge planters, west restrooms, mirrored east and west staircases with long stainless-steel wash basins underneath, and an east foyer housing the lift and **3E Convenience Store** with outdoor black-metal café tables in front.
+
+- `interiors.ts` now models those confirmed GF spaces, replaces the generic `Convenience store` summary placeholder with the confirmed `D6-G-store` (`3E Convenience Store`, not marked `assumed`), and adds typed `wallRuns` (`brick`, `glass`, `redFascia`, `planter`) and `openPerimeter`.
+- `layout.ts`, `InteriorScene.tsx`, and `FloorPlan2D.tsx` render the joined table rows, chillers, interior and perimeter columns, outdoor café seating, stainless-steel wash basins, brick walls, glazing, planters, and 3E red fascia. Exact dimensions remain approximate until measured on site; 1F and 2F stay unchanged from the virtual tour.
 
 ### Student hub: open a section beside its tile, 28 November 2026
 
