@@ -165,15 +165,19 @@ const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147
 type Cell = (ctx: CanvasRenderingContext2D, ectx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, lit: boolean, bx: number, fy: number) => void;
 
 /** `bays` x `floors` cells in one tile; each cell is drawn by `cell`, which also paints the emissive (lit window) map. */
-function facade(seed: number, bays: number, floors: number, px: number, bg: string, cell: Cell) {
-  const [c, ctx] = cv(bays * px, floors * px);
-  const [e, ectx] = cv(bays * px, floors * px);
+function facade(seed: number, bays: number, floors: number, px: number, bg: string, cell: Cell, occupancy = 0.1) {
+  const tiles = occupancy > 0.1 ? 4 : 1;
+  const [c, ctx] = cv(bays * px * tiles, floors * px * tiles);
+  const [e, ectx] = cv(bays * px * tiles, floors * px * tiles);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, c.width, c.height);
   ectx.fillStyle = "#000";
   ectx.fillRect(0, 0, c.width, c.height);
   const r = rng(seed);
-  for (let f = 0; f < floors; f++) for (let b = 0; b < bays; b++) cell(ctx, ectx, b * px, f * px, px, px, r() < 0.1, b, f);
+  for (let f = 0; f < floors * tiles; f++) for (let b = 0; b < bays * tiles; b++) {
+    const density = tiles === 1 ? occupancy : Math.max(0.18, Math.min(0.92, occupancy + 0.19*Math.sin(f*0.83+seed) + 0.14*Math.cos(b*0.62+f*0.29)));
+    cell(ctx, ectx, b * px, f * px, px, px, r() < density, b % bays, f % floors);
+  }
   return { map: tex(c), emissiveMap: tex(e) };
 }
 
@@ -185,7 +189,7 @@ const lit = (ectx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 };
 
 /** LY shaft (photobook, Lingyun): white walls, slim tall windows with a small balcony slab, a blank panel now and then. */
-const lyShaft = (seed: number) =>
+const lyShaft = (seed: number, occupancy = 0.1) =>
   facade(seed, 4, 4, 96, "#f2efe8", (ctx, ectx, x, y, w, h, on, b, f) => {
     ctx.fillStyle = "#dcd7cc"; // balcony slab at the floor line
     ctx.fillRect(x, y + h - 9, w, 9);
@@ -198,10 +202,10 @@ const lyShaft = (seed: number) =>
     ctx.fillStyle = "#2c2c30"; // balcony rail
     ctx.fillRect(wx - 5, y + h - 22, ww + 10, 4);
     lit(ectx, wx + 1, wy + 1, ww - 2, wh - 2, on);
-  });
+  }, occupancy);
 
 /** The brick podium under the towers: red brick, white floor bands, wider windows. */
-const lyPodium = (seed: number) =>
+const lyPodium = (seed: number, occupancy = 0.1) =>
   facade(seed, 4, 5, 96, "#a9472b", (ctx, ectx, x, y, w, h, on) => {
     ctx.fillStyle = "rgba(255,232,205,0.22)";
     for (let k = 0; k < h; k += 8) ctx.fillRect(x, y + k, w, 1);
@@ -213,10 +217,10 @@ const lyPodium = (seed: number) =>
     ctx.fillStyle = GLASS;
     ctx.fillRect(wx, wy, ww, wh);
     lit(ectx, wx + 1, wy + 1, ww - 2, wh - 2, on);
-  });
+  }, occupancy);
 
 /** Block D (photobook): white slabs per floor, red brick bays between them with a dark window and a black balcony rail. */
-const dBlock = (seed: number) =>
+const dBlock = (seed: number, occupancy = 0.1) =>
   facade(seed, 3, 3, 112, "#f0ece3", (ctx, ectx, x, y, w, h, on, b) => {
     ctx.fillStyle = "#b5502f"; // brick bay
     ctx.fillRect(x + w * 0.1, y + h * 0.36, w * 0.8, h * 0.56);
@@ -230,25 +234,25 @@ const dBlock = (seed: number) =>
     ctx.fillRect(x + w * 0.08, y + h * 0.78, w * 0.84, 5);
     ctx.fillStyle = "#6f6a62"; // air-con unit
     ctx.fillRect(x + w * 0.66, y + h * 0.58, w * 0.16, h * 0.14);
-  });
+  }, occupancy);
 
 /** Glazed upper storey of the halls: dark glass between slim mullions. */
-const glazed = (seed: number) =>
+const glazed = (seed: number, occupancy = 0.1) =>
   facade(seed, 6, 1, 64, "#2c3a42", (ctx, ectx, x, y, w, h, on) => {
     ctx.fillStyle = "#4a5f69";
     ctx.fillRect(x + w - 3, y, 3, h);
     ctx.fillStyle = "#6f8f93";
     ctx.fillRect(x + 4, y + 4, w - 10, h * 0.22);
     lit(ectx, x + 4, y + 8, w - 10, h - 16, on);
-  });
+  }, occupancy);
 
 /** The halls' open ground floor: red pillars carry dark glass set back behind them (the pillars are separate boxes). */
-const hallBase = (seed: number) =>
+const hallBase = (seed: number, occupancy = 0.1) =>
   facade(seed, 6, 1, 64, "#2a2d33", (ctx, ectx, x, y, w, h, on) => {
     ctx.fillStyle = "#3b4650";
     ctx.fillRect(x + 4, y + 6, w - 8, h - 12);
     lit(ectx, x + 6, y + 10, w - 12, h - 20, on);
-  });
+  }, occupancy);
 
 // ── the buildings ────────────────────────────────────────────────────────
 
@@ -579,7 +583,7 @@ function buildRound(parts: Parts, pts: P2[], interior: Interior) {
 
 }
 
-function useDormParts() {
+function useDormParts(brightNight: boolean) {
   return useMemo(() => {
     const parts = newParts();
     const perBuilding: { parts: Parts; centre: World; y: number; name: string; height: number }[] = [];
@@ -601,6 +605,12 @@ function useDormParts() {
         for (const g of b.parts[key]) {
           const gg = (g.index ? g.toNonIndexed() : g).clone();
           for (const a of Object.keys(gg.attributes)) if (!["position", "normal", "uv"].includes(a)) gg.deleteAttribute(a);
+          if (brightNight && ["shaft", "podium", "dwall", "glass", "base"].includes(key)) {
+            // Integer tile shifts retain the original facade placement but decorrelate the larger light atlas.
+            const hash = [...b.name].reduce((h,c)=>Math.imul(h,31)+c.charCodeAt(0), 7) >>> 0;
+            const uv = gg.getAttribute("uv");
+            for(let i=0;i<uv.count;i++) uv.setXY(i,(uv.getX(i)+(hash%4))/4,(uv.getY(i)+((hash>>>3)%4))/4);
+          }
           gg.applyMatrix4(m);
           parts[key].push(gg);
         }
@@ -608,19 +618,20 @@ function useDormParts() {
     }
     const merged = Object.fromEntries((Object.keys(parts) as (keyof Parts)[]).map((k) => [k, parts[k].length ? mergeGeometries(parts[k]) : null])) as Record<keyof Parts, THREE.BufferGeometry | null>;
     return { merged };
-  }, []);
+  }, [brightNight]);
 }
 
-export function Dorms({ glow, lite = false }: { glow: number; lite?: boolean }) {
-  const { merged } = useDormParts();
+export function Dorms({ glow, lite = false, brightNight = false }: { glow: number; lite?: boolean; brightNight?: boolean }) {
+  const { merged } = useDormParts(brightNight);
   const mats = useMemo(() => {
+    const occupancy = brightNight ? 0.67 : 0.1;
     const lit = (maps: { map: THREE.Texture; emissiveMap: THREE.Texture }) => new THREE.MeshStandardMaterial({ ...maps, roughness: 0.85, emissive: new THREE.Color("#ffffff") });
     return {
-      shaft: lit(lyShaft(11)),
-      podium: lit(lyPodium(12)),
-      dwall: lit(dBlock(13)),
-      glass: lit(glazed(14)),
-      base: lit(hallBase(15)),
+      shaft: lit(lyShaft(11, occupancy)),
+      podium: lit(lyPodium(12, occupancy)),
+      dwall: lit(dBlock(13, occupancy)),
+      glass: lit(glazed(14, occupancy)),
+      base: lit(hallBase(15, occupancy)),
       cream: new THREE.MeshStandardMaterial({ color: "#efe6d4", roughness: 0.85 }),
       white: new THREE.MeshStandardMaterial({ color: "#f1eee7", roughness: 0.85 }),
       tile: new THREE.MeshStandardMaterial({ color: TILE, roughness: 0.6, flatShading: true }),
@@ -632,13 +643,13 @@ export function Dorms({ glow, lite = false }: { glow: number; lite?: boolean }) 
       dark: new THREE.MeshStandardMaterial({ color: "#2b2d33", roughness: 0.9 }),
       lantern: new THREE.MeshStandardMaterial({ color: "#d92b2b", emissive: new THREE.Color("#ff5a2a"), roughness: 0.5 }),
     } satisfies Record<keyof Parts, THREE.Material>;
-  }, []);
-  for (const k of ["shaft", "podium", "dwall", "glass", "base"] as const) (mats[k] as THREE.MeshStandardMaterial).emissiveIntensity = glow * 0.55; // a few quiet windows, not a lit-up wall
+  }, [brightNight]);
+  for (const k of ["shaft", "podium", "dwall", "glass", "base"] as const) (mats[k] as THREE.MeshStandardMaterial).emissiveIntensity = glow * (brightNight ? 2.6 : 0.55); // a few quiet windows, not a lit-up wall
   mats.lantern.emissiveIntensity = 0.25 + glow * 0.9;
   return (
     <group>
       {(Object.keys(mats) as (keyof Parts)[]).map((k) =>
-        merged[k] ? <mesh key={k} geometry={merged[k]!} material={mats[k]} castShadow={!lite || k === "tile"} receiveShadow /> : null,
+        merged[k] ? <mesh key={k} geometry={merged[k]!} material={mats[k]} userData={{ arBuildingRole: ["shaft", "podium", "dwall", "glass", "base"].includes(k) ? "residence-window" : undefined }} castShadow={!lite || k === "tile"} receiveShadow /> : null,
       )}
       <DormGardens lite={lite} />
     </group>

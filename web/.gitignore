@@ -42,3 +42,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Old local AR exports (scene-specific release assets are tracked)
+/public/ar/compass-campus-detail.glb
+/public/ar/compass-campus-detail.usdz

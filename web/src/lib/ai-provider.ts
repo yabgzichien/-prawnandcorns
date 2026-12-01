@@ -8,11 +8,11 @@ import {
 export type AiProvider = "openrouter" | "gemini";
 
 export const OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions";
-export const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash";
+export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.1-flash-lite";
 export const DEFAULT_OPENROUTER_FALLBACK_MODEL = "google/gemini-2.5-flash-lite";
 
 export const OPENROUTER_MODEL_MAP: Record<SelectableGeminiModel, string> = {
-  "gemini-2.5-flash": "google/gemini-2.5-flash",
+  "gemini-2.5-flash": DEFAULT_OPENROUTER_MODEL,
   "gemini-4-hydrogen": "google/gemini-2.5-pro",
 };
 
@@ -105,6 +105,11 @@ export function extractOpenRouterText(content: unknown): string {
     .join("");
 }
 
+// Preserve existing client identifiers and migrate only the confirmed retired OpenRouter model.
+function normalizeOpenRouterModel(model: string): string {
+  return model === "google/gemini-2.5-flash" ? DEFAULT_OPENROUTER_MODEL : model;
+}
+
 export function resolveAiProviderConfig(
   env: Record<string, string | undefined> = process.env,
 ): AiProviderConfig {
@@ -114,8 +119,8 @@ export function resolveAiProviderConfig(
       configured: true,
       provider: "openrouter",
       apiKey: openRouterKey,
-      model: env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL,
-      fallbackModel: env.OPENROUTER_FALLBACK_MODEL?.trim() || DEFAULT_OPENROUTER_FALLBACK_MODEL,
+      model: normalizeOpenRouterModel(env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL),
+      fallbackModel: normalizeOpenRouterModel(env.OPENROUTER_FALLBACK_MODEL?.trim() || DEFAULT_OPENROUTER_FALLBACK_MODEL),
     };
   }
 
@@ -147,11 +152,11 @@ function resolveProviderFallback(model: string, configuredFallback: string, prov
     if (
       isValidModelId(candidate, "openrouter") &&
       candidate !== model &&
-      !(model === "google/gemini-2.5-flash" && candidate === "google/gemini-2.5-pro")
+      !(model === DEFAULT_OPENROUTER_MODEL && candidate === "google/gemini-2.5-pro")
     ) {
       return candidate;
     }
-    if (model === "google/gemini-2.5-pro") return "google/gemini-2.5-flash";
+    if (model === "google/gemini-2.5-pro") return DEFAULT_OPENROUTER_MODEL;
     if (model !== DEFAULT_OPENROUTER_FALLBACK_MODEL) return DEFAULT_OPENROUTER_FALLBACK_MODEL;
     return "";
   }
@@ -173,7 +178,7 @@ export function resolveRequestModelAndFallback(
   if (config.provider === "openrouter") {
     const mappedModel = OPENROUTER_MODEL_MAP[requested];
     const fallbackModel = requested === "gemini-4-hydrogen"
-      ? "google/gemini-2.5-flash"
+      ? DEFAULT_OPENROUTER_MODEL
       : resolveProviderFallback(mappedModel, config.fallbackModel, "openrouter");
     return { model: mappedModel, fallbackModel };
   }

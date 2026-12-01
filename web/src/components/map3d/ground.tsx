@@ -39,6 +39,7 @@ import { campusTrees, plantation, thinForLite } from "./plants";
 import { drawCarPark, drawCourts } from "./sports";
 import { BED } from "./statue";
 import { makeSoil } from "./textures";
+import { sportsEmission } from "./sportsLighting";
 
 // DRAFT: the flat parts of the map (roads, paths, lawns, lakebeds, track)
 // are painted onto one top-down canvas and laid on the ground plane.
@@ -475,26 +476,30 @@ function drawTrack(ctx: CanvasRenderingContext2D) {
   ctx.restore();
 }
 
-export function Ground({ lite = false }: { lite?: boolean }) {
+export function Ground({ lite = false, nightLighting = false }: { lite?: boolean; nightLighting?: boolean }) {
   const tex = useMemo(() => makeGroundTexture(lite), [lite]);
   const raised = useMemo(() => plateauSurface(lite), [lite]);
   const low = useMemo(() => basinSurface(lite), [lite]);
   const cut = useMemo(() => basinMask(lite), [lite]);
   const floor = useMemo(() => basementFloor(), []);
+  const emission = useMemo(() => nightLighting ? sportsEmission(tex) : null, [tex, nightLighting]);
+  useEffect(() => () => emission?.dispose(), [emission]);
   useEffect(() => () => tex.dispose(), [tex]);
+  const lighting = { emissiveMap: emission, emissive: emission ? "#ffffff" : "#000000", emissiveIntensity: emission ? 1.7 : 0 };
   return (
     <>
       {/* the flat ground, cut away over the lake's low ground (alphaMap) and over the car park's ramp (the canvas's
        alpha, cutBasement) */}
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow userData={{ arBuildingRole: "campus-ground" }}>
         <planeGeometry args={[EXTENT.x * 2, EXTENT.z * 2]} />
-        <meshStandardMaterial map={tex} roughness={1} alphaMap={cut} alphaTest={0.5} />
+        <meshStandardMaterial {...lighting} map={tex} roughness={1} alphaMap={cut} alphaTest={0.5} />
       </mesh>
       {/* the raised ground under the A-row and the low ground round the lake wear the same canvas, and win where they
        meet the flat ground (the A-row's steps cast the shadows) */}
       {[raised, low].map((g) => (
-        <mesh key={g.uuid} geometry={g} receiveShadow>
+        <mesh key={g.uuid} geometry={g} receiveShadow userData={{ arBuildingRole: "campus-ground" }}>
           <meshStandardMaterial
+            {...lighting}
             map={tex}
             roughness={1}
             alphaTest={0.5}
@@ -505,8 +510,8 @@ export function Ground({ lite = false }: { lite?: boolean }) {
         </mesh>
       ))}
       {/* the ramp's floor wears the canvas where it is cut away, so the road's paint runs on down it */}
-      <mesh geometry={floor} receiveShadow>
-        <meshStandardMaterial map={tex} roughness={1} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
+      <mesh geometry={floor} receiveShadow userData={{ arBuildingRole: "campus-ground" }}>
+        <meshStandardMaterial {...lighting} map={tex} roughness={1} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
       </mesh>
     </>
   );
