@@ -30,8 +30,9 @@ export const BOOKING_RULES: readonly string[] = [
   "Student success room 3 is for 5 to 10 people. The other rooms hold 2 or 4.",
 ];
 
-/** What Compass keeps for each booking. Everything else is worked out from these three facts. */
-export type LibraryBooking = { id: string; roomId: string; date: string; slot: number };
+/** What Compass keeps for each booking. Everything else is worked out from these facts. */
+export type LibraryBooking = { id: string; roomId: string; date: string; slot: number; bookedAt?: string };
+export type CancelledLibraryBooking = LibraryBooking & { cancelledAt: string };
 
 const MY = 8 * 3_600_000;
 const DAY = 86_400_000;
@@ -88,7 +89,27 @@ export function sanitizeBookings(raw: unknown): LibraryBooking[] {
     if (typeof b.roomId !== "string" || !LIBRARY_ROOM_BY_ID[b.roomId] || !isDate(b.date) || !Number.isInteger(b.slot) || (b.slot as number) < 0 || (b.slot as number) >= SLOTS.length) continue;
     if (days.has(b.date)) continue; // one slot per day
     days.add(b.date);
-    out.push({ id: bookingId(b.roomId, b.date, b.slot as number), roomId: b.roomId, date: b.date, slot: b.slot as number });
+    const bookedAt = typeof b.bookedAt === "string" && b.bookedAt.length <= 40 && Number.isFinite(Date.parse(b.bookedAt)) ? b.bookedAt : undefined;
+    out.push({ id: bookingId(b.roomId, b.date, b.slot as number), roomId: b.roomId, date: b.date, slot: b.slot as number, ...(bookedAt ? { bookedAt } : {}) });
+  }
+  return out.slice(0, MAX_SAVED_BOOKINGS);
+}
+
+/** Drops malformed cancelled booking entries from saved browser data. */
+export function sanitizeCancelledBookings(raw: unknown): CancelledLibraryBooking[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CancelledLibraryBooking[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const b = entry as Partial<CancelledLibraryBooking>;
+    if (typeof b.roomId !== "string" || !LIBRARY_ROOM_BY_ID[b.roomId] || !isDate(b.date) || !Number.isInteger(b.slot) || (b.slot as number) < 0 || (b.slot as number) >= SLOTS.length) continue;
+    if (typeof b.cancelledAt !== "string" || b.cancelledAt.length > 40 || !Number.isFinite(Date.parse(b.cancelledAt))) continue;
+    const id = bookingId(b.roomId, b.date, b.slot as number);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const bookedAt = typeof b.bookedAt === "string" && b.bookedAt.length <= 40 && Number.isFinite(Date.parse(b.bookedAt)) ? b.bookedAt : undefined;
+    out.push({ id, roomId: b.roomId, date: b.date, slot: b.slot as number, cancelledAt: b.cancelledAt, ...(bookedAt ? { bookedAt } : {}) });
   }
   return out.slice(0, MAX_SAVED_BOOKINGS);
 }

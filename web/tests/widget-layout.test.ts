@@ -4,9 +4,9 @@ import { DEFAULT_WIDGETS, mergeWidgets, packWidgets, type WidgetPref } from "../
 
 const shown = (w: { id: string; hidden: boolean }[]) => w.filter((x) => !x.hidden).map((x) => x.id);
 
-test("a fresh visit shows the master calendar and nothing else", () => {
-  assert.deepEqual(shown(mergeWidgets(undefined)), ["calendar"]);
-  assert.deepEqual(shown(DEFAULT_WIDGETS), ["calendar"]);
+test("a fresh visit shows the calendar and three summary cards", () => {
+  assert.deepEqual(shown(mergeWidgets(undefined)), ["calendar", "attention", "alerts", "plans"]);
+  assert.deepEqual(shown(DEFAULT_WIDGETS), ["calendar", "attention", "alerts", "plans"]);
   assert.equal(DEFAULT_WIDGETS[0].id, "calendar");
 });
 
@@ -15,9 +15,9 @@ test("a saved layout that was never customised moves to the new default", () => 
     ...["next", "alerts", "due", "today", "clubs", "find"].map((id) => ({ id, hidden: false })),
     ...["fees", "progress", "headsup", "plans"].map((id) => ({ id, hidden: true })),
   ];
-  assert.deepEqual(shown(mergeWidgets(legacy)), ["calendar"]);
+  assert.deepEqual(shown(mergeWidgets(legacy)), ["calendar", "attention", "alerts", "plans"]);
   // an older save from before Heads-up and My plans existed was equally untouched
-  assert.deepEqual(shown(mergeWidgets(legacy.slice(0, 8))), ["calendar"]);
+  assert.deepEqual(shown(mergeWidgets(legacy.slice(0, 8))), ["calendar", "attention", "alerts", "plans"]);
 });
 
 test("a customised layout keeps every choice and gains the calendar on top", () => {

@@ -9,6 +9,7 @@ async function ask(page: import("@playwright/test").Page, text: string) {
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill(text);
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
@@ -54,4 +55,10 @@ test("a death in the family changes the proof asked for and the dates change the
   await expect(card.getByRole("listitem").filter({ hasText: "GEN1201" })).toHaveCount(1);
   await expect(card.getByRole("listitem").filter({ hasText: "ENG1101" })).toHaveCount(0);
   await expect(card.getByText("4 classes covered by this slip", { exact: false })).toBeVisible();
+});
+
+test("a lecturer who is absent is not a leave request", async ({ page }) => {
+  const assistant = await ask(page, "Dr Lim is absent today, is my class still on?");
+  await expect(assistant.getByText("Leave is filed on the university's leave page")).toHaveCount(0);
+  await expect(assistant.getByLabel("Leave slip, not confirmed")).toHaveCount(0);
 });

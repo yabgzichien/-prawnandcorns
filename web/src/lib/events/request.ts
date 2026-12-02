@@ -1,8 +1,9 @@
 import { CLUBS } from "../data/life.ts";
+import { isDate } from "../library/policy.ts";
 import { DEMO_NOW } from "../time.ts";
-import { isDate, ymd } from "../library/policy.ts";
+import { parseRelativeDate } from "../relative-date.ts";
 import { ITEMS, ITEM_BY_ID, VENUE_BY_ID } from "./catalogue.ts";
-import { addDays, dateLabel, freeVenues, isTime, toMinutes, weekdayOf, DAY_NAMES } from "./checks.ts";
+import { dateLabel, freeVenues, isTime, toMinutes, weekdayOf, DAY_NAMES } from "./checks.ts";
 import { defaultItemDates, nextLineId } from "./application.ts";
 import type { Decisions, EventApplication, EventDraft, EventLine } from "./types.ts";
 
@@ -44,9 +45,6 @@ export type EventRequest = {
 };
 
 const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20 };
-const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-const MONTH_RE = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 
 const STRONG_EVENT = /\b(events?|activity|activities|committee|competition|tournament|workshop|fair|demo night|programme|program|eca|ceremony|concert|talk|seminar|camp|fundraiser|booth|club event|society event)\b/;
 const WEAK_EVENT = /\b(our club|the club|my club|club|society|our society)\b/;
@@ -82,34 +80,11 @@ export function parseItems(text: string): { itemId: string; qty: number }[] {
 }
 
 export function parseDate(t: string, now: Date): string {
-  const today = ymd(now.getTime());
-  const iso = t.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
-  if (iso && isDate(iso[0])) return iso[0];
-  const dayFirst = t.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?${MONTH_RE}\\b`));
-  const monthFirst = t.match(new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`));
-  const pick = dayFirst ? { d: Number(dayFirst[1]), m: dayFirst[2] } : monthFirst ? { d: Number(monthFirst[2]), m: monthFirst[1] } : null;
-  if (pick) {
-    const month = MONTH_NAMES.indexOf(pick.m.slice(0, 3)) + 1;
-    const year = Number(today.slice(0, 4));
-    const candidate = `${year}-${String(month).padStart(2, "0")}-${String(pick.d).padStart(2, "0")}`;
-    if (isDate(candidate) && Number(candidate.slice(8, 10)) === pick.d) return candidate;
-  }
-  const slash = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
-  if (slash) {
-    const candidate = `${Number(today.slice(0, 4))}-${slash[2].padStart(2, "0")}-${slash[1].padStart(2, "0")}`;
-    if (isDate(candidate)) return candidate;
-  }
-  if (/\bday after tomorrow\b/.test(t)) return addDays(today, 2);
-  if (/\btomorrow\b/.test(t)) return addDays(today, 1);
-  const named = WEEKDAYS.findIndex((d) => new RegExp(`\\b${d}\\b`).test(t));
-  if (named >= 0) {
-    const nextWeek = /\bnext\s+(?:week\s+)?/.test(t);
-    let n = (named - weekdayOf(today) + 7) % 7;
-    if (n === 0) n = 7;
-    if (nextWeek && n < 7) n += 7;
-    return addDays(today, n);
-  }
-  return "";
+  return parseRelativeDate(t, now, {
+    includeLaterAsToday: false,
+    bareSameWeekdayNextWeek: true,
+    nextWeekdayAlwaysNextWeek: true,
+  })?.date ?? "";
 }
 
 const toHhmm = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;

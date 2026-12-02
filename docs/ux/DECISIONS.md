@@ -53,7 +53,7 @@
 
 - A1, A2, A4 and A5 each show ground floor rooms G01 to G12, three per corner, around the open courtyard.
 - The library's 43 bookable rooms appear on the level and wing given in `web/src/lib/library/rooms.ts`.
-- D6 shows three levels with 4, 5 and 7 food stalls plus a convenience store; LY3 shows the unmanned mart and a 9-stall cafeteria.
+- D6 shows three levels with 4 GF stalls and a convenience store, 4 Level 1 stalls, and 6 adjoining Level 2 stalls plus a separate restaurant; LY3 shows the unmanned mart and a 9-stall cafeteria.
 - Every room lies inside its building and no two rooms on a floor overlap (unit tests).
 - The viewer opens from the place panel of the campus map, works with mouse, touch and keyboard (floor picker and room list are real buttons), and says the layout is approximate.
 - The campus 3D map's frame rate and lite mode are unaffected because the viewer is a separate, lazily loaded canvas.
@@ -356,6 +356,38 @@ For alerts:
 
 A daily list inside the full-width calendar keeps classes and saved commitments together. Separate daily cards repeated the same classes. Keep Week as the initial view and retain its date navigation. Show enabled cards below in two equal columns, stacking on mobile. Check for one row per assignment, four initial attention items, independent completion and dismissal, and migration of existing visibility settings.
 
+## UX-ADR-011: D6 Cafeteria exterior and interior corrections from the public virtual tour
+
+**Date:** 27 November 2026
+**Status:** Implemented on branch `feat/d6-cafeteria-map`, pending team review.
+
+**Problem:** The initial D6 model gave the building a terracotta double-cone roof, spire and red pillars, set the place summary to two floors, placed an unconfirmed convenience-store pin on the south side of GF, and furnished every D6 floor identically with teal chairs.
+
+**Evidence and limits:** Inspecting the public XMUM virtual tour scenes (`vt.xmu.edu.my`) supports a three-storey circular white-columned pavilion with a low white roofline, curved 1F glazing and greenery along the upper terrace and roof edge; three cafeteria levels with 4 (GF), 4 (1F, corrected from the supplied photo and on-site account) and 7 (2F, six stalls and a restaurant) food outlets; GF light wood-tone chairs and grouped serving counters; 1F orange bench-table rows flanking an aisle toward the counters with white round columns among the tables; and 2F wood-tone chairs set behind an open strip in front of a long counter frontage. The tour overview mentions 17 tenant lots including a convenience store without confirming which floor or bay holds it, and does not provide surveyed dimensions for the north-facing stall arc, east/west stair positions, aisle widths or floor heights. Tour panoramas remain visual references only; embedding tour media requires official source exports and reuse permission.
+
+**Options reviewed:**
+
+- Keep the assumed GF south-side convenience-store pin with an "assumed" warning after selection. It looks more complete on GF, but puts an unverified pin in a place students may treat as confirmed.
+- Remove the selectable floor pin and state the convenience store in D6's building summary until an official floor plan or permitted on-site check confirms its floor and location. Chosen: honest about what the public tour supports while keeping the 17-lot overview accurate.
+
+**Decision:**
+
+- Update `buildRound` and `DORM_H.round` in `web/src/components/map3d/dorms3d.tsx` to model the three-storey white-columned pavilion (`16 m` height for labels and fly-to camera) instead of the terracotta double-cone roof and red pillars.
+- Keep `CANTEEN` at 3 floors in `web/src/lib/data/campus.ts`, remove `D6-G-store` in `web/src/lib/data/interiors.ts`, keep stall labels generic, add floor-specific public tour links (`D6_TOUR_GF`, `D6_TOUR_1F`, `D6_TOUR_2F`) surfaced in `InteriorView.tsx`, and give D6 distinct furnishings (`dining-wood` on GF and 2F, `dining-benches` with central aisle and white round columns on 1F, and a shifted dining zone on 2F leaving an open strip before the counters).
+- Update `docs/3D_INTERIOR_PHOTO_GUIDE.md` from two floors to three floors and list the unverified dimensions and store check.
+
+**Acceptance:**
+
+- Unit and layout checks verify 3 levels (`G`, `1`, `2`), `[4, 4, 7]` food outlets, the GF convenience store, floor tour links, 1F orange benches with aisle and round columns, and 2F open strip with wood-tone chairs.
+- `npm run check:copy`, `npm test`, `npx tsc --noEmit`, `npm run lint`, and `npm run build` pass, plus `interior.spec.ts` if Chromium is available.
+
+### UX-ADR-011 amendment: Ground floor rebuilt from on-site walkthrough reference (27 November 2026)
+
+On-site walkthrough videos (`IMG_6199.MOV`, `IMG_6200.MOV`, `IMG_6201.MOV`, kept outside the repo) showed that D6 Ground Floor is not a simple enclosed oval behind a perimeter ring: it has a straight 4-stall counter bank facing joined light-wood dining table rows, beverage chillers at the west end, red-brick dining side walls with frameless glass doors, curved floor-to-ceiling south glazing, a covered perimeter colonnade with white round columns and low green hedge planters, west restrooms, mirrored east and west staircases with long stainless-steel wash basins underneath, and an east foyer housing the lift and **3E Convenience Store** with outdoor black-metal café tables in front.
+
+- `interiors.ts` now models those confirmed GF spaces, replaces the generic `Convenience store` summary placeholder with the confirmed `D6-G-store` (`3E Convenience Store`, not marked `assumed`), and adds typed `wallRuns` (`brick`, `glass`, `redFascia`, `planter`) and `openPerimeter`.
+- `layout.ts`, `InteriorScene.tsx`, and `FloorPlan2D.tsx` render the joined table rows, chillers, interior and perimeter columns, outdoor café seating, stainless-steel wash basins, brick walls, glazing, planters, and 3E red fascia. Exact dimensions remain approximate until measured on site; 1F and 2F stay unchanged from the virtual tour.
+
 ### Student hub: open a section beside its tile, 28 November 2026
 
 **Problem:** the open section sat after all ten tiles, so choosing Timetable put its content far down the page and the link between tile and content was lost.
@@ -400,3 +432,246 @@ Acceptance: four primary prompts visible initially, more available; tool evidenc
 ## D6 geometry refresh integration
 
 30 November 2026. Reuse the latest native D6 source instead of embedding an independent HTML or loading a separate GLB so selectable locations, 2D plans and 3D geometry remain consistent. Preserve A-block outlines and inspection camera behavior when resolving overlapping changes. Verify geometric constraints, floor switching and location selection; model dimensions are approximate.
+
+### Student Hub dropdown spring, 30 Nov 2026
+
+Animate the bordered frame with measured height keyframes. Scaling the workspace would stretch its text, and animating a wrapper around a stationary border would hide the overshoot. Check that the border peaks about 8 px past its resting height and settles once in 300 ms on open and switch. Interrupted switches should continue from the displayed height. Reduced motion should jump directly to the measured height.
+
+### Student Hub reveal from the header, 30 Nov 2026
+
+This replaces the bottom-edge overshoot above. Clip the incoming and outgoing surfaces at the section bar and translate them independently, so the same reveal works between equal-height sections. Keep the bar stationary. Check 12 px of downward travel, a 20 ms first-row delay, overlapping exits, replay on return visits and immediate reduced-motion selection.
+
+### Today workspace and site navigation, 30 Nov 2026
+
+Use the existing assistant inline on Today so the dashboard stays interactive while reading a reply. Keep its sheet on other pages. Put navigation in normal document flow and keep the compact mobile menu. Use the saved non-calendar card order, with the default summary trio before the calendar. Check equal summary dimensions, calendar navigation and width, saved preferences, chat replies and destination links at desktop and phone sizes.
+
+### 30 Nov 2026, adjustable Today columns
+
+A bounded separator gives students continuous control over chat width while reading calendar events. Fixed width presets would limit that adjustment. Keep the existing phone stack and use the dashboard's measured width for card and calendar layout. Acceptance checks cover pointer capture during dragging, arrow keys, reset, equal summary tracks, calendar event fit and the existing chat and customization flows.
+
+## UX-ADR-017: Bounded contextual memory for multi-turn follow-ups
+
+30 November 2026, P0.1 upgrade.
+
+**Problem:** Multi-turn questions ("What if I go to LY3 instead?", "What if I only have 30 minutes?", "What about the second option?") previously failed because each assistant turn ran independently without structured session context. Sending an unbounded transcript to Gemini risks hitting the 40 KB request cap, leaking stale constraints across unrelated topics, or letting untrusted notice text act as instructions.
+
+**Options reviewed:**
+- Forward the entire raw message history to Gemini. Simple, but inflates tokens, misses deterministic offline Demo mode follow-ups, and blurs confirmed facts vs AI assumptions.
+- Maintain a bounded structured session memory (`AgentSessionMemory`) alongside a short recent-turn summary (max 6 turns), scoped to the active student profile and current conversation session. Chosen: serves both offline deterministic resolution and Gemini tool-calling, separates confirmed constraints from assumptions, clears cleanly on "New chat" or demo reset, and detects schedule-state changes to recalculate stale results.
+
+**Assumptions and dependencies:** Conversation memory lives in React session state (cleared on New chat or resetDemo; no permanent storage of student chat logs). Server validation (`sanitizeAgentMemory`) strips oversized or malformed fields and treats prior notice/tool summaries strictly as data. Reuses `smartGap`, `estimateWalk`, `checkEventFit`, and `simulateScenario`.
+
+**Acceptance:** Follow-ups modifying destination (D6 to LY3), time budget (30 minutes), origin, ordinal selection ("second option"), or active simulation ("leave earlier") preserve relevant constraints while resetting cleanly on topic switches, contradictions, or "New chat"; stale schedule stamps trigger recalculation.
+
+## UX-ADR-018: Intelligent Daily Briefing on the Home dashboard
+
+30 November 2026, P0.2 upgrade.
+
+**Problem:** Students still have to inspect the calendar, assignments, notices, and conflicts separately to answer "what matters today and why?".
+
+**Options reviewed:**
+- Add another `.home-widget` card hidden behind Customise. Keeps Home untouched, but hides the daily briefing from first-time users and conflicts with the single-widget calendar default.
+- Render a compact, expandable Daily Briefing dashboard card (`DailyBriefing`) directly above the Home calendar grid, backed by a deterministic prioritisation engine (`buildDailyBriefing`) and optional fingerprint-cached Gemini interpretation (`/api/briefing`). Chosen: preserves `.home-widget` calendar expectations, works offline deterministically, explains why each recommendation is shown, and avoids repeated Gemini calls unless relevant student data changes.
+
+**Assumptions and dependencies:** Uses only existing fictional student data (timetable, assignments, exams, study sessions, personal events, library bookings, campus travel estimates, sync changes) and respects `DEMO_NOW` (Asia/Kuala_Lumpur UTC+8). Never auto-modifies the student's schedule. Recommends departure times only when both origin and destination campus places are known.
+
+**Acceptance:** Compact metrics (classes, urgent deadlines, free slot, conflicts), next commitment with estimated departure time when known, urgent task explanation, actionable quick buttons (View today's plan, Find a study slot, Resolve conflict, Ask Compass), graceful empty/completed/holiday/overdue states, and live refresh when plans or sync data change.
+
+## UX-ADR-019: Isolated What-if Simulation and explicit confirmation
+
+30 November 2026, P0.3 upgrade.
+
+**Problem:** Students want to test hypothetical trade-offs ("What if I attend the club event tonight?", "What if I leave earlier?", "What if I postpone my study session until tomorrow?", "What if I spend one hour at D6?") before committing changes.
+
+**Options reviewed:**
+- Let Gemini estimate outcomes in prose. Fast, but prone to arithmetic errors, fabricated deadlines, and unsupported numeric risk scores.
+- Provide an isolated deterministic simulation engine (`simulateScenario`) paired with an interactive comparison card (`SimulationCard`) and a Gemini tool (`simulate_what_if`). Chosen: evaluates conflicts, remaining study time, deadline status in plain words, travel impact, and valid alternatives without mutating saved state. Adjusting toggles or durations in the card recalculates locally with zero API calls. Applying changes re-validates against current live plans, requires explicit confirmation, and reuses `applyUpdates` with single-step Undo.
+
+**Assumptions and dependencies:** Adds internal `add_study_session` fix support to `applyFixes` / `checkFix` (validated via `validateStudySessions`) while keeping sync-review `propose_updates` strictly bounded to its existing fix types. Reuses `checkEventFit`, `proposeStudyPlan`, `estimateWalk`, and `UpdatesCard`/`applyUpdates` Undo patterns.
+
+**Acceptance:** Simulation never mutates saved state until confirmed; direct controls (include toggle, duration chips, time/day adjustments, alternative session toggle) update comparisons without Gemini API calls; confirmation re-validates live plans, blocks invalid/conflicting study moves, and supports Undo.
+
+## UX-ADR-020: Persistent conversation history and 3-layer state separation
+
+30 November 2026, Conversation Experience Upgrade (Phase 1).
+
+**Problem:** All Compass conversations lived strictly in ephemeral React state inside `AgentPanel`. Refreshing the browser, closing the tab, or starting a new topic erased messages, interactive cards, execution traces, and per-thread session memory.
+
+**Verified product references:** On 30 November 2026, Mobbin reference flows were inspected for interaction structure without copying third-party visual styling:
+- ChatGPT web (`https://mobbin.com/screens/169c1c0e-8ed0-486e-ac7b-ba18036558d8`): collapsible history sidebar, New chat, and search with highlighted snippet matches.
+- Grok web (`https://mobbin.com/screens/f061623a-7466-4dcc-8a5f-e90f7af63007`): inline action bar beneath responses (copy, regenerate, timing badge) and contextual follow-up suggestions above the composer.
+- ChatGPT iOS (`https://mobbin.com/screens/ab1d0c55-4180-4ad4-b9b6-5a21242092f1`) and Muse iOS (`https://mobbin.com/screens/0e886be3-795f-4da8-bc4e-be5cd794f1be`): pinned conversations at the top of Recents, mobile drawer overlay with search and new chat affordance.
+
+**Options reviewed (IndexedDB vs localStorage):**
+- Store all conversations directly in `localStorage`. Simple, but shares the 5 MB synchronous storage quota with `xmum-compass:v1` (calendar, bookings, tickets, electives) and risks blocking the main thread or causing quota exhaustion on live student saves.
+- Use IndexedDB (`xmum-compass-chats` v1) as the primary conversation store with automatic bounded fallback to `localStorage` (`xmum-compass:chats:v1`, capped at 15 chats / 600 KB) when IndexedDB is unavailable, plus in-memory fallback with a visible status warning if both fail. Chosen: keeps main-thread saves for student plans fast and reliable, handles larger multi-turn traces and cards cleanly, and survives browser restarts while isolating each `profileId` and sanitizing corrupted entries on load.
+
+**Architecture (strict 3-layer separation):**
+1. Conversation history (`ConversationRecord[]`): messages, cards, execution traces, titles, pins, archive flags. Never executed automatically.
+2. Per-conversation session memory (`AgentSessionMemory`): entities, confirmed constraints, assumptions, and active topic isolated per conversation ID. Restoring or switching conversations switches memory atomically.
+3. Live application state (`AppProvider` / `xmum-compass:v1`): current bookings, submitted assignments, study sessions, personal events, clubs, widgets.
+
+**Upstream branch audit:** `origin/main` commits `49c81eb` and `ee9c670` were fetched and inspected; `ee9c670` touches 57 files overlapping our P0 features and is intentionally not merged into this feature branch without explicit team review.
+
+**Acceptance checks:** Conversations auto-title, search by title and message content with snippets, group into Pinned / Today / Yesterday / Previous 7 days / Older, survive page refresh, isolate memory per thread, prune oldest unpinned chats beyond 40, strip raw attachment blobs, and recover gracefully from corrupted storage.
+
+## UX-ADR-021: Safe interactive card restoration and revalidation
+
+30 November 2026, Conversation Experience Upgrade (Phase 1 card lifecycle).
+
+**Problem:** Restoring interactive assistant cards after reload or when reopening an earlier thread creates two failure modes: stale read-only snapshots look current when underlying plans changed, and previously confirmed mutation cards could allow accidental duplicate saves or auto-apply layout changes.
+
+**Decision:** Pass explicit `CardLifecycleProps` (`historical`, `cardState`, `onCardStateChange`, `scheduleChanged`, `onRecheck`) to interactive cards:
+- Live-state cards (`BookingsCard`, `MyClubsCard`, `deadlines`, `RoomsCard`, `EventFitCard`) always read current `AppProvider` state and label historical snapshots as live-updated or rechecked when restored.
+- Proposal and mutation cards (`StudyPlanCard`, `UpdatesCard`, `SimulationCard`, `PlanEntryCard`) persist per-card resolution state (`cardStates` keyed by card index on the agent message). Approved cards restore in their locked confirmation state with no duplicate Confirm/Add button; pending historical proposals revalidate live conflicts and duplicate entries before allowing approval.
+- `layout` cards never re-apply `setWidgets` during history restoration and hide stale Undo buttons.
+
+**Acceptance checks:** Reloading after saving a plan or calendar entry never re-executes or duplicates the mutation; cancelling a booking on the Hub updates an open or restored `BookingsCard`; pending historical proposals detect newly added conflicts before saving.
+
+## UX-ADR-022: Conversation management, streaming, and privacy controls
+
+30 November 2026, Conversation Experience Upgrade (Phases 2, 3, and 4).
+
+**Decision:**
+- **Conversation management:** Collapsible desktop history sidebar, mobile history sheet inside Compass, native `<dialog>` confirmation before deleting a conversation (cancels cleanly without altering saved campus plans), inline rename, pin/unpin, archive/restore, full-screen desktop expand toggle, response Copy (`role="status"` live feedback), Regenerate on the latest response, and Edit user prompt with safe conversation branching that preserves the original thread and rebuilds `AgentSessionMemory` solely from turns before the branch point.
+- **Streaming and recovery:** Enable real NDJSON streaming (`POST /api/agent` with `stream: true`) backed by Gemini `:streamGenerateContent?alt=sse`, emitting live running/done tool rows, cards, and text chunks, with JSON fallback preserved for mocked routes and non-streaming clients. Stop aborts the in-flight request while preserving partial text, completed tools, and cards alongside Retry.
+- **Memory and privacy clarity:** Explicitly distinguish New chat (fresh saved thread), Temporary chat (excluded from storage), Clear memory (clears `AgentSessionMemory` while keeping visible messages), Delete chat (removes conversation record only), and Reset demo (clears both app state and conversation history). Raw image attachments stay in volatile memory only.
+
+**Acceptance checks:** Rename, pin, archive, delete-with-confirmation, copy, regenerate, safe branch-on-edit, expand view, NDJSON streaming, Stop/Retry recovery, keyboard shortcuts (`Cmd/Ctrl+Shift+O`, `Cmd/Ctrl+Shift+H`), Temporary chat non-persistence, Clear memory, and dark/light readability pass automated tests without breaking existing `p0-intelligence` or `exploratory-regressions` selectors.
+
+## UX-ADR-023: Full-screen Chat Mode promoted to P0 as a shared workspace
+
+30 November 2026, Full-screen Chat Mode P0 upgrade.
+
+**Problem:** Students want two distinct ways to use Compass without losing context: (1) a docked contextual Side Panel Mode alongside Calendar, Map, and Student Hub, and (2) a dedicated ChatGPT/Claude-inspired Full-screen Mode with an open collapsible history sidebar, wider cards/tables/traces, and a centered composer. Expanding width alone was not enough if mode switching felt secondary, failed to manage sidebar state cleanly, or risked remounting active state.
+
+**Options reviewed:**
+- Separate `/chat` Next.js route with duplicated state synced through `localStorage`. Clean URL, but navigating routes would unmount in-flight NDJSON streams, drop volatile attachments and unsaved drafts, and risk losing scroll or campus page state.
+- Keep one mounted `<AgentPanel />` instance inside `AppShell`'s `<Sheet>` container and swap layout geometry and workspace framing cleanly between `"side"` and `"fullscreen"` modes (`ChatHistoryStore` persists the `layoutMode` preference). Chosen: zero component remounts when toggling modes, preserving active Gemini streams, partial text, live tool calls, interactive card state (`SimulationCard`, `PlanEntryCard`), session memory, typed drafts, image attachments, and the underlying campus page.
+
+**Responsive and accessible behavior:**
+- **Side Panel Mode (desktop >= 900px):** Non-modal right-hand glass drawer (`showScrim = false`) keeping Calendar, Map, and Hub interactive; obvious `"Full screen"` action button in header; history sidebar starts collapsed unless toggled (`Cmd/Ctrl+Shift+H`).
+- **Full-screen Mode (desktop >= 900px):** Modal full-viewport overlay (`inset-2 sm:inset-3`, `aria-modal="true"`) with a wider reading column (`max-w-4xl`), centered bottom composer, auto-opened collapsible history sidebar (`284px`) with New chat, Search, date groups, and previews, plus an obvious `"Side panel"` return button (`aria-label="Return to side panel"`). Switching back to Side Panel collapses the history rail cleanly and keeps the previous campus page untouched.
+- **Mobile (< 900px):** True edge-to-edge full-screen workspace (`inset-0 h-[100dvh] rounded-none`, drag disabled so scrolling never conflicts) with overlay History drawer (`Toggle conversation history`).
+- **Dark mode & motion:** Scoped `.compass-assistant-surface` dark tokens (`@media (prefers-color-scheme: dark)`) keep WCAG AA contrast across cards, controls, inputs, and native `<dialog>` confirmations while preserving the main campus pages' established palette. Layout transitions respect `prefers-reduced-motion`.
+
+**Acceptance checks:** Mode toggles preserve in-flight NDJSON streams (no duplicate `/api/agent` calls), active `SimulationCard` edits, typed drafts, and attached files; returning to Side Panel preserves the underlying `/hub` route; `layoutMode` restores across page refresh and resets on Reset demo; mobile renders edge-to-edge (`375x812`) with zero horizontal overflow in light and dark modes.
+
+## UX-ADR-024: Compact More Tasks Categorized Chip Tray
+
+30 November 2026, Compact More Tasks redesign.
+
+**Problem:** Expanding `"More tasks"` in the empty assistant state rendered 16 full-width stacked buttons (`col-span-2`), including long raw sentences, sample URLs, and multi-line poster text dumps, pushing the composer below the fold on both Side Panel and mobile viewports.
+
+**Decision:** Keep the 4 primary quick task cards visible by default inside `role="group" aria-label="Quick tasks"` (`4` columns in desktop Full-screen Mode, `2` columns in Side Panel and mobile), and render the expanded `"More tasks"` actions inside the same `Quick tasks` container as a compact rounded tray grouped into 3 concise categories (`Schedule & planning`, `Campus & rooms`, `Clubs, study & admin`) using short-labeled pill buttons (`title` carries the full prompt sent on click). Use plain ASCII punctuation only (no middle dots, bullets, or em/en dashes).
+
+**Acceptance checks:** Collapsed `Quick tasks` shows 4 primary buttons; clicking `"More tasks"` expands compact categorized pills keeping height compact (`< 420px`) on desktop, collapses cleanly with `"Fewer tasks"`, fits `375px` and `320px` mobile screens with zero horizontal overflow, executes real prompts on click, and passes `npm run check:copy`.
+
+## UX-ADR-025: Progressive Disclosure Empty State, Context-Aware Quick Actions and Explore Tools
+
+30 November 2026, Empty-State & Suggested Prompts redesign.
+
+**Problem:** Showing all 16 demo task pills inside the empty-state canvas added visual clutter, mixed read-only lookups with incomplete booking/calendar actions that submitted invented demo details, and did not adapt to the student's current page or upcoming commitments.
+
+**Decision:**
+- Move full capability discovery behind an understated `"Explore tools"` native `popover="auto"` menu (desktop anchored via `@supports (position-area: block-end)`, mobile bottom sheet `< 900px`) organized into four categories (`Plan & organise`, `Academic`, `Campus services`, `Explore possibilities`), with keyboard arrow-key stepping and `Escape` dismissal guarded in `Sheet.tsx` so dismissing the popover keeps the assistant open.
+- Display 4 concise, Lucide-iconed quick actions (`web/src/lib/agent-actions.ts`) chosen deterministically from the current route (`/library`, `/assignments`, `/clubs`, `/timetable`, `/map`, `/finance`, `/mail`, `/helpdesk`), saved bookings/clubs, and schedule state with zero Gemini API calls.
+- Separate display labels from underlying prompts, run read-only actions immediately, and prefill the composer (with a clear prompt completion tip) for actions needing user-specific details (`Book study room`, `Add to calendar`, `Report hostel issue`, `Draft Finance email`, `Find electives`, `Lecturer absent`, `Find a room`).
+- Hide empty-state quick actions once a conversation starts, provide an icon-only `Explore tools` trigger in the active composer, and show short-labeled contextual follow-ups on the latest completed turn only.
+
+**Acceptance checks:** Default empty state displays 4 concise quick actions and `"Explore tools"`; category filters narrow visible tools; `Escape` closes the popover without closing `Compass assistant`; prefill actions populate the composer with zero `/api/agent` requests; route changes on `/library` and `/assignments` update recommended quick actions; active conversations show short-labeled follow-ups on the latest turn only; mobile `375x812` dark mode opens Explore tools as a bottom sheet with zero horizontal overflow.
+
+### Today workspace integration, 30 Nov 2026
+
+Use one conversation component in the existing Today panel and in the assistant sheet. A sheet-only layout would remove the resizable workspace, and maintaining two chat implementations would split conversation behavior. Keep the full-screen control, history, Explore tools and Daily Briefing. Keep calendar details available within the width-aware grid, and put both booking views in the animated Hub section while preserving existing links.
+
+Acceptance checks cover the Today split and chat, full-screen return and history, light and dark themes, calendar detail openings, and both booking links.
+
+## UX-ADR-026: Today focus and compact daily briefing
+
+30 November 2026. Treat Today as a student daily workspace rather than a report.
+
+**Evidence:** The current 1440x900 desktop briefing was about 309px tall, with calendar beginning at y=620; the 390x844 mobile briefing was about 677px tall, with calendar beginning at y=1058. The visible fallback text repeats dates, next commitments and deadlines already represented in structured fields. Reference patterns: [Tiimo](https://mobbin.com/screens/ba0d1fd1-f9dd-4d60-8ad2-5b475604091a) groups short tasks by time, [Amie](https://mobbin.com/screens/7314f0f2-23dd-47d0-938f-ead2b2505b1b) uses calendar time blocks and separate action controls. CCC Connect's DashboardScreen at local origin/main 7b382ea places next serving first, shortcuts second, and context in separate sections. Adapt the hierarchy, not its brand or religious content.
+
+**Decision:** Compared shrinking existing copy (poor readability) and removing the briefing (loses agent value), choose a compact next-commitment focus row, numeric metrics, concise deadline and change lines, and optional expanded explanation. Keep the existing default week calendar, editor, widget preferences, approval gates and all detailed information. Remove artwork behind the calendar and reduce header decoration on narrow screens. Generate AI prose only when details are requested, preserving the deterministic default and cached results.
+
+**Acceptance:** The calendar appears materially earlier on a phone; all priority information is available without reading prose; conflicts and cancellations remain visible; details and all existing actions remain discoverable; no new dependencies or data changes. Test 320px, 390px, tablet, desktop, dark mode and keyboard activation. Do not use the existing fixture text as a reason to preserve paragraph-heavy presentation.
+
+## UX-ADR-027: A visual, approval-gated focus suggestion on Today
+
+**Decision:** Present one deterministic study suggestion as a segmented time strip rather than another narrative report. Use current commitments, routine protections, study hours and deadline buffer. Allocate a default 60-minute focus block within the student's preferred limits, leave other time unallocated, and reserve a transition allowance before the next commitment. Do not infer a lunch appointment or assignment completion time.
+
+**Acceptance:** The suggested block never overlaps the current schedule. Preview and dismissal do not write anything. The approval sheet revalidates against current data and saves only the study session through the existing confirmation gate. Saved status survives reload and prevents repeated suggestions. Animation respects reduced motion. The review sheet renders in a body portal so navigation cannot intercept its buttons.
+
+## UX-ADR-028: Today V3 clarity and focus
+
+30 November 2026. Prefer quiet semantic surfaces to background illustration; preserve the Compass brand and user widget preferences. Theme preference is independent of demo reset, with System as default and explicit Light/Dark overrides. Use one global resolved theme rather than per-component overrides. Default to a daily agenda; keep Week and Month as accessible alternate views. Keep prior saved custom layout order instead of silently changing it. Separate schedule updates from explanation: compact rows show outcomes, individual disclosures retain original details, and AI prose is available on explicit request. Keep the calculated suggestion and approval gate. Group deadline urgency without hiding late-submission or Moodle status warnings. No new dependencies or remote data.
+
+Acceptance: theme persists across navigation and reload; System responds to OS changes; no widget art behind text; agenda, week and month keep all editor/detail actions; update details remain individually accessible; plan confirmation is unchanged; verify mobile, tablet, desktop, dark and light, keyboard controls and regression.
+
+### ADR-028 follow-up: selective campus illustrations
+
+1 December 2026. User approved restoring existing campus artwork only for secondary widgets. Use right-bottom placement and a gradient mask, with light-mode opacity 7% for Fees and Degree progress, 12% for Clubs, and 6% for Find a room. Dark mode halves these values; explicit appearance selection overrides system preference. Keep calendar, briefing, changes, upcoming and plans free of artwork. Decorative spans are hidden from assistive technology and cannot intercept clicks. Supersedes the earlier blanket artwork removal decision.
+
+### ADR-028 follow-up: quiet widget editing and compact calendar forms
+
+1 December 2026. Use a brief outline entrance instead of perpetual iOS-style wobbling for large, text-rich widgets. Keep the dashboard geometry stable, show dashed edit outlines and explicit drag handles, support Up and Down keys for ordering non-calendar widgets, and respect reduced motion. The existing calendar-first ordering and stored widget preferences remain unchanged. For calendar entry editing, opt into a content-sized centered desktop modal and compact mobile sheet; preserve the full-height default for other Sheet consumers. Inline title validation and explicit non-submit tab buttons keep the form predictable.
+
+### ADR-028 follow-up: mobile-first navigation and conversation controls
+
+1 December 2026. Reference the ChatGPT conversation screenshots on Mobbin (fa707eb9-8ecd-48e1-b94d-647c03a08bc6, fc303bbc-5d5f-4ffc-b3ce-065abc9693bc) and Claude (f5b26318-4345-4c49-a0bd-a031edacb3a8), adapting quiet controls rather than copying their appearance. Keep Temporary Chat alongside view controls, preserve history actions, unify picture attachment and campus actions in the existing native tools popover, keep microphone and send independent, and use full-width text input above controls. No new file formats or voice capabilities. On narrow screens, consolidate appearance/customise in Today settings and collapse quick actions by default. Move floating Ask into the existing mobile navigation to prevent covering content. Retain semantic navigation labels. Desktop layout and data approval behavior remain intact.
+
+### ADR-028 follow-up: adaptive PWA foundation
+
+1 December 2026. Reference CCC Connect origin/main b9b4c8a (manifest, wideNavigation.ts, useNavigationStyle.ts and pwaInstallation.ts). Reuse Compass's own mascot artwork, not CCC's logo. Generate regular, maskable and Apple touch icons, use a standalone manifest and a non-intrusive install entry. Align shell, assistant and Sheet navigation breakpoint at 1024px; default to icon rail from 1024 to 1279px and expanded sidebar from 1280px, with manual override. Mobile/tablet use existing bottom navigation; do not assume device identity from user agent. Keep content-specific breakpoints separate where appropriate. Safe-area spacing protects navigation. The service worker caches only public offline fallback assets and never caches chat, API, campus records or app HTML/JS. Full offline functionality and push notifications are not in this scope.
+
+### ADR-028 follow-up: shared design foundations and compact hub
+
+1 December 2026. Adopt a documented shared scale and a compact workspace header instead of styling each feature independently. Preserve existing colors and accessible semantics. Compact hub rows keep the section names and descriptions, using less height than promotional tiles. Larger screens retain the grid. Do not change data or task behavior. First audit geometry at five widths, then validate section access and selected navigation after the layout change. Geometry is not usability certification.
+
+### ADR-028 follow-up: compact briefing and goal review
+
+1 December 2026. Keep deadlines and conflicts visible, but move secondary briefing actions behind a disclosure on narrow screens, with the schedule and conflict resolution always available. Compress repeated spacing and the suggested-plan summary. For goal review, display time rows first and expose editable fields on demand; preserve deadline assumptions, rationale, validation and explicit approval. A static low-contrast campus pattern replaces continuously animated decoration across routes. Acceptance: measurable height reduction at 390px, no hidden confirmation or conflict, editable goal sessions and saved state still work, and no background animation.
+
+### ADR-028 follow-up: CCC-style anchored navigation and goal review states
+
+1 December 2026. User requested CCC Connect bottom navigation as reference. Inspected origin/main b9b4c8a BottomNav.tsx, BottomNav.css, scroll-collapse hook and main content padding. Ported fixed bottom geometry, safe-area offset, capsule material, selected indicator, 44px minimum targets and 96px content clearance. Adapted four tabs to five Compass destinations and retained Compass palette. Deliberately omit scroll-collapse and landscape right-side relocation so compact navigation stays at the bottom; desktop rail/sidebar remains unchanged. Native browser chrome and physical PWA safe areas require hardware validation.
+
+Goal review separates initial required input from review. After a plan is available, duration and deadline fields are collapsed behind Change duration or deadline. Show actual planned time, session count and any remaining effort; retain individual editing, deadline source/adjustment disclosure, default window summary, full assumptions, validation and approval. No planner or persistence behavior changed.
+
+### ADR-028 follow-up: route-only bottom navigation and main integration
+
+1 December 2026. User requested closer adherence to CCC Connect and separate Ask/More behaviors. Port CCC four-slot capsule, explicit light/dark glass RGBA, outline, selection, icon and label geometry. Today, Hub, Mail and More are links; Ask opens the existing assistant from a 52px floating button above the mobile nav. More is a page with connections, appearance, installation and explicit demo-reset confirmation. Keep fixed bottom positioning rather than CCC scroll collapse or right-side landscape relocation. Reserve bottom content clearance; intermediate scroll positions may still pass underneath the FAB.
+
+Integrate origin/main 316a3ac by fast-forwarding this worktree's branch and replaying the backed-up working changes. Preserve the explicitly reviewed sidebar, mobile navigation, Today-first agenda and independent assistant rather than upstream top navigation and embedded resizable Today chat. Retain compatible upstream default widget visibility, adaptive calendar row heights, Bookings consolidation and Hub workspace behavior. Tests asserting superseded layouts were revised to assert the approved behaviors, not deleted silently. Retain the integration stash for review. No push or merge to main.
+
+### ADR-028 follow-up: mobile Today controls and mail draft review
+
+1 December 2026. For compact Today, choose briefing-first reading order rather than a fixed second composer or another floating search control. Keep the global Ask FAB; place the inline Ask and shortcuts immediately below the briefing, with desktop retaining its existing search-first order. Use an anchored single-level settings disclosure with direct theme choices and Customise; outside click, Escape and keyboard access close or operate it without a nested selector. Mail is a departmental draft assistant, not the presenter mailbox. Keep the same deterministic routing and editable draft state; on narrow screens use a deliberate review step, with office directory collapsed by default and no large empty draft pane. Desktop retains parallel editing and preview when a draft exists. Never send from Compass, preserve AskA routing and keep recipient/source visible. Verify theme, dismissal, focus, reading order, edit preservation, mailto contents and narrow/large-text layout.
+
+## Campus AR prototype: native tabletop viewer
+
+**Date:** 1 December 2026
+**Status:** Local prototype, pending team and physical device review
+
+**Decision:** Use one shared AR action in the existing 2D and 3D map toolbar. Compare native Quick Look/Scene Viewer against a new WebXR renderer: native viewing avoids a second rendering engine and new dependencies, while WebXR would be needed for live interactive content. Export a simplified, daytime exterior model from Compass geographic data rather than copying Orientation event assets. Unsupported browsers retain the existing map; Android needs publicly readable HTTPS assets.
+
+**Acceptance:** Both toolbar modes expose the same action when supported; ordinary desktop and unsupported browsers keep working; no change to trip, floor or map state. Models cover the campus and dorm footprints, including D6 and the lake bridge. Native placement, scaling, rotation, launch/return and real-device performance require device QA. No live routes, room interiors, time-of-day changes or student data are exported. Map data: OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright. Regenerate with `cd web && node scripts/export-campus-ar.mjs`.
+
+**Detailed export follow-up:** The local development lab captures the same `CampusGeometry` used by the main map. It uses the daytime scene with reduced vegetation and ground texture density; export files are 29.8 MB GLB and 69.3 MB USDZ, so the production default remains the simplified model. The optional `ar=detail` development query enables local QA. Real-device validation and optimization are required before shipping the detailed model.
+
+**Binary USDZ optimization:** The 69.25 MB text-based USDZ is now a 24.47 MB binary USDC-based package. Use `python3 web/scripts/optimize-campus-usdz.py INPUT.usdz OUTPUT.usdz` on macOS after detailed export. The script requires successful ARKit validation and unchanged geometry-property and texture-payload signatures before installing the smaller output. This avoids geometry decimation and keeps production assets unchanged. Native-device QA is still required.
+
+**Native scene and ground follow-up:** Detailed AR assets now match the existing day, sunset and night map modes, including manual override, with one static snapshot per scene. Move the native AR entry outside the scrolling filter rail. Bake the transformed basin mask into the original ground texture alpha, retain the visible slab groups, and use Orientation building-role compensation on detached USDZ materials. User-reported iPhone color and ground defects need a second device QA pass; ARKit validation is not visual validation.
+
+**Mobile map and night lighting follow-up:** Keep primary map mode controls outside scrolling category filters, refit the canvas when its container changes, and keep zoom away from the global Ask button. Night AR uses a higher residence-window illumination ratio and a baked Track & Field floodlight texture. These are visual demo choices, not observed occupancy data or live physical lighting. Day and sunset assets unchanged.
+
+**Compact map toolbar:** Separate the map controls from the canvas; use equal primary 2D/3D/AR action sizes and keep secondary filters, class pins, scene choice and building labels in an on-demand options menu. Preserve fullscreen and details access. The Student Hub collapse action uses an accessible icon rather than a standalone pill. Night AR uses a larger phased dorm atlas and baked sports court illumination; these are illustrative design choices, not actual occupancy or operating schedules.
+
+**Route disclosure and shared lighting:** Keep the phone route panel in normal layout below the map, with a short summary and bounded scrolling details; unlike an overlay this preserves a visible map and avoids offscreen zoom controls. Desktop retains its side panel. Reuse the AR sports lighting texture and varied dorm atlas in interactive 3D night mode rather than adding numerous real-time lights. Validate icon-only native launch, route expansion and map viewport geometry, and day/night rendering.
+
+**Selected place compact state:** A mobile place selection is not a route list. Replace the route summary and automatically expanded directory with a single compact place card, room identification and direct interior action. Keep room browsing and building details behind an explicit disclosure; preserve the desktop side panel and the map camera. This is preferred over a larger overlay or shrinking the map to fit all the details. Verify selection, room switching, interior access and return to route.
+
+**Map motion continuity:** Prefer persistent 2D/3D layers and a first-render handoff over remounting the outgoing map or fading into a loading screen. Keep the AR action slot stable while probing another scene. Animate disclosure height with one owner rather than cascading Hub and map animations. Respect reduced motion and keep map controls interruptible. Verify rapid reversals, camera persistence, view readiness, and stable footer geometry.
+
+**Indoor mobile follow-up:** Move building selection into a compact selector, keep floors and view controls separate from the canvas, and reveal the room directory only on demand. Preserve selected-room access and desktop controls. Use the same short transition timing as Campus Map. The additional screenshot was unavailable, so this was a scoped assumption, not screenshot-specific acceptance.

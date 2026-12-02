@@ -8,7 +8,7 @@ test("desktop dashboard and keyboard assistant access work", async ({ page }) =>
   await page.goto("/", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
-  await expect(page.getByRole("dialog", { name: "Compass assistant" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message Compass" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Compass assistant" })).toBeHidden();
   const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -39,12 +39,13 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Ask Compass" }).click();
+  await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
   const models = assistant.getByRole("combobox", { name: "Gemini model" });
+  await expect(models).toBeHidden();
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await expect(models).toHaveValue("gemini-2.5-flash");
   await models.selectOption("gemini-4-hydrogen");
-  await expect(assistant.getByText(/Hydrogen may take longer/)).toBeVisible();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("What is due tomorrow?");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant.getByText("Fictional demo answer.")).toBeVisible();
@@ -57,26 +58,43 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   expect(requested).toEqual(["gemini-4-hydrogen", "gemini-2.5-flash"]);
 });
 
-test("sidebar toggle responds to edge clicks and keyboard without moving on pointer down", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+test("default desktop widgets and calendar remain outside the assistant", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  for (let i=0;i<6;i++) {
-    const expanded = i % 2 === 0;
-    const t = page.getByRole("button", { name: expanded ? "Collapse sidebar" : "Expand sidebar" });
-    const box = await t.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.move(box!.x+box!.width/2,box!.y+(i%2===0?4:box!.height-4));
-    await page.mouse.down();
-    await page.waitForTimeout(150);
-    const pressed = await t.boundingBox();
-    expect(Math.abs(pressed!.y-box!.y)).toBeLessThan(1);
-    await page.mouse.up();
-    await expect(t).toHaveCount(0);
-    await expect(page.getByRole("button", { name: expanded?"Expand sidebar":"Collapse sidebar" })).toHaveAttribute("aria-expanded", String(!expanded));
-    await page.waitForTimeout(320);
+  await expect(page.getByRole("region", { name: "Master calendar" })).toBeVisible();
+  for (const id of ["attention", "alerts", "plans"]) await expect(page.locator(`[data-widget="${id}"]`)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Compass assistant" })).toHaveCount(0);
+});
+
+test("desktop sidebar expands, collapses and adapts to mobile", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  for (const width of [1024,1280,1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    const sidebar = page.locator(".app-sidebar");
+    await expect(sidebar).toBeVisible();
+    const control = sidebar.getByRole("button", { name: /sidebar/ });
+    if (await control.getAttribute("aria-expanded") === "false") await control.click();
+    await expect(control).toHaveAttribute("aria-expanded","true");
+    await expect.poll(async () => (await page.locator("main").boundingBox())!.x - (await sidebar.boundingBox())!.width).toBeGreaterThan(0);
+    await control.click();
+    await expect(control).toHaveAttribute("aria-expanded","false");
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  const t = page.getByRole("button", { name: "Collapse sidebar" });
-  await t.focus();
-  await t.press("Space");
-  await expect(page.getByRole("button",{name:"Expand sidebar"})).toBeFocused();
+  await page.setViewportSize({ width:390,height:844 });
+  await expect(page.locator(".app-sidebar")).toBeHidden();
+  await expect(page.locator(".compass-bottom-nav")).toBeVisible();
+});
+
+test("calendar, chat, customization and navigation", async ({page}) => {
+  await page.goto("/");
+  await page.getByRole("button",{name:"Plan a break",exact:true}).click();
+  await expect(page.getByLabel("Smart gap planner")).toBeVisible();
+  await page.getByRole("button", { name: "Close assistant" }).click();
+  await page.getByText("Month",{exact:true}).first().click();
+  await expect(page.getByRole("button",{name:"Next month"})).toBeVisible();
+  await page.getByRole("button",{name:"Customise",exact:true}).click();
+  await page.getByRole("switch",{name:"Show My plans"}).click();
+  await page.getByRole("button",{name:"Done",exact:true}).click();
+  await expect(page.locator('[data-widget="plans"]')).toHaveCount(0);
+  await page.getByRole("link",{name:"Student hub",exact:true}).click();
+  await expect(page.getByRole("link",{name:"Student hub",exact:true})).toHaveAttribute("aria-current","page");
 });

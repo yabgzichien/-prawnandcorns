@@ -225,4 +225,24 @@ test("pictures: only small image data URLs pass, and the model's answer is sanit
   assert.equal(r.assumedEnd, true);
   const bad = (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;
   await assert.rejects(readPictureWithGemini({ picture: { mime: "image/png", data: "AAAA" }, now: "", apiKey: "t", model: "m", fetcher: bad }), /HTTP 500/);
+
+  let orSent: Record<string, unknown> = {};
+  const orReading = await readPictureWithGemini({
+    picture: { mime: "image/jpeg", data: "AAAA" },
+    now: "2026-11-23T13:20:00+08:00",
+    apiKey: "or-key",
+    provider: "openrouter",
+    model: "google/gemini-2.5-flash",
+    fetcher: async (_url, init) => {
+      orSent = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: "```json\n{\"title\":\"Tech Talk\",\"date\":\"2026-12-02\",\"start\":\"14:00\",\"end\":\"16:00\",\"place\":\"A3-101\"}\n```" } }],
+      }), { status: 200 });
+    },
+  });
+  const orMsgs = orSent.messages as Array<{ content: Array<{ type: string; image_url?: { url: string } }> }>;
+  assert.equal(orMsgs[0].content[1].type, "image_url");
+  assert.match(orMsgs[0].content[1].image_url?.url ?? "", /^data:image\/jpeg;base64,AAAA$/);
+  assert.equal(orReading.fields.title, "Tech Talk");
+  assert.equal(orReading.fields.place, "A3-101");
 });

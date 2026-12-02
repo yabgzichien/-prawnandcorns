@@ -8,6 +8,7 @@ test("gap planner computes a demo gap and shows actual executed tool results", a
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("I have 45 minutes free, can I eat at D6?");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
@@ -36,6 +37,7 @@ test("recovery proposes a move and only changes browser plans on approval", asyn
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("Help me recover my day and resolve schedule conflicts");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
@@ -61,6 +63,7 @@ test("a presenter triggers a fictional make-up class and the agent recovers the 
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
@@ -92,8 +95,9 @@ test("a presenter triggers a fictional make-up class and the agent recovers the 
 test("gap card fits a narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask Compass" }).click();
+  await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("I have 45 minutes free, can I eat at D6?");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
@@ -102,15 +106,19 @@ test("gap card fits a narrow mobile viewport", async ({ page }) => {
   expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
 
-test("assistant starts with four task shortcuts, expands more, and budget interaction updates fits", async ({ page }) => {
+test("assistant starts with four task shortcuts, opens Explore tools popover, and budget interaction updates fits", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
   const shortcuts = assistant.getByRole("group", { name: "Quick tasks" });
   await expect(shortcuts.getByRole("button")).toHaveCount(4);
-  await assistant.getByRole("button", { name: "More tasks" }).click();
-  expect(await shortcuts.getByRole("button").count()).toBeGreaterThan(4);
-  await assistant.getByRole("button", { name: "Fewer tasks" }).click();
+  await assistant.getByRole("button", { name: "Explore tools" }).click();
+  const explore = assistant.getByRole("region", { name: "Explore tools" });
+  await expect(explore).toBeVisible();
+  expect(await explore.getByRole("button").count()).toBeGreaterThan(8);
+  await page.keyboard.press("Escape");
+  await expect(explore).toBeHidden();
+  await expect(assistant).toBeVisible();
   await shortcuts.getByRole("button", { name: "Plan a break" }).click();
   const card = assistant.getByLabel("Smart gap planner");
   await expect(card).toBeVisible({ timeout: 15000 });
@@ -132,7 +140,7 @@ test("home quick actions are discoverable and desktop navigation is single-line"
   const tasks = page.getByRole("group", { name: "Campus quick actions" });
   const start = tasks.getByRole("button", { name: "Plan a break" });
   await expect(start).toBeInViewport();
-  const nav = page.locator(".sidebar-nav a > span:last-child, .sidebar-ask > span");
+  const nav = page.locator(".sidebar-nav a > span:last-child");
   for (const label of await nav.all()) {
     expect(await label.evaluate(el => {
       const range = document.createRange();

@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowRight, CalendarX2, Clock, Code2, DoorOpen, MapPin, Search, Users, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowRight, Code2, MapPin, Search, Users, Wallet } from "lucide-react";
 import { CLUBS, EVENTS } from "@/lib/data/life";
 import { dateShort, relative } from "@/lib/time";
 import { useApp, type WidgetId } from "@/lib/state";
 import type { WidgetSize } from "@/lib/widget-layout";
 import { useCampus } from "@/lib/sync/CampusProvider";
+import { NoticeRow } from "./NoticeRows";
 import { NeedsAttention } from "./HeadsUp";
 import { MasterCalendar } from "./MasterCalendar";
 import { PlansWidget } from "./PlansWidget";
@@ -18,23 +19,15 @@ const money = (n: number, currency = "RM") => `${currency} ${n.toLocaleString("e
 
 function AlertsWidget({ size }: { size: WidgetSize }) {
   const { data } = useCampus();
-  const notices = size === "wide" ? data.notices : data.notices.slice(0, size === "compact" ? 1 : 4);
+  const [all, setAll] = useState(false);
+  const notices = all || size === "wide" ? data.notices : data.notices.slice(0, size === "compact" ? 1 : 4);
   return (
     <>
       <CardTitle icon={<AlertTriangle size={18} className="text-orange" />} title={`Class changes (${data.notices.length})`} />
       <ul className="-mx-2 divide-y divide-sep">
-        {notices.map((n) => (
-          <li key={n.id} className="flex gap-3 px-2 py-3">
-            <span className={`mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${n.kind === "cancellation" ? "bg-red-soft text-red" : n.kind === "room" ? "bg-orange-soft text-orange" : "bg-accent-soft text-accent"}`}>
-              {n.kind === "cancellation" ? <CalendarX2 size={16} /> : n.kind === "room" ? <DoorOpen size={16} /> : <Clock size={16} />}
-            </span>
-            <div className="min-w-0">
-              <p className="text-[0.95rem] font-semibold leading-snug tracking-[-0.01em]">{n.title}</p>
-              {size !== "compact" && <p className={`t-caption mt-0.5 ${size === "wide" ? "" : "line-clamp-2"}`}>{n.body}</p>}
-            </div>
-          </li>
-        ))}
+        {notices.map(n => <li key={n.id} className="px-2"><NoticeRow notice={n} classes={data.classes} /></li>)}
       </ul>
+      {size === "compact" && data.notices.length > 0 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="press mt-2 text-sm font-semibold text-accent">{all ? "Show fewer" : "View all"}</button>}
     </>
   );
 }
@@ -66,7 +59,7 @@ function ProgressWidget({ size }: { size: WidgetSize }) {
         {size !== "compact" && <Ring value={14 / 120} size={72} stroke={8}><span className="tnum text-[0.85rem] font-bold">14</span></Ring>}
         <div>
           <p className="text-[1.05rem] font-semibold tracking-[-0.01em]">14 of 120 credits</p>
-          {size !== "compact" && <p className="t-caption">Taking 5 courses this semester (4 core, 1 GE)</p>}
+          {size !== "compact" && <p className="t-caption">5 courses this semester</p>}
         </div>
       </div>
     </>
@@ -81,7 +74,7 @@ function ClubsWidget({ size }: { size: WidgetSize }) {
   return (
     <>
       <CardTitle icon={<Users size={19} className="text-accent" />} title="Clubs & events" action={<Link href="/hub?section=clubs" className="press text-[0.85rem] font-semibold text-accent">Explore <ArrowRight className="inline" size={14} /></Link>} />
-      <div className="rounded-xl bg-accent-soft p-3">
+      <div className="rounded-xl bg-surface-2 p-3">
         <span className="club-fair-icon" aria-hidden="true" />
         <p className="text-[0.95rem] font-semibold tracking-[-0.01em] text-accent">{ev.title}</p>
         <p className="t-caption">{ev.when}, {ev.where}</p>

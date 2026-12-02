@@ -18,6 +18,7 @@ async function connectAll(page: Page) {
 async function planAndConfirm(page: Page) {
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();

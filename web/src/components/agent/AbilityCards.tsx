@@ -33,7 +33,7 @@ export function AbilityIntro({ onRun, heading = true }: { onRun: (prompt: string
               className="press flex min-w-0 flex-col items-start gap-1.5 rounded-2xl border border-sep bg-surface p-3.5 text-left hover:bg-surface-2">
               <span className="flex items-center gap-2 text-[0.95rem] font-semibold tracking-[-0.01em]"><Icon size={17} className="shrink-0 text-accent" aria-hidden />{a.title}</span>
               <span className="text-[0.82rem] leading-[1.4] text-label-2">{a.promise}</span>
-              <span className="mt-0.5 text-[0.8rem] font-medium leading-[1.35] text-accent [overflow-wrap:anywhere]">Try: &ldquo;{a.prompt}&rdquo;</span>
+              <span className="t-caption">Preview example</span>
             </motion.button>
           );
         })}

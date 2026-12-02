@@ -6,7 +6,7 @@ import type { AgentContext } from "../agent.ts";
  * so a tampered browser cannot add an email or change a date. The one text the browser may send is an
  * email the presenter typed into the console, which is capped and always treated as untrusted.
  */
-export function campusRequest(context: Pick<AgentContext, "submitted" | "studySessions" | "campus" | "library" | "personalEvents" | "goals" | "preferences">) {
+export function campusRequest(context: Pick<AgentContext, "submitted" | "studySessions" | "campus" | "library" | "personalEvents" | "joined" | "memory" | "gapOverrides" | "goals" | "preferences">) {
   const c = context.campus;
   return {
     submitted: context.submitted,
@@ -14,8 +14,13 @@ export function campusRequest(context: Pick<AgentContext, "submitted" | "studySe
     goals: context.goals ?? [],
     preferences: context.preferences,
     reminders: c?.plan.reminders ?? [],
-    library: context.library ?? { events: [], bookings: [] },
+    joined: context.joined ?? [],
+    library: context.library
+      ? { events: context.library.events, bookings: context.library.bookings, cancelledBookings: context.library.cancelledBookings ?? [] }
+      : { events: [], bookings: [], cancelledBookings: [] },
     personalEvents: c?.plan.personalEvents ?? context.personalEvents ?? [],
+    ...(context.memory ? { memory: context.memory } : {}),
+    ...(context.gapOverrides ? { gapOverrides: context.gapOverrides } : {}),
     ...(c ? {
       campus: {
         asOf: c.asOf ?? {},

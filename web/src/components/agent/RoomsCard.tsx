@@ -14,13 +14,13 @@ import { getTriggeredEvents } from "@/lib/world/storage";
 const day = (date: string) => { const d = new Date(`${date}T12:00:00+08:00`); return `${dayShort(d)} ${dateShort(d)}`; };
 
 /** Rooms that are free and fit the rules. Tapping Book is the student's approval: the assistant never books alone. */
-export function RoomsCard({ card, onNavigate }: { card: { summary: string; options: RoomOption[]; alternatives: boolean }; onNavigate: () => void }) {
+export function RoomsCard({ card, onNavigate, historical }: { card: { summary: string; options: RoomOption[]; alternatives: boolean }; onNavigate: () => void; historical?: boolean }) {
   const { bookings, bookLibraryRoom } = useApp();
   const [error, setError] = useState("");
   if (card.options.length === 0) return <div className="rounded-2xl bg-surface p-4 text-[0.9rem] font-medium" role="status">No library room is free for that. Try another day or time, or open Library rooms to look yourself.</div>;
   return (
     <section className="overflow-hidden rounded-2xl bg-surface" aria-label="Library rooms you can book">
-      <div className="border-b border-sep px-3.5 py-3"><h3 className="text-[0.95rem] font-semibold">{card.alternatives ? "Closest free rooms" : "Free rooms"}</h3><p className="t-caption">Understood as: {card.summary}</p></div>
+      <div className="border-b border-sep px-3.5 py-3"><h3 className="text-[0.95rem] font-semibold">{card.alternatives ? "Closest free rooms" : "Free rooms"}</h3><p className="t-caption">Understood as: {card.summary}{historical ? " (historical check, availability rechecked before booking)" : ""}</p></div>
       <ul className="divide-y divide-sep">
         {card.options.map((o) => {
           const room = LIBRARY_ROOM_BY_ID[o.roomId];

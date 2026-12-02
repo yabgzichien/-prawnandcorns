@@ -47,6 +47,7 @@ export type Furniture =
   | "tables"
   | "dining"
   | "dining-wood"
+  | "dining-loose"
   | "dining-benches"
   | "dining-rows"
   | "cafe-outdoor"
@@ -99,7 +100,7 @@ export type WallRun = { a: Pt; b: Pt; h?: number; y?: number; t?: number; style:
 
 export type Level = {
   id: string;
-  /** "Ground floor", "Floor 2" */
+  /** "Ground floor", "Level 2" */
   label: string;
   /** For the floor picker: "G", "2" */
   short: string;
@@ -113,6 +114,8 @@ export type Level = {
   perimeterColumns?: Pt[];
   openPerimeter?: boolean;
   floorStyle?: "striped";
+  /** A simple suspended ceiling with visible HVAC and lighting for the level. */
+  ceilingStyle?: "flat-services";
   note?: string;
   /** This floor's own outline, where it differs from the building's. */
   footprint?: Pt[];
@@ -164,14 +167,6 @@ export function ellipse(cx: number, cz: number, rx: number, rz: number, n = 40):
     const t = (2 * Math.PI * i) / n;
     return [cx + rx * Math.cos(t), cz + rz * Math.sin(t)] as Pt;
   });
-}
-
-/** A ring sector round (cx, cz) from radius r0 to r1, angles a0 to a1 (radians, 0 along +x, turning toward +z). */
-function sector(cx: number, cz: number, r0: number, r1: number, a0: number, a1: number, n = 6): Pt[] {
-  const at = (r: number, a: number): Pt => [cx + r * Math.cos(a), cz + r * Math.sin(a)];
-  const outer = Array.from({ length: n + 1 }, (_, i) => at(r1, a0 + ((a1 - a0) * i) / n));
-  const inner = Array.from({ length: n + 1 }, (_, i) => at(r0, a1 - ((a1 - a0) * i) / n));
-  return [...outer, ...inner];
 }
 
 const round2 = (p: Pt): Pt => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
@@ -285,7 +280,7 @@ export function aBlockHalf(name: string): number {
   return (a + b) / 4 - EAVES_M;
 }
 
-/** The blocks drawn from their posted plans. The demo timetable's rooms (such as A1-210, A2-203, A4-105 and A5-107) and A4's event venues stay. */
+/** The blocks drawn from their posted plans. The demo timetable's rooms (such as A1-210, A2-203, A4-105 and A5-L1) and A4's event venues stay. */
 const PLANNED: Record<string, { summary: string; levels: () => Level[] }> = {
   A1: { summary: "Computer rooms, classrooms, offices and an auditorium.", levels: () => [A1_GROUND, ...aBlockPlannedUpper("A1", { 2: ["01", "02", "03", "10"] })] },
   A4: { summary: "Lecture halls, classrooms and offices.", levels: () => [aBlockPlannedGround("A4"), ...aBlockPlannedUpper("A4", { 1: ["01", "02", "03", "05"] })] },
@@ -362,7 +357,7 @@ function aBlock(place: string, entrances: { front: string; back: string; left: s
           detail:
             li === 0
               ? `Ground floor, ${CORNER_LABEL[corner]} corner. Numbers 01 to 12 run three to a corner.`
-              : `Floor ${li}, ${CORNER_LABEL[corner]} corner. Numbered like the ground floor; not confirmed.`,
+              : `Level ${li}, ${CORNER_LABEL[corner]} corner. Numbered like the ground floor; not confirmed.`,
         });
       }
       spaces.push({
@@ -422,7 +417,7 @@ function aBlock(place: string, entrances: { front: string; back: string; left: s
     }
     return {
       id: prefix,
-      label: li === 0 ? "Ground floor" : `Floor ${li}`,
+      label: li === 0 ? "Ground floor" : `Level ${li}`,
       short: prefix,
       title: li === 0 ? "12 classrooms, three per corner" : "Teaching rooms",
       spaces,
@@ -550,7 +545,7 @@ function a3(): Interior {
 
   const L1: Level = {
     id: "1",
-    label: "Floor 1",
+    label: "Level 1",
     short: "1",
     title: "Library: Innovation Space",
     holes: [],
@@ -572,7 +567,7 @@ function a3(): Interior {
       area("A3-1-display", "Work Display Area", "feature", rect(-8, 12, 6, 21), "none"),
       room("A3-1-maker", "Makerspace", "lab", rect(26, 8, hx, 20), [26, 14], "tables", { detail: "Hands-on workspace for making and inventing (tour)." }),
       room("A3-1-robotic", "Robotic Lab", "lab", rect(26, -8, hx, 4), [26, -2], "tables"),
-      area("A3-1-stairs", "Stairs to Learning Commons, Floor 2", "stairs", rect(16, 23, 22, 30), "none"),
+      area("A3-1-stairs", "Stairs to Learning Commons, Level 2", "stairs", rect(16, 23, 22, 30), "none"),
       ...a3Cores("1", hx, hz),
     ],
   };
@@ -586,7 +581,7 @@ function a3(): Interior {
 
   const L2: Level = {
     id: "2",
-    label: "Floor 2",
+    label: "Level 2",
     short: "2",
     title: "Library: Learning Commons",
     holes: [],
@@ -612,8 +607,8 @@ function a3(): Interior {
       area("A3-2-chinese-western", "Chinese and Western Book Area", "library", rect(8, 15, 22, hz - 6), "shelves"),
       area("A3-2-corridor-east", "Grand Reading Corridor, east", "library", rect(30.5, -22, hx, 22), "tables", "Long reading hall along the east windows, with the Wall of Knowledge.", [rect(hx - 4.6, -16, hx - 0.6, -8)]),
       area("A3-2-corridor-west", "Grand Reading Corridor, west", "library", rect(-hx, -22, -30.5, 22), "tables", "Long reading hall along the west windows, with the Digital Wall.", [rect(-hx + 0.6, 8, -hx + 4.6, 16)]),
-      area("A3-2-stairs-west", "Stairs to Floor 3, west", "stairs", rect(-hx + 0.6, 8, -hx + 4.6, 16), "none"),
-      area("A3-2-stairs-east", "Stairs to Floor 3, east", "stairs", rect(hx - 4.6, -16, hx - 0.6, -8), "none"),
+      area("A3-2-stairs-west", "Stairs to Level 3, west", "stairs", rect(-hx + 0.6, 8, -hx + 4.6, 16), "none"),
+      area("A3-2-stairs-east", "Stairs to Level 3, east", "stairs", rect(hx - 4.6, -16, hx - 0.6, -8), "none"),
       ...a3Cores("2", hx, hz),
     ],
   };
@@ -621,11 +616,11 @@ function a3(): Interior {
   const success = lib(3, "West");
   const L3: Level = {
     id: "3",
-    label: "Floor 3",
+    label: "Level 3",
     short: "3",
     title: "Library: Learning Commons",
     holes: [ATRIUM],
-    note: "Learning Commons, Floor 3 (virtual tour): Student Success rooms in the west wing, the info counter and collections round the open atrium.",
+    note: "Learning Commons, Level 3 (virtual tour): Student Success rooms in the west wing, the info counter and collections round the open atrium.",
     spaces: [
       libraryRoom(success[0], rect(-30, -14, -22, -6), [-22, -10]),
       libraryRoom(success[1], rect(-30, -6, -22, 2), [-22, -2]),
@@ -639,8 +634,8 @@ function a3(): Interior {
       area("A3-3-study", "Study Area", "library", rect(18, 8, 29, 22), "tables"),
       area("A3-3-reading", "Reading Area", "library", rect(-8, 14, 14, 25), "tables"),
       area("A3-3-technology", "Technology Collection Area", "library", rect(-22, 14, -10, 25), "shelves"),
-      area("A3-3-stairs-west", "Stairs to Floor 2, west", "stairs", rect(-hx + 0.6, 8, -hx + 4.6, 16), "none"),
-      area("A3-3-stairs-east", "Stairs to Floor 2, east", "stairs", rect(hx - 4.6, -16, hx - 0.6, -8), "none"),
+      area("A3-3-stairs-west", "Stairs to Level 2, west", "stairs", rect(-hx + 0.6, 8, -hx + 4.6, 16), "none"),
+      area("A3-3-stairs-east", "Stairs to Level 2, east", "stairs", rect(hx - 4.6, -16, hx - 0.6, -8), "none"),
       ...a3Cores("3", hx, hz),
     ],
   };
@@ -649,41 +644,16 @@ function a3(): Interior {
     room(`A3-${code}`, name, "office", shape, door, "desks", { code: `A3-${code}`, detail });
   const plain = (n: number): Level => ({
     id: String(n),
-    label: `Floor ${n}`,
+    label: `Level ${n}`,
     short: String(n),
     title: "Not mapped yet",
     holes: [ATRIUM],
     note: "No source lists the rooms on this level yet. Only the atrium and the stairs are drawn.",
     spaces: [...a3Cores(String(n), hx, hz)],
   });
-  /** Floor 5 has A3's classrooms and floor 6 its lecture halls; no floor below 5 has either. */
-  const teaching = (n: 5 | 6): Level => {
-    const hall = n === 6;
-    const slots: [string, Pt[], Pt][] = [
-      ["01", rect(-30, -hz + 1, -14, -18), [-22, -18]],
-      ["02", rect(14, -hz + 1, 30, -18), [22, -18]],
-      ["03", rect(14, 18, 30, hz - 1), [22, 18]],
-      ["04", rect(-30, 18, -14, hz - 1), [-22, 18]],
-    ];
-    const noun = hall ? "Lecture Hall" : "Classroom";
-    return {
-      id: String(n),
-      label: `Floor ${n}`,
-      short: String(n),
-      title: hall ? "Lecture halls" : "Classrooms",
-      holes: [ATRIUM],
-      note: hall ? "Lecture halls 601 and 602, the only lecture halls in A3. Where each sits is approximate." : "Classrooms 501 to 504. Their numbers follow the floor; where each sits is approximate.",
-      spaces: [
-        ...slots.slice(0, hall ? 2 : 4).map(([k, shape, door]) =>
-          room(`A3-${n}${k}`, `${noun} ${n}${k}`, hall ? "hall" : "classroom", shape, door, hall ? "tables" : "desks", { code: `A3-${n}${k}`, assumed: true, detail: `${noun} ${n}${k}. Position approximate.` }),
-        ),
-        ...a3Cores(String(n), hx, hz),
-      ],
-    };
-  };
   const L7: Level = {
     id: "7",
-    label: "Floor 7",
+    label: "Level 7",
     short: "7",
     title: "University offices",
     holes: [ATRIUM],
@@ -698,7 +668,7 @@ function a3(): Interior {
   };
   const L8: Level = {
     id: "8",
-    label: "Floor 8",
+    label: "Level 8",
     short: "8",
     title: "Meeting rooms",
     holes: [ATRIUM],
@@ -715,9 +685,9 @@ function a3(): Interior {
     name: "Block A3",
     footprint: rect(-hx, -hz, hx, hz),
     storey: A3_STOREY,
-    levels: [G, L1, L2, L3, plain(4), teaching(5), teaching(6), L7, L8],
+    levels: [G, L1, L2, L3, plain(4), plain(5), plain(6), L7, L8],
     front: "the Tan Kah Kee statue (south)",
-    summary: "The People's Great Hall: the library on floors 1 to 3 round an oval atrium, no classrooms below floor 5, classrooms on floor 5, lecture halls on floor 6, offices on floor 7.",
+    summary: "The People's Great Hall: the library on levels 1 to 3 round an oval atrium, offices higher up.",
     sources: [SRC_TOUR, SRC_MAP, SRC_OSM],
   };
 }
@@ -729,27 +699,6 @@ function localRing(name: string): Pt[] {
   const r = osmRing(name);
   const [ce, cn] = centroid(r);
   return r.map(([e, n]) => round2([e - ce, -(n - cn)]));
-}
-
-/** `n` food stalls round the north side of a round hall: ring sectors from radius r0 to r1. */
-function stallArc(prefix: string, n: number, r0: number, r1: number, from: number, to: number, label: (i: number) => string): Space[] {
-  const step = (to - from) / n;
-  return Array.from({ length: n }, (_, i) => {
-    const a0 = from + i * step + 0.01;
-    const a1 = from + (i + 1) * step - 0.01;
-    const am = (a0 + a1) / 2;
-    return {
-      id: `${prefix}-stall-${i + 1}`,
-      name: label(i),
-      kind: "food" as const,
-      // one straight edge each way (a trapezoid), so the stall stays convex
-      shape: sector(0, 0, r0, r1, a0, a1, 1).map(round2),
-      walled: true,
-      openFront: true,
-      door: round2([r0 * Math.cos((a1 - a0) / 2) * Math.cos(am), r0 * Math.cos((a1 - a0) / 2) * Math.sin(am)]),
-      furniture: "counter" as const,
-    };
-  });
 }
 
 function d6(): Interior {
@@ -764,23 +713,40 @@ function d6(): Interior {
   const level = (opts: {
     id: string;
     label: string;
-    stalls: number;
-    arc: readonly [number, number];
     diningShape: Pt[];
     furniture: Furniture;
     diningDetail: string;
     note: string;
     tourUrl: string;
+    stallShapes: Pt[][];
+    additionalSpaces?: Space[];
+    title?: string;
+    wallRuns?: WallRun[];
+    floorStyle?: Level["floorStyle"];
+    ceilingStyle?: Level["ceilingStyle"];
   }): Level => ({
     id: opts.id,
     label: opts.label,
     short: opts.id,
-    title: `${opts.stalls} food stalls`,
+    title: opts.title ?? `${opts.stallShapes.length} food stalls`,
     holes: [],
     note: opts.note,
     tourUrl: opts.tourUrl,
+    wallRuns: opts.wallRuns,
+    floorStyle: opts.floorStyle,
+    ceilingStyle: opts.ceilingStyle,
     spaces: [
-      ...stallArc(`D6-${opts.id}`, opts.stalls, rIn - 6, rIn, opts.arc[0], opts.arc[1], (i) => `Stall ${i + 1}`),
+      ...opts.stallShapes.map((shape, i): Space => ({
+            id: `D6-${opts.id}-stall-${i + 1}`,
+            name: `Stall ${i + 1}`,
+            kind: "food",
+            shape,
+            walled: true,
+            openFront: true,
+            door: [(shape[2][0] + shape[3][0]) / 2, shape[2][1]],
+            furniture: "serving-counter",
+          })),
+      ...(opts.additionalSpaces ?? []),
       area(`D6-${opts.id}-dining`, "Dining hall", "food", opts.diningShape, opts.furniture, opts.diningDetail),
       ...stairs(opts.id),
     ],
@@ -796,9 +762,10 @@ function d6(): Interior {
   ];
   const gfStallBays = rowX(-12.5, 13.5, -22.5, -14.0, 4);
   const gfStallGap = 1.5;
+  const hasPassageBefore = (index: number) => index === 1 || index === 3;
   const gfStalls: Space[] = gfStallBays.map((bay, i) => {
-    const left = bay[0][0] + (i ? gfStallGap / 2 : 0);
-    const right = bay[1][0] - (i < gfStallBays.length - 1 ? gfStallGap / 2 : 0);
+    const left = bay[0][0] + (hasPassageBefore(i) ? gfStallGap / 2 : 0);
+    const right = bay[1][0] - (hasPassageBefore(i + 1) ? gfStallGap / 2 : 0);
     return {
       id: `D6-G-stall-${i + 1}`,
       name: `Stall ${i + 1}`,
@@ -811,10 +778,11 @@ function d6(): Interior {
       detail: gfStallDetails[i],
     };
   });
-  const gfServicePassages = gfStallBays.slice(1).map((bay, i) => {
+  const gfServicePassages = gfStallBays.flatMap((bay, i) => {
+    if (!hasPassageBefore(i)) return [];
     const x = bay[0][0];
     return {
-      ...area(`D6-G-service-passage-${i + 1}`, "Passage toward the kitchen", "corridor",
+      ...area(`D6-G-service-passage-${i}`, "Passage toward the kitchen", "corridor",
         rect(x - gfStallGap / 2, -22.5, x + gfStallGap / 2, -14), "none"),
       minor: true,
     };
@@ -1055,6 +1023,12 @@ function d6(): Interior {
     ],
   };
 
+  // Left and right as seen from the dining hall, facing the counters.
+  const firstFloorCounters = [
+    rect(-14, -22, -8, -14), rect(-6, -22, 0, -14),
+    rect(0, -22, 6, -14), rect(8, -22, 14, -14),
+  ];
+  const upperCounters = rowX(-10, 11, -23, -15, 6);
   return {
     place: "CANTEEN",
     name: "D6 Cafeteria",
@@ -1065,29 +1039,66 @@ function d6(): Interior {
       groundFloor,
       level({
         id: "1",
-        label: "Floor 1",
-        stalls: 5,
-        arc: [-Math.PI + 0.55, -0.55],
+        label: "Level 1",
+        stallShapes: firstFloorCounters,
+        additionalSpaces: [0, 2].map(i => area(
+          `D6-1-passage-${i + 1}`, `Kitchen passage between stalls ${i + 1} and ${i + 2}`, "corridor",
+          rect(firstFloorCounters[i][1][0], -22, firstFloorCounters[i + 1][0][0], -14), "none",
+        )),
         diningShape: ellipse(0, 3, rIn - 9, rIn - 12, 36).map(round2),
         furniture: "dining-benches",
+        floorStyle: "striped",
+        wallRuns: [
+          ...firstFloorCounters.map((shape): WallRun => ({
+            a: shape[3], b: shape[2], y: 2, h: 0.85, t: 0.12, style: "signboard",
+          })),
+          { a: [-22, 7], b: [-18, 18], style: "glass", h: 3.05 },
+          { a: [-18, 18], b: [-8, 24], style: "glass", h: 3.05 },
+          { a: [-8, 24], b: [8, 24], style: "glass", h: 3.05 },
+          { a: [8, 24], b: [18, 18], style: "glass", h: 3.05 },
+          { a: [18, 18], b: [22, 7], style: "glass", h: 3.05 },
+        ],
         diningDetail: "Air-conditioned seating with orange bench-table rows flanking a central aisle toward the counters, with white round columns among the tables.",
-        note: "Mixed rice, nasi lemak, chicken rice, Chinese mala, herbal tea and Chinese Muslim noodles (virtual tour: 5 tenant lots). Orange bench-table rows flank a central aisle toward the counters, with white round columns among the tables. Exact counter arc, stair positions, aisle widths and floor height are approximate.",
+        note: "Four stalls face the dining hall. Kitchen passages run between stalls 1 and 2 and between stalls 3 and 4. Stalls 2 and 3 share a wall. Orange bench-table rows flank a central aisle toward the counters, with white round columns among the tables. Counter dimensions, stair positions, aisle widths and floor height are approximate.",
         tourUrl: D6_TOUR_1F,
       }),
       level({
         id: "2",
-        label: "Floor 2",
-        stalls: 7,
-        arc: [-Math.PI + 0.35, -0.35],
-        diningShape: ellipse(0, 6.5, rIn - 9.5, rIn - 15.5, 36).map(round2),
-        furniture: "dining-wood",
-        diningDetail: "Air-conditioned seating with individual wood-tone chairs, set back behind an open strip in front of the counters.",
-        note: "Malaysian, Western, Chinese and Middle Eastern food (virtual tour: 7 tenant lots). Counter bays share a long frontage with an open strip before the dining tables and wood-tone chairs. Stall labels are generic; exact arc, stair positions, aisle widths and floor height are approximate.",
+        label: "Level 2",
+        title: "6 food stalls and a Muslim-friendly restaurant",
+        diningShape: ellipse(0, 1.5, 16, 14, 40).map(round2),
+        stallShapes: upperCounters,
+        additionalSpaces: [
+          area("D6-2-return", "Dish return", "feature", rect(-17.5, -21, -12.8, -15), "dish-return",
+            "Return dishes to the left of the passage when facing the counters."),
+          area("D6-2-passage", "Restroom and kitchen passage", "entrance", rect(-12.8, -23, -10, -15), "none",
+            "The passage between the dish return and Stall 1 leads toward the restrooms and kitchen."),
+          room("D6-2-stall-7", "Muslim-friendly restaurant", "food", rect(11, -25, 21, -18.5),
+            [16, -18.5], "tables", { detail: "Walk past the right end of the counter row and into the recessed entrance." }),
+        ],
+        furniture: "dining-loose",
+        diningDetail: "Loose dining tables with individual dark wood chairs and dark bases, arranged around white columns.",
+        floorStyle: "striped",
+        ceilingStyle: "flat-services",
+        wallRuns: [
+          ...upperCounters.map((shape): WallRun => ({
+            a: shape[3], b: shape[2], y: 2.0, h: 1.05, t: 0.12, style: "signboard",
+          })),
+          { a: [-12.8, -15], b: [-12.8, -23], style: "wall" },
+          { a: [21, -15], b: [21, -18.5], style: "wall" },
+          // Glazed perimeter bays keep the dining room visually open toward the exterior.
+          { a: [-25.0, 12.2], b: [-22.0, 22.2], h: 3.05, t: 0.08, style: "glass" },
+          { a: [-22.0, 22.2], b: [-5.5, 29.0], h: 3.05, t: 0.08, style: "glass" },
+          { a: [-5.5, 29.0], b: [8.5, 27.4], h: 3.05, t: 0.08, style: "glass" },
+          { a: [8.5, 27.4], b: [20.0, 18.5], h: 3.05, t: 0.08, style: "glass" },
+          { a: [20.0, 18.5], b: [25.0, 8.0], h: 3.05, t: 0.08, style: "glass" },
+        ],
+        note: "Malaysian, Western, Chinese and Middle Eastern food (virtual tour: 7 tenant lots). Facing the six adjoining stalls, the passage to the restrooms and kitchen is on the left, with the dish return beyond it. The Muslim-friendly restaurant is set back on the right. Loose dark wood tables and chairs sit in a bright glazed dining hall with white columns, a flat service ceiling and a simplified gray striped tile floor. Stall labels are generic; dimensions and fixture positions are approximate.",
         tourUrl: D6_TOUR_2F,
       }),
     ],
     front: "the south (the hostels of Zone D are round it)",
-    summary: "Three-level cafeteria in the middle of Zone D: 17 tenant lots across GF (4 stalls plus 3E Convenience Store), 1F (5 stalls) and 2F (7 stalls).",
+    summary: "Three-level cafeteria in the middle of Zone D: The model shows GF (4 stalls plus 3E Convenience Store), 1F (4 stalls) and 2F (6 stalls and a Muslim-friendly restaurant).",
     sources: [SRC_TOUR, SRC_MAP, SRC_OSM],
   };
 }
@@ -1133,11 +1144,11 @@ function ly3(): Interior {
       },
       {
         id: "1",
-        label: "Floor 1",
+        label: "Level 1",
         short: "1",
         title: "Cafeteria, 9 stalls",
         holes: [],
-        note: "The dining hall (campus map: Floor 1), with 9 stalls serving Chinese, Malaysian and Western food and Muslim-friendly options (tour). Stalls are numbered here, not by their real lot numbers.",
+        note: "The dining hall (campus map: Level 1), with 9 stalls serving Chinese, Malaysian and Western food and Muslim-friendly options (tour). Stalls are numbered here, not by their real lot numbers.",
         spaces: [
           ...stalls,
           area("LY3-1-dining", "Dining hall", "food", rect(-hx + 6, -hz + 9, hx - 6, hz - 2), "dining", "Breakfast, lunch and dinner."),

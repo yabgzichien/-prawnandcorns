@@ -1,4 +1,12 @@
 import { sanitizeFields, type EventReading } from "./read.ts";
+import {
+  OPENROUTER_API_URL,
+  extractJsonPayload,
+  extractOpenRouterText,
+  openRouterHeaders,
+  toJsonSchema,
+  type AiProvider,
+} from "../ai-provider.ts";
 
 /**
  * Reading an event poster with Gemini. Server only. The model gets no tools and must answer in a fixed
@@ -28,26 +36,66 @@ export async function readPictureWithGemini(options: {
   picture: { mime: string; data: string };
   now: string;
   apiKey: string;
+  provider?: AiProvider;
   model: string;
   signal?: AbortSignal;
   fetcher?: typeof fetch;
 }): Promise<EventReading> {
   const { picture, now, apiKey, model, signal, fetcher = fetch } = options;
+  const provider: AiProvider = options.provider ?? "gemini";
+  const providerLabel = provider === "openrouter" ? "OpenRouter" : "Gemini";
   const deadline = AbortSignal.timeout(30_000);
-  const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: `${PROMPT}\nNow: ${now}` }, { inlineData: { mimeType: picture.mime, data: picture.data } }] }],
-      generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0 },
-    }),
-    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error(`Gemini request failed (HTTP ${response.status}).`);
-  const body = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  const combinedSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+
+  let text = "";
+  if (provider === "openrouter") {
+    const response = await fetcher(OPENROUTER_API_URL, {
+      method: "POST",
+      headers: openRouterHeaders(apiKey),
+      body: JSON.stringify({
+        model,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: `${PROMPT}\nNow: ${now}` },
+              { type: "image_url", image_url: { url: `data:${picture.mime};base64,${picture.data}` } },
+            ],
+          },
+        ],
+        temperature: 0,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "event_reading",
+            strict: true,
+            schema: toJsonSchema(SCHEMA, true),
+          },
+        },
+      }),
+      signal: combinedSignal,
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`${providerLabel} request failed (HTTP ${response.status}).`);
+    const body = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
+    text = extractJsonPayload(extractOpenRouterText(body.choices?.[0]?.message?.content));
+  } else {
+    const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: `${PROMPT}\nNow: ${now}` }, { inlineData: { mimeType: picture.mime, data: picture.data } }] }],
+        generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0 },
+      }),
+      signal: combinedSignal,
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Gemini request failed (HTTP ${response.status}).`);
+    const body = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  }
+
   let raw: unknown;
-  try { raw = JSON.parse(text); } catch { throw new Error("Gemini returned something that is not the event fields."); }
+  try { raw = JSON.parse(text); } catch { throw new Error(`${providerLabel} returned something that is not the event fields.`); }
   return sanitizeFields(raw, "picture");
 }

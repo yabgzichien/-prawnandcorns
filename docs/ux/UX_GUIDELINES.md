@@ -21,6 +21,8 @@
 
 ## Project-specific design system
 
+Follow [Compass Design System 1.0](DESIGN_SYSTEM.md) for the shared adaptive layout, spacing, component and acceptance contract.
+
 - Preserve semantic CSS variables in `web/src/app/globals.css`: `--bg`, `--surface`, `--label`, `--accent`, status colors and motion behavior.
 - Reuse existing controls and spacing where practical. No automatic adoption of CCC Connect palettes or components.
 - Use native buttons and inputs with accessible names, visible keyboard focus, minimum practical touch targets and sufficient contrast.

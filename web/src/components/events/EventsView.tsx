@@ -104,8 +104,8 @@ function ApplicationCard({ app, decisions, onWithdraw }: { app: EventApplication
         </div>
         <h3 className="mt-1 break-words text-[1.1rem] font-semibold tracking-[-0.01em]">{app.name}</h3>
         <p className="t-caption">{app.organisers}, {dateLabel(app.date)}, {app.start} to {app.end}, {app.participants} people</p>
-        <p className="t-caption mt-1" role="status">{left === 0 ? "Every line has an answer." : `${answered} of ${app.lines.length} lines answered. ${left} still waiting.`}</p>
-        <ol className="mt-2 flex gap-1" aria-label={`${answered} of ${app.lines.length} lines answered`}>{app.lines.map((l) => <li key={l.id} className="h-1.5 flex-1 rounded-full" style={{ background: lineDecision(decisions, app.id, l.id) ? "var(--accent)" : "var(--surface-3)" }} />)}</ol>
+        <p className="t-caption mt-1" role="status">{left === 0 ? "Every line has an answer." : `${answered} of ${app.lines.length} line${app.lines.length === 1 ? "" : "s"} answered. ${left} still waiting.`}</p>
+        <ol className="mt-2 flex gap-1" aria-label={`${answered} of ${app.lines.length} line${app.lines.length === 1 ? "" : "s"} answered`}>{app.lines.map((l) => <li key={l.id} className="h-1.5 flex-1 rounded-full" style={{ background: lineDecision(decisions, app.id, l.id) ? "var(--accent)" : "var(--surface-3)" }} />)}</ol>
         {decision?.eventRemark && <p className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-[0.9rem]"><span className="font-semibold">ECA office:</span> {decision.eventRemark}</p>}
       </div>
       <div className="grid gap-3 px-4 pb-4">

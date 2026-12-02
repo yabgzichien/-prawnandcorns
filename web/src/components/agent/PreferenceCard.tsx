@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Repeat } from "lucide-react";
+import type { CardResolutionState } from "@/lib/chat-history/types";
 import type { AgentCard } from "@/lib/agent";
 import { isTime, toMinutes } from "@/lib/events/checks";
 import type { ProtectedBlock } from "@/lib/goals/types";
@@ -13,7 +14,7 @@ export const DAY_LETTERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const input = "mt-1 block min-h-[44px] w-full min-w-0 rounded-lg border border-sep bg-surface px-2 text-[16px] outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 /** A routine the student wants kept free. They check the days and times, then press Save. */
-export function PreferenceCard({ card }: { card: Card }) {
+export function PreferenceCard({ card, cardState, onCardStateChange }: { card: Card; cardState?: CardResolutionState; onCardStateChange?: (state: CardResolutionState | null) => void }) {
   const { preferences, savePreferences } = useApp();
   const first = card.reading.block;
   const [label, setLabel] = useState(first?.label ?? "Routine");
@@ -23,6 +24,8 @@ export function PreferenceCard({ card }: { card: Card }) {
   const [state, setState] = useState<"edit" | "saved" | "skipped">("edit");
   const [error, setError] = useState("");
 
+  if (cardState?.status === "saved") return <p role="status" className="t-caption rounded-2xl bg-surface px-3.5 py-3">Previously saved: {cardState.summary}. Check Your routine for current status.</p>;
+  if (cardState?.status === "rejected") return <p className="t-caption rounded-2xl bg-surface px-3.5 py-3">Not saved.</p>;
   if (state === "saved") return <p role="status" className="flex items-start gap-2 rounded-2xl bg-surface px-3.5 py-3 text-[0.9rem] font-medium"><Check size={17} className="mt-0.5 shrink-0 text-green" strokeWidth={3} aria-hidden />Saved in this browser: {label}, {days.map((d) => DAY_LETTERS[d]).join(", ")} {start} to {end}. Plans now leave that time free. You can undo from the message that appeared.</p>;
   if (state === "skipped") return <p className="t-caption rounded-2xl bg-surface px-3.5 py-3">Not saved.</p>;
 
@@ -35,7 +38,7 @@ export function PreferenceCard({ card }: { card: Card }) {
     const block: ProtectedBlock = { id: first?.id ?? `p-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${days.join("")}-${start.replace(":", "")}`, label: name, days, start, end };
     if (preferences.protectedBlocks.length >= 12 && !preferences.protectedBlocks.some((b) => b.id === block.id)) return setError("You already keep 12 routines free. Remove one first.");
     const r = savePreferences({ ...preferences, protectedBlocks: [...preferences.protectedBlocks.filter((b) => b.id !== block.id), block] }, `Routine saved: ${name}`);
-    if (r.ok) setState("saved"); else setError(r.error);
+    if (r.ok) { setState("saved"); onCardStateChange?.({ status: "saved", summary: `Saved in this browser: ${name}`, savedId: block.id, at: new Date().toISOString() }); } else setError(r.error);
   };
 
   return (
@@ -60,7 +63,7 @@ export function PreferenceCard({ card }: { card: Card }) {
         {error && <p className="text-[0.8rem] text-red" role="alert">{error}</p>}
         <div className="flex flex-col gap-2 sm:flex-row">
           <button type="button" onClick={save} className="press btn btn-primary min-h-11 flex-1 justify-center"><Check size={16} aria-hidden /> Save routine</button>
-          <button type="button" onClick={() => setState("skipped")} className="press btn btn-plain min-h-11 flex-1 justify-center">Not now</button>
+          <button type="button" onClick={() => { setState("skipped"); onCardStateChange?.({ status: "rejected", summary: "Not saved", at: new Date().toISOString() }); }} className="press btn btn-plain min-h-11 flex-1 justify-center">Not now</button>
         </div>
         <p className="t-caption">Saved in this browser only. You can remove it any time under Your routine.</p>
       </div>

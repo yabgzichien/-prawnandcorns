@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { ArrowDown, ArrowRight, Check, Copy, ExternalLink, MapPin, Pencil, Undo2 } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, MapPin, Pencil, Undo2 } from "lucide-react";
 import type { AgentCard } from "@/lib/agent";
+import type { CardResolutionState } from "@/lib/chat-history/types";
 import { COURSE_BY_ID } from "@/lib/data/academics";
 import { dueLabel, atDay, dayShort, dateShort, timeOf } from "@/lib/time";
 import { mailtoHref } from "@/lib/email";
@@ -14,12 +15,15 @@ import { DEMO_NOW } from "@/lib/time";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { classBlocksFrom, tasksFrom } from "@/lib/planning-demo";
 import { IntelligenceCard } from "./IntelligenceCard";
+import { SimulationCard } from "./SimulationCard";
 import { UpdatesCard } from "./UpdatesCard";
+import type { SimulationParams } from "@/lib/simulation";
 import { AskaCard } from "./AskaCard";
 import { LeaveCard } from "./LeaveCard";
 import { EventCard, EventStatusCard } from "./EventCard";
 import { RoomsCard } from "./RoomsCard";
-import { MyBookingsCard } from "./MyBookingsCard";
+import { BookingsCard } from "./BookingsCard";
+import { MyClubsCard } from "./MyClubsCard";
 import { DocumentsCard } from "./DocumentsCard";
 import { EventFitCard } from "./EventFitCard";
 import { PlanEntryCard } from "./PlanEntryCard";
@@ -34,21 +38,75 @@ import { parsedOf } from "@/lib/electives/plan";
 
 const statusTone = { overdue: "red", todo: "orange", progress: "blue", submitted: "green" } as const;
 
-export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentCard; onNavigate: () => void; onUndoLayout?: () => void }) {
+export type CardLifecycleProps = {
+  historical?: boolean;
+  cardState?: CardResolutionState;
+  onCardStateChange?: (state: CardResolutionState | null) => void;
+  scheduleChanged?: boolean;
+  onRecheck?: () => void;
+};
+
+export function AgentCardView({
+  card,
+  onNavigate,
+  onUndoLayout,
+  onSimulationChange,
+  lifecycle,
+}: {
+  card: AgentCard;
+  onNavigate: () => void;
+  onUndoLayout?: () => void;
+  onSimulationChange?: (params: SimulationParams) => void;
+  lifecycle?: CardLifecycleProps;
+}) {
   switch (card.kind) {
     case "smart-gap":
     case "day-recovery":
-      return <IntelligenceCard card={card} onNavigate={onNavigate} />;
+      return (
+        <IntelligenceCard
+          card={card}
+          onNavigate={onNavigate}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+          scheduleChanged={lifecycle?.scheduleChanged}
+          onRecheck={lifecycle?.onRecheck}
+        />
+      );
+    case "what-if":
+      return (
+        <SimulationCard
+          result={card.result}
+          onParamsChange={onSimulationChange}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+        />
+      );
     case "study-plan":
-      return <StudyPlanCard card={card} />;
+      return (
+        <StudyPlanCard
+          card={card}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+        />
+      );
     case "goal-plan":
-      return <GoalPlanCard card={card} />;
+      return <GoalPlanCard card={card} cardState={lifecycle?.cardState} onCardStateChange={lifecycle?.onCardStateChange} />;
     case "advice":
       return <AdviceCard card={card} />;
     case "preference":
-      return <PreferenceCard card={card} />;
+      return <PreferenceCard card={card} cardState={lifecycle?.cardState} onCardStateChange={lifecycle?.onCardStateChange} />;
     case "updates":
-      return <UpdatesCard card={card} />;
+      return (
+        <UpdatesCard
+          card={card}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+        />
+      );
     case "aska":
       return <AskaCard draft={card.draft} />;
     case "leave":
@@ -58,27 +116,15 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
     case "event-status":
       return <EventStatusCard card={card} onNavigate={onNavigate} />;
     case "rooms":
-      return <RoomsCard card={card} onNavigate={onNavigate} />;
-    case "my-bookings":
-      return <MyBookingsCard card={card} onNavigate={onNavigate} />;
+      return <RoomsCard card={card} onNavigate={onNavigate} historical={lifecycle?.historical} />;
+    case "bookings":
+      return <BookingsCard result={card.result} onNavigate={onNavigate} historical={lifecycle?.historical} />;
+    case "my-clubs":
+      return <MyClubsCard result={card.result} onNavigate={onNavigate} historical={lifecycle?.historical} />;
     case "documents":
       return <DocumentsCard card={card} onNavigate={onNavigate} />;
     case "deadlines":
-      return (
-        <ul className="divide-y divide-sep overflow-hidden rounded-2xl bg-surface">
-          {card.items.map((a) => (
-            <li key={a.id} className="flex items-center gap-3 px-3.5 py-3">
-              <span className={`h-2 w-2 shrink-0 rounded-full`} style={{ background: `var(--${a.status === "overdue" ? "red" : a.status === "todo" ? "orange" : "accent"})` }} aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[0.95rem] font-semibold tracking-[-0.01em]">{a.title}</p>
-                <p className="t-caption truncate">{COURSE_BY_ID[a.courseId].code}, {a.status === "overdue" ? "Overdue" : dueLabel(new Date(a.due))}, {a.weight}%</p>
-              </div>
-              <Pill tone={statusTone[a.status]}>{a.status === "progress" ? "In progress" : a.status === "todo" ? "To do" : a.status === "overdue" ? "Overdue" : "Done"}</Pill>
-            </li>
-          ))}
-          <li><Link href="/hub?section=assignments" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between px-3.5 text-[0.9rem] font-semibold text-accent">Open Assignments <ArrowRight size={16} /></Link></li>
-        </ul>
-      );
+      return <DeadlinesCard items={card.items} historical={lifecycle?.historical} onNavigate={onNavigate} />;
 
     case "class": {
       const c = card.session;
@@ -155,9 +201,13 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
               <li key={s} className="flex items-center gap-2 text-[0.9rem] font-medium"><Check size={16} className="text-green" strokeWidth={3} /> {s}</li>
             ))}
           </ul>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link href="/" onClick={onNavigate} className="press btn btn-sm btn-primary">View Home</Link>
-            {onUndoLayout && <button onClick={onUndoLayout} className="press btn btn-sm btn-plain"><Undo2 size={14} /> Undo</button>}
+            {lifecycle?.historical ? (
+              <span className="t-caption">Applied during this conversation.</span>
+            ) : (
+              onUndoLayout && <button onClick={onUndoLayout} className="press btn btn-sm btn-plain"><Undo2 size={14} /> Undo</button>
+            )}
           </div>
         </div>
       );
@@ -212,10 +262,17 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
     }
 
     case "event-fit":
-      return <EventFitCard card={card} />;
+      return <EventFitCard card={card} historical={lifecycle?.historical} />;
 
     case "plan-entry":
-      return <PlanEntryCard card={card} />;
+      return (
+        <PlanEntryCard
+          card={card}
+          historical={lifecycle?.historical}
+          cardState={lifecycle?.cardState}
+          onCardStateChange={lifecycle?.onCardStateChange}
+        />
+      );
 
     case "exams":
       return (
@@ -244,13 +301,64 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
   }
 }
 
-function StudyPlanCard({ card }: { card: Extract<AgentCard, { kind: "study-plan" }> }) {
+function DeadlinesCard({
+  items,
+  historical,
+  onNavigate,
+}: {
+  items: Extract<AgentCard, { kind: "deadlines" }>["items"];
+  historical?: boolean;
+  onNavigate: () => void;
+}) {
+  const { submitted } = useApp();
+  return (
+    <ul className="divide-y divide-sep overflow-hidden rounded-2xl bg-surface">
+      {items.map((a) => {
+        const liveStatus = submitted.includes(a.id) ? "submitted" : a.status;
+        return (
+          <li key={a.id} className="flex items-center gap-3 px-3.5 py-3">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `var(--${liveStatus === "overdue" ? "red" : liveStatus === "todo" ? "orange" : liveStatus === "submitted" ? "green" : "accent"})` }} aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[0.95rem] font-semibold tracking-[-0.01em]">{a.title}</p>
+              <p className="t-caption truncate">
+                {COURSE_BY_ID[a.courseId].code}, {liveStatus === "submitted" ? "Submitted" : liveStatus === "overdue" ? "Overdue" : dueLabel(new Date(a.due))}, {a.weight}%
+                {historical ? " (live status)" : ""}
+              </p>
+            </div>
+            <Pill tone={statusTone[liveStatus]}>
+              {liveStatus === "progress" ? "In progress" : liveStatus === "todo" ? "To do" : liveStatus === "overdue" ? "Overdue" : "Done"}
+            </Pill>
+          </li>
+        );
+      })}
+      <li><Link href="/hub?section=assignments" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between px-3.5 text-[0.9rem] font-semibold text-accent">Open Assignments <ArrowRight size={16} /></Link></li>
+    </ul>
+  );
+}
+
+function StudyPlanCard({
+  card,
+  historical,
+  cardState,
+  onCardStateChange,
+}: {
+  card: Extract<AgentCard, { kind: "study-plan" }>;
+  historical?: boolean;
+  cardState?: CardResolutionState;
+  onCardStateChange?: (state: CardResolutionState | null) => void;
+}) {
   const { confirmStudyPlan, studySessions, submitted, showToast } = useApp();
   const { data } = useCampus();
   const [sessions, setSessions] = useState<StudySession[]>(card.proposal.sessions);
-  const [status, setStatus] = useState<"review" | "saved" | "rejected">("review");
+  const [status, setStatus] = useState<"review" | "saved" | "rejected">(
+    cardState?.status === "saved" ? "saved" : cardState?.status === "rejected" ? "rejected" : "review",
+  );
   const [saveError, setSaveError] = useState("");
-  const actionsRef = useRef<HTMLDivElement>(null);
+  const [editingTimes, setEditingTimes] = useState(false);
+  const effectiveStatus = cardState?.status === "saved" ? "saved" : cardState?.status === "rejected" ? "rejected" : status;
+  const alreadySavedInPlan = historical && sessions.length > 0 && sessions.every((s) =>
+    studySessions.some((existing) => existing.title === s.title && existing.start === s.start && existing.end === s.end),
+  );
   const issues = validateStudySessions(
     sessions, tasksFrom(data.assignments, submitted), [...classBlocksFrom(data.classes), ...card.proposal.blocked], studySessions, asMalaysiaIso(DEMO_NOW.getTime()),
   );
@@ -259,70 +367,98 @@ function StudyPlanCard({ card }: { card: Extract<AgentCard, { kind: "study-plan"
     setSessions((current) => current.map((s) => s.id === id ? { ...s, [field]: `${local}:00+08:00` } : s));
   };
 
-  if (status !== "review") {
-    return <div className="rounded-2xl bg-surface p-4 text-[0.9rem] font-medium" role="status">
-      {status === "saved" ? "Study sessions confirmed and saved in this browser. Check your Home dashboard." : "Plan rejected. Nothing was saved."}
+  if (effectiveStatus !== "review") {
+    return <div className="flex items-start gap-2.5 rounded-2xl border border-sep bg-surface p-4 text-[0.9rem] font-medium" role="status">
+      {effectiveStatus === "saved" && <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-green" aria-hidden />}
+      <span>{effectiveStatus === "saved" ? (cardState?.summary ?? "Study sessions confirmed and saved in this browser. Check your Home dashboard.") : "Plan rejected. Nothing was saved."}</span>
     </div>;
   }
 
   return (
-    <section className="rounded-2xl bg-surface p-3.5" aria-label="Review proposed study plan">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div><h3 className="text-[0.95rem] font-semibold">Proposed study plan</h3><p className="t-caption">Demo data in Malaysia time (UTC+8)</p></div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <Pill tone="orange">Not saved</Pill>
-          <button type="button" className="press inline-flex items-center gap-1 text-[0.76rem] font-semibold text-accent underline-offset-2 hover:underline" onClick={() => actionsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })}>
-            <ArrowDown size={13} aria-hidden /> Review actions
-          </button>
+    <section className="overflow-hidden rounded-2xl border border-sep bg-surface shadow-[var(--shadow-sm)]" aria-label="Review proposed study plan">
+      <div className="border-b border-sep bg-surface-2/60 px-3.5 py-3">
+        <div className="min-w-0">
+          <h3 className="text-[0.95rem] font-semibold">Proposed study plan</h3>
+          <p className="t-caption">
+            {historical ? "Historical proposal, revalidated against current plans. " : ""}
+            Demo data in Malaysia time (UTC+8)
+          </p>
         </div>
       </div>
+      <div className="p-3 sm:p-4">
       {card.proposal.assumptions.map((assumption) => <p key={assumption} className="mb-3 rounded-lg bg-orange-soft px-3 py-2 text-[0.8rem] text-orange">Assumption: {assumption}</p>)}
-      {sessions.length > 0 && <ol className="space-y-3">
-        {sessions.map((session) => <li key={session.id} className="rounded-xl bg-surface-2 p-3">
-          <div className="mb-2 flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-[0.9rem] font-semibold">{session.title}</p>
-              <p className="mt-1 text-[0.8rem] font-medium text-label-2">
+      {sessions.length > 0 && <ol aria-label="Proposed sessions" className="divide-y divide-sep">
+        {sessions.map((session) => <li key={session.id} className="py-2.5">
+          <div className="flex items-start justify-between gap-2.5">
+            <span className="mt-0.5 h-9 w-1 shrink-0 rounded-full bg-accent" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-sm font-semibold">{session.title}</p>
+              <p className="mt-0.5 text-[0.8rem] tabular-nums text-label-2">
                 {Number.isFinite(Date.parse(session.start)) && Number.isFinite(Date.parse(session.end))
                   ? `${dayShort(new Date(session.start))} ${dateShort(new Date(session.start))}, ${timeOf(new Date(session.start))} to ${timeOf(new Date(session.end))} MYT`
                   : "Choose a valid start and end time"}
               </p>
             </div>
-            <button type="button" onClick={() => setSessions((all) => all.filter((s) => s.id !== session.id))} className="press text-[0.78rem] font-semibold text-label-2 underline-offset-2 hover:underline" aria-label={`Remove ${session.title}`}>Remove</button>
+            {editingTimes && <button type="button" onClick={() => {
+              setSaveError("");
+              setSessions((all) => all.filter((s) => s.id !== session.id));
+            }} className="press min-h-8 shrink-0 text-xs font-medium text-label-2 underline-offset-2 hover:underline" aria-label={`Remove ${session.title}`}>Remove</button>}
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="text-[0.76rem] font-medium text-label-2">Start
+          {editingTimes && <div className="mt-2 grid gap-2">
+            <label className="min-w-0 text-[0.76rem] font-medium text-label-2">Start
               <input type="datetime-local" step={300} value={session.start.slice(0, 16)} onChange={(e) => update(session.id, "start", e.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-sep bg-surface px-2 py-2 text-[0.82rem] text-label" />
             </label>
-            <label className="text-[0.76rem] font-medium text-label-2">End
+            <label className="min-w-0 text-[0.76rem] font-medium text-label-2">End
               <input type="datetime-local" step={300} value={session.end.slice(0, 16)} onChange={(e) => update(session.id, "end", e.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-sep bg-surface px-2 py-2 text-[0.82rem] text-label" />
             </label>
-          </div>
+          </div>}
         </li>)}
       </ol>}
-      {card.proposal.skipped.length > 0 && <div className="mt-3 rounded-lg bg-orange-soft px-3 py-2 text-[0.82rem] text-orange">
-        <p className="font-semibold">Other tasks to review:</p>
-        <ul className="list-inside list-disc">{card.proposal.skipped.map((reason) => <li key={reason}>{reason}</li>)}</ul>
-      </div>}
+      {(sessions.length > 0 || card.proposal.skipped.length > 0) && (
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          {card.proposal.skipped.length > 0 && (
+            <details className="group min-w-0 flex-1 text-xs text-label-2">
+              <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 rounded-md px-1 py-2 font-medium hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+                <ChevronRight size={14} aria-hidden="true" className="shrink-0 group-open:rotate-90" />
+                <span>{card.proposal.skipped.length} {card.proposal.skipped.length === 1 ? "task" : "tasks"} not scheduled</span>
+              </summary>
+              <ul className="ml-2 list-outside list-disc space-y-1.5 border-l border-sep pb-2 pl-5 leading-relaxed">
+                {card.proposal.skipped.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+            </details>
+          )}
+          {sessions.length > 0 && (
+            <button type="button" aria-expanded={editingTimes} onClick={() => setEditingTimes((open) => !open)} className="press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-1 text-xs font-semibold text-accent hover:bg-surface-2">
+              <Pencil size={12} aria-hidden="true" /> {editingTimes ? "Done editing" : "Edit times"}
+            </button>
+          )}
+        </div>
+      )}
       {issues.length > 0 && <div className="mt-3 rounded-lg bg-red-soft px-3 py-2 text-[0.8rem] text-red" role="alert">
         {issues.slice(0, 3).map((issue, i) => <p key={i}>{issue}</p>)}
         {issues.length > 3 && <p>And {issues.length - 3} more conflicts.</p>}
       </div>}
       {saveError && <p className="mt-3 text-[0.8rem] text-red" role="alert">{saveError}</p>}
-      <p className="t-caption mt-3">Review the times before confirming. Saving affects this browser only, not Moodle or your university timetable.</p>
-      {/* Keep decision buttons in sight while scrolling a long proposal. The
-          Compass message list is the scroll container; the composer remains below. */}
-      <div ref={actionsRef} className="sticky bottom-0 z-10 -mx-3.5 mt-4 border-t border-sep bg-surface px-3.5 pb-3 pt-3 shadow-[0_-6px_18px_-12px_rgba(0,0,0,0.3)]" aria-label="Study plan review actions">
-        <p className="mb-2 text-[0.82rem] font-semibold">Ready to decide?</p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {sessions.length > 0 && <button type="button" disabled={issues.length > 0} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40" onClick={() => {
+      <div className="mt-2 border-t border-sep pt-3" aria-label="Study plan review actions">
+        {!alreadySavedInPlan && <p className="t-caption mb-2">{sessions.length > 0 ? "Not saved yet. Confirm to save in this browser." : "Nothing saved."}</p>}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {sessions.length > 0 && <button type="button" disabled={issues.length > 0 || alreadySavedInPlan} className="press btn btn-primary min-h-11 justify-center disabled:cursor-not-allowed disabled:opacity-40" onClick={() => {
             const result = confirmStudyPlan(sessions, card.proposal.blocked);
-            if (result.ok) { setStatus("saved"); showToast("Study plan saved to Home"); }
+            if (result.ok) {
+              setStatus("saved");
+              onCardStateChange?.({ status: "saved", summary: "Study sessions confirmed and saved in this browser.", at: new Date().toISOString() });
+              showToast("Study plan saved to Home");
+            }
             else setSaveError(result.error || "Could not save this plan.");
           }}><Check size={16} /> Confirm & save</button>}
-          <button type="button" className="press btn btn-plain min-h-11 flex-1 justify-center" onClick={() => setStatus("rejected")}>Reject plan</button>
+          <button type="button" className="press min-h-11 rounded-md px-3 text-sm font-medium text-label-2 hover:bg-surface-2" onClick={() => {
+            setStatus("rejected");
+            onCardStateChange?.({ status: "rejected", summary: "Plan rejected. Nothing was saved.", at: new Date().toISOString() });
+          }}>Reject plan</button>
         </div>
         {issues.length > 0 && <p className="mt-2 text-[0.78rem] text-red" role="status">Resolve the conflicts above before saving.</p>}
+        {alreadySavedInPlan && issues.length === 0 && <p className="mt-2 text-[0.78rem] text-green" role="status">Already in your saved study plan.</p>}
+      </div>
       </div>
     </section>
   );

@@ -1,25 +1,25 @@
 "use client";
 
-import { COURSE_BY_ID, sessionDate } from "@/lib/data/academics";
-import { PLACE_BY_ID, ROOM_BY_CODE } from "@/lib/data/campus";
+import { sessionDate } from "@/lib/data/academics";
 import { upcomingClasses } from "@/lib/schedule";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { Fragment, useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useRef, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { MapPin, BookOpen, Bookmark, CalendarDays, CalendarRange, CheckSquare, ChevronLeft, ChevronRight, GraduationCap, Hourglass, Plus, Users, Wallet, type LucideIcon } from "lucide-react";
+import { MapPin, BookOpen, Bookmark, CalendarDays, CalendarRange, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, GraduationCap, Hourglass, Plus, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import { daysFrom, groupTimeline, isPast, monthLabel, monthStartOf, timeText, weekStartOf, type DayGroup, type TimelineItem } from "@/lib/calendar/timeline";
 import { addDays, dateLabel } from "@/lib/events/checks";
 import { ymd } from "@/lib/library/policy";
 import { draftFromEvent, draftFromReminder, draftFromTodo, emptyDraft, hourAfter, type EntryDraft } from "@/lib/plans/entries";
-import { ItemTarget, MonthGrid, TodoCheck, useNarrow, WeekGrid, type CalendarActions, type EntryRef } from "./CalendarGrid";
+import { ItemTarget, MonthGrid, TodoCheck, WeekGrid, type CalendarActions, type EntryRef } from "./CalendarGrid";
+import { CardInfo } from "./CardInfo";
 import { EventPopup } from "./EventPopup";
 import { TodoPanel } from "./TodoPanel";
 import { useTimeline } from "./useTimeline";
 import { SPRING } from "@/lib/hooks";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
-import { DEMO_NOW, minutesBetween, relative, timeOf } from "@/lib/time";
+import { DEMO_NOW, timeOf } from "@/lib/time";
 import { EntryEditor } from "@/components/plans/EntryEditor";
 import { Sheet } from "@/components/ui/Sheet";
 import { CardTitle, Pill, Segmented, toneClass } from "@/components/ui/kit";
@@ -46,14 +46,41 @@ export function MasterCalendar() {
   const { personalEvents, reminders, todos, saveEntry, deleteEntry, setTodoDone } = useApp();
   const items = useTimeline();
   const reduce = useReducedMotion();
-  const narrow = useNarrow();
+  const calendarRoot = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const root = calendarRoot.current;
+    if (!root) return;
+    const measure = () => setNarrow(root.clientWidth < 700);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
   const inBrowser = useInBrowser();
-  const [view, setView] = useState<View>("week");
+  const [view, setView] = useState<View>("today");
   const [anchor, setAnchor] = useState(TODAY);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [detail, setDetail] = useState<TimelineItem | null>(null);
 
+  useEffect(() => {
+    const onSelectView = (event: Event) => {
+      const nextView = (event as CustomEvent<View>).detail;
+      if (nextView === "today" || nextView === "week" || nextView === "month") {
+        setView(nextView);
+        setAnchor(TODAY);
+        setDetail(null);
+      }
+    };
+    window.addEventListener("compass:calendar-view", onSelectView);
+    return () => window.removeEventListener("compass:calendar-view", onSelectView);
+  }, []);
+
   const today = useMemo(() => groupTimeline(items, DEMO_NOW, "week").find((g) => g.isToday)!, [items]);
+  const [showPast, setShowPast] = useState(false);
+  const pastItems = today.items.filter(i => isPast(i, DEMO_NOW) && i.state !== "cancelled");
+  const remaining = today.items.filter(i => !pastItems.includes(i));
+  const agenda = { ...today, items: showPast ? today.items : remaining, nowIndex: showPast ? today.nowIndex : 0 };
   const overdue = items.filter((i) => i.state === "overdue");
 
   const count = narrow ? 3 : 7;
@@ -75,7 +102,7 @@ export function MasterCalendar() {
   const addDate = view === "week" && !days.includes(TODAY) ? days[0] : TODAY;
 
   return (
-    <div className="flex min-h-0 flex-col">
+    <div ref={calendarRoot} className="flex min-h-0 min-w-0 flex-col">
       <CardTitle
         icon={<CalendarDays size={19} className="text-accent" />}
         title="Master calendar"
@@ -89,9 +116,11 @@ export function MasterCalendar() {
 
       {view !== "today" && (
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <button type="button" title="Go to today’s date" onClick={() => setAnchor(TODAY)} className="press btn btn-sm btn-plain">Today</button>
-            <button type="button" onClick={() => step(-1)} aria-label={`Previous ${unit}`} className="press grid h-9 w-9 place-items-center rounded-full bg-surface-2 ring-1 ring-sep"><ChevronLeft size={18} /></button>
-            <button type="button" onClick={() => step(1)} aria-label={`Next ${unit}`} className="press grid h-9 w-9 place-items-center rounded-full bg-surface-2 ring-1 ring-sep"><ChevronRight size={18} /></button>
+            <div className="inline-flex items-center gap-0.5 rounded-full bg-surface-2 p-1 ring-1 ring-sep">
+              <button type="button" onClick={() => step(-1)} aria-label={`Previous ${unit}`} className="press grid h-8 w-8 place-items-center rounded-full text-label hover:bg-surface"><ChevronLeft size={17} /></button>
+              <button type="button" title="Go to today’s date" onClick={() => setAnchor(TODAY)} className="press rounded-full px-3 py-1 text-xs font-semibold text-label hover:bg-surface">Today</button>
+              <button type="button" onClick={() => step(1)} aria-label={`Next ${unit}`} className="press grid h-8 w-8 place-items-center rounded-full text-label hover:bg-surface"><ChevronRight size={17} /></button>
+            </div>
             <h3 className="t-headline ml-1 min-w-0 flex-1 !text-[1.05rem]" aria-live="polite">{label}</h3>
           </div>
       )}
@@ -112,28 +141,42 @@ export function MasterCalendar() {
         </>
       ) : (
         <>
-          <NextClass />
-          <Group group={today} reduce={!!reduce} actions={actions} />
+          {overdue.length > 0 && <details className="mb-3 rounded-xl bg-red-soft px-3 py-2 text-red"><summary className="cursor-pointer text-sm font-semibold">{overdue.length} overdue</summary><div className="mt-1">{overdue.map(i => <ItemTarget key={i.id} item={i} actions={actions} className="press py-2 text-sm font-medium">{i.title}</ItemTarget>)}</div></details>}
+          {pastItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowPast(v => !v)}
+              aria-expanded={showPast}
+              className="press mb-2.5 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold text-label-2 ring-1 ring-sep/70 hover:bg-surface-3 hover:text-label"
+            >
+              <span>{showPast ? "Hide earlier items" : `Show earlier items (${pastItems.length})`}</span>
+              <ChevronDown size={14} className={showPast ? "rotate-180 transition-transform" : "transition-transform"} aria-hidden />
+            </button>
+          )}
+          <Group group={agenda} reduce={!!reduce} actions={actions} />
+          <NextRoomLink />
         </>
       )}
 
-      <TodoPanel onEdit={openEdit} />
+      <div className="relative">
+        <TodoPanel onEdit={openEdit} />
 
-      <p className="t-caption mt-2 [overflow-wrap:anywhere]">
-        Demo data in Malaysia time. Classes show this week only, because the demo timetable covers one week. Entries marked saved in this browser are yours: you can add, change and remove them, and they stay on this device. Nothing here is sent to the university.
-      </p>
+        <CardInfo label="Master calendar information">
+          Demo data in Malaysia time. Classes show this week only, because the demo timetable covers one week. Entries marked saved in this browser are yours: you can add, change and remove them, and they stay on this device. Nothing here is sent to the university.
+        </CardInfo>
+      </div>
       </div>
 
       {inBrowser && createPortal(<EventPopup item={detail} onClose={() => setDetail(null)} />, document.body)}
       {inBrowser && createPortal(
-        <Sheet open={!!editor} onClose={() => setEditor(null)} label={editor?.mode === "edit" ? "Edit entry" : "Add to calendar"} modalOnDesktop>
+        <Sheet open={!!editor} onClose={() => setEditor(null)} label={editor?.mode === "edit" ? "Edit entry" : "Add to calendar"} modalOnDesktop fitContent surfaceClassName="calendar-entry-sheet">
           {editor && (
             <>
-              <div className="flex items-center justify-between px-5 pb-2 pt-3 lg:pt-5">
+              <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-3 lg:pt-5">
                 <h2 className="t-headline">{editor.mode === "edit" ? (editor.draft.kind === "todo" ? "Edit to-do" : editor.draft.kind === "reminder" ? "Edit reminder" : "Edit event") : "Add to your calendar"}</h2>
-                <button type="button" onClick={() => setEditor(null)} className="press btn btn-sm btn-plain">Close</button>
+                <button type="button" onClick={() => setEditor(null)} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-label-2" aria-label="Close"><X size={18} aria-hidden /></button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+              <div className="min-h-0 overflow-y-auto px-5">
                 <EntryEditor
                   key={editor.key}
                   initial={editor.draft}
@@ -146,7 +189,7 @@ export function MasterCalendar() {
                     const r = saveEntry(d);
                     if (!r.ok) return r;
                     setEditor(null);
-                    if (d.date) setAnchor(d.date);
+                    if (d.date) { setAnchor(d.date); if (d.date !== TODAY && view === "today") setView("week"); }
                     return { ok: true };
                   }}
                 />
@@ -158,37 +201,10 @@ export function MasterCalendar() {
   );
 }
 
-function NextClass() {
+function NextRoomLink() {
   const { data } = useCampus();
-  const next = upcomingClasses(DEMO_NOW, data.classes).find((c) => sessionDate(c).start >= DEMO_NOW);
-  if (!next) return <p className="t-sub">No more classes this week.</p>;
-  const course = COURSE_BY_ID[next.courseId];
-  const tone = toneClass[course.tone];
-  const { start, end } = sessionDate(next);
-  const mins = minutesBetween(DEMO_NOW, start);
-  const room = ROOM_BY_CODE[next.room];
-  return (
-    <div className="mb-2 rounded-2xl bg-accent-soft p-3 next-content grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center">
-      <div className="min-w-0">
-        <p className="t-eyebrow mb-3">Up next: {relative(start)}</p>
-        <div className="next-details flex items-start gap-3">
-          <span className={`mt-2 h-12 w-1.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden />
-          <div>
-            <h2 className="t-title !text-[1.9rem]">{course.title}</h2>
-            <p className="t-sub mt-1">{next.kind}, {timeOf(start)} to {timeOf(end)} in {next.room}{room ? `, ${PLACE_BY_ID[room.place].name}` : ""}</p>
-          </div>
-        </div>
-      </div>
-      <div className="mascot-spot mascot-next" aria-hidden="true" />
-      <div className="flex flex-wrap items-center gap-3 sm:flex-col sm:items-end">
-        <div className="text-right">
-          <p className="tnum text-[2.6rem] font-bold leading-none tracking-[-0.04em]">{Math.floor(mins / 60)}<span className="text-[1.1rem] font-semibold text-label-2">h </span>{mins % 60}<span className="text-[1.1rem] font-semibold text-label-2">m</span></p>
-          <p className="t-caption mt-1">until class</p>
-        </div>
-        <Link href={`/hub?section=map&focus=${next.room}`} className="press btn btn-primary"><MapPin size={17} /> Find {next.room}</Link>
-      </div>
-    </div>
-  );
+  const next = upcomingClasses(DEMO_NOW, data.classes).find(c => sessionDate(c).start >= DEMO_NOW && ymd(sessionDate(c).start.getTime()) === TODAY);
+  return next ? <Link href={`/hub?section=map&focus=${next.room}`} className="press btn btn-sm btn-plain mt-2 self-start"><MapPin size={16} /> Find {next.room}</Link> : null;
 }
 
 function Group({ group, reduce, actions }: { group: DayGroup; reduce: boolean; actions: CalendarActions }) {
@@ -201,7 +217,7 @@ function Group({ group, reduce, actions }: { group: DayGroup; reduce: boolean; a
       transition={SPRING}
     >
       <h3 className={`t-eyebrow mb-1 ${group.overdue ? "!text-red" : ""}`}>{group.label}</h3>
-      <ul className="-mx-2 divide-y divide-sep">
+      <ul className="space-y-1">
         {items.length === 0 && group.nowIndex === 0 && <NowLine />}
         {items.length === 0 && <li className="t-sub px-2 py-3">Nothing else is scheduled today.</li>}
         {items.map((item, i) => (
@@ -219,7 +235,7 @@ function Group({ group, reduce, actions }: { group: DayGroup; reduce: boolean; a
 function NowLine() {
   return (
     <li aria-label={`Now, ${timeOf(DEMO_NOW)}`} className="flex items-center gap-2 px-2 py-1.5" style={{ color: "var(--red)" }}>
-      <span className="tnum w-12 shrink-0 text-[0.72rem] font-bold uppercase tracking-wide sm:w-14">Now</span>
+      <span className="inline-flex w-12 shrink-0 items-center justify-center rounded-full bg-red px-2 py-0.5 text-[0.68rem] font-bold uppercase tracking-wide text-white sm:w-14">Now</span>
       <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--red)" }} />
       <span aria-hidden className="h-px flex-1" style={{ background: "var(--red)", opacity: 0.55 }} />
       <span className="tnum text-[0.72rem] font-semibold">{timeOf(DEMO_NOW)}</span>
@@ -236,15 +252,15 @@ function Row({ item, actions }: { item: TimelineItem; actions: CalendarActions }
   const pillTone = item.state === "cancelled" || item.state === "overdue" ? "red" : item.state === "changed" ? "orange" : item.state === "replacement" ? "green" : null;
   const body = (
     <>
-      <span className="tnum w-12 shrink-0 text-[0.78rem] font-semibold leading-tight text-label-2 sm:w-14 sm:text-[0.82rem]">
-        {when[0]}{when[1] && <span className="block font-normal">to {when[1]}</span>}
+      <span className="tnum w-14 shrink-0 text-sm font-semibold leading-tight text-label sm:w-20">
+        {when[0]}{when[1] && <span className="block text-xs font-normal text-label-2">to {when[1]}</span>}
       </span>
       <span className={`h-9 w-1 shrink-0 rounded-full ${cancelled || item.state === "overdue" ? "bg-red" : tone.dot}`} aria-hidden />
       <span className={`hidden h-9 w-9 shrink-0 place-items-center rounded-xl sm:grid ${tone.bg} ${tone.fg}`} aria-hidden><Icon size={17} /></span>
       <span className="min-w-0 flex-1">
         <span className={`block text-[0.95rem] font-semibold leading-snug tracking-[-0.01em] [overflow-wrap:anywhere] ${cancelled || item.done ? "text-label-3 line-through" : ""}`}>{item.title}</span>
-        <span className="t-caption block [overflow-wrap:anywhere]">
-          <span className="font-semibold">{item.saved ? `${item.label}, saved in this browser` : item.label}</span>, {item.detail}
+        <span className="block text-xs text-label-2 [overflow-wrap:anywhere]">
+          {item.kind === "class" ? item.detail.split(", ").slice(1).join(", ") || item.detail : item.kind === "saved" ? item.label + (item.label === "Library booking" ? `, ${item.detail}` : "") : item.kind === "deadline" ? item.detail.split(", ")[0] : item.detail}
         </span>
         {pillTone && item.stateLabel && <span className="mt-1 block sm:hidden"><Pill tone={pillTone}>{item.stateLabel}</Pill></span>}
       </span>
@@ -252,14 +268,14 @@ function Row({ item, actions }: { item: TimelineItem; actions: CalendarActions }
     </>
   );
   return (
-    <li style={{ opacity: past || item.done ? 0.5 : 1 }}>
+    <li style={{ opacity: past || item.done ? 0.8 : 1 }}>
       {item.kind === "todo" ? (
         <div className="flex items-center">
           <TodoCheck item={item} actions={actions} size={20} />
-          <ItemTarget item={item} actions={actions} className="press-row flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1">{body}</ItemTarget>
+          <ItemTarget item={item} actions={actions} className="press-row flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-2">{body}</ItemTarget>
         </div>
       ) : (
-        <ItemTarget item={item} actions={actions} className="press-row flex min-h-[44px] items-center gap-3 rounded-xl px-2 py-1">{body}</ItemTarget>
+        <ItemTarget item={item} actions={actions} className="press-row flex min-h-[44px] items-center gap-2 rounded-xl px-2 py-2">{body}</ItemTarget>
       )}
     </li>
   );
