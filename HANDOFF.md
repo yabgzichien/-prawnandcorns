@@ -399,6 +399,16 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 2 Dec 2026, final local briefing for main
+
+- Included the local Today layout and remaining briefing edits for publication. Excluded the untracked runtime debug log.
+- Final production build and copy check passed. Unit tests reported 435 passed and one skipped. Lint reported six warnings and zero errors. Three targeted Playwright Chromium tests passed against localhost:3000 for card alignment, chat resizing and plan preview and confirmation. The full browser suite and Vercel deployment were not verified in this pass.
+
+### 2 Dec 2026, restored main's briefing contents on localhost
+
+- Updated DailyBriefing.tsx, globals.css and the UX decision log. The local paper frame contains main's next commitment, metric tiles, next deadline, updates disclosure, actions, plan timeline and details. Columns adapt to the available panel width.
+- Checked the live localhost:3000 app in Google Chrome at 1440 and 390 px and opened details, updates and plan preview. The Playwright Chromium suggested-plan test passed, including dismissal and saving only the confirmed study block. Unit tests reported 435 passes and one skip, copy check passed, and lint reported six warnings and zero errors. Production build passed before the final grid adjustment. Physical devices and the full browser suite were not checked.
+
 ### 2 Dec 2026, merged main into the local Today workspace
 
 - Checkpointed the local integration at e3c6473 and merged origin/main at 912bb02. Kept the top navigation, resizable inline chat, browser dictation, illustrated cards, taped briefing and suggested-plan preview. Exposed notifications through the local navigation and linked Settings. Integrated main's API, campus data, AR assets and supporting features. Updated two unit test fixtures to match main's room identifiers.

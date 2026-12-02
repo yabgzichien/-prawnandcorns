@@ -692,3 +692,7 @@ Integrate origin/main 316a3ac by fast-forwarding this worktree's branch and repl
 **Alternatives compared:** a full notifications page (another destination to remember), a Today widget (only visible on one page), an append-only event log (drifts from the real stores and needs its own reset).
 
 **Acceptance:** The bell keeps an update after the banner is dismissed; the badge clears on closing the sheet and rows stay; the list survives reload; Reset demo clears it; the bell fits at 320px without horizontal scroll and has a count in its accessible name; copy passes `check:copy`.
+
+### Main briefing content inside the local notepad, 2 Dec 2026
+
+Replace the local facts list with main's next-class panel, metric tiles, deadline, updates and reviewable timeline. A second briefing would repeat the same information. Keep the local paper surface and let its available width determine when the columns stack. Check the details, updates and plan preview controls and the layout at desktop and phone widths.
