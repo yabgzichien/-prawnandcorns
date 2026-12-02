@@ -1,12 +1,12 @@
 import type { Level, Pt, Space } from "./interiors.ts";
 
 /**
- * Levels 1 to 5 of Blocks A1, A2 and A4, which share one layout on their posted fire evacuation plans (team photos,
+ * Floors 1 to 5 of Blocks A1, A2 and A4, which share one layout on their posted fire evacuation plans (team photos,
  * November 2026). Only the square block is drawn: A1's auditorium is left off the upper floors.
  *
- * Coordinates are pixels on a 1500 px wide copy of A1's Level 1 photo, turned into metres round the middle of the
- * square. Simplified at the user's request: rooms are lined up, Level 1 shows a porch on each side (the sign calls it
- * a terrace) and Levels 2 to 5 do not, and the round centre feature and small service rooms are left out.
+ * Coordinates are pixels on a 1500 px wide copy of A1's Floor 1 photo, turned into metres round the middle of the
+ * square. Simplified at the user's request: rooms are lined up, Floor 1 shows a porch on each side (the sign calls it
+ * a terrace) and Floors 2 to 5 do not, and the round centre feature and small service rooms are left out.
  * The plans show no room numbers, so the classroom numbers are assumed.
  */
 const CENTRE_PX: Pt = [1099, 814];
@@ -68,7 +68,7 @@ function firstFloor(place: string, ends: string[]): Level {
   ];
   return {
     id: "1",
-    label: "Level 1",
+    label: "Floor 1",
     short: "1",
     title: "Classrooms and offices",
     spaces,
@@ -89,17 +89,17 @@ const core = (place: string, level: number): Space[] => [
   room(`${place}-${level}-lifts`, "Lift lobby", "service", box(COL.c2[0], INNER.bottom[0], COL.c2[1], INNER.bottom[1]), "bottom", { furniture: "none", label: "Lifts" }),
 ];
 
-/** Levels 2, 3 and 4: offices front and back, two classrooms on each side, offices and a meeting room inside. */
+/** Floors 2, 3 and 4: offices front and back, two classrooms on each side, offices and a meeting room inside. */
 function teaching(place: string, level: 2 | 3 | 4, ends: string[]): Level {
   const codes = ends.map((n) => `${place}-${level}${n}`);
-  // Level 4's front offices are narrower and leave the two front corners open
+  // Floor 4's front offices are narrower and leave the two front corners open
   const front =
     level === 4
       ? [cell(COL.c1, ROW.bottom), box(WIDE.c2[0], ROW.bottom[0], WIDE.c2[1], ROW.bottom[1]), box(WIDE.c3[0], ROW.bottom[0], WIDE.c3[1], ROW.bottom[1]), box(COL.c4[0], ROW.bottom[0], 1292, ROW.bottom[1])]
       : [box(COL.west[0], ROW.bottom[0], COL.c1[1], ROW.bottom[1]), box(WIDE.c2[0], ROW.bottom[0], WIDE.c2[1], ROW.bottom[1]), box(WIDE.c3[0], ROW.bottom[0], WIDE.c3[1], ROW.bottom[1]), cell(COL.c4, ROW.bottom)];
   return {
     id: String(level),
-    label: `Level ${level}`,
+    label: `Floor ${level}`,
     short: String(level),
     title: "Classrooms and offices",
     holes: [],
@@ -124,10 +124,10 @@ function teaching(place: string, level: 2 | 3 | 4, ends: string[]): Level {
   };
 }
 
-/** Level 5: mostly open, with two meeting rooms, the stairs, the lifts and a plant area. */
+/** Floor 5: mostly open, with two meeting rooms, the stairs, the lifts and a plant area. */
 const fifth = (place: string): Level => ({
   id: "5",
-  label: "Level 5",
+  label: "Floor 5",
   short: "5",
   title: place === "A4" ? "Meeting rooms and pump room" : "Meeting rooms and plant area",
   holes: [],
@@ -144,7 +144,7 @@ const fifth = (place: string): Level => ({
 });
 
 /**
- * Levels 1 to 5 for one block. A classroom's number is its level then two digits, clockwise from the front left;
+ * Floors 1 to 5 for one block. A classroom's number is its level then two digits, clockwise from the front left;
  * `numbers` changes those digits where the demo timetable already uses a particular room.
  */
 export function aBlockPlannedUpper(place: "A1" | "A2" | "A4", numbers: Partial<Record<1 | 2 | 3 | 4, string[]>> = {}): Level[] {

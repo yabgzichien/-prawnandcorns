@@ -15,7 +15,7 @@ Open http://127.0.0.1:3467/ and http://127.0.0.1:3467/demo in separate tabs in t
 ## Task A: decide whether lunch fits
 Use a fresh demo state before saving any study plan. Click Plan a break on Home, or open Ask Compass and enter "I have 45 minutes free, can I eat at D6?". Select the 60 min and 15 min presets to compare feasibility.
 - Ask the tester to choose an activity and explain why.
-- Expect 45 minutes, assumed previous location A2-203, next lecture A3-G01 at 16:00, and D6 lunch estimated too tight (57 minutes); 28-minute revision and 37-minute drink options fit. These are modeled estimates, not surveyed routes.
+- Expect 45 minutes, assumed previous location A2-203, next lecture A3-601 at 16:00, and D6 lunch estimated too tight (57 minutes); 28-minute revision and 37-minute drink options fit. These are modeled estimates, not surveyed routes.
 - Try "I have 30 minutes free, can I eat at D6?" and compare the options.
 - Ask what would happen if location is unknown or the next commitment is already ongoing. The app must not invent walking times.
 - Open a map link and the execution trace. Ask which parts are simulated or estimated.

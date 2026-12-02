@@ -79,7 +79,7 @@ test("add by hand: Add opens a sheet, a missing title is said plainly and nothin
   await expect(dialog.getByRole("alert")).toHaveText("Give it a title.");
   expect(await stored(page, "personalEvents")).toEqual([]);
   await dialog.getByLabel("Title").fill("Study group");
-  await dialog.getByLabel("Place").fill("A3-G01");
+  await dialog.getByLabel("Place").fill("A3-601");
   await dialog.getByRole("button", { name: "Add to calendar" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(calendar(page).getByRole("button", { name: /^Calendar entry: Study group, 17:00 to 18:00, saved in this browser\. Edit$/ })).toBeVisible();

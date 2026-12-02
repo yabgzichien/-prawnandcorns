@@ -154,7 +154,7 @@ test("gap map link shows the three-stop trip and estimated legs, not fictional d
   await expect(trip).toBeVisible();
   await expect(trip).toContainText("A2-203");
   await expect(trip).toContainText("D6");
-  await expect(trip).toContainText("A3-G01");
+  await expect(trip).toContainText("A3-601");
   await expect(trip).toContainText("14m");
   await expect(trip).toContainText("13m");
   await expect(trip).toContainText("not verified walking directions");

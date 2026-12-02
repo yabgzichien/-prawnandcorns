@@ -63,7 +63,7 @@ A3 has 7 floors in our data: lecture halls G01 and G02 on the ground floor, clas
 - Library Level 2 (learning commons): entrance gate and counter, circulation or help counter, shelving area (aisle width, shelf height, shelf end signs), open study tables, computer area, printers, the central space or void, and each wing: North wing (silent study rooms N201 to N214), South wing (open-fronted study rooms S221 to S234), East wing (group rooms E231 to E236), West wing (group rooms W241 to W246).
 - For the wings do not photograph all 43 rooms. Photograph the corridor of each wing, the sign style, and these samples in full: one silent room (for example N201), one open-front study room (S221), one group room (E231), and the one at each end of the row.
 - Library Level 3: the whole floor from two opposite corners, the Student Success rooms SSR1, SSR2, SSR3 (SSR3 is the larger room for 5 to 10 people), reading areas, shelves, the stairs and lift lobby.
-- Classroom 201 on Level 2: full room shot pattern.
+- Classroom 501 on Floor 5: full room shot pattern.
 - Typical classroom floor: if the upper floors repeat, shoot one fully and, for the others, only the evacuation map, the lift lobby and anything that looks different.
 
 ### A1, A2, A4, A5 (Priority 1 for one typical floor, Priority 2 for the rest)
@@ -73,7 +73,7 @@ For each block: the ground floor lobby, one fully shot typical floor, the stair 
 - A1: classrooms A1-102 and A1-210.
 - A2: classrooms A2-104, A2-203 and seminar room A2-305.
 - A4: classrooms A4-105 and A4-301, group study room A4-S12 (the Coding Guild hack-day uses A4-301, so shoot it well).
-- A5: Computing Lab 1 and 2 (A5-L1, A5-L2) on Level 1, Electronics Lab 3 (A5-L3) on Level 2. Photograph lab benches, computer layout, cabling, ceiling services and the door. Do not touch or photograph equipment screens up close.
+- A5: Computing Lab 1 and 2 (A5-107, A5-108) on Level 1, Electronics Lab 3 (A5-201) on Level 2. Photograph lab benches, computer layout, cabling, ceiling services and the door. Do not touch or photograph equipment screens up close.
 - If two classrooms look identical, shoot the first fully and the second with only the door, corner and scale-reference shots.
 
 ### D6 (Canteen D6, Priority 1)
@@ -129,7 +129,7 @@ Pattern: Building, Level, Room or area, shot type, number. Put photos for one bu
 ## 9. Suggested split
 
 - Teammate 1: A3 library Level 2 (all four wings).
-- Teammate 2: A3 library Level 3, A3 ground floor lobby and lecture halls, A3 classroom 201.
+- Teammate 2: A3 library Level 3, A3 ground floor lobby and lecture halls, A3 classroom 501.
 - Teammate 3: A1 and A2.
 - Teammate 4: A4 and A5.
 - Teammate 5: D6 and LY3 (go at an off-peak meal time), then the exteriors of all blocks.

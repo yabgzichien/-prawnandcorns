@@ -99,7 +99,7 @@ export type WallRun = { a: Pt; b: Pt; h?: number; y?: number; t?: number; style:
 
 export type Level = {
   id: string;
-  /** "Ground floor", "Level 2" */
+  /** "Ground floor", "Floor 2" */
   label: string;
   /** For the floor picker: "G", "2" */
   short: string;
@@ -285,7 +285,7 @@ export function aBlockHalf(name: string): number {
   return (a + b) / 4 - EAVES_M;
 }
 
-/** The blocks drawn from their posted plans. The demo timetable's rooms (such as A1-210, A2-203, A4-105 and A5-L1) and A4's event venues stay. */
+/** The blocks drawn from their posted plans. The demo timetable's rooms (such as A1-210, A2-203, A4-105 and A5-107) and A4's event venues stay. */
 const PLANNED: Record<string, { summary: string; levels: () => Level[] }> = {
   A1: { summary: "Computer rooms, classrooms, offices and an auditorium.", levels: () => [A1_GROUND, ...aBlockPlannedUpper("A1", { 2: ["01", "02", "03", "10"] })] },
   A4: { summary: "Lecture halls, classrooms and offices.", levels: () => [aBlockPlannedGround("A4"), ...aBlockPlannedUpper("A4", { 1: ["01", "02", "03", "05"] })] },
@@ -362,7 +362,7 @@ function aBlock(place: string, entrances: { front: string; back: string; left: s
           detail:
             li === 0
               ? `Ground floor, ${CORNER_LABEL[corner]} corner. Numbers 01 to 12 run three to a corner.`
-              : `Level ${li}, ${CORNER_LABEL[corner]} corner. Numbered like the ground floor; not confirmed.`,
+              : `Floor ${li}, ${CORNER_LABEL[corner]} corner. Numbered like the ground floor; not confirmed.`,
         });
       }
       spaces.push({
@@ -422,7 +422,7 @@ function aBlock(place: string, entrances: { front: string; back: string; left: s
     }
     return {
       id: prefix,
-      label: li === 0 ? "Ground floor" : `Level ${li}`,
+      label: li === 0 ? "Ground floor" : `Floor ${li}`,
       short: prefix,
       title: li === 0 ? "12 classrooms, three per corner" : "Teaching rooms",
       spaces,
@@ -550,7 +550,7 @@ function a3(): Interior {
 
   const L1: Level = {
     id: "1",
-    label: "Level 1",
+    label: "Floor 1",
     short: "1",
     title: "Library: Innovation Space",
     holes: [],
@@ -572,7 +572,7 @@ function a3(): Interior {
       area("A3-1-display", "Work Display Area", "feature", rect(-8, 12, 6, 21), "none"),
       room("A3-1-maker", "Makerspace", "lab", rect(26, 8, hx, 20), [26, 14], "tables", { detail: "Hands-on workspace for making and inventing (tour)." }),
       room("A3-1-robotic", "Robotic Lab", "lab", rect(26, -8, hx, 4), [26, -2], "tables"),
-      area("A3-1-stairs", "Stairs to Learning Commons, Level 2", "stairs", rect(16, 23, 22, 30), "none"),
+      area("A3-1-stairs", "Stairs to Learning Commons, Floor 2", "stairs", rect(16, 23, 22, 30), "none"),
       ...a3Cores("1", hx, hz),
     ],
   };
@@ -586,7 +586,7 @@ function a3(): Interior {
 
   const L2: Level = {
     id: "2",
-    label: "Level 2",
+    label: "Floor 2",
     short: "2",
     title: "Library: Learning Commons",
     holes: [],
@@ -612,8 +612,8 @@ function a3(): Interior {
       area("A3-2-chinese-western", "Chinese and Western Book Area", "library", rect(8, 15, 22, hz - 6), "shelves"),
       area("A3-2-corridor-east", "Grand Reading Corridor, east", "library", rect(30.5, -22, hx, 22), "tables", "Long reading hall along the east windows, with the Wall of Knowledge.", [rect(hx - 4.6, -16, hx - 0.6, -8)]),
       area("A3-2-corridor-west", "Grand Reading Corridor, west", "library", rect(-hx, -22, -30.5, 22), "tables", "Long reading hall along the west windows, with the Digital Wall.", [rect(-hx + 0.6, 8, -hx + 4.6, 16)]),
-      area("A3-2-stairs-west", "Stairs to Level 3, west", "stairs", rect(-hx + 0.6, 8, -hx + 4.6, 16), "none"),
-      area("A3-2-stairs-east", "Stairs to Level 3, east", "stairs", rect(hx - 4.6, -16, hx - 0.6, -8), "none"),
+      area("A3-2-stairs-west", "Stairs to Floor 3, west", "stairs", rect(-hx + 0.6, 8, -hx + 4.6, 16), "none"),
+      area("A3-2-stairs-east", "Stairs to Floor 3, east", "stairs", rect(hx - 4.6, -16, hx - 0.6, -8), "none"),
       ...a3Cores("2", hx, hz),
     ],
   };
@@ -621,11 +621,11 @@ function a3(): Interior {
   const success = lib(3, "West");
   const L3: Level = {
     id: "3",
-    label: "Level 3",
+    label: "Floor 3",
     short: "3",
     title: "Library: Learning Commons",
     holes: [ATRIUM],
-    note: "Learning Commons, Level 3 (virtual tour): Student Success rooms in the west wing, the info counter and collections round the open atrium.",
+    note: "Learning Commons, Floor 3 (virtual tour): Student Success rooms in the west wing, the info counter and collections round the open atrium.",
     spaces: [
       libraryRoom(success[0], rect(-30, -14, -22, -6), [-22, -10]),
       libraryRoom(success[1], rect(-30, -6, -22, 2), [-22, -2]),
@@ -639,8 +639,8 @@ function a3(): Interior {
       area("A3-3-study", "Study Area", "library", rect(18, 8, 29, 22), "tables"),
       area("A3-3-reading", "Reading Area", "library", rect(-8, 14, 14, 25), "tables"),
       area("A3-3-technology", "Technology Collection Area", "library", rect(-22, 14, -10, 25), "shelves"),
-      area("A3-3-stairs-west", "Stairs to Level 2, west", "stairs", rect(-hx + 0.6, 8, -hx + 4.6, 16), "none"),
-      area("A3-3-stairs-east", "Stairs to Level 2, east", "stairs", rect(hx - 4.6, -16, hx - 0.6, -8), "none"),
+      area("A3-3-stairs-west", "Stairs to Floor 2, west", "stairs", rect(-hx + 0.6, 8, -hx + 4.6, 16), "none"),
+      area("A3-3-stairs-east", "Stairs to Floor 2, east", "stairs", rect(hx - 4.6, -16, hx - 0.6, -8), "none"),
       ...a3Cores("3", hx, hz),
     ],
   };
@@ -649,16 +649,41 @@ function a3(): Interior {
     room(`A3-${code}`, name, "office", shape, door, "desks", { code: `A3-${code}`, detail });
   const plain = (n: number): Level => ({
     id: String(n),
-    label: `Level ${n}`,
+    label: `Floor ${n}`,
     short: String(n),
     title: "Not mapped yet",
     holes: [ATRIUM],
     note: "No source lists the rooms on this level yet. Only the atrium and the stairs are drawn.",
     spaces: [...a3Cores(String(n), hx, hz)],
   });
+  /** Floor 5 has A3's classrooms and floor 6 its lecture halls; no floor below 5 has either. */
+  const teaching = (n: 5 | 6): Level => {
+    const hall = n === 6;
+    const slots: [string, Pt[], Pt][] = [
+      ["01", rect(-30, -hz + 1, -14, -18), [-22, -18]],
+      ["02", rect(14, -hz + 1, 30, -18), [22, -18]],
+      ["03", rect(14, 18, 30, hz - 1), [22, 18]],
+      ["04", rect(-30, 18, -14, hz - 1), [-22, 18]],
+    ];
+    const noun = hall ? "Lecture Hall" : "Classroom";
+    return {
+      id: String(n),
+      label: `Floor ${n}`,
+      short: String(n),
+      title: hall ? "Lecture halls" : "Classrooms",
+      holes: [ATRIUM],
+      note: hall ? "Lecture halls 601 and 602, the only lecture halls in A3. Where each sits is approximate." : "Classrooms 501 to 504. Their numbers follow the floor; where each sits is approximate.",
+      spaces: [
+        ...slots.slice(0, hall ? 2 : 4).map(([k, shape, door]) =>
+          room(`A3-${n}${k}`, `${noun} ${n}${k}`, hall ? "hall" : "classroom", shape, door, hall ? "tables" : "desks", { code: `A3-${n}${k}`, assumed: true, detail: `${noun} ${n}${k}. Position approximate.` }),
+        ),
+        ...a3Cores(String(n), hx, hz),
+      ],
+    };
+  };
   const L7: Level = {
     id: "7",
-    label: "Level 7",
+    label: "Floor 7",
     short: "7",
     title: "University offices",
     holes: [ATRIUM],
@@ -673,7 +698,7 @@ function a3(): Interior {
   };
   const L8: Level = {
     id: "8",
-    label: "Level 8",
+    label: "Floor 8",
     short: "8",
     title: "Meeting rooms",
     holes: [ATRIUM],
@@ -690,9 +715,9 @@ function a3(): Interior {
     name: "Block A3",
     footprint: rect(-hx, -hz, hx, hz),
     storey: A3_STOREY,
-    levels: [G, L1, L2, L3, plain(4), plain(5), plain(6), L7, L8],
+    levels: [G, L1, L2, L3, plain(4), teaching(5), teaching(6), L7, L8],
     front: "the Tan Kah Kee statue (south)",
-    summary: "The People's Great Hall: the library on levels 1 to 3 round an oval atrium, offices higher up.",
+    summary: "The People's Great Hall: the library on floors 1 to 3 round an oval atrium, no classrooms below floor 5, classrooms on floor 5, lecture halls on floor 6, offices on floor 7.",
     sources: [SRC_TOUR, SRC_MAP, SRC_OSM],
   };
 }
@@ -1040,7 +1065,7 @@ function d6(): Interior {
       groundFloor,
       level({
         id: "1",
-        label: "Level 1",
+        label: "Floor 1",
         stalls: 5,
         arc: [-Math.PI + 0.55, -0.55],
         diningShape: ellipse(0, 3, rIn - 9, rIn - 12, 36).map(round2),
@@ -1051,7 +1076,7 @@ function d6(): Interior {
       }),
       level({
         id: "2",
-        label: "Level 2",
+        label: "Floor 2",
         stalls: 7,
         arc: [-Math.PI + 0.35, -0.35],
         diningShape: ellipse(0, 6.5, rIn - 9.5, rIn - 15.5, 36).map(round2),
@@ -1108,11 +1133,11 @@ function ly3(): Interior {
       },
       {
         id: "1",
-        label: "Level 1",
+        label: "Floor 1",
         short: "1",
         title: "Cafeteria, 9 stalls",
         holes: [],
-        note: "The dining hall (campus map: Level 1), with 9 stalls serving Chinese, Malaysian and Western food and Muslim-friendly options (tour). Stalls are numbered here, not by their real lot numbers.",
+        note: "The dining hall (campus map: Floor 1), with 9 stalls serving Chinese, Malaysian and Western food and Muslim-friendly options (tour). Stalls are numbered here, not by their real lot numbers.",
         spaces: [
           ...stalls,
           area("LY3-1-dining", "Dining hall", "food", rect(-hx + 6, -hz + 9, hx - 6, hz - 2), "dining", "Breakfast, lunch and dinner."),

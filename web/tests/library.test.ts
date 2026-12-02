@@ -31,7 +31,7 @@ test("every library room can be found on the campus map, inside block A3", () =>
     const found = ROOM_BY_CODE[room.id];
     assert.ok(found, `${room.id} is missing from the campus directory`);
     assert.equal(found.place, "A3");
-    assert.equal(found.floor, `Level ${room.level}`);
+    assert.equal(found.floor, `Floor ${room.level}`);
   }
 });
 
@@ -159,7 +159,7 @@ test("a request in plain words is understood: day, time, people and room kind", 
 });
 
 test("things that are not about a library room are left alone", () => {
-  for (const text of ["Where is A3-G01?", "Help me plan my week", "Is my 2pm class still on?", "The air-con in my room is leaking", "What's due this week?", "my hostel room has a leak", "I like robotics and photography", "Draft an email to Finance"]) {
+  for (const text of ["Where is A3-601?", "Help me plan my week", "Is my 2pm class still on?", "The air-con in my room is leaking", "What's due this week?", "my hostel room has a leak", "I like robotics and photography", "Draft an email to Finance"]) {
     assert.equal(parseRoomRequest(text, NOW).isRoomRequest, false, text);
   }
 });

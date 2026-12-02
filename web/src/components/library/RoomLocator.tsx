@@ -48,8 +48,8 @@ export function FloorPlanFigure({ room }: { room: LibraryRoom }) {
   const sameWing = new Set(Object.values(LIBRARY_ROOM_BY_ID).filter((r) => r.level === room.level && r.wing === room.wing).map((r) => r.id));
   return (
     <figure>
-      <p className="t-eyebrow mb-1.5">Level {room.level}, {room.wing} wing</p>
-      <svg viewBox={`0 0 ${plan.width} ${plan.height}`} role="img" aria-label={`Schematic floor plan of Level ${room.level}. Room ${room.id} is in the ${room.wing} wing.`} className="h-auto w-full rounded-2xl bg-surface ring-1 ring-sep">
+      <p className="t-eyebrow mb-1.5">Floor {room.level}, {room.wing} wing</p>
+      <svg viewBox={`0 0 ${plan.width} ${plan.height}`} role="img" aria-label={`Schematic floor plan, Floor ${room.level}. Room ${room.id} is in the ${room.wing} wing.`} className="h-auto w-full rounded-2xl bg-surface ring-1 ring-sep">
         <rect x={6} y={6} width={plan.width - 12} height={plan.height - 12} rx={10} fill="none" stroke="var(--sep)" strokeWidth={1.5} />
         <rect x={plan.commons.x} y={plan.commons.y} width={plan.commons.w} height={plan.commons.h} rx={8} fill="var(--surface-2)" stroke="var(--sep)" />
         <text x={plan.commons.x + plan.commons.w / 2} y={plan.commons.y + plan.commons.h / 2 + 3} textAnchor="middle" fontSize={11} fill="var(--label-3)">{plan.commons.label}</text>

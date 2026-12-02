@@ -42,21 +42,21 @@ export type RoomType = "Lecture hall" | "Classroom" | "Lab" | "Study room" | "Ha
 export type Room = { code: string; place: string; floor: string; name: string; type: RoomType; seats?: number };
 
 export const ROOMS: Room[] = [
-  { code: "A3-G01", place: "A3", floor: "Ground", name: "Lecture Hall G01", type: "Lecture hall", seats: 240 },
-  { code: "A3-G02", place: "A3", floor: "Ground", name: "Lecture Hall G02", type: "Lecture hall", seats: 180 },
-  { code: "A3-201", place: "A3", floor: "Level 2", name: "Classroom 201", type: "Classroom", seats: 60 },
-  { code: "A3-LIB", place: "A3", floor: "Level 3", name: "Library", type: "Study room" },
-  { code: "A2-104", place: "A2", floor: "Level 1", name: "Classroom 104", type: "Classroom", seats: 48 },
-  { code: "A2-203", place: "A2", floor: "Level 2", name: "Classroom 203", type: "Classroom", seats: 80 },
-  { code: "A2-305", place: "A2", floor: "Level 3", name: "Seminar Room 305", type: "Classroom", seats: 30 },
-  { code: "A1-102", place: "A1", floor: "Level 1", name: "Classroom 102", type: "Classroom", seats: 50 },
-  { code: "A1-210", place: "A1", floor: "Level 2", name: "Classroom 210", type: "Classroom", seats: 50 },
-  { code: "A4-105", place: "A4", floor: "Level 1", name: "Classroom 105", type: "Classroom", seats: 56 },
-  { code: "A4-301", place: "A4", floor: "Level 3", name: "Classroom 301", type: "Classroom", seats: 70 },
-  { code: "A4-S12", place: "A4", floor: "Level 2", name: "Group Study Room 12", type: "Study room", seats: 8 },
-  { code: "A5-L1", place: "A5", floor: "Level 1", name: "Computing Lab 1", type: "Lab", seats: 40 },
-  { code: "A5-L2", place: "A5", floor: "Level 1", name: "Computing Lab 2", type: "Lab", seats: 40 },
-  { code: "A5-L3", place: "A5", floor: "Level 2", name: "Electronics Lab 3", type: "Lab", seats: 30 },
+  { code: "A3-601", place: "A3", floor: "Floor 6", name: "Lecture Hall 601", type: "Lecture hall", seats: 240 },
+  { code: "A3-602", place: "A3", floor: "Floor 6", name: "Lecture Hall 602", type: "Lecture hall", seats: 180 },
+  { code: "A3-501", place: "A3", floor: "Floor 5", name: "Classroom 501", type: "Classroom", seats: 60 },
+  { code: "A3-LIB", place: "A3", floor: "Floor 3", name: "Library", type: "Study room" },
+  { code: "A2-104", place: "A2", floor: "Floor 1", name: "Classroom 104", type: "Classroom", seats: 48 },
+  { code: "A2-203", place: "A2", floor: "Floor 2", name: "Classroom 203", type: "Classroom", seats: 80 },
+  { code: "A2-305", place: "A2", floor: "Floor 3", name: "Seminar Room 305", type: "Classroom", seats: 30 },
+  { code: "A1-102", place: "A1", floor: "Floor 1", name: "Classroom 102", type: "Classroom", seats: 50 },
+  { code: "A1-210", place: "A1", floor: "Floor 2", name: "Classroom 210", type: "Classroom", seats: 50 },
+  { code: "A4-105", place: "A4", floor: "Floor 1", name: "Classroom 105", type: "Classroom", seats: 56 },
+  { code: "A4-301", place: "A4", floor: "Floor 3", name: "Classroom 301", type: "Classroom", seats: 70 },
+  { code: "A4-S12", place: "A4", floor: "Floor 2", name: "Group Study Room 12", type: "Study room", seats: 8 },
+  { code: "A5-107", place: "A5", floor: "Floor 1", name: "Computing Lab 1", type: "Lab", seats: 40 },
+  { code: "A5-108", place: "A5", floor: "Floor 1", name: "Computing Lab 2", type: "Lab", seats: 40 },
+  { code: "A5-201", place: "A5", floor: "Floor 2", name: "Electronics Lab 3", type: "Lab", seats: 30 },
   { code: "B1-HALL", place: "B1", floor: "Ground", name: "Multi-purpose Hall", type: "Hall", seats: 600 },
   { code: "CAFE", place: "CAFE", floor: "Ground", name: "Lakefront Café", type: "Dining" },
   { code: "LY3", place: "LY3", floor: "Ground", name: "LY3 Cafeteria", type: "Dining" },
@@ -65,7 +65,7 @@ export const ROOMS: Room[] = [
 ];
 
 // The library's bookable rooms are rooms on the map too, so a booking can show where it is.
-ROOMS.push(...LIBRARY_ROOMS.map((r): Room => ({ code: r.id, place: "A3", floor: `Level ${r.level}`, name: r.name, type: "Study room", seats: r.capacity })));
+ROOMS.push(...LIBRARY_ROOMS.map((r): Room => ({ code: r.id, place: "A3", floor: `Floor ${r.level}`, name: r.name, type: "Study room", seats: r.capacity })));
 // A1, A2, A4 and A5's ground floor classrooms (team note: G01 to G12, three per corner), drawn in the interior viewer.
 ROOMS.push(...CONFIRMED_INTERIOR_ROOMS.filter((r) => !ROOMS.some((x) => x.code === r.code)).map((r): Room => ({ ...r, type: "Classroom" })));
 

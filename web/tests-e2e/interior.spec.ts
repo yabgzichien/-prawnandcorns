@@ -24,21 +24,21 @@ test("view a room inside its block from the map, switch floor and building, then
   await expect(rooms.getByRole("listitem")).toHaveCount(15);
   for (const code of ["A4-G05", "A4-G10"]) await expect(rooms.getByRole("button", { name: new RegExp(code) })).toBeVisible();
 
-  await viewer.getByRole("button", { name: /^Level 1/ }).click();
-  await expect(viewer.getByRole("button", { name: /^Level 1/ })).toHaveAttribute("aria-pressed", "true");
+  await viewer.getByRole("button", { name: /^Floor 1/ }).click();
+  await expect(viewer.getByRole("button", { name: /^Floor 1/ })).toHaveAttribute("aria-pressed", "true");
   await expect(rooms.getByRole("button").first()).toContainText("Toilets");
   await expect(viewer.getByText(/Not confirmed|not confirmed/).first()).toBeVisible();
 
   await viewer.getByRole("button", { name: "Block A3" }).click();
   const a3 = page.getByRole("region", { name: "Inside Block A3" });
-  await a3.getByRole("button", { name: /^Level 2/ }).click();
+  await a3.getByRole("button", { name: /^Floor 2/ }).click();
   await a3.getByRole("button", { name: /^N205/ }).click();
   await expect(a3.getByRole("link", { name: "Book N205" })).toHaveAttribute("href", "/hub?section=library&room=N205");
 
   // the flat plan: one tap in a browser with WebGL, already showing in one without
   const plan = a3.getByRole("button", { name: "Plan", exact: true });
   if (await plan.count()) await plan.click();
-  await expect(a3.getByRole("img", { name: "Floor plan of Block A3, Level 2" })).toBeVisible();
+  await expect(a3.getByRole("img", { name: "Floor plan of Block A3, Floor 2" })).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(a3).toBeHidden();
@@ -46,7 +46,7 @@ test("view a room inside its block from the map, switch floor and building, then
   expect(errors).toEqual([]);
 });
 
-test("the cafeterias, opened straight from a link: D6 has three levels of stalls, LY3 has nine on Level 1", async ({ page }) => {
+test("the cafeterias, opened straight from a link: D6 has three floors of stalls, LY3 has nine on Floor 1", async ({ page }) => {
   // opening from ?inside= renders the viewer on the server too, so this also guards against a hydration mismatch
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -56,8 +56,8 @@ test("the cafeterias, opened straight from a link: D6 has three levels of stalls
   const rooms = d6.getByRole("list", { name: "Rooms on this floor" });
   const tourUrls = [
     [/^Ground floor/, 5, "https://vt.xmu.edu.my/?scene=66c4648d8dd7123b4379356f", /3E Convenience Store/],
-    [/^Level 1/, 5, "https://vt.xmu.edu.my/?scene=66c4648db0178beb625cd3d4", /Orange bench-table rows/],
-    [/^Level 2/, 7, "https://vt.xmu.edu.my/?scene=66c4648d8dd712deea79356e", /open strip/],
+    [/^Floor 1/, 5, "https://vt.xmu.edu.my/?scene=66c4648db0178beb625cd3d4", /Orange bench-table rows/],
+    [/^Floor 2/, 7, "https://vt.xmu.edu.my/?scene=66c4648d8dd712deea79356e", /open strip/],
   ] as const;
   for (const [floor, count, href, notePattern] of tourUrls) {
     await d6.getByRole("button", { name: floor }).click();
@@ -82,7 +82,7 @@ test("the cafeterias, opened straight from a link: D6 has three levels of stalls
   await expect(d6.getByText(/far-right glass corner/)).toBeVisible();
   await d6.getByRole("button", { name: "LY3 Cafeteria" }).click();
   const ly3 = page.getByRole("region", { name: "Inside LY3 Cafeteria" });
-  await ly3.getByRole("button", { name: /^Level 1/ }).click();
+  await ly3.getByRole("button", { name: /^Floor 1/ }).click();
   await expect(ly3.getByRole("list", { name: "Rooms on this floor" }).getByRole("listitem")).toHaveCount(9);
   expect(errors).toEqual([]);
 });

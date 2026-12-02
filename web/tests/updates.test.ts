@@ -238,7 +238,7 @@ test("the club email becomes a calendar entry with its room", async () => {
   const event = proposal.fixes.find((f) => f.type === "add_calendar_event");
   assert.ok(event && event.type === "add_calendar_event");
   assert.equal(event.start, "2026-11-25T19:00:00+08:00");
-  assert.equal(event.place, "A5-L3");
+  assert.equal(event.place, "A5-201");
   assert.match(event.source, /email: Robotics/);
 });
 
@@ -309,7 +309,7 @@ test("only review requests go to the sync review, and existing questions keep th
     assert.equal(isSyncReviewPrompt(yes), true, yes);
   }
   const before = [
-    "Help me plan my week around my deadlines", "What's due this week?", "Is my 2pm class still on?", "Where is A3-G01?",
+    "Help me plan my week around my deadlines", "What's due this week?", "Is my 2pm class still on?", "Where is A3-601?",
     "Draft an email to Finance about my fee instalment", "Add a finance widget and hide clubs", "I like robotics and photography, which clubs fit?",
     "Is my class cancelled today?", "check my class changes", "show changes to my timetable", "Has my room changed?", "Show only deadlines and fees",
     "How much do I owe?", "Make my dashboard show updates first", "any deadline changes?", "update my widgets",

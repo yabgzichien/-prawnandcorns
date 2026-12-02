@@ -13,7 +13,7 @@ export type BookingView = {
   id: string;
   roomId: string;
   roomName: string;
-  /** For example "Level 2, North wing". */
+  /** For example "Floor 2, North wing". */
   where: string;
   date: string;
   /** For example "Mon 23 Nov". */

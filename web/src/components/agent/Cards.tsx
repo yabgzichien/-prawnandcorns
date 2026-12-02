@@ -16,6 +16,7 @@ import { classBlocksFrom, tasksFrom } from "@/lib/planning-demo";
 import { IntelligenceCard } from "./IntelligenceCard";
 import { UpdatesCard } from "./UpdatesCard";
 import { AskaCard } from "./AskaCard";
+import { LeaveCard } from "./LeaveCard";
 import { EventCard, EventStatusCard } from "./EventCard";
 import { RoomsCard } from "./RoomsCard";
 import { MyBookingsCard } from "./MyBookingsCard";
@@ -50,6 +51,8 @@ export function AgentCardView({ card, onNavigate, onUndoLayout }: { card: AgentC
       return <UpdatesCard card={card} />;
     case "aska":
       return <AskaCard draft={card.draft} />;
+    case "leave":
+      return <LeaveCard card={card} />;
     case "event":
       return <EventCard card={card} />;
     case "event-status":

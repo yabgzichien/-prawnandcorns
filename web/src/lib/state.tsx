@@ -8,6 +8,7 @@ import { applyFixes } from "./updates/apply";
 import { isMyIso, type Fix, type PersonalEvent, type Reminder } from "./updates/types";
 import { checkBooking, checkCancel, bookingId, sanitizeBookings, SLOTS, type LibraryBooking } from "./library/policy";
 import { LIBRARY_ROOM_BY_ID } from "./library/rooms";
+import { checkLeave, nextSlipId, sanitizeSlips, slipFrom, MAX_SAVED_SLIPS, type LeaveDraft, type LeaveSlip } from "./leave";
 import { nextTicketId, sanitizeTickets, type AskaDraft, type AskaTicket } from "./aska";
 import { applicationFrom, nextApplicationId, sanitizeApplications, MAX_SAVED_APPLICATIONS } from "./events/application";
 import { checkApplication, problemsOf } from "./events/checks";
@@ -52,6 +53,8 @@ type State = {
   bookings: LibraryBooking[];
   /** Help desk tickets the student has submitted. Saved in this browser only. */
   tickets: AskaTicket[];
+  /** Leave slips the student has confirmed. Saved in this browser only; nothing is sent to a real office. */
+  leaveSlips: LeaveSlip[];
   /** Club event applications the student has submitted. Saved in this browser only. */
   eventApplications: EventApplication[];
   /** The general electives the student shortlisted for next semester. Saved in this browser only; not a registration. */
@@ -82,6 +85,7 @@ const initial: State = {
   todos: [],
   bookings: [],
   tickets: [],
+  leaveSlips: [],
   eventApplications: [],
   electives: null,
   preferences: DEFAULT_PREFERENCES,
@@ -104,6 +108,7 @@ type Action =
   | { type: "plan"; plan: Pick<State, "studySessions" | "reminders" | "personalEvents">; lastApply: State["lastApply"] }
   | { type: "bookings"; bookings: LibraryBooking[] }
   | { type: "tickets"; tickets: AskaTicket[] }
+  | { type: "leaveSlips"; slips: LeaveSlip[] }
   | { type: "askaDraft"; draft: AskaDraft | null }
   | { type: "eventApplications"; applications: EventApplication[] }
   | { type: "electives"; shortlist: ElectiveShortlist | null }
@@ -128,7 +133,7 @@ function sanitizeEvents(raw: unknown): PersonalEvent[] {
 
 function reducer(s: State, a: Action): State {
   switch (a.type) {
-    case "hydrate": return { ...s, ...a.saved, widgets: mergeWidgets(a.saved.widgets), studySessions: sanitizeDemoStudySessions(a.saved.studySessions), reminders: sanitizeReminders(a.saved.reminders), personalEvents: sanitizeEvents(a.saved.personalEvents), todos: sanitizeTodos(a.saved.todos), bookings: sanitizeBookings(a.saved.bookings), tickets: sanitizeTickets(a.saved.tickets), eventApplications: sanitizeApplications(a.saved.eventApplications), electives: sanitizeShortlist(a.saved.electives), preferences: sanitizePreferences(a.saved.preferences), goals: sanitizeGoals(a.saved.goals), lastApply: null, hydrated: true };
+    case "hydrate": return { ...s, ...a.saved, widgets: mergeWidgets(a.saved.widgets), studySessions: sanitizeDemoStudySessions(a.saved.studySessions), reminders: sanitizeReminders(a.saved.reminders), personalEvents: sanitizeEvents(a.saved.personalEvents), todos: sanitizeTodos(a.saved.todos), bookings: sanitizeBookings(a.saved.bookings), tickets: sanitizeTickets(a.saved.tickets), leaveSlips: sanitizeSlips(a.saved.leaveSlips), eventApplications: sanitizeApplications(a.saved.eventApplications), electives: sanitizeShortlist(a.saved.electives), preferences: sanitizePreferences(a.saved.preferences), goals: sanitizeGoals(a.saved.goals), lastApply: null, hydrated: true };
     case "widgets": return { ...s, widgets: mergeWidgets(a.widgets) };
     case "toggleClub": return { ...s, joined: s.joined.includes(a.id) ? s.joined.filter((x) => x !== a.id) : [...s.joined, a.id] };
     case "toggleSubmitted": return { ...s, submitted: s.submitted.includes(a.id) ? s.submitted.filter((x) => x !== a.id) : [...s.submitted, a.id] };
@@ -137,6 +142,7 @@ function reducer(s: State, a: Action): State {
     case "plan": return { ...s, ...a.plan, lastApply: a.lastApply };
     case "bookings": return { ...s, bookings: a.bookings };
     case "tickets": return { ...s, tickets: a.tickets };
+    case "leaveSlips": return { ...s, leaveSlips: a.slips };
     // one sheet at a time: opening the ticket form puts the assistant away, and its messages are still there afterwards
     case "eventApplications": return { ...s, eventApplications: a.applications };
     case "electives": return { ...s, electives: a.shortlist };
@@ -153,12 +159,12 @@ function reducer(s: State, a: Action): State {
 }
 
 const KEY = "xmum-compass:v1";
-type Persisted = Pick<State, "widgets" | "joined" | "submitted" | "studySessions" | "reminders" | "personalEvents" | "todos" | "bookings" | "tickets" | "eventApplications" | "electives" | "preferences" | "goals">;
+type Persisted = Pick<State, "widgets" | "joined" | "submitted" | "studySessions" | "reminders" | "personalEvents" | "todos" | "bookings" | "tickets" | "leaveSlips" | "eventApplications" | "electives" | "preferences" | "goals">;
 
 /** One place decides what is saved, so a new kind of saved data cannot be forgotten by one of the save paths. */
 const persistedOf = (s: State, over: Partial<Persisted> = {}): Persisted => ({
   widgets: s.widgets, joined: s.joined, submitted: s.submitted,
-  studySessions: s.studySessions, reminders: s.reminders, personalEvents: s.personalEvents, todos: s.todos, bookings: s.bookings, tickets: s.tickets, eventApplications: s.eventApplications, electives: s.electives, preferences: s.preferences, goals: s.goals, ...over,
+  studySessions: s.studySessions, reminders: s.reminders, personalEvents: s.personalEvents, todos: s.todos, bookings: s.bookings, tickets: s.tickets, leaveSlips: s.leaveSlips, eventApplications: s.eventApplications, electives: s.electives, preferences: s.preferences, goals: s.goals, ...over,
 });
 
 type Ctx = State & {
@@ -175,6 +181,7 @@ type Ctx = State & {
   openAskaTicket: (draft: AskaDraft) => void;
   closeAskaTicket: () => void;
   submitAskaTicket: (draft: AskaDraft) => { ok: true; ticket: AskaTicket } | { ok: false; error: string };
+  submitLeaveSlip: (draft: LeaveDraft) => { ok: true; slip: LeaveSlip } | { ok: false; error: string };
   /** Opens the club event application with a prepared draft, or an empty one. Saves nothing. */
   openEventApplication: (draft: EventDraft) => void;
   closeEventApplication: () => void;
@@ -233,7 +240,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!state.hydrated) return;
     persistDemoSnapshot(() => localStorage, KEY, persistedOf(state));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.hydrated, state.widgets, state.joined, state.submitted, state.studySessions, state.reminders, state.personalEvents, state.todos, state.bookings, state.tickets, state.eventApplications, state.electives, state.preferences, state.goals]);
+  }, [state.hydrated, state.widgets, state.joined, state.submitted, state.studySessions, state.reminders, state.personalEvents, state.todos, state.bookings, state.tickets, state.leaveSlips, state.eventApplications, state.electives, state.preferences, state.goals]);
 
   useEffect(() => {
     if (!state.toast) return;
@@ -361,6 +368,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "tickets", tickets: next });
       showToast(`Ticket ${ticket.id} saved in this browser. This demo sends nothing to a real help desk.`);
       return { ok: true, ticket };
+    },
+    submitLeaveSlip: (draft) => {
+      if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
+      if (state.leaveSlips.length >= MAX_SAVED_SLIPS) return { ok: false, error: `You already have ${MAX_SAVED_SLIPS} leave slips saved. Reset the demo to start again.` };
+      // checked again here, whatever the form showed
+      const problems = checkLeave(draft, DEMO_NOW);
+      if (problems.length > 0) return { ok: false, error: problems[0].message };
+      const slip = slipFrom(draft, nextSlipId(state.leaveSlips), asMalaysiaIso(DEMO_NOW.getTime()));
+      const next = [...state.leaveSlips, slip];
+      if (!persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, { leaveSlips: next }))) {
+        return { ok: false, error: "Unable to save in this browser. Check that site storage is enabled and space is available, then try again." };
+      }
+      dispatch({ type: "leaveSlips", slips: next });
+      showToast(`Leave slip ${slip.id} saved in this browser. This demo sends nothing to a real office.`);
+      return { ok: true, slip };
     },
     openEventApplication: (draft) => dispatch({ type: "eventDraft", draft }),
     closeEventApplication: () => dispatch({ type: "eventDraft", draft: null }),

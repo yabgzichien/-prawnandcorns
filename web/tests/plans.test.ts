@@ -54,7 +54,7 @@ test("a date that has passed this year moves to next year and says so", () => {
 
 test("questions and other requests are never taken for a calendar entry", () => {
   for (const q of [
-    "Do I have a class on Friday?", "When is my next class?", "Is my 2pm class still on?", "What's due this week?", "Where is A3-G01?",
+    "Do I have a class on Friday?", "When is my next class?", "Is my 2pm class still on?", "What's due this week?", "Where is A3-601?",
     "Add a finance widget and hide clubs", "Book a study room for 2 tomorrow at 3pm", "Help me plan my week around my deadlines",
     "Which electives fit my timetable? I need 4 credits", "The air-con in my room is leaking water", "Can I go to the hack-day on Saturday?",
   ]) assert.equal(read(q).isRequest, false, q);

@@ -79,7 +79,7 @@ test("every A block floor comes from a posted plan", () => {
 });
 
 test("A5 follows its posted plans and keeps the computing and electronics labs", () => {
-  for (const [code, level] of [["A5-L1", 1], ["A5-L2", 1], ["A5-L3", 2]] as const) assert.equal(findSpace(code)?.level, level, code);
+  for (const [code, level] of [["A5-107", 1], ["A5-108", 1], ["A5-201", 2]] as const) assert.equal(findSpace(code)?.level, level, code);
   const names = INTERIOR_BY_PLACE.A5.levels.flatMap((l) => l.spaces.map((s) => s.name));
   for (const name of ["Marine Study Lab", "Processing Lab", "Aquatic Breeding Room", "Cold water pump room"]) assert.ok(names.includes(name), name);
   assert.equal(INTERIOR_BY_PLACE.A5.levels[1].spaces.filter((s) => s.kind === "porch").length, 4);
@@ -152,7 +152,7 @@ test("A3 has no G01 to G12 classrooms; its ground floor follows the campus map",
 });
 
 test("the demo timetable's room codes are unchanged", () => {
-  assert.equal(ROOM_BY_CODE["A3-G01"].name, "Lecture Hall G01");
+  assert.equal(ROOM_BY_CODE["A3-601"].name, "Lecture Hall 601");
   assert.equal(ROOM_BY_CODE["A2-305"].name, "Seminar Room 305");
 });
 

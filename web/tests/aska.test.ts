@@ -19,7 +19,7 @@ test("hostel faults are recognised, including the two the user named: a water le
 
 test("ordinary questions are not mistaken for hostel faults", () => {
   for (const text of [
-    "What's due this week?", "Is my 2pm class still on?", "Where is A3-G01?", "Draft an email to Finance about my fee instalment", "How much do I owe?",
+    "What's due this week?", "Is my 2pm class still on?", "Where is A3-601?", "Draft an email to Finance about my fee instalment", "How much do I owe?",
     "my laptop charger is not working", "the wifi in my hostel keeps dropping", "I can't log in to Moodle", "Book a study room for tomorrow",
     "Add a finance widget and hide clubs", "the air-con policy", "I like robotics and photography",
   ]) assert.equal(detectDormIssue(text), null, text);

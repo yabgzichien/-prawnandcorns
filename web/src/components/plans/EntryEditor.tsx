@@ -103,7 +103,7 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
           {d.kind === "event" && (
             <div>
               <label htmlFor={id("place")} className={label}>Place <span className="font-normal text-label-3">(optional)</span></label>
-              <input id={id("place")} value={d.place} onChange={(e) => set({ place: e.target.value })} maxLength={60} autoComplete="off" placeholder="A3-G01, Library, Town" className={field} />
+              <input id={id("place")} value={d.place} onChange={(e) => set({ place: e.target.value })} maxLength={60} autoComplete="off" placeholder="A3-601, Library, Town" className={field} />
             </div>
           )}
         </>

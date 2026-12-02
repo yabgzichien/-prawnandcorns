@@ -397,6 +397,39 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 1 Dec 2026, confirmed leave slips are listed on the Help desk page
+
+- `web/src/components/helpdesk/HelpDeskView.tsx` now has a "My leave slips" section (id, dates, reason type, the student's note, proof file name, number of classes covered, "Saved in this browser"). It reads `leaveSlips` from app state, so nothing new is stored. `tests-e2e/leave.spec.ts` now also opens `/helpdesk` after confirming and checks the slip is there. This answers the "slips are not shown anywhere" gap in the entry below; the section 15 note about that gap is now only partly true (no calendar mark, no dashboard widget yet).
+- Ran in `web/`: `npx tsc --noEmit` clean; `npm run check:copy` passed; Playwright Chromium `leave` and `helpdesk` specs, 7 passed. Not rerun: unit tests, lint, build, the full e2e suite (only a list section was added). Not checked at phone width.
+
+### 1 Dec 2026, leave slips: "I cannot attend class, I am sick" opens a leave form instead of drafting an email
+
+- Why: the assistant answered a sick-leave request with an email to the Academic Affairs Office. The university files leave on its own page: a reason, the dates and proof (a doctor's medical certificate if sick, a supporting document for a death in the family or an emergency), then the student sees the classes they will miss and confirms.
+- Added `web/src/lib/leave.ts` (pure: request detection, reason and date reading, `classesMissed` from the weekly demo timetable with the cancelled class marked, warnings for exams and deadlines inside the range, `checkLeave`, slip id, sanitiser) and `web/src/components/agent/LeaveCard.tsx` (reason chips, date inputs, reason text, proof attach, live class list, Confirm). Only the proof's name and size are kept, the file stays on the device.
+- Wired: offline intent `leave` in `agent.ts` (before recovery and gap; skipped when the student says email), card kind `leave` (whitelisted in `gemini-client.ts`, rendered in `Cards.tsx`), Gemini tool `prepare_leave_slip` plus a system prompt line in `gemini-agent.ts` and `gemini-tools.ts`, and `leaveSlips` saved in `xmum-compass:v1` with `submitLeaveSlip` in `state.tsx` (rechecks every rule, 10 slips max). Nothing is sent to a real office; copy says so.
+- Ran in `web/`: `npm run check:copy` passed; `npm test` 371 tests, 370 pass, 1 skipped (live Gemini), 0 fail, including new `tests/leave.test.ts` (9); `npx tsc --noEmit` clean; lint 0 errors, 2 older warnings; `npm run build` passed; Playwright Chromium full suite 122 passed, 1 failed: `campus.spec.ts` "an unclear email becomes a question with a draft" failed once in the full run and passed when rerun alone (looks like timing in that two-window sync test; not investigated further). New `tests-e2e/leave.spec.ts` (2) passes.
+- Not done or unverified: live Gemini was not run for `prepare_leave_slip`. Slips are not shown anywhere after confirming (no list page, no calendar mark, the dashboard does not know about them). The class list repeats the weekly demo timetable for any date, so dates outside the semester still list classes. Proof is not read or checked, only its extension and size. Not looked at on a phone width.
+
+### 1 Dec 2026, A3 lecture halls moved to floor 6
+
+- A3 has lecture halls only on floor 6. A3-G01 and A3-G02 are now A3-601 and A3-602 (Lecture Hall 601 and 602, Floor 6), renamed in the timetable, replacement cohort, directory, prompts, docs and tests. Floor 6 now draws those two halls; floor 5 keeps classrooms 501 to 504. This corrects the previous entry's open question.
+- Ran: `npm test` 361 pass, 0 fail; `npx tsc --noEmit` clean. Not rerun: lint, build, Playwright (`plans.spec.ts` and `intelligence.spec.ts` use the renamed code).
+
+### 1 Dec 2026, spec for campus policy retrieval (RAG), docs only
+
+- Why: the user asked for a spec on adding RAG to the agent. Conclusion in the spec: student records stay behind the existing typed tools; retrieval covers only public university rules and procedures, which the agent cannot answer today.
+- Added `docs/superpowers/specs/2026-12-01-campus-policy-rag-design.md`: BM25 keyword search with a synonym table over a small committed corpus (offline, no key), a `search_campus_policy` Gemini tool, an offline `policy` intent placed just before `help` so it steals no existing route, a code-built citation card (`PolicyCard`), a citation check after streaming ends, a source register `docs/knowledge/SOURCES.md`, an eval set (recall at 3 target 17 of 20, out-of-scope must return none), a cut line and coordination notes. It names the saved logged-in pages at the repo root (`Account Status.html`, `AskA - XMUM.html`, `Dashboard.html`, `xmumeservice.htm`) as never-sources.
+- Ran: `npm run check:copy` passed. Read the tool declarations, system prompt, executor, card whitelist and Cards renderer on `origin/main` (`0bfd13e`) with `git show`; local `main` is 9 commits behind it.
+- Not done: nothing is implemented, no documents collected, coverage floors are unset. Nothing committed; this session did not touch any other file or the other session's uncommitted edits.
+
+### 1 Dec 2026, floor and room naming fixed (no L codes, A3 classrooms on floors 5 and 6)
+
+- Convention: floors are "Ground floor", "Floor 1" to "Floor N". The letter L is only for LG (lower ground, the parking under the A blocks), so no room code or floor label uses L. Changed every "Level N" label to "Floor N" (campus directory, interiors, A-block upper floors, A5, library text, tests).
+- A5 labs renamed: A5-L1 to A5-107, A5-L2 to A5-108 (Floor 1), A5-L3 to A5-201 (Floor 2), in timetable, notices, clubs, electives, replacement cohort, inbox demo and tests. The numbers are demo assumptions like before.
+- A3: Classroom 201 moved to A3-501 (Floor 5). Floors 5 and 6 now draw classrooms 501 to 504 and 601 to 604 (positions approximate); floors 1 to 4 have no classrooms, floor 7 stays offices. A3 summary text updated.
+- Ran: `npm test` 361 pass, 0 fail (1 skipped); `npx tsc --noEmit` clean; lint 0 errors; `npm run build` passed; Playwright Chromium `interior` and `library` specs 11 passed.
+- Not done or unverified: A3-G01 and A3-G02 are still listed as lecture halls on the ground floor (not classrooms, but say if they must move). LG parking is not drawn as a floor. Full e2e suite not rerun. Other sessions' older entries still say "Level" and L lab codes.
+
 ### 30 Nov 2026, the agent plans, advises and remembers: stages 0 to 8 of the agentic capabilities plan, plus the demo script
 
 - Why: team feedback said Compass read as a product, not an agent. Spec and plan: `docs/superpowers/specs/2026-11-30-agentic-capabilities-design.md` and `docs/superpowers/plans/2026-11-30-agentic-capabilities.md`.

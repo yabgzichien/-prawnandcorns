@@ -60,12 +60,12 @@ export const EMAIL_ROBOTICS_INFO: InboxMessage = {
   address: "robotics@demo.invalid",
   subject: "Info session this Wednesday",
   date: "2026-11-23T13:30:00+08:00",
-  body: "Hi!\n\nThe Robotics & AI Society is hosting an info session on Wed 25 Nov at 19:00 in A5-L3. Come and see our line-follower robots, and bring a friend.\n\nSee you there,\nRobotics & AI Society",
+  body: "Hi!\n\nThe Robotics & AI Society is hosting an info session on Wed 25 Nov at 19:00 in A5-201. Come and see our line-follower robots, and bring a friend.\n\nSee you there,\nRobotics & AI Society",
   expected: [
     {
-      type: "event", confidence: "high", newRoom: "A5-L3",
-      summary: "Robotics & AI Society info session, Wed 25 Nov, 19:00, A5-L3",
-      quote: "The Robotics & AI Society is hosting an info session on Wed 25 Nov at 19:00 in A5-L3.",
+      type: "event", confidence: "high", newRoom: "A5-201",
+      summary: "Robotics & AI Society info session, Wed 25 Nov, 19:00, A5-201",
+      quote: "The Robotics & AI Society is hosting an info session on Wed 25 Nov at 19:00 in A5-201.",
       newDate: "2026-11-25T19:00:00+08:00",
     },
   ],

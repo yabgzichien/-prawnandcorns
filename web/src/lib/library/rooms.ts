@@ -1,5 +1,5 @@
 /**
- * The library's bookable rooms: 43 rooms in four kinds, all in block A3 (Level 2 learning commons and Level 3).
+ * The library's bookable rooms: 43 rooms in four kinds, all in block A3 (Floor 2 learning commons and Floor 3).
  * The room numbers, wings and capacities follow the public layout. Everything about who has booked what is invented.
  * Keep room, wing and level here: a future interior model of the A blocks can reuse this table as it is.
  */
@@ -23,25 +23,25 @@ export const CATEGORY_INFO: Record<RoomCategory, { title: string; short: string;
     title: "Silent study rooms",
     short: "Silent",
     blurb: "Enclosed rooms for one or two people who want to work without distractions.",
-    tips: ["Closed door", "Up to 2 people", "North wing, Level 2"],
+    tips: ["Closed door", "Up to 2 people", "North wing, Floor 2"],
   },
   study: {
     title: "Study rooms",
     short: "Study",
     blurb: "Open-fronted study spaces with no door. Good for two people and quiet discussion.",
-    tips: ["No door", "Up to 2 people", "South wing, Level 2"],
+    tips: ["No door", "Up to 2 people", "South wing, Floor 2"],
   },
   group: {
     title: "Group discussion rooms",
     short: "Group",
     blurb: "Closed rooms with a round table, for up to four people working together.",
-    tips: ["Closed door", "Up to 4 people", "East and West wings, Level 2"],
+    tips: ["Closed door", "Up to 4 people", "East and West wings, Floor 2"],
   },
   success: {
     title: "Student success rooms",
     short: "Success",
     blurb: "Meeting rooms for small teams and presentations. You can borrow a projector from the circulation counter. Room 3 is for 5 to 10 people.",
-    tips: ["Closed door", "Rooms 1 and 2 take 4, room 3 takes 5 to 10", "West wing, Level 3"],
+    tips: ["Closed door", "Rooms 1 and 2 take 4, room 3 takes 5 to 10", "West wing, Floor 3"],
   },
 };
 
@@ -62,5 +62,5 @@ export const CATEGORIES: readonly RoomCategory[] = ["silent", "study", "group", 
 
 export const roomCount = (category: RoomCategory) => LIBRARY_ROOMS.filter((r) => r.category === category).length;
 
-/** "Level 2, North wing" */
-export const whereIs = (room: LibraryRoom) => `Level ${room.level}, ${room.wing} wing`;
+/** "Floor 2, North wing" */
+export const whereIs = (room: LibraryRoom) => `Floor ${room.level}, ${room.wing} wing`;

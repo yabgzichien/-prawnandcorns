@@ -11,7 +11,7 @@ test("gap uses current timetable and caps a requested 45 minutes, with outbound 
   const r = smartGap("I have 45 minutes, can I eat at D6?", base);
   assert.equal(r.minutes, 45);
   assert.equal(r.origin, "A2-203");
-  assert.equal(r.next?.room, "A3-G01");
+  assert.equal(r.next?.room, "A3-601");
   assert.ok(r.options.length > 0);
   for (const o of r.options) {
     assert.equal(o.total, o.outbound + o.activity + o.onward + o.buffer);

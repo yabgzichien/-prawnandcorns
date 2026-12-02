@@ -17,7 +17,7 @@ test("each saved booking says when, where and whether it can still be cancelled 
   assert.equal(soon.dateLabel, "Mon 23 Nov");
   assert.equal(`${soon.start} to ${soon.end}`, "15:00 to 17:00");
   assert.equal(soon.cancelUntil, "15:15");
-  assert.match(soon.where, /^Level \d, \w+ wing$/, "location comes from the room list");
+  assert.match(soon.where, /^Floor \d, \w+ wing$/, "location comes from the room list");
   assert.equal(later.dateLabel, "Tue 24 Nov");
   assert.ok(later.canCancel);
 });

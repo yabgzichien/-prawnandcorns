@@ -76,7 +76,7 @@ test("rooms: only free rooms with enough seats, the usual room first, and a lab 
   assert.ok(!e.rooms.includes("A2-305")); // 30 seats is too small for 36
   if (e.rooms.includes("A4-105")) assert.equal(e.rooms[0], "A4-105");
   const lab = plannerContext("c6", "Lecturer on leave", CLASSES, NOW)!;
-  for (const day of evaluateWeek(lab)) for (const s of day) for (const r of s.rooms) assert.match(r, /^A5-L[12]$/);
+  for (const day of evaluateWeek(lab)) for (const s of day) for (const r of s.rooms) assert.match(r, /^A5-10[78]$/);
   // the MAT1101 tutorial holds A2-104 on Thursday at 10:00
   assert.ok(!evaluateSlot(tut, 3, "10:30").rooms.includes("A2-104"));
 });

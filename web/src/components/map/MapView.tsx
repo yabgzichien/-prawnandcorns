@@ -110,7 +110,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
     }
   }, [inset, tripKey]);
 
-  // deep links: /hub?section=map&focus=A3-G01 or &q=library
+  // deep links: /hub?section=map&focus=A3-601 or &q=library
   const focusParam = params.get("focus");
   const qParam = params.get("q");
   useEffect(() => {

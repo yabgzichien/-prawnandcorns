@@ -107,11 +107,11 @@ function FindWidget({ size }: { size: WidgetSize }) {
       <CardTitle icon={<MapPin size={19} className="text-accent" />} title="Find a room" />
       <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/hub?section=map&q=${encodeURIComponent(q.trim())}`); }} className="flex items-center gap-2 rounded-full bg-surface-2 py-1 pl-4 pr-1 ring-1 ring-sep focus-within:ring-2 focus-within:ring-accent">
         <Search size={17} className="text-label-3" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="A3-G01, library, canteen…" aria-label="Search campus" className="min-w-0 flex-1 bg-transparent py-2 outline-none placeholder:text-label-3" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="A3-601, library, canteen…" aria-label="Search campus" className="min-w-0 flex-1 bg-transparent py-2 outline-none placeholder:text-label-3" />
         <button className="press btn btn-sm btn-primary">Go</button>
       </form>
       {size !== "compact" && <div className="mt-3 flex flex-wrap gap-2">
-        {["A3-G01", "A5-L2", "Library", "Canteen"].map((s) => <Link key={s} href={`/hub?section=map&q=${s}`} className="press btn btn-sm btn-plain">{s}</Link>)}
+        {["A3-601", "A5-108", "Library", "Canteen"].map((s) => <Link key={s} href={`/hub?section=map&q=${s}`} className="press btn btn-sm btn-plain">{s}</Link>)}
       </div>}
     </>
   );
