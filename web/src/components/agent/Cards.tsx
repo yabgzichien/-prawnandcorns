@@ -19,6 +19,7 @@ import { SimulationCard } from "./SimulationCard";
 import { UpdatesCard } from "./UpdatesCard";
 import type { SimulationParams } from "@/lib/simulation";
 import { AskaCard } from "./AskaCard";
+import { LeaveCard } from "./LeaveCard";
 import { EventCard, EventStatusCard } from "./EventCard";
 import { RoomsCard } from "./RoomsCard";
 import { BookingsCard } from "./BookingsCard";
@@ -108,6 +109,8 @@ export function AgentCardView({
       );
     case "aska":
       return <AskaCard draft={card.draft} />;
+    case "leave":
+      return <LeaveCard card={card} />;
     case "event":
       return <EventCard card={card} />;
     case "event-status":

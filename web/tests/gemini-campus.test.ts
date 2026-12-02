@@ -96,6 +96,32 @@ test("extract_notice sends a strict JSON request, then checks the answer in code
   assert.equal(out.facts[1].confidence, "low", "a made-up quote and an unknown room are downgraded");
   assert.match(out.facts[1].reason ?? "", /not in the message/);
   assert.match(out.facts[1].reason ?? "", /not on the campus map/);
+
+  let orSent: Record<string, unknown> = {};
+  const orOut = await extractNotice({
+    notice,
+    ctx,
+    apiKey: "or-key",
+    provider: "openrouter",
+    model: "google/gemini-2.5-flash",
+    fetcher: async (_url, init) => {
+      orSent = JSON.parse(String(init?.body));
+      return ok({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              facts: [
+                { type: "event", summary: "Robotics info session", quote: "hosting an info session on Wed 25 Nov at 19:00 in A5-L3", confidence: "high", newDate: "2026-11-25T19:00:00+08:00", newRoom: "A5-L3" },
+              ],
+            }),
+          },
+        }],
+      });
+    },
+  });
+  assert.equal(orOut.via, "gemini");
+  assert.equal(orOut.facts[0].confidence, "high");
+  assert.equal((orSent.response_format as { type: string }).type, "json_schema");
 });
 
 test("extract_notice falls back to the stored expected answer when Gemini is down, times out or sends nonsense", async () => {

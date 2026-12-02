@@ -58,7 +58,6 @@ export function HomeView() {
           <p className="home-date"><CalendarDays size={19} /> {dayLong(DEMO_NOW)} {dateShort(DEMO_NOW)} <span className="home-date-divider" /> {STUDENT.semester}</p>
         </div>
         <div className="home-campus-art" aria-hidden="true" />
-        <div className="home-header-mascot" style={{ backgroundImage: 'url("/brand/corn-graduate.png")' }} aria-hidden="true" />
         <button onClick={() => setCustomise(true)} className="press btn btn-plain home-customise"><SlidersHorizontal size={17} /> Customise</button>
       </header>
 

@@ -16,6 +16,8 @@ import { buildDailyBriefing, type BriefingAction } from "@/lib/briefing";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { DEMO_NOW } from "@/lib/time";
+import { suggestTodayPlan } from "@/lib/today-plan";
+import { SuggestedPlan } from "./SuggestedPlan";
 import { Pill } from "@/components/ui/kit";
 
 type CachedAiSummary = {
@@ -45,7 +47,7 @@ function checkGeminiConfigured(): Promise<boolean> {
 
 export function DailyBriefing() {
   const router = useRouter();
-  const { studySessions, personalEvents, reminders, todos, bookings, submitted, widgets, setWidgets, openAgent, hydrated } = useApp();
+  const { studySessions, personalEvents, reminders, todos, bookings, submitted, preferences, widgets, setWidgets, openAgent, hydrated } = useApp();
   const campus = useCampus();
   const [expanded, setExpanded] = useState(false);
   const [aiSummary, setAiSummary] = useState<CachedAiSummary | null>(null);
@@ -70,6 +72,10 @@ export function DailyBriefing() {
       }),
     [campus.data.classes, campus.data.assignments, campus.data.notices, campus.data.live, campus.changes.length, studySessions, personalEvents, todos, bookings, submitted],
   );
+
+  const suggestedPlan = useMemo(() => suggestTodayPlan(briefing, {
+    classes: campus.data.classes, assignments: campus.data.assignments, studySessions, personalEvents, bookings, submitted, now: DEMO_NOW,
+  }, preferences), [briefing, campus.data.classes, campus.data.assignments, studySessions, personalEvents, bookings, submitted, preferences]);
 
   useEffect(() => {
     reqCtxRef.current = campusRequest({
@@ -187,7 +193,7 @@ export function DailyBriefing() {
   const change = briefing.changesToday.find((item) => item.glance);
   const facts = [
     { icon: CalendarDays, label: "Class change", value: change?.glance?.label ?? "No changes today", detail: change?.glance?.status },
-    { icon: CalendarDays, label: "Next class", value: nextClass?.label ?? "No more classes today", detail: nextClass && [nextClass.start, nextClass.room].filter(Boolean).join(", ") },
+    { icon: CalendarDays, label: "Next class", value: nextClass?.label ?? "No more classes today", detail: nextClass && [nextClass.start + " to " + nextClass.end, nextClass.room, nextCommitment?.kind === "class" && nextCommitment.departure && "Leave by " + nextCommitment.departure.leaveAt].filter(Boolean).join(", ") },
     { icon: Sparkles, label: "Free to study", value: metrics.bestFreeSlotLabel ?? "No 30-minute window" },
   ];
 
@@ -223,6 +229,15 @@ export function DailyBriefing() {
           </div>
         ))}
       </dl>
+      <div aria-label="Today at a glance" role="group" className="mb-3 flex flex-wrap gap-2">
+        <button type="button" className="press btn btn-sm btn-tint" onClick={() => router.push("/timetable")}>{metrics.classesToday} active {metrics.classesToday === 1 ? "class" : "classes"} today</button>
+        <button type="button" className="press btn btn-sm btn-tint" onClick={() => router.push("/assignments")}>{metrics.urgentDeadlines} urgent deadline{metrics.urgentDeadlines === 1 ? "" : "s"}</button>
+        <button type="button" className="press btn btn-sm btn-tint" onClick={() => openAgent(metrics.bestFreeSlotMinutes ? `Help me plan my ${metrics.bestFreeSlotMinutes} minute free slot today` : "Help me find free time today")}>Best free slot: {metrics.bestFreeSlotMinutes} min</button>
+      </div>
+      {briefing.changesToday.length > 0 && <details className="mb-3 rounded-xl bg-surface/70 px-3 py-2">
+        <summary className="cursor-pointer text-sm font-semibold">{metrics.cancelledToday > 0 && `${metrics.cancelledToday} cancelled ${metrics.cancelledToday === 1 ? "class" : "classes"}, `}{briefing.changesToday.length} schedule update{briefing.changesToday.length === 1 ? "" : "s"}</summary>
+        {briefing.changesToday.map((item) => <p key={item.title} className="mt-2 text-sm"><strong>{item.title}.</strong> {item.detail}</p>)}
+      </details>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {briefing.actions.filter((a) => a.id === "view-plan" || a.id === "find-study").map((action) => (
           <button type="button" key={action.id} onClick={() => handleAction(action)} className={action.id === "view-plan" ? "press btn btn-sm btn-primary" : "press text-sm font-semibold text-accent underline underline-offset-4"}>
@@ -230,6 +245,7 @@ export function DailyBriefing() {
           </button>
         ))}
       </div>
+      <SuggestedPlan plan={suggestedPlan} />
       {expanded && (
         <div className="mt-4 space-y-3 border-t border-sep pt-3 text-[0.86rem]">
           <p>{metrics.classesToday} active {metrics.classesToday === 1 ? "class" : "classes"} today, {metrics.cancelledToday} cancelled, {metrics.urgentDeadlines} urgent deadline{metrics.urgentDeadlines === 1 ? "" : "s"}.</p>

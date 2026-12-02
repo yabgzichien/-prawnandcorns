@@ -38,7 +38,7 @@ Handbook rule 7: projects must not access, collect, disclose or include any Pers
 
 ## 2. Repository layout and branches
 
-**Windows main checkout, 1 Dec 2026:** Local main is back at 316a3ac with the original uncommitted Today briefing and Ask Compass edits restored. It is nine commits behind origin/main by request. See section 15 for the backup and checks. The original worktree notes below describe the earlier campus connectors checkout.
+**Windows checkout, 1 Dec 2026:** The active branch is `codex/pre-main-merge`, based on `2229d12`, the saved local app immediately before merge `24931ff`. The original worktree notes below describe the earlier campus connectors checkout.
 
 - Git repo root: `/Users/yang/Project/XMUMAI_Comp/prawnsandcorns`. The web app is in `web/` (Next.js 16.4.6, React 19.3, Tailwind 4, `motion` for animation, `three` / react-three-fiber for the 3D map, Playwright for e2e).
 - Branch history, oldest first: `main` (front-end prototype and 3D map) -> `feat/compass-planning-mvp` by David (Gemini tool loop, deterministic study planner, approval card, Playwright e2e) -> **`feat/campus-connectors`** (everything in this handoff).
@@ -398,6 +398,44 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 2 Dec 2026, suggested-plan preview in the Today notepad
+
+- Updated DailyBriefing, added main's SuggestedPlan component and recorded the decision in docs/ux/DECISIONS.md. Added clickable metrics, class end and departure times, expandable updates and a reviewed timeline. All 13 API route files matched the fetched main revision ff27c53.
+- Copy check and production build passed. Unit tests had 418 passes and one skip. Lint had zero errors and two warnings. Desktop Chrome checked preview, close without saving, confirmation and persistence after reload, including a 390 px viewport. Two Playwright Chromium tests passed for dashboard alignment, drag and keyboard resizing, reset and narrow layout. Other E2E tests, physical devices and live AI calls were not checked this turn.
+
+### 2 Dec 2026, main backend integrated with the local Today design
+
+- Selectively imported API routes, AI provider and fallback logic, leave slips and persistence, planning helpers, transcription endpoint, campus data, matching floor renderers and tests from origin/main at ff27c53. Kept the local briefing fields required by the notepad, chat layout and existing browser dictation controls. The new transcription endpoint is available separately. No live provider calls were tested.
+- Copy check passed, unit tests reported 418 passed and one skipped, lint reported two warnings and zero errors, and the production build passed. Desktop Google Chrome confirmed the top navigation, all three summary illustrations and shadows, briefing tape gradient and keyboard chat resize from 304 to 320 pixels.
+- The standard E2E command encountered an existing dev server lock. Running the suite against the production build in Playwright Chromium stopped at the first test, which expects the desktop assistant in a dialog. Today renders it inline. The remaining 143 tests and physical devices were unverified.
+
+### 1 Dec 2026, reverted the student layout experiment
+
+Restored the previous Today and Student hub interfaces and removed the associated UX decision. Preserved the earlier mascot removal. Checked the remaining diff. Browser tests were not rerun.
+
+### 1 Dec 2026, keep chat central on Today
+
+- Restored the inline assistant and resize handle in AppShell. Updated HomeView, globals.css and the UX decision so chat opens first on phones and has a wider desktop column. The campus watercolor appears in empty chat. Calendar and card disclosures now have icons and the cards row names the enabled cards. This supersedes the sheet-only layout below.
+- Copy check and production build passed. In Chromium at 375 and 1360 px, the composer accepted typing within the first viewport, both disclosures opened by keyboard and Today had no horizontal overflow. Full browser-suite status is recorded below. Physical devices and Safari remain unverified.
+
+
+### 1 Dec 2026, quieter student entry screens
+
+- Updated HomeView, AppShell, StudentHubView, globals.css and the UX decisions log. Today opens with the daily briefing. Ask Compass opens the assistant sheet. Master calendar and My cards expand separately. Customise still controls card visibility, size and ordering. The hub lists compact service rows and shows each description after selection. The previous resizable chat split is no longer the Today layout.
+- Copy check passed. Unit tests had 387 passes and one skip. Lint had zero errors and two warnings. Production build passed. Targeted Chromium checks passed at 375 and 1360 px for keyboard disclosures, opening chat and reaching Bookings. The browser suite stopped after six passes at a test expecting the calendar open on arrival. Remaining 137 browser tests, Safari and physical devices are unverified.
+
+
+### 1 Dec 2026, removed the Today heading mascot
+
+- Removed the decorative corn mascot from the Today page header and deleted its now-unused responsive CSS rules in `web/src/components/home/HomeView.tsx` and `web/src/app/globals.css`.
+- `git diff --check` passed. No tests or browser checks were run; visual behavior outside the edited header is unverified.
+
+### 1 Dec 2026, recovered the app before the main merge
+
+- Switched the Windows checkout to local branch `codex/pre-main-merge` at `2229d12`, the first parent of merge `24931ff`. This restores the prior Today and Ask Compass UI along with the rest of that app snapshot. Only `HANDOFF.md` was edited after switching.
+- Checked the merge parents, compared tracked files against `2229d12`, and ran `git diff --check`. No build or browser checks were run for this checkout.
+
 
 ### 1 Dec 2026, restored the Windows checkout to before the pull
 

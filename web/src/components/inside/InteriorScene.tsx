@@ -27,8 +27,14 @@ const PART: Record<Part, string> = {
   countertop: "#383d38",
   steelFrame: "#939993",
   woodChair: "#ece6d8",
+  darkWoodChair: "#493a31",
+  woodTable: "#806347",
+  tableBase: "#171a1b",
+  cassette: "#e4e5e2",
+  downlight: "#fff5c8",
+  linearLight: "#fff7d9",
   darkChair: "#2c3138",
-  bench: "#df6a28",
+  bench: "#cf573c",
   column: "#f4f1ea",
   sink: "#c7ced4",
   fridge: "#bcd4de",
@@ -379,6 +385,20 @@ function DiningCeiling({ hall, y }: { hall: Space; y: number }) {
   );
 }
 
+/** Flat, plain ceiling on Level 2; the model keeps its underside visible from inside the room. */
+function ServiceCeiling({ hall, y }: { hall: Space; y: number }) {
+  const geometry = useMemo(() => {
+    const shape = new THREE.Shape(hall.shape.map(([x, z]) => new THREE.Vector2(x, z)));
+    return new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+  }, [hall]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry} position-y={y + WALL_H + 0.82} raycast={noRaycast}>
+      <meshBasicMaterial color="#f3f4f2" />
+    </mesh>
+  );
+}
+
 const Floor = memo(function Floor({ interior, level, selected, hovered, colors, dark, onSelect, onHover }: FloorProps) {
   const lv = interior.levels[level];
   function selectLift(event: ThreeEvent<MouseEvent>) {
@@ -387,7 +407,8 @@ const Floor = memo(function Floor({ interior, level, selected, hovered, colors, 
     onSelect("D6-G-lift");
   }
   const y = level * interior.storey;
-  const joinedTableHall = lv.spaces.find(s => s.furniture === "dining-rows");
+  const coveHall = lv.spaces.find(s => s.furniture === "dining-rows" || s.furniture === "dining-benches");
+  const looseDiningHall = lv.spaces.find(s => s.furniture === "dining-loose");
   const dishReturn = lv.spaces.find(s => s.furniture === "dish-return");
   const striped = lv.floorStyle === "striped";
   const textures = useMemo(() => {
@@ -503,8 +524,9 @@ const Floor = memo(function Floor({ interior, level, selected, hovered, colors, 
       <mesh geometry={geo.slab} raycast={noRaycast} receiveShadow>
         <meshStandardMaterial color={striped && textures.floor ? "#ffffff" : colors.slab} map={textures.floor ?? undefined} roughness={0.85} />
       </mesh>
-      {joinedTableHall && <DiningCeiling hall={joinedTableHall} y={y} />}
+      {coveHall && <DiningCeiling hall={coveHall} y={y} />}
       {dishReturn && <DiningCeiling hall={dishReturn} y={y} />}
+      {lv.ceilingStyle === "flat-services" && looseDiningHall && <ServiceCeiling hall={looseDiningHall} y={y} />}
       {lv.spaces.map((s) => (
         <SpaceFloor key={s.id} space={s} y={y} color={tint(s)} opacity={floorOpacity(s)} onSelect={onSelect} onHover={onHover} />
       ))}
@@ -588,7 +610,7 @@ const Floor = memo(function Floor({ interior, level, selected, hovered, colors, 
         </mesh>
       )}
       {[...geo.furniture].map(([part, pieces]) => (
-        <Pieces key={`${part}-${pieces.length}`} pieces={pieces} color={colors.part(part)} y={y} round={part === "round" || part === "column"} />
+        <Pieces key={`${part}-${pieces.length}`} pieces={pieces} color={colors.part(part)} y={y} round={part === "round" || part === "column" || part === "downlight"} />
       ))}
     </group>
   );
@@ -619,12 +641,12 @@ function Ghosts({ interior, level, color }: { interior: Interior; level: number;
 export type Focus = { x: number; y: number; z: number; dist?: number; keep?: boolean; overview?: boolean; key: string };
 
 /** Glides the camera to a new floor or room, keeping the angle you were looking from. Grabbing the view stops it. */
-function Rig({ focus, reduced, interior, level, inset }: { focus: Focus; reduced: boolean; interior: Interior; level: number; inset: { left: number; top: number } }) {
+function Rig({ focus, reduced, interior, level, inset, startKey }: { focus: Focus; reduced: boolean; interior: Interior; level: number; inset: { left: number; top: number }; startKey?: string }) {
   const { camera, invalidate, size } = useThree();
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const anim = useRef<{ t: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromC: THREE.Vector3; toC: THREE.Vector3 } | null>(null);
   useEffect(() => {
-    if (!controls) return;
+    if (!controls || focus.key === startKey) return;
     const toT = focus.keep ? new THREE.Vector3(controls.target.x, focus.y, controls.target.z) : new THREE.Vector3(focus.x, focus.y, focus.z);
     const offset = camera.position.clone().sub(controls.target);
     if (focus.overview) {
@@ -660,23 +682,38 @@ const START_DIR = new THREE.Vector3(0.55, 1.05, 1.1).normalize();
  * Sets the start view once, far enough back for the whole floor to fit the part of the canvas the controls leave free (a
  * narrow canvas needs more room). A `target` prop on the controls would snap back on every re-render instead.
  */
-function StartView({ interior, level, inset }: { interior: Interior; level: number; inset: { left: number; top: number } }) {
+function StartView({ interior, level, inset, entry, onFirstFrame }: {
+  interior: Interior;
+  level: number;
+  inset: { left: number; top: number };
+  entry?: { direction: [number, number, number]; focus: Focus };
+  onFirstFrame?: () => void;
+}) {
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
-  const { camera, size } = useThree();
+  const { camera, size, invalidate } = useThree();
   const done = useRef(false);
+  const reportedFrame = useRef(false);
   useEffect(() => {
     if (!controls || done.current) return;
     done.current = true;
     const free = { w: Math.max(1, size.width - inset.left), h: Math.max(1, size.height - inset.top) };
-    const d = startDistance(interior, free.w / free.h, level) * (size.height / free.h);
+    const d = entry?.focus.dist ?? startDistance(interior, free.w / free.h, level) * (size.height / free.h);
     const y = level * interior.storey;
     const [cx, cz] = viewMiddle(interior, level);
-    controls.target.set(cx, y, cz);
-    camera.position.set(cx + START_DIR.x * d, y + START_DIR.y * d, cz + START_DIR.z * d);
+    const room = entry && !entry.focus.keep ? entry.focus : null;
+    const direction = entry ? new THREE.Vector3(...entry.direction) : START_DIR;
+    controls.target.set(room?.x ?? cx, room?.y ?? y, room?.z ?? cz);
+    camera.position.copy(controls.target).addScaledVector(direction, d);
     controls.update();
+    invalidate();
     // the start view is set once per building (the canvas remounts for another one)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controls]);
+  useFrame(() => {
+    if (!done.current || reportedFrame.current || !onFirstFrame) return;
+    reportedFrame.current = true;
+    onFirstFrame();
+  });
   return null;
 }
 
@@ -704,6 +741,8 @@ export type InteriorSceneProps = {
   dark: boolean;
   labels: boolean;
   navigation: "rotate" | "pan";
+  entryDirection?: [number, number, number];
+  onFirstFrame?: () => void;
   onSelect: (id: string) => void;
   onFail?: (e: Error) => void;
   /** Pixels at the top of the view covered by other controls, where labels are hidden. */
@@ -729,7 +768,7 @@ export function startDistance(interior: Interior, aspect = 1.6, level = 0): numb
   return ext * Math.max(2.4, 4.2 / Math.max(0.3, aspect));
 }
 
-export default function InteriorScene({ interior, level, selected, focus, dark, labels, navigation, onSelect, onFail, clipTop = 0, inset = NO_INSET }: InteriorSceneProps) {
+export default function InteriorScene({ interior, level, selected, focus, dark, labels, navigation, entryDirection, onFirstFrame, onSelect, onFail, clipTop = 0, inset = NO_INSET }: InteriorSceneProps) {
   const [hovered, setHovered] = useState<string | null>(null);
   const colors = useMemo(() => palette(dark), [dark]);
   const reduced = useMemo(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
@@ -739,6 +778,8 @@ export default function InteriorScene({ interior, level, selected, focus, dark, 
   }, [onFail]);
   const items = useMemo(() => labelItems(interior, level), [interior, level]);
   const els = useRef<(HTMLDivElement | null)[]>([]);
+  const [opening] = useState(() => entryDirection ? { direction: entryDirection, focus } : undefined);
+  const entry = entryDirection ? opening : undefined;
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
     <Canvas
@@ -773,7 +814,7 @@ export default function InteriorScene({ interior, level, selected, focus, dark, 
         onSelect={onSelect}
         onHover={setHovered}
       />
-      <StartView interior={interior} level={level} inset={inset} />
+      <StartView interior={interior} level={level} inset={inset} entry={entry} onFirstFrame={onFirstFrame} />
       <ViewCentre inset={inset} />
       <OrbitControls
         makeDefault
@@ -787,8 +828,8 @@ export default function InteriorScene({ interior, level, selected, focus, dark, 
         mouseButtons={{ LEFT: navigation === "pan" ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: navigation === "pan" ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN }}
         touches={{ ONE: navigation === "pan" ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
       />
-      <Rig focus={focus} reduced={reduced} interior={interior} level={level} inset={inset} />
-      <Projector items={items} els={els} selected={selected} showRooms={labels} avoidOverlap={interior.place === "CANTEEN" && level === 0} />
+      <Rig focus={focus} reduced={reduced} interior={interior} level={level} inset={inset} startKey={entry?.focus.key} />
+      <Projector items={items} els={els} selected={selected} showRooms={labels} avoidOverlap={interior.place === "CANTEEN" && (level === 0 || level === 2)} />
     </Canvas>
       {/* labels stop at clipTop so they never show between the controls laid over the top of the view */}
       <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden", clipPath: clipTop ? `inset(${clipTop}px 0 0 0)` : undefined }}>

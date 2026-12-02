@@ -239,13 +239,13 @@ test("all 43 library rooms are in A3, on their level and wing", () => {
   assert.ok(a3.levels.find((l) => l.short === "3")!.holes.length > 0, "the atrium is open on level 3");
 });
 
-test("D6 has 4, 5 and 7 stalls on its three levels plus 3E Convenience Store on GF, restrooms, lift and wash basins; LY3 has 9 stalls and a mart", () => {
+test("D6 has 4, 4 and 6 stalls and a separate restaurant on its three levels plus 3E Convenience Store on GF, restrooms, lift and wash basins; LY3 has 9 stalls and a mart", () => {
   const d6 = INTERIOR_BY_PLACE.CANTEEN;
   assert.equal(PLACE_BY_ID.CANTEEN.floors, 3);
   assert.deepEqual(d6.levels.map((l) => l.short), ["G", "1", "2"]);
   const stalls = d6.levels.map((l) => l.spaces.filter((s) => s.kind === "food" && s.walled).length);
-  assert.deepEqual(stalls, [4, 5, 7]);
-  assert.equal(stalls.reduce((a, b) => a + b, 0), 16, "16 food stalls across three floors");
+  assert.deepEqual(stalls, [4, 4, 7]);
+  assert.equal(stalls.reduce((a, b) => a + b, 0), 15, "15 food outlets across three floors");
   const gfShops = d6.levels[0].spaces.filter((s) => s.kind === "shop");
   assert.equal(gfShops.length, 1);
   assert.equal(gfShops[0].name, "3E Convenience Store");
@@ -254,11 +254,28 @@ test("D6 has 4, 5 and 7 stalls on its three levels plus 3E Convenience Store on 
   for (const name of ["Restrooms", "Lift", "Wash basin, west", "Wash basin, east", "Outdoor seating"]) {
     assert.ok(gfNames.includes(name), `GF includes ${name}`);
   }
-  assert.equal(stalls.reduce((a, b) => a + b, 0) + gfShops.length, 17, "17 tenant lots total");
-  assert.match(d6.summary, /17/);
+  assert.equal(stalls.reduce((a, b) => a + b, 0) + gfShops.length, 16, "16 outlets represented in the model");
+  assert.match(d6.summary, /1F \(4 stalls\)/);
   assert.match(d6.summary, /3E Convenience Store/);
   assert.equal(d6.tourUrl, D6_TOUR_EXTERIOR);
   assert.deepEqual(d6.levels.map((l) => l.tourUrl), [D6_TOUR_GF, D6_TOUR_1F, D6_TOUR_2F]);
+  const level2 = d6.levels[2];
+  const level2Stalls = level2.spaces.filter((s) => s.furniture === "serving-counter");
+  assert.equal(level2Stalls.length, 6, "six counters share the main row");
+  for (const [i, stall] of level2Stalls.slice(1).entries()) {
+    assert.deepEqual(level2Stalls[i].shape[2], stall.shape[3], "neighbouring counter bays meet");
+  }
+  const passage = level2.spaces.find(s => s.id === "D6-2-passage")!;
+  const dishReturn = level2.spaces.find(s => s.id === "D6-2-return")!;
+  const restaurant = level2.spaces.find(s => s.name === "Muslim-friendly restaurant")!;
+  assert.equal(dishReturn.shape[1][0], passage.shape[0][0]);
+  assert.equal(passage.shape[1][0], level2Stalls[0].shape[0][0]);
+  assert.ok(restaurant.door![0] > level2Stalls.at(-1)!.shape[1][0]);
+  assert.ok(restaurant.door![1] < level2Stalls[0].door![1], "entrance sits behind the counter line");
+  assert.ok(level2Stalls.every((s) => s.shape[0][1] === s.shape[1][1] && s.shape[2][1] === s.shape[3][1]), "Level 2 stalls form a straight shared frontage");
+  assert.equal(level2.floorStyle, "striped");
+  assert.equal(level2.ceilingStyle, "flat-services");
+  assert.equal(level2.wallRuns?.filter((r) => r.style === "signboard").length, 6);
   const ly3 = INTERIOR_BY_PLACE.LY3;
   assert.equal(ly3.levels[1].spaces.filter((s) => s.kind === "food" && s.walled).length, 9);
   assert.ok(ly3.levels[0].spaces.some((s) => s.name === "Unmanned Mart"));

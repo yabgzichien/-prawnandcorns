@@ -554,3 +554,7 @@ A bounded separator gives students continuous control over chat width while read
 Use one conversation component in the existing Today panel and in the assistant sheet. A sheet-only layout would remove the resizable workspace, and maintaining two chat implementations would split conversation behavior. Keep the full-screen control, history, Explore tools and Daily Briefing. Keep calendar details available within the width-aware grid, and put both booking views in the animated Hub section while preserving existing links.
 
 Acceptance checks cover the Today split and chat, full-screen return and history, light and dark themes, calendar detail openings, and both booking links.
+
+### Suggested study time in the local briefing, 2 Dec 2026
+
+Keep the taped notepad and its deadline banner. Place main's actionable metrics and suggested timeline inside it. A separate briefing would duplicate the same timetable and deadlines. Check that preview opens, closing it leaves the calendar alone, confirmation saves only the study segment, and the card fits beside the adjustable chat.

@@ -65,7 +65,7 @@ export function outerWalls(footprint: Pt[]): Wall[] {
   });
 }
 
-export type Part = "atmBody" | "atmScreen" | "desk" | "chair" | "woodChair" | "steelFrame" | "counterBase" | "countertop" | "darkChair" | "bench" | "column" | "sink" | "fridge" | "shelf" | "counter" | "table" | "lightTable" | "round" | "pillar" | "seat" | "step";
+export type Part = "atmBody" | "atmScreen" | "desk" | "chair" | "woodChair" | "darkWoodChair" | "woodTable" | "tableBase" | "cassette" | "downlight" | "linearLight" | "steelFrame" | "counterBase" | "countertop" | "darkChair" | "bench" | "column" | "sink" | "fridge" | "shelf" | "counter" | "table" | "lightTable" | "round" | "pillar" | "seat" | "step";
 
 /** A box (or, for "round", a cylinder `w` across) standing on the floor, `y` above it. */
 export type Piece = { part: Part; x: number; z: number; w: number; d: number; h: number; y?: number; rot?: number };
@@ -142,6 +142,17 @@ function diningChair(x: number, z: number, side: number): Piece[] {
   return pieces;
 }
 
+// The coved ceilings on GF and 1F sit at WALL_H + 0.5.
+function diningCeilingFixtures(space: Space): Piece[] {
+  const ceiling = WALL_H + 0.5;
+  return grid(space, 7.2, 6.6, 2.9, 1.1, 0.4, (x, z) => [
+    { part: "cassette", x, z, w: 0.9, d: 0.9, h: 0.08, y: ceiling - 0.08 },
+    ...[-1.35, 1.35].map((offset): Piece => ({
+      part: "downlight", x: x + offset, z, w: 0.13, d: 0.13, h: 0.03, y: ceiling - 0.03,
+    })),
+  ]);
+}
+
 /** Furniture for one space. */
 export function furnish(space: Space): Piece[] {
   const [cx, cz] = centroid(space.shape);
@@ -186,6 +197,50 @@ export function furnish(space: Space): Piece[] {
         { part: "woodChair", x: x - 0.5, z: z + 0.7, w: 0.42, d: 0.42, h: 0.45 },
         { part: "woodChair", x: x + 0.5, z: z + 0.7, w: 0.42, d: 0.42, h: 0.45 },
       ], 500);
+    case "dining-loose": {
+      const columns: Pt[] = [[-12, -7], [0, -7], [12, -7], [-12, 8], [0, 8], [12, 8]];
+      const furniture = grid(space, 3.9, 3.35, 2.8, 2.55, 0.7, (x, z) => {
+        if (Math.abs(x) < 1.8 || columns.some(([px, pz]) => Math.hypot(px - x, pz - z) < 1.75)) return [];
+        return [
+          { part: "woodTable", x, z, w: 2.15, d: 0.95, h: 0.08, y: 0.72 },
+          { part: "tableBase", x, z, w: 0.16, d: 0.16, h: 0.66, y: 0.06 },
+          { part: "tableBase", x, z, w: 0.72, d: 0.58, h: 0.045, y: 0.02 },
+          ...[-0.58, 0.58].flatMap((seatX) => [-0.82, 0.82].flatMap((side) => {
+            const sx = x + seatX;
+            const sz = z + side;
+            const backZ = sz + Math.sign(side) * 0.2;
+            return [
+              { part: "darkWoodChair" as const, x: sx, z: sz, w: 0.43, d: 0.43, h: 0.055, y: 0.43 },
+              { part: "darkWoodChair" as const, x: sx, z: backZ, w: 0.43, d: 0.045, h: 0.40, y: 0.485 },
+              { part: "steelFrame" as const, x: sx - 0.16, z: sz, w: 0.035, d: 0.035, h: 0.44 },
+              { part: "steelFrame" as const, x: sx + 0.16, z: sz, w: 0.035, d: 0.035, h: 0.44 },
+            ];
+          })),
+        ];
+      }, Infinity);
+      for (const [x, z] of columns) {
+        if (inside(space.shape, [x, z])) furniture.push({ part: "column", x, z, w: 0.72, d: 0.72, h: WALL_H + 0.8 });
+      }
+      const bounds2 = bounds(space.shape);
+      const fixtureGrid = (sx: number, sz: number, w: number, d: number, h: number, part: Part, y: number) => {
+        const nx = Math.max(1, Math.floor((bounds2.x1 - bounds2.x0) / sx));
+        const nz = Math.max(1, Math.floor((bounds2.z1 - bounds2.z0) / sz));
+        const ox = (bounds2.x0 + bounds2.x1) / 2 - ((nx - 1) * sx) / 2;
+        const oz = (bounds2.z0 + bounds2.z1) / 2 - ((nz - 1) * sz) / 2;
+        const pieces: Piece[] = [];
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+          const x = ox + i * sx, z = oz + j * sz;
+          if (inside(space.shape, [x, z])) pieces.push({ part, x, z, w, d, h, y });
+        }
+        return pieces;
+      };
+      furniture.push(
+        ...fixtureGrid(9, 8, 0.9, 0.9, 0.12, "cassette", 3.24),
+        ...fixtureGrid(3.3, 3.0, 0.22, 0.22, 0.04, "downlight", 3.34),
+        ...fixtureGrid(12, 10, 8, 0.12, 0.06, "linearLight", 3.3),
+      );
+      return furniture;
+    }
     case "dining-benches": {
       const b = bounds(space.shape);
       const sz = 3.0;
@@ -197,11 +252,20 @@ export function furnish(space: Space): Piece[] {
         for (let j = 0; j < nz; j++) {
           const z = oz + j * sz;
           if (!fits(space, x, z, 2.2, 2.0, 0.8)) continue;
-          out.push(
-            { part: "table", x, z, w: 2.1, d: 0.85, h: 0.75 },
-            { part: "bench", x, z: z - 0.68, w: 2.0, d: 0.36, h: 0.45 },
-            { part: "bench", x, z: z + 0.68, w: 2.0, d: 0.36, h: 0.45 },
-          );
+          out.push({ part: "lightTable", x, z, w: 2.15, d: 0.82, h: 0.06, y: 0.70 });
+          for (const side of [-1, 1]) {
+            const seatZ = z + side * 0.68;
+            out.push(
+              { part: "bench", x, z: seatZ, w: 2.05, d: 0.36, h: 0.055, y: 0.42 },
+              { part: "bench", x, z: seatZ + side * 0.17, w: 2.05, d: 0.055, h: 0.30, y: 0.49 },
+            );
+            for (const legX of [x - 0.75, x + 0.75]) {
+              out.push(
+                { part: "steelFrame", x: legX, z: seatZ, w: 0.085, d: 0.12, h: 0.42 },
+                { part: "steelFrame", x: legX, z: z + side * 0.25, w: 0.085, d: 0.085, h: 0.70 },
+              );
+            }
+          }
         }
       }
       const colX = [-9.5, -5.7, 5.7, 9.5];
@@ -213,7 +277,7 @@ export function furnish(space: Space): Piece[] {
           }
         }
       }
-      return out;
+      return out.concat(diningCeilingFixtures(space));
     }
     case "dining-rows": {
       const out: Piece[] = [];
@@ -244,7 +308,7 @@ export function furnish(space: Space): Piece[] {
       for (const [x, z] of interiorCols) {
         if (inside(space.shape, [x, z])) out.push({ part: "column", x, z, w: 0.68, d: 0.68, h: WALL_H + 0.5 });
       }
-      return out;
+      return out.concat(diningCeilingFixtures(space));
     }
     case "cafe-outdoor":
       return grid(space, 3.2, 2.0, 1.85, 1.85, 0.2, (x, z) => [
@@ -280,7 +344,9 @@ export function furnish(space: Space): Piece[] {
         { part: "countertop", x: cx, z: cz - 0.322, w: 0.35, d: 0.034, h: 0.055, y: 0.83 },
       ];
     case "dish-return":
-      return [-5, -3, -1, 1, 3, 5].flatMap((offset): Piece[] => [
+      return [-5, -3, -1, 1, 3, 5]
+        .filter(offset => fits(space, cx + offset, cz + 1.55, 1.8, 0.78, 0.05))
+        .flatMap((offset): Piece[] => [
         { part: "steelFrame", x: cx + offset, z: cz + 1.55, w: 1.8, d: 0.72, h: 0.12, y: 0.12 },
         { part: "steelFrame", x: cx + offset, z: cz + 1.55, w: 1.8, d: 0.72, h: 0.12, y: 0.48 },
         { part: "countertop", x: cx + offset, z: cz + 1.55, w: 1.8, d: 0.78, h: 0.08, y: 0.92 },

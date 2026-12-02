@@ -187,7 +187,6 @@ body {
 .home-date { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--label-2); font-family: "Newsreader", Georgia, serif; font-size: 1.05rem; font-weight: 600; }
 .home-date-divider { height: 20px; width: 1px; margin-inline: 8px; background: var(--sep); }
 .home-campus-art { position: absolute; z-index: -1; top: 4px; right: 0; bottom: 0; width: 67%; opacity: .34; background: url("/brand/campus-watercolor.png") right 60% / 100% auto no-repeat; filter: grayscale(1) sepia(.38) hue-rotate(175deg) saturate(1.2); mask-image: linear-gradient(to right, transparent, #000 13%); pointer-events: none; }
-.home-header-mascot { display: none; position: absolute; z-index: 1; bottom: 15px; right: 18%; width: 180px; height: 156px; background: url("/brand/corn-graduate.png") center bottom / contain no-repeat; pointer-events: none; }
 .home-customise { margin-left: auto; z-index: 2; border: 1px solid var(--sep); background: var(--surface); box-shadow: var(--shadow-sm); }
 .home-search { position: relative; z-index: 3; border-radius: 999px; padding: 6px 8px 6px 20px; }
 .home-quick-tasks { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 20px; }
@@ -248,7 +247,6 @@ body {
   .app-shell.is-sidebar-collapsed { padding-left: 104px; }
   .is-sidebar-collapsed .app-sidebar { width: 72px; }
   .is-sidebar-collapsed .sidebar-ask { padding-left: 0; }
-  .home-header-mascot { display: block; }
 }
 @media (min-width: 1200px) and (min-height: 720px) {
   .home-main,.is-sidebar-collapsed .home-main { max-width: none; padding: 12px 18px 16px; }
@@ -272,7 +270,6 @@ body {
 }
 @media (min-width: 1200px) and (min-height: 720px) and (max-height: 850px) {
   .home-header { min-height: 125px; }
-  .home-header-mascot { height: 135px; width: 155px; }
   .home-search { margin-bottom: 12px; }
   .home-grid.is-reference-layout .home-widget[data-widget="today"] { padding: 14px; }
   .today-overview-head { margin-bottom: 9px; }
@@ -298,7 +295,6 @@ body {
 @media (max-width: 640px) {
   .home-header { min-height: 172px; }
   .home-header .t-display { font-size: 2.2rem; }
-  .home-header-mascot { display: none; }
   .home-customise { position: absolute; right: 0; bottom: 8px; }
   .home-date { flex-wrap: wrap; font-size: .75rem; }
   .home-grid .home-widget[data-widget="today"] { grid-column: auto; }
@@ -316,11 +312,9 @@ body {
   .home-header { min-height: 150px; }
   .home-customise { position: absolute; top: 4px; right: 0; bottom: auto; }
   .home-campus-art { width: 42%; background: url("/brand/campus-watercolor.png") center bottom / auto 170px no-repeat; mask-image: none; mix-blend-mode: multiply; }
-  .home-header-mascot { right: 5%; bottom: 4px; width: 100px; height: 105px; }
 }
 @container (max-width: 560px) {
   .home-customise { top: auto; bottom: 8px; }
-  .home-header-mascot { display: none; }
 }
 /* Site-wide campus pattern: quiet line icons drift behind every route. */
 .floating-icon-background {
@@ -633,7 +627,6 @@ body {
   .home-header { flex-wrap: wrap; align-items: center; gap: .75rem; }
   .home-header-copy { top: 0; }
   .home-date { flex-wrap: wrap; }
-  .home-header-mascot { display: none; }
 }
 .app-shell > header.glass-thick { box-shadow: inset 0 1px 0 var(--hairline-top), 0 3px 14px rgb(33 63 104 / .06); }
 .today-divider { display: none; }
