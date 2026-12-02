@@ -1200,3 +1200,46 @@ Entry format: **date, title.** Files. What and why. Verified. Not verified or un
 - The Student hub had two booking tiles. They are now one "Bookings" tile with a Library rooms / Club events switch inside it. Old links still work: `section=library` and `section=events` open Bookings on that tab, so no other links or tests changed. Switching to Club events drops the room, date and slot parameters.
 - Ran: `tsc --noEmit`, `npm run check:copy`, `npm run lint` (0 errors, 2 existing warnings), and Playwright `events`, `library` and `interior` specs (16 passed, Chromium).
 - Not run: `npm test`, `npm run build`, other browsers, narrow phone widths, a visual check of the new switch. The e2e log showed a hydration mismatch warning from motion in the hub tiles; not investigated.
+
+### 2 Dec 2026, Connections page links to the demo campus sites
+
+- Files: `web/src/components/connections/ConnectionsView.tsx`, `HANDOFF.md`.
+- The `/demo` portal had no visible way in from the app. The Connections page header now has a small "Open demo campus sites" link to `/demo`, beside "Sync now".
+- Ran: `tsc --noEmit` clean; `npm run check:copy` passed. Checked `/connections` at 320px in the built-in browser: no horizontal scroll and the link renders.
+- Not run: unit tests, lint, build, Playwright (a dev server already held port 3000, so the e2e webServer would not start), other browsers.
+- Also this session: merged origin/main into branch `wip/local-before-main-merge` (conflicts resolved by taking origin/main in agent.ts, gemini-agent.ts, gemini-client.ts, state.tsx, data/interiors.ts, interior.spec.ts, leave.spec.ts), and added OPENROUTER_* variables to web/.env.local and the Vercel Production environment. Nothing was pushed or redeployed.
+
+### 2 Dec 2026, one Proposed updates card per answer
+
+- Files: `web/src/lib/gemini-agent.ts`, `HANDOFF.md`.
+- Cause: the model called `propose_updates` once per notice item, and each call produced its own "Proposed updates" card, so one make-up lecture notice showed two cards.
+- Fix: the tool loop now holds `updates` cards and emits one merged card when the answer finishes (repeated fixes dropped by content). The tool description also tells the model to call it once per answer.
+- Ran in `web/`: `tsc --noEmit` clean; `check:copy` passed; eslint on the file shows 4 unused-variable warnings, 0 errors. `tests/gemini-campus.test.ts` has a failure in the OpenRouter extraction test (expects confidence "high", gets "low"), in code this change does not touch; not investigated, and not confirmed as pre-existing.
+- Not run: a live reproduction with the real model, full `npm test`, build, Playwright. No new unit test for the merge.
+
+### 2 Dec 2026, acknowledgement-only update cards save themselves
+
+- Files: `web/src/components/agent/UpdatesCard.tsx`, `web/src/lib/agent-presentation.ts`, `web/tests-e2e/campus.spec.ts`, `HANDOFF.md`.
+- A "Proposed updates" card whose fixes are all `acknowledge` (mark a notice as reviewed, nothing in the plan changes) now saves on its own when it first appears and shows the saved line with Undo (plus the existing toast Undo). Cards with any add, move, remove, reminder, calendar entry or question still need Approve. Historical cards and cards with a stored resolution never auto-save. This relaxes the "confirm before saving" rule only for acknowledgements and was agreed with the user.
+- `normalizeGeneratedCopy` now drops stray placeholder lines such as "[Acknowledge updates: ENG1101 make-up lecture]".
+- The e2e test "noise emails and a planted instruction produce no change to the plan" now expects the auto-saved line and still checks the study sessions are unchanged.
+- Ran in `web/`: `tsc --noEmit` clean; eslint on the two source files clean; that e2e test passes (Chromium, against the running dev server on port 3000). `campus.spec.ts` as a whole: 5 passed, 2 failed before I edited the noise test; the other failure, "an unclear email becomes a question with a draft", waits for text "gives no exact date" that never appears. It is a question card, which this change does not touch, but I did not check whether it failed before.
+- Not changed: near-duplicate acknowledgements for one notice are still listed (they carry different change ids). Not run: `npm test`, build, other specs, other browsers, a live-model check.
+
+### 2 Dec 2026, notification center (bell and kept list)
+
+- Files: new `web/src/lib/notifications.ts`, `web/src/components/shell/useNotifications.ts`, `web/src/components/shell/NotificationCenter.tsx`, `web/tests/notifications.test.ts`; edited `AppShell.tsx`, `lib/sync/CampusProvider.tsx` (exposes `pending`, clears the new key in `resetAll`), `app/globals.css`, `docs/ux/DECISIONS.md`, `HANDOFF.md`.
+- A bell (sidebar, and a floating one above Ask Compass on phones) opens a Sheet listing help desk updates (technician scheduled, in progress, resolved), replacement classes, ECA answers and campus changes, newest first, each with an icon, source, detail, relative time and link. "Needs your action" holds an unanswered replacement poll and unreviewed campus changes. State is one localStorage key, `compass:notifications:v1` (first seen time and read flag). The banner is unchanged.
+- Known limits: per browser; one row per ticket (its latest status) and per replacement request (its latest state), because the stores keep only that; list capped at 50.
+- Ran in `web/`: `tsc --noEmit` clean; eslint on the new files clean; `check:copy` passed; `tests/notifications.test.ts` 5 passed; `campus.spec.ts` 6 passed and 1 failed (the same "unclear email" test noted earlier, unrelated). Checked in the built-in browser: badge, sheet at 1280px, unread cleared on close, state kept after reload, floating bell at 320px with no horizontal scroll. Test data I injected was removed.
+- Not run: `npm test` in full, lint on the whole repo, build, a new Playwright spec for the bell, other browsers, real devices, keyboard and screen reader checks of the sheet. Not exercised in the browser: the Technician scheduled row with real console data (covered by the unit test only), and the campus-change "Review" row.
+- Dev server note: Next's dev CSS did not pick up my first edits to `globals.css` until the file content changed again; if the bell looks unstyled, restart the dev server.
+
+### 2 Dec 2026, Send email button and call-to-action audit
+
+- Files: new `web/src/lib/sent-mail.ts`, `web/src/components/mail/SendEmail.tsx`, `web/tests/sent-mail.test.ts`; edited `components/agent/Cards.tsx` (email card), `components/agent/UpdatesCard.tsx` (lecturer draft), `components/agent/AskaCard.tsx`, `components/pages/MailView.tsx`, `lib/sync/CampusProvider.tsx` (reset clears `compass:sent-mail:v1`), `tests-e2e/campus.spec.ts`, `HANDOFF.md`.
+- Email drafts (assistant card, Mail assistant page, lecturer question draft) now have a primary "Send email" button. It is a demo send: the message is saved in this browser (key `compass:sent-mail:v1`, newest first, capped at 30, the same message twice is one entry), the card shows "Sent in the demo", and the Mail assistant page lists recent sent emails. Nothing is delivered to a real office, and the cards say so. "Open in mail app" and "Copy" remain as secondary actions.
+- The AskA help desk card now has "Submit ticket" when the block and room are known (it saves the ticket in this browser like the sheet does); "Review and submit" still opens the editable sheet.
+- Audit result: study plan, goal plan, routine, calendar entry, leave slip, event application, library booking, event fit, updates and cancellation already end in a button that makes the change. Information-only cards (deadlines, class, schedule, room, fees, clubs, exams, my bookings, advice) have no change to make. Not changed: general electives (the student registers in the AC system), and the demo console does not receive sent emails.
+- Ran in `web/`: `tsc --noEmit` clean; eslint on changed files clean; `check:copy` passed; new unit tests pass; Playwright `campus`, `helpdesk`, `mobile-today-mail`, `events` specs: 23 passed, 1 failed (the same "unclear email" test as before, which stops before reaching the new Send assertions, so those lines are not exercised). Clicked Send once on the Mail assistant page in the built-in browser: button became "Sent in the demo", the Sent list showed the entry; test data removed.
+- Not run: full unit suite, whole-repo lint, build, the agent email card and lecturer draft Send in a browser, narrow widths, other browsers.

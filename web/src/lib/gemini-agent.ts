@@ -72,7 +72,7 @@ const TOOL_DECLARATIONS = [
   { name: "detect_conflicts", description: "Plain code check. Lists every clash: two things at the same time, a study session after its deadline or planned for an old deadline, a changed class that overlaps something the student already uses, a fee due with nothing in the plan. Uses the facts from extract_notice automatically.", parameters: noParams },
   {
     name: "propose_updates",
-    description: "Bundle your suggested fixes into one approval card. This saves nothing: the student approves, edits or rejects each fix. Only these types are allowed. A study session can only be moved or removed when detect_conflicts found a problem with it. Every item needs a one line reason and its source.",
+    description: "Bundle ALL your suggested fixes into ONE approval card: call this once per answer, never once per fix. This saves nothing: the student approves, edits or rejects each fix. Only these types are allowed. A study session can only be moved or removed when detect_conflicts found a problem with it. Every item needs a one line reason and its source.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -417,6 +417,7 @@ export async function runGeminiToolLoop(options: {
   ];
   const tools: GeminiAgentOutput["tools"] = [];
   const cards: AgentCard[] = [];
+  let heldUpdates: Extract<AgentCard, { kind: "updates" }> | undefined;
   const generationConfig = model.startsWith("gemini-2.5-")
     ? { maxOutputTokens: 8192 }
     : { thinkingConfig: { thinkingLevel: "MEDIUM" }, maxOutputTokens: 8192 };
@@ -542,6 +543,10 @@ export async function runGeminiToolLoop(options: {
       if (!answer) throw new Error(`${providerLabel} returned no text after tool execution.`);
       const finalAnswer = answer.slice(0, 4000);
       if (!streamedAnswer) onEvent?.({ type: "text", text: finalAnswer });
+      if (heldUpdates) {
+        cards.push(heldUpdates);
+        onEvent?.({ type: "card", card: heldUpdates });
+      }
       return { text: finalAnswer, tools, cards, model };
     }
     if (tools.length + functionCalls.length > MAX_TOOL_CALLS || turn === MAX_TURNS - 1) {
@@ -580,7 +585,10 @@ export async function runGeminiToolLoop(options: {
       const output = executed.summary.slice(0, 400);
       tools.push({ id: toolId, tool: call.name, input, status: "done", output, elapsedMs });
       onEvent?.({ type: "tool", id: toolId, tool: call.name, input, status: "done", output, elapsedMs });
-      if (executed.card) {
+      if (executed.card?.kind === "updates") {
+        // The model sometimes calls propose_updates once per item. Hold the cards and show one.
+        heldUpdates = mergeUpdatesCards(heldUpdates, executed.card);
+      } else if (executed.card) {
         cards.push(executed.card);
         onEvent?.({ type: "card", card: executed.card });
       }
@@ -599,6 +607,18 @@ export async function runGeminiToolLoop(options: {
     }
   }
   throw new Error(`${providerLabel} reached the maximum tool iterations.`);
+}
+
+const fixKey = (f: object) => { const { id: _id, reason: _r, source: _s, warning: _w, ...rest } = f as Record<string, unknown>; return JSON.stringify(rest); };
+
+/** Folds several propose_updates results into one approval card, dropping repeated fixes. */
+function mergeUpdatesCards(held: Extract<AgentCard, { kind: "updates" }> | undefined, next: Extract<AgentCard, { kind: "updates" }>): Extract<AgentCard, { kind: "updates" }> {
+  if (!held) return next;
+  const seen = new Set(held.proposal.fixes.map(fixKey));
+  const fixes = [...held.proposal.fixes, ...next.proposal.fixes.filter((f) => !seen.has(fixKey(f)))];
+  const rejected = [...held.proposal.rejected, ...next.proposal.rejected.filter((r) => !held.proposal.rejected.some((h) => h.summary === r.summary && h.error === r.error))];
+  const notes = [...new Set([...held.proposal.notes, ...next.proposal.notes])];
+  return { kind: "updates", proposal: { fixes, rejected, notes } };
 }
 
 /** Both the primary and fallback models have access only to the same proposal/read-only tools. */

@@ -675,3 +675,16 @@ Integrate origin/main 316a3ac by fast-forwarding this worktree's branch and repl
 **Map motion continuity:** Prefer persistent 2D/3D layers and a first-render handoff over remounting the outgoing map or fading into a loading screen. Keep the AR action slot stable while probing another scene. Animate disclosure height with one owner rather than cascading Hub and map animations. Respect reduced motion and keep map controls interruptible. Verify rapid reversals, camera persistence, view readiness, and stable footer geometry.
 
 **Indoor mobile follow-up:** Move building selection into a compact selector, keep floors and view controls separate from the canvas, and reveal the room directory only on demand. Preserve selected-room access and desktop controls. Use the same short transition timing as Campus Map. The additional screenshot was unavailable, so this was a scoped assumption, not screenshot-specific acceptance.
+
+## Notification center: a bell and a kept list
+
+**Date:** 2 December 2026
+**Status:** Implemented locally, pending team review
+
+**Problem:** The floating banner's X marked help desk, club event and replacement class updates as seen, so after dismissing it the student had no list of what had happened or what still needed them.
+
+**Decision:** Add a bell (sidebar on wide screens, a small floating button above Ask Compass on phones) that opens the existing Sheet. The list is derived from the stores that already hold the facts (help desk tickets and updates, replacement classes and answers, ECA decisions, sync changes), so there is no second copy that can drift. Only a small per-browser map of first-seen time and read state is new. Rows have an icon, source, detail, relative time, an unread dot and a link to the page. "Needs your action" (an unanswered replacement poll, an unreviewed campus change) stays until the student deals with it; "Updates" is everything else. The banner is unchanged and its X never removes anything from the list. Opening and closing the sheet clears the unread count, not the rows.
+
+**Alternatives compared:** a full notifications page (another destination to remember), a Today widget (only visible on one page), an append-only event log (drifts from the real stores and needs its own reset).
+
+**Acceptance:** The bell keeps an update after the banner is dismissed; the badge clears on closing the sheet and rows stay; the list survives reload; Reset demo clears it; the bell fits at 320px without horizontal scroll and has a count in its accessible name; copy passes `check:copy`.

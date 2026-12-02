@@ -8,6 +8,7 @@ import type { CardResolutionState } from "@/lib/chat-history/types";
 import { COURSE_BY_ID } from "@/lib/data/academics";
 import { dueLabel, atDay, dayShort, dateShort, timeOf } from "@/lib/time";
 import { mailtoHref } from "@/lib/email";
+import { SEND_NOTE, SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
 import { Pill, Ring } from "@/components/ui/kit";
 import { useApp } from "@/lib/state";
 import { asMalaysiaIso, validateStudySessions, type StudySession } from "@/lib/planning";
@@ -468,6 +469,8 @@ function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "ema
   const { showToast } = useApp();
   const d = card.draft;
   const [copied, setCopied] = useState(false);
+  const { wasSent } = useSentMail();
+  const sent = Boolean(wasSent(d));
   return (
     <div className="overflow-hidden rounded-2xl bg-surface">
       <div className="space-y-1 border-b border-sep px-3.5 py-3">
@@ -476,10 +479,11 @@ function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "ema
       </div>
       <pre className="max-h-[220px] overflow-y-auto whitespace-pre-wrap px-3.5 py-3 font-sans text-[0.88rem] leading-[1.5] text-label">{d.body}</pre>
       <div className="flex flex-wrap items-center gap-2 border-t border-sep bg-orange-soft px-3.5 py-2">
-        <span className="text-[0.78rem] font-semibold text-orange">Draft only, not sent</span>
+        <span className="text-[0.78rem] font-semibold text-orange">{sent ? "Sent in the demo, not delivered anywhere" : "Not sent yet. Review it, then press Send."}</span>
       </div>
       <div className="flex flex-wrap gap-2 p-3">
-        <Link href={`/mail?dept=${d.to.id}&need=${encodeURIComponent(card.need)}`} onClick={onNavigate} className="press btn btn-sm btn-primary"><Pencil size={14} /> Edit</Link>
+        <SendEmailButton mail={d} />
+        <Link href={`/mail?dept=${d.to.id}&need=${encodeURIComponent(card.need)}`} onClick={onNavigate} className="press btn btn-sm btn-plain"><Pencil size={14} /> Edit</Link>
         <button
           onClick={async () => {
             try { await navigator.clipboard.writeText(`Subject: ${d.subject}\n\n${d.body}`); setCopied(true); setTimeout(() => setCopied(false), 1600); showToast("Draft copied"); } catch { showToast("Couldn't copy. Select the text instead."); }
@@ -488,6 +492,7 @@ function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "ema
         >{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}</button>
         <a href={mailtoHref(d)} className="press btn btn-sm btn-plain"><ExternalLink size={14} /> Open in mail app</a>
       </div>
+      <p className="t-caption border-t border-sep px-3.5 py-2.5">{SEND_NOTE}</p>
     </div>
   );
 }

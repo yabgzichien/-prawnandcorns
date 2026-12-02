@@ -11,6 +11,8 @@ import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { DemoBadge } from "@/components/ui/kit";
 import { AgentPanel } from "@/components/agent/AgentPanel";
 import { UpdatesBanner } from "./UpdatesBanner";
+import { NotificationBell, NotificationSheet } from "./NotificationCenter";
+import { useNotifications } from "./useNotifications";
 import { AskaTicketSheet } from "@/components/helpdesk/AskaTicketSheet";
 import { EventApplicationSheet } from "@/components/events/EventApplicationSheet";
 import { OnboardingSheet } from "@/components/onboarding/OnboardingSheet";
@@ -30,6 +32,9 @@ const active = (path: string, href: string) => (href === "/" ? path === "/" : pa
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { openAgent, agentOpen, closeAgent, toast, resetDemo, askaDraft, closeAskaTicket, eventDraft, closeEventApplication } = useApp();
+  const notif = useNotifications();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const closeNotif = () => { setNotifOpen(false); notif.markAllRead(); };
   const [sidebarPreference, setSidebarPreference] = useState<boolean | null>(null);
   const compactWide = useMediaQuery("(max-width: 1279px)");
   const sidebarCollapsed = sidebarPreference ?? compactWide;
@@ -91,6 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+        <NotificationBell variant="sidebar" unread={notif.unread} onOpen={() => setNotifOpen(true)} />
         <button onClick={() => openAgent()} aria-label="Ask Compass" title={sidebarCollapsed ? "Ask Compass" : undefined} className="sidebar-ask press mt-2 flex min-h-[44px] items-center gap-3 rounded-xl bg-accent px-3 text-accent-fg">
           <Sparkles size={19} strokeWidth={2.2} className="shrink-0" />
           <span className="flex-1 whitespace-nowrap text-left text-[0.9rem] font-medium">Ask Compass</span>
@@ -121,6 +127,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
       {!agentOpen && <button type="button" onClick={() => openAgent()} aria-label="Ask Compass" className="compass-ask-fab press lg:hidden"><Sparkles size={24} strokeWidth={1.9} aria-hidden /></button>}
 
+      <NotificationBell variant="floating" unread={notif.unread} onOpen={() => setNotifOpen(true)} />
+      <NotificationSheet open={notifOpen} onClose={closeNotif} state={notif} />
       <UpdatesBanner />
       <AgentPanel />
       <OnboardingSheet enabled={path === "/"} />

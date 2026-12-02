@@ -8,6 +8,7 @@ import { DEPARTMENTS, type Department } from "@/lib/data/life";
 import { composeEmail, extractNeed, mailtoHref, routeDepartment, type Tone } from "@/lib/email";
 import { useApp } from "@/lib/state";
 import { PageHeader, Segmented } from "@/components/ui/kit";
+import { SEND_NOTE, SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
 
 const EXAMPLES = [
   {label:"Moodle access", prompt:"I can't log in to Moodle"},
@@ -19,6 +20,7 @@ const EXAMPLES = [
 export function MailView() {
   const params = useSearchParams();
   const { showToast, openAskaTicket } = useApp();
+  const { sent } = useSentMail();
   const initialDept = DEPARTMENTS.find((d) => d.id === params.get("dept"));
   const [need, setNeed] = useState(params.get("need") ?? "");
   const [deptId, setDeptId] = useState<string | null>(initialDept?.id ?? null);
@@ -116,18 +118,32 @@ export function MailView() {
               <label className="mail-field-label" htmlFor="body">Message</label>
               <textarea id="body" value={body} onChange={(e) => setOverride((o) => ({ subject: o?.subject ?? subject, body: e.target.value }))} rows={12} className="mail-field w-full resize-y text-[0.93rem] leading-relaxed" />
               <div className="mt-3 flex flex-wrap gap-2">
-                <a href={mailtoHref(draft)} className="press btn btn-primary mail-open"><ExternalLink size={16} /> Open in mail app</a>
+                <SendEmailButton mail={{ to: draft.to, subject, body }} />
+                <a href={mailtoHref(draft)} className="press btn btn-plain mail-open"><ExternalLink size={16} /> Open in mail app</a>
                 <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`To: ${draft.to.email}
 Subject: ${subject}
 
 ${body}`); setCopied(true); setTimeout(() => setCopied(false), 1500); showToast("Draft copied"); } catch { showToast("Couldn't copy. Select the text instead."); } }} className="press btn btn-plain">{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy"}</button>
                 {edited && <button type="button" onClick={() => setEdited(false)} className="press btn btn-plain"><RefreshCw size={16} /> Regenerate</button>}
               </div>
-              <p className="mail-safety mt-3 flex items-start gap-2 text-xs text-label-2"><Shield size={15} className="shrink-0 text-green" aria-hidden /> Draft only. Nothing is sent by Compass. Verify the demo recipient and student details.</p>
+              <p className="mail-safety mt-3 flex items-start gap-2 text-xs text-label-2"><Shield size={15} className="shrink-0 text-green" aria-hidden /> {SEND_NOTE} Verify the demo recipient and student details.</p>
             </>
           )}
         </section>
       </div>
+      {sent.length > 0 && (
+        <section className="card mail-section mt-3 min-w-0" aria-label="Sent emails">
+          <h2 className="shared-card-title mb-2">Sent in the demo</h2>
+          <ul className="divide-y divide-sep">
+            {sent.slice(0, 5).map((m) => (
+              <li key={m.id} className="py-2">
+                <p className="flex items-baseline justify-between gap-2 text-[0.88rem]"><span className="min-w-0 truncate font-semibold">{m.to.name}</span><span className="t-caption shrink-0">{new Date(m.sentAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></p>
+                <p className="t-caption truncate">{m.subject}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -118,11 +118,13 @@ body {
   .is-sidebar-collapsed .sidebar-brand { justify-content: center; padding-inline: 0; }
   .is-sidebar-collapsed .sidebar-brand > span,
   .is-sidebar-collapsed .sidebar-nav a > span:last-child,
+  .is-sidebar-collapsed .sidebar-bell > span:last-child,
   .is-sidebar-collapsed .sidebar-ask > span,
   .is-sidebar-collapsed .sidebar-ask > kbd,
   .is-sidebar-collapsed .sidebar-reset,
   .is-sidebar-collapsed .sidebar-footer > :first-child { display: none; }
   .is-sidebar-collapsed .sidebar-nav a,
+  .is-sidebar-collapsed .sidebar-bell,
   .is-sidebar-collapsed .sidebar-ask { justify-content: center; gap: 0; padding-inline: 0; }
   .is-sidebar-collapsed .sidebar-footer { justify-content: center; padding-inline: 0; }
   .is-sidebar-collapsed .app-main { max-width: 1600px; }
@@ -1138,10 +1140,11 @@ dialog::backdrop {
 .compass-bottom-nav-item.is-active .compass-bottom-nav-label { font-weight:600; }
 .compass-bottom-nav-item:active { transform:scale(.975); }
 .compass-bottom-nav-item:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+.compass-bell-fab { position:fixed; right:max(20px,calc(env(safe-area-inset-right,0px) + 16px)); bottom:calc(max(4px,env(safe-area-inset-bottom,0px) + 2px) + 140px); z-index:31; display:grid; width:44px; height:44px; place-items:center; border-radius:9999px; background:var(--surface); color:var(--label); box-shadow:var(--shadow-md); }
 .compass-ask-fab { position:fixed; right:max(16px,calc(env(safe-area-inset-right,0px) + 12px)); bottom:calc(max(4px,env(safe-area-inset-bottom,0px) + 2px) + 78px); z-index:31; display:grid; width:52px; height:52px; place-items:center; border-radius:9999px; background:var(--accent); color:var(--accent-fg); box-shadow:var(--shadow-md); }
 @media(max-width:359px) { .compass-bottom-nav { width:calc(100% - 16px); height:64px; padding:4px; } .compass-bottom-nav-label { line-height:15px; } }
 @media(max-width:1023px) { .app-shell > .app-main { padding-bottom:calc(156px + env(safe-area-inset-bottom,0px)); } }
-@media(min-width:1024px) { .compass-bottom-nav,.compass-ask-fab { display:none; } }
+@media(min-width:1024px) { .compass-bottom-nav,.compass-ask-fab,.compass-bell-fab { display:none; } }
 @media(prefers-reduced-motion:reduce) { .compass-bottom-nav-indicator,.compass-bottom-nav-item { transition:none; } .compass-bottom-nav-item:active { transform:none; } }
 @media(prefers-reduced-transparency:reduce) { .compass-bottom-nav { background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none; } }
 
@@ -1231,6 +1234,7 @@ html:has([data-map-fullscreen="true"]) .hub-page > header,
 html:has([data-map-fullscreen="true"]) .hub-nav,
 html:has([data-map-fullscreen="true"]) .app-sidebar,
 html:has([data-map-fullscreen="true"]) .compass-bottom-nav,
+html:has([data-map-fullscreen="true"]) .compass-bell-fab,
 html:has([data-map-fullscreen="true"]) .compass-ask-fab {
   display: none !important;
 }

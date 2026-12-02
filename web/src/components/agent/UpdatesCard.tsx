@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Check, CheckCircle2, Copy, ExternalLink, Mail, Pencil, Undo2 } from "lucide-react";
 import { extraHardBlocks } from "@/lib/intelligence";
 import { checkFix, type FixCheck } from "@/lib/updates/validate";
@@ -13,6 +13,7 @@ import { DEMO_NOW, dateShort, dayShort, timeOf } from "@/lib/time";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { Pill } from "@/components/ui/kit";
+import { SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
 
 const when = (iso: string) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${dayShort(d)} ${dateShort(d)}, ${timeOf(d)}` : "invalid time"; };
 const range = (a: string, b: string) => `${when(a)} to ${timeOf(new Date(b))}`;
@@ -94,6 +95,23 @@ export function UpdatesCard({
   const chosen = effective.filter((f) => selected.has(f.id) && f.type !== "ask_question");
   const answered = effective.filter((f) => f.type === "ask_question" && answers[f.id]);
   const blocked = chosen.filter((f) => checks.get(f.id)?.ok === false);
+
+  // Notes that only mark notices as reviewed change nothing in the plan, so they are saved at once
+  // with an Undo. Anything that adds, moves or removes something still waits for the student.
+  const autoTried = useRef(false);
+  const onlyAcknowledgements = proposal.fixes.length > 0 && proposal.fixes.every((f) => f.type === "acknowledge");
+  const readyToAuto = onlyAcknowledgements && !historical && reviewing && !cardState && chosen.length === proposal.fixes.length && blocked.length === 0;
+  useEffect(() => {
+    if (!readyToAuto || autoTried.current) return;
+    autoTried.current = true;
+    const result = applyUpdates(chosen);
+    queueMicrotask(() => {
+      if (result.ok) {
+        setStatus({ kind: "saved", applyId: result.applyId, summary: result.summary });
+        onCardStateChange?.({ status: "saved", summary: result.summary, at: new Date().toISOString() });
+      } else setError(result.error);
+    });
+  });
 
   if (effectiveStatus.kind === "rejected") {
     return <div className="rounded-2xl border border-sep bg-surface p-4 text-[0.9rem] font-medium" role="status">Rejected. Nothing was saved, and these updates are still waiting for review.</div>;
@@ -265,12 +283,14 @@ export function UpdatesCard({
 function LecturerDraft({ name, email, question, onToast }: { name: string; email: string; question: string; onToast: (t: string) => void }) {
   const draft = composeLecturerEmail(name, email, question);
   const [copied, setCopied] = useState(false);
+  const { wasSent } = useSentMail();
   return (
     <div className="mt-3 overflow-hidden rounded-xl bg-surface-2">
       <div className="space-y-0.5 border-b border-sep px-3 py-2"><p className="t-caption"><span className="font-semibold text-label">To:</span> {draft.to.name} &lt;{draft.to.email}&gt;</p><p className="t-caption"><span className="font-semibold text-label">Subject:</span> {draft.subject}</p></div>
       <pre className="max-h-[180px] overflow-y-auto whitespace-pre-wrap px-3 py-2 font-sans text-[0.84rem] leading-[1.5]">{draft.body}</pre>
       <div className="flex flex-wrap items-center gap-2 border-t border-sep px-3 py-2">
-        <span className="mr-auto text-[0.76rem] font-semibold text-orange">Draft only, not sent</span>
+        <span className="mr-auto text-[0.76rem] font-semibold text-orange">{wasSent(draft) ? "Sent in the demo, not delivered anywhere" : "Not sent yet"}</span>
+        <SendEmailButton mail={draft} />
         <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`Subject: ${draft.subject}\n\n${draft.body}`); setCopied(true); setTimeout(() => setCopied(false), 1600); onToast("Draft copied"); } catch { onToast("Could not copy. Select the text instead."); } }} className="press btn btn-sm btn-plain">{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}</button>
         <a href={mailtoHref(draft)} className="press btn btn-sm btn-plain"><ExternalLink size={14} /> Open in mail app</a>
       </div>

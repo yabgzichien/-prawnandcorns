@@ -92,10 +92,10 @@ test("noise emails and a planted instruction produce no change to the plan", asy
   await expect(page.getByRole("status").filter({ hasText: /2 updates from Email/ })).toBeVisible({ timeout: 8000 });
   await page.getByRole("button", { name: "Review", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
-  await expect(dialog.getByRole("heading", { name: "Proposed updates" })).toBeVisible({ timeout: 15000 });
-  await expect(dialog.getByText(/No action needed/).first()).toBeVisible();
+  // Notes that only mark notices as reviewed save on their own, with an Undo.
+  await expect(dialog.getByText(/marked as reviewed/).first()).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByRole("button", { name: /Approve selected/ })).toHaveCount(0);
   await expect(dialog.getByText(/Move study session|Remove study session/)).toHaveCount(0);
-  await dialog.getByRole("button", { name: /Approve selected/ }).click();
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}"));
   expect(after.studySessions).toHaveLength(3);
   expect(JSON.stringify(after.studySessions)).toBe(JSON.stringify(JSON.parse(before ?? "{}").studySessions));
@@ -112,7 +112,9 @@ test("an unclear email becomes a question with a draft, never a change", async (
   await expect(dialog.getByText("Not sure, so asking you")).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByText(/gives no exact date/i).first()).toBeVisible();
   await dialog.getByRole("button", { name: /Ask Dr\. Ooi/ }).click();
-  await expect(dialog.getByText("Draft only, not sent")).toBeVisible();
+  await expect(dialog.getByText("Not sent yet")).toBeVisible();
+  await dialog.getByRole("button", { name: "Send email" }).click();
+  await expect(dialog.getByText("Sent in the demo, not delivered anywhere")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Open in mail app" })).toHaveAttribute("href", /^mailto:dr\.ooi@demo\.invalid/);
 });
 

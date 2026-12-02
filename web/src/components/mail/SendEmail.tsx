@@ -1,0 +1,33 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
+import { CheckCircle2, Send } from "lucide-react";
+import { useStored } from "@/components/portal/useScenario";
+import { addSent, mailFingerprint, parseSent, SENT_MAIL_KEY, type SentMail } from "@/lib/sent-mail";
+import { useApp } from "@/lib/state";
+
+type Mail = { to: { name: string; email: string }; subject: string; body: string };
+
+/** The student's sent emails, kept in this browser only. Nothing here is delivered anywhere. */
+export function useSentMail() {
+  const text = useStored(SENT_MAIL_KEY);
+  const sent = useMemo(() => parseSent(text), [text]);
+  const { showToast } = useApp();
+  const send = useCallback((mail: Mail) => {
+    const next = addSent(sent, { to: { name: mail.to.name, email: mail.to.email }, subject: mail.subject, body: mail.body }, new Date().toISOString());
+    try { localStorage.setItem(SENT_MAIL_KEY, JSON.stringify(next)); window.dispatchEvent(new Event("compass:scenario-changed")); showToast(`Sent to ${mail.to.name} (demo)`); }
+    catch { showToast("Couldn't save in this browser. Check that site storage is enabled."); }
+  }, [sent, showToast]);
+  const wasSent = useCallback((mail: Mail): SentMail | undefined => sent.find((m) => mailFingerprint(m) === mailFingerprint(mail)), [sent]);
+  return { sent, send, wasSent };
+}
+
+/** The approve step for an email draft. Once pressed it shows what happened, in plain words. */
+export function SendEmailButton({ mail, primary = true }: { mail: Mail; primary?: boolean }) {
+  const { send, wasSent } = useSentMail();
+  const done = wasSent(mail);
+  if (done) return <span className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-green-soft px-3 text-[0.82rem] font-semibold text-green" role="status"><CheckCircle2 size={15} aria-hidden /> Sent in the demo</span>;
+  return <button type="button" onClick={() => send(mail)} disabled={!mail.subject.trim() || !mail.body.trim()} className={`press btn btn-sm ${primary ? "btn-primary" : "btn-tint"} disabled:opacity-40`}><Send size={14} /> Send email</button>;
+}
+
+export const SEND_NOTE = "Demo only: Send saves the message in this browser. Nothing is delivered to a real office.";

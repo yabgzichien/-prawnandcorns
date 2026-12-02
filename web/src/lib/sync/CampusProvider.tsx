@@ -5,6 +5,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { clearMailCache } from "../connectors/connectors.ts";
 import { connectSystem, connectSystems, disconnectSystem, getConnections, CONNECTIONS_KEY, type Connections } from "../connectors/connections.ts";
 import { SYSTEM_IDS, type SystemId } from "../world/types.ts";
+import { NOTIF_KEY } from "../notifications.ts";
+import { SENT_MAIL_KEY } from "../sent-mail.ts";
 import { ASKA_SEEN_KEY } from "../aska.ts";
 import { clearOnboarding } from "../onboarding.ts";
 import { EVENTS_SEEN_KEY } from "../events/types";
@@ -34,6 +36,8 @@ type CampusCtx = {
   snapshot: Snapshot | null;
   /** Changes from sync that the student has not reviewed yet. */
   changes: Change[];
+  /** Every change sync has found, reviewed or not, for the notification list. */
+  pending: Change[];
   acknowledged: string[];
   /** Timetable, notices and the rest, with the lecturers' replacement classes applied. */
   data: CampusData;
@@ -184,7 +188,7 @@ export function CampusProvider({ children }: { children: ReactNode }) {
   const unacknowledge = useCallback((ids: string[]) => setAck(ackRef.current.filter((id) => !ids.includes(id))), [setAck]);
 
   const resetAll = useCallback(() => {
-    try { localStorage.removeItem(CONNECTIONS_KEY); localStorage.removeItem(ACK_KEY); localStorage.removeItem(ASKA_SEEN_KEY); localStorage.removeItem(EVENTS_SEEN_KEY); localStorage.removeItem(REPLACEMENT_ANSWERS_KEY); localStorage.removeItem(REPLACEMENT_SEEN_KEY); } catch {}
+    try { localStorage.removeItem(CONNECTIONS_KEY); localStorage.removeItem(ACK_KEY); localStorage.removeItem(ASKA_SEEN_KEY); localStorage.removeItem(EVENTS_SEEN_KEY); localStorage.removeItem(REPLACEMENT_ANSWERS_KEY); localStorage.removeItem(REPLACEMENT_SEEN_KEY); localStorage.removeItem(NOTIF_KEY); localStorage.removeItem(SENT_MAIL_KEY); } catch {}
     clearOnboarding();
     clearSyncState();
     resetScenario();
@@ -212,7 +216,7 @@ export function CampusProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<CampusCtx>(() => ({
     hydrated, connections, connected, syncing, lastSyncAt: sync.lastSyncAt, failed: sync.failed, snapshot: sync.snapshot,
-    changes, acknowledged, data, replacements, connect, connectMany, disconnect, syncNow, acknowledge, unacknowledge, resetAll,
+    changes, pending: sync.pending, acknowledged, data, replacements, connect, connectMany, disconnect, syncNow, acknowledge, unacknowledge, resetAll,
   }), [hydrated, connections, connected, syncing, sync, changes, acknowledged, data, replacements, connect, connectMany, disconnect, syncNow, acknowledge, unacknowledge, resetAll]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
