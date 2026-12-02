@@ -64,14 +64,14 @@ export type ClassSession = {
 export const CLASSES: ClassSession[] = [
   { id: "c1", courseId: "cst1101", day: 0, start: "10:00", end: "12:00", kind: "Lecture", room: "A2-203", status: "normal" },
   { id: "c2", courseId: "mat1101", day: 0, start: "14:00", end: "16:00", kind: "Tutorial", room: "A4-105", status: "cancelled", noticeId: "n1" },
-  { id: "c3", courseId: "eng1101", day: 0, start: "16:00", end: "18:00", kind: "Lecture", room: "A3-G01", status: "normal" },
-  { id: "c4", courseId: "mat1101", day: 1, start: "09:00", end: "11:00", kind: "Lecture", room: "A3-G01", status: "normal" },
+  { id: "c3", courseId: "eng1101", day: 0, start: "16:00", end: "18:00", kind: "Lecture", room: "A3-601", status: "normal" },
+  { id: "c4", courseId: "mat1101", day: 1, start: "09:00", end: "11:00", kind: "Lecture", room: "A3-601", status: "normal" },
   { id: "c5", courseId: "cst1103", day: 1, start: "14:00", end: "16:00", kind: "Lecture", room: "A4-301", status: "normal" },
-  { id: "c6", courseId: "cst1101", day: 2, start: "10:00", end: "12:00", kind: "Lab", room: "A5-L2", status: "room-changed", originalRoom: "A5-L1", noticeId: "n2" },
-  { id: "c7", courseId: "gen1201", day: 2, start: "14:00", end: "16:00", kind: "Lecture", room: "A3-G01", status: "normal" },
+  { id: "c6", courseId: "cst1101", day: 2, start: "10:00", end: "12:00", kind: "Lab", room: "A5-108", status: "room-changed", originalRoom: "A5-107", noticeId: "n2" },
+  { id: "c7", courseId: "gen1201", day: 2, start: "14:00", end: "16:00", kind: "Lecture", room: "A3-601", status: "normal" },
   { id: "c8", courseId: "mat1101", day: 3, start: "10:00", end: "12:00", kind: "Tutorial", room: "A2-104", status: "makeup", noticeId: "n1" },
-  { id: "c9", courseId: "cst1103", day: 3, start: "14:00", end: "16:00", kind: "Lab", room: "A5-L3", status: "normal" },
-  { id: "c10", courseId: "eng1101", day: 4, start: "09:00", end: "11:00", kind: "Lecture", room: "A3-201", status: "normal" },
+  { id: "c9", courseId: "cst1103", day: 3, start: "14:00", end: "16:00", kind: "Lab", room: "A5-201", status: "normal" },
+  { id: "c10", courseId: "eng1101", day: 4, start: "09:00", end: "11:00", kind: "Lecture", room: "A3-501", status: "normal" },
   { id: "c11", courseId: "cst1101", day: 4, start: "14:00", end: "15:00", kind: "Tutorial", room: "A4-105", status: "normal" },
 ];
 
@@ -94,8 +94,8 @@ export const NOTICES: Notice[] = [
   },
   {
     id: "n2", kind: "room", courseId: "cst1101",
-    title: "CST1101 lab moved to A5-L2",
-    body: "Wednesday's lab moves from A5-L1 to A5-L2 because of equipment servicing. Time is unchanged.",
+    title: "CST1101 lab moved to A5-108",
+    body: "Wednesday's lab moves from A5-107 to A5-108 because of equipment servicing. Time is unchanged.",
     posted: "2026-11-22T18:30:00+08:00", source: "Course announcement (demo)",
   },
   {

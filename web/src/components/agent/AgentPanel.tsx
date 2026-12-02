@@ -46,7 +46,7 @@ import { sanitizeBookings, sanitizeCancelledBookings } from "@/lib/library/polic
 import {
   appendTranscript, checkOnDeviceSpeech, createDictationSession, installOnDeviceSpeech,
   speechRecognitionConstructor, supportsOnDeviceSpeech, type DictationSession,
-} from "@/lib/voice-dictation";
+} from "@/lib/browser-dictation";
 
 type DictationState = "idle" | "starting" | "listening" | "stopping";
 type LocalSpeechStatus = "hidden" | "checking" | "downloadable" | "installing" | "ready" | "unavailable";

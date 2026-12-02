@@ -1,19 +1,26 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
-import { Check, Copy, ExternalLink, LifeBuoy, RefreshCw, Search, Shield, Wand2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, ExternalLink, LifeBuoy, Mail, RefreshCw, Search, Shield } from "lucide-react";
 import { detectDormIssue, draftTicket } from "@/lib/aska";
 import { DEPARTMENTS, type Department } from "@/lib/data/life";
 import { composeEmail, extractNeed, mailtoHref, routeDepartment, type Tone } from "@/lib/email";
 import { useApp } from "@/lib/state";
-import { PageHeader, Segmented, featureTitleStyle } from "@/components/ui/kit";
+import { PageHeader, Segmented } from "@/components/ui/kit";
+import { SEND_NOTE, SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
 
-const EXAMPLES = ["I can't log in to Moodle", "I have a clash between two classes", "my hostel air-con is not working", "a receipt for my tuition payment"];
+const EXAMPLES = [
+  {label:"Moodle access", prompt:"I can't log in to Moodle"},
+  {label:"Class clash", prompt:"I have a clash between two classes"},
+  {label:"Hostel repair", prompt:"my hostel air-con is not working"},
+  {label:"Fee receipt", prompt:"a receipt for my tuition payment"},
+];
 
 export function MailView() {
   const params = useSearchParams();
   const { showToast, openAskaTicket } = useApp();
+  const { sent } = useSentMail();
   const initialDept = DEPARTMENTS.find((d) => d.id === params.get("dept"));
   const [need, setNeed] = useState(params.get("need") ?? "");
   const [deptId, setDeptId] = useState<string | null>(initialDept?.id ?? null);
@@ -21,6 +28,19 @@ export function MailView() {
   const [override, setOverride] = useState<{ subject?: string; body?: string } | null>(null); // set once the student edits by hand
   const [dirQ, setDirQ] = useState("");
   const [copied, setCopied] = useState(false);
+  const [review, setReview] = useState(false);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const needInput = useRef<HTMLTextAreaElement>(null);
+  const canReview = Boolean(deptId || routeDepartment(need).length) && Boolean(extractNeed(need).trim());
+  const openReview = () => {
+    setReview(true);
+    requestAnimationFrame(() => { reviewHeading.current?.focus(); reviewHeading.current?.scrollIntoView({block:"start"}); });
+  };
+  const closeReview = () => {
+    setReview(false);
+    requestAnimationFrame(() => { needInput.current?.focus({preventScroll:true}); window.scrollTo({top:0,behavior:"instant"}); });
+  };
 
   const routed = useMemo(() => routeDepartment(need), [need]);
   const dept: Department | undefined = DEPARTMENTS.find((d) => d.id === (deptId ?? routed[0]?.dept.id));
@@ -36,79 +56,94 @@ export function MailView() {
   const dir = DEPARTMENTS.filter((d) => (d.name + d.handles + d.email).toLowerCase().includes(dirQ.toLowerCase()));
 
   return (
-    <div className="mail-page">
-      <PageHeader eyebrow="Departmental emails" title="Mail assistant" titleStyle={featureTitleStyle} sub="Say what you need in your own words. Compass picks the right office and writes the first draft." />
-
-      <p className="mb-5 flex items-center gap-2 rounded-2xl bg-green-soft px-4 py-3 text-[0.88rem] font-semibold text-green"><Shield size={17} /> Compass drafts, you send. Nothing leaves this page until you open it in your own mail app.</p>
-
-      <div className="mail-layout grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <div className="min-w-0 space-y-5">
-          <section className="card min-w-0 p-5">
-            <label htmlFor="need" className="t-headline mb-2 block">What do you need?</label>
-            <textarea id="need" value={need} onChange={(e) => { setNeed(e.target.value); setEdited(false); }} rows={4} placeholder="e.g. I can't log in to Moodle since yesterday" className="w-full resize-none rounded-2xl bg-surface-2 p-4 text-[1rem] outline-none ring-1 ring-sep placeholder:text-label-3 focus:ring-2 focus:ring-accent" />
-            <div className="mt-3 flex flex-wrap gap-2">
-              {EXAMPLES.map((e) => <button key={e} onClick={() => { setNeed(e); setDeptId(null); setEdited(false); }} className="press btn btn-sm btn-plain">{e}</button>)}
+    <div className="mail-page" data-review={review}>
+      <div className="mail-page-heading">
+        <PageHeader title="Mail assistant" sub="Draft an email to a campus office." />
+      </div>
+      <div className="mail-workflow" aria-label="Email drafting steps">
+        <span className={review ? "" : "is-current"}>1. Describe</span><span aria-hidden="true" className="mail-step-line"/><span className={review ? "is-current" : ""}>2. Review</span>
+      </div>
+      <div className="mail-layout mail-adaptive-layout">
+        <div className="mail-compose min-w-0 space-y-3">
+          <section className="card mail-section min-w-0">
+            <label htmlFor="need" className="shared-card-title mb-3 block">What do you need?</label>
+            <textarea ref={needInput} id="need" value={need} onChange={(e) => { setNeed(e.target.value); setEdited(false); }} rows={3} placeholder="Describe your request..." className="mail-field w-full resize-y" />
+            <div className="mt-3 flex flex-wrap gap-2" aria-label="Common requests">
+              {EXAMPLES.map(({label,prompt}) => <button type="button" key={label} onClick={() => { setNeed(prompt); setDeptId(null); setEdited(false); }} className="press mail-example">{label}</button>)}
             </div>
           </section>
 
           {detectDormIssue(need) && (
-            <section className="card min-w-0 border-l-4 border-l-accent p-5" aria-label="Hostel repairs go through AskA">
-              <h2 className="t-headline mb-1 flex items-center gap-2"><LifeBuoy size={18} className="text-accent" /> Hostel repairs go through AskA</h2>
-              <p className="t-sub mb-3">Leaks, air-conditioners and other room faults are reported as a help desk ticket, not by email. Compass can prepare the ticket for you to check. To ask for a room change instead, use the email draft below.</p>
+            <section className="card mail-section min-w-0 border-l-4 border-l-accent" aria-label="Hostel repairs go through AskA">
+              <h2 className="shared-card-title mb-2 flex items-center gap-2"><LifeBuoy size={18} className="shrink-0 text-accent" /> Hostel repairs go through AskA</h2>
+              <p className="t-sub mb-3">Report a room fault with a help desk ticket. For a room change, continue with an email draft.</p>
               <button type="button" onClick={() => { const d = draftTicket(need); if (d) openAskaTicket(d); }} className="press btn btn-primary"><LifeBuoy size={16} /> Prepare AskA ticket</button>
             </section>
           )}
 
-          <section className="card min-w-0 p-5">
-            <h2 className="t-headline mb-3">Send to</h2>
-            {routed.length > 0 && !deptId && <p className="t-caption mb-3 flex items-center gap-1.5"><Wand2 size={14} className="text-accent" /> Suggested from what you wrote</p>}
-            <div className="flex flex-wrap gap-2">
-              {(routed.length ? routed.slice(0, 3).map((r) => r.dept) : DEPARTMENTS.slice(0, 3)).map((d) => (
-                <button key={d.id} onClick={() => { setDeptId(d.id); setEdited(false); }} aria-pressed={dept?.id === d.id} className="press btn btn-sm" style={{ background: dept?.id === d.id ? "var(--accent)" : "var(--surface-3)", color: dept?.id === d.id ? "var(--accent-fg)" : "var(--label)" }}>{d.name}</button>
-              ))}
-            </div>
-            <label className="mt-4 flex items-center gap-2 rounded-full bg-surface-2 px-4 ring-1 ring-sep focus-within:ring-2 focus-within:ring-accent">
-              <Search size={15} className="text-label-3" />
-              <input value={dirQ} onChange={(e) => setDirQ(e.target.value)} placeholder="Browse all offices" aria-label="Search offices" className="min-w-0 flex-1 bg-transparent py-2.5 outline-none placeholder:text-label-3" />
-            </label>
-            <ul className="mt-2 max-h-[260px] divide-y divide-sep overflow-y-auto">
-              {dir.map((d) => (
-                <li key={d.id}>
-                  <button onClick={() => { setDeptId(d.id); setEdited(false); }} className="press-row flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left">
-                    <span className="min-w-0 flex-1"><span className="block text-[0.92rem] font-semibold tracking-[-0.01em]">{d.name}</span><span className="t-caption block truncate">{d.handles}</span></span>
-                    {dept?.id === d.id && <Check size={17} className="text-accent" strokeWidth={3} />}
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <section className="card mail-section min-w-0">
+            <h2 className="shared-card-title mb-3">Recipient</h2>
+            {dept ? <div className="mail-recipient">
+              <Mail size={21} className="shrink-0 text-accent" aria-hidden />
+              <div className="min-w-0 flex-1"><p className="text-xs text-label-2">{deptId ? "Selected office" : "Suggested office"}</p><p className="font-semibold [overflow-wrap:anywhere]">{dept.name}</p><p className="t-caption [overflow-wrap:anywhere]">{dept.email}</p></div>
+            </div> : <p className="text-sm text-label-2">Describe your request or select an office.</p>}
+            <button type="button" aria-expanded={directoryOpen} aria-controls="mail-offices" onClick={() => setDirectoryOpen(v => !v)} className="press mail-directory-trigger"><span>{dept ? "Change office" : "Choose an office"}</span><ChevronDown size={16} className={directoryOpen ? "rotate-180" : ""} aria-hidden /></button>
+            {directoryOpen && <div id="mail-offices">
+              <label className="mail-field flex items-center gap-2"><Search size={16} className="shrink-0 text-label-2" aria-hidden /><input value={dirQ} onChange={(e) => setDirQ(e.target.value)} placeholder="Search offices" aria-label="Search offices" className="min-w-0 flex-1 bg-transparent outline-none" /></label>
+              <ul className="mt-2 max-h-[260px] divide-y divide-sep overflow-y-auto">
+                {dir.map(d => <li key={d.id}><button type="button" onClick={() => { setDeptId(d.id); setEdited(false); setDirectoryOpen(false); setDirQ(""); }} aria-pressed={dept?.id === d.id} className="press-row flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-2 text-left">
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold [overflow-wrap:anywhere]">{d.name}</span><span className="t-caption block [overflow-wrap:anywhere]">{d.handles}</span></span>{dept?.id === d.id && <Check size={17} className="shrink-0 text-accent" />}
+                </button></li>)}
+              </ul>
+              {dir.length === 0 && <p className="t-caption py-3">No matching offices.</p>}
+            </div>}
           </section>
+          <button type="button" disabled={!canReview} onClick={openReview} className="mail-review-button press btn btn-primary w-full"><span>Review draft</span><ArrowRight size={17} aria-hidden /></button>
+          <p className="mail-safety flex items-start gap-2 text-xs text-label-2"><Shield size={15} className="shrink-0 text-green" aria-hidden /> Fictional demo details. Review and verify the recipient before sending in your mail app.</p>
         </div>
 
-        <section className="card min-w-0 flex flex-col p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="t-headline">Draft</h2>
-            <Segmented label="Tone" value={tone} onChange={(t) => { setTone(t); setEdited(false); }} options={[{ value: "formal", label: "Formal" }, { value: "brief", label: "Brief" }]} />
+        <section className="card mail-section mail-draft min-w-0" aria-label="Email draft">
+          <button type="button" onClick={closeReview} className="mail-back press btn btn-plain mb-2"><ArrowLeft size={17} /> Edit request</button>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 ref={reviewHeading} tabIndex={-1} className="shared-card-title">Review draft</h2>
+            {draft && need.trim() && <Segmented label="Tone" value={tone} onChange={(t) => { setTone(t); setEdited(false); }} options={[{ value: "formal", label: "Formal" }, { value: "brief", label: "Brief" }]} />}
           </div>
           {!draft || !need.trim() ? (
-            <div className="grid flex-1 place-items-center rounded-2xl border border-dashed border-sep px-6 py-16 text-center">
-              <div><p className="t-headline">Your draft appears here</p><p className="t-sub mt-1">Describe what you need on the left.</p></div>
-            </div>
+            <div className="mail-empty"><Mail size={25} className="text-label-2" aria-hidden /><p className="font-medium">Your draft appears here</p><p className="t-caption">Describe a request and select an office.</p></div>
           ) : (
             <>
-              <p className="t-caption mb-3"><span className="font-semibold text-label">To:</span> {draft.to.name} &lt;{draft.to.email}&gt;</p>
-              <label className="sr-only" htmlFor="subj">Subject</label>
-              <input id="subj" value={subject} onChange={(e) => setOverride((o) => ({ subject: e.target.value, body: o?.body ?? body }))} className="mb-3 w-full rounded-xl bg-surface-2 px-4 py-3 text-[0.95rem] font-semibold outline-none ring-1 ring-sep focus:ring-2 focus:ring-accent" />
-              <label className="sr-only" htmlFor="body">Message</label>
-              <textarea id="body" value={body} onChange={(e) => setOverride((o) => ({ subject: o?.subject ?? subject, body: e.target.value }))} rows={14} className="w-full flex-1 resize-y rounded-xl bg-surface-2 p-4 text-[0.93rem] leading-[1.55] outline-none ring-1 ring-sep focus:ring-2 focus:ring-accent" />
-              <div className="mt-4 flex flex-wrap gap-2">
-                <a href={mailtoHref(draft)} className="press btn btn-primary"><ExternalLink size={16} /> Open in mail app</a>
-                <button onClick={async () => { try { await navigator.clipboard.writeText(`To: ${draft.to.email}\nSubject: ${subject}\n\n${body}`); setCopied(true); setTimeout(() => setCopied(false), 1500); showToast("Draft copied"); } catch { showToast("Couldn't copy. Select the text instead."); } }} className="press btn btn-plain">{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy"}</button>
-                {edited && <button onClick={() => setEdited(false)} className="press btn btn-plain"><RefreshCw size={16} /> Regenerate</button>}
+              <div className="mail-draft-to"><span className="text-xs text-label-2">To</span><div className="min-w-0"><p className="font-semibold">{draft.to.name}</p><p className="t-caption [overflow-wrap:anywhere]">{draft.to.email}</p></div></div>
+              <label className="mail-field-label" htmlFor="subj">Subject</label>
+              <input id="subj" value={subject} onChange={(e) => setOverride((o) => ({ subject: e.target.value, body: o?.body ?? body }))} className="mail-field w-full font-semibold" />
+              <label className="mail-field-label" htmlFor="body">Message</label>
+              <textarea id="body" value={body} onChange={(e) => setOverride((o) => ({ subject: o?.subject ?? subject, body: e.target.value }))} rows={12} className="mail-field w-full resize-y text-[0.93rem] leading-relaxed" />
+              <div className="mt-3 flex flex-wrap gap-2">
+                <SendEmailButton mail={{ to: draft.to, subject, body }} />
+                <a href={mailtoHref(draft)} className="press btn btn-plain mail-open"><ExternalLink size={16} /> Open in mail app</a>
+                <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`To: ${draft.to.email}
+Subject: ${subject}
+
+${body}`); setCopied(true); setTimeout(() => setCopied(false), 1500); showToast("Draft copied"); } catch { showToast("Couldn't copy. Select the text instead."); } }} className="press btn btn-plain">{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy"}</button>
+                {edited && <button type="button" onClick={() => setEdited(false)} className="press btn btn-plain"><RefreshCw size={16} /> Regenerate</button>}
               </div>
+              <p className="mail-safety mt-3 flex items-start gap-2 text-xs text-label-2"><Shield size={15} className="shrink-0 text-green" aria-hidden /> {SEND_NOTE} Verify the demo recipient and student details.</p>
             </>
           )}
         </section>
       </div>
+      {sent.length > 0 && (
+        <section className="card mail-section mt-3 min-w-0" aria-label="Sent emails">
+          <h2 className="shared-card-title mb-2">Sent in the demo</h2>
+          <ul className="divide-y divide-sep">
+            {sent.slice(0, 5).map((m) => (
+              <li key={m.id} className="py-2">
+                <p className="flex items-baseline justify-between gap-2 text-[0.88rem]"><span className="min-w-0 truncate font-semibold">{m.to.name}</span><span className="t-caption shrink-0">{new Date(m.sentAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></p>
+                <p className="t-caption truncate">{m.subject}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

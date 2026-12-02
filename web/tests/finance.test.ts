@@ -80,7 +80,7 @@ test("a request in plain words is understood", () => {
 });
 
 test("things that are not about a finance document are left alone", () => {
-  for (const t of ["How much do I owe?", "Draft an email to Finance about my invoice", "write a message to finance about the receipt", "What's due this week?", "Where is A3-G01?", "Book a study room", "The air-con is leaking", "Help me plan my week"]) {
+  for (const t of ["How much do I owe?", "Draft an email to Finance about my invoice", "write a message to finance about the receipt", "What's due this week?", "Where is A3-601?", "Book a study room", "The air-con is leaking", "Help me plan my week"]) {
     assert.equal(parseDocumentRequest(t).isRequest, false, t);
   }
 });

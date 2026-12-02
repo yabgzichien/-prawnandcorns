@@ -11,9 +11,9 @@ const one = (text: string) => parseSchedule(text).meetings.map((m) => `${m.day} 
 
 test("the parser reads the shapes the AC uses for elective times", () => {
   assert.deepEqual(one("Tue 2:00 PM - 4:00 PM, A2-305 (Weeks 1-14)"), ["1 14:00-16:00 w1,2,3,4,5,6,7,8,9,10,11,12,13,14 A2-305"]);
-  assert.deepEqual(one("Thursdays 6pm to 8pm, Weeks 1-7, A3-G02"), ["3 18:00-20:00 w1,2,3,4,5,6,7 A3-G02"]);
+  assert.deepEqual(one("Thursdays 6pm to 8pm, Weeks 1-7, A3-602"), ["3 18:00-20:00 w1,2,3,4,5,6,7 A3-602"]);
   assert.deepEqual(one("Mon & Wed 4.00pm-5.00pm, A4-301").map((x) => x.slice(0, 13)), ["0 16:00-17:00", "2 16:00-17:00"]);
-  assert.deepEqual(one("Fri 9am-12pm (Wk 1-14), A5-L1").map((x) => x.slice(0, 13)), ["4 09:00-12:00"]);
+  assert.deepEqual(one("Fri 9am-12pm (Wk 1-14), A5-107").map((x) => x.slice(0, 13)), ["4 09:00-12:00"]);
   assert.deepEqual(one("Every Monday, 2pm to 4pm").map((x) => x.slice(0, 13)), ["0 14:00-16:00"]);
   assert.deepEqual(one("Wed 10:00-12:00; A1-102"), [`2 10:00-12:00 w${Array.from({ length: 14 }, (_, i) => i + 1).join(",")} A1-102`]);
   assert.deepEqual(one("Thu 2-4pm").map((x) => x.slice(0, 13)), ["3 14:00-16:00"]);
@@ -134,7 +134,7 @@ test("elective questions in plain words, and phrases that must keep their old ro
   assert.deepEqual(parseGeRequest("Which electives fit my timetable? I need 4 credits and like languages and film"), { isGeRequest: true, credits: 4, interests: ["Languages", "Film and media"] });
   assert.deepEqual(parseGeRequest("Add 3 credits of GE, something about money").credits, 3);
   assert.deepEqual(parseGeRequest("I need arts electives for 2 credits").interests, []);
-  for (const p of ["Book a study room for 2 tomorrow at 3pm", "Where is A3-G01?", "Add a finance widget and hide clubs", "I like robotics and photography, which clubs fit?", "What's due this week?", "Is my 2pm class still on?", "Find my tuition invoice and download it", "The air-con in my room is leaking water"]) {
+  for (const p of ["Book a study room for 2 tomorrow at 3pm", "Where is A3-601?", "Add a finance widget and hide clubs", "I like robotics and photography, which clubs fit?", "What's due this week?", "Is my 2pm class still on?", "Find my tuition invoice and download it", "The air-con in my room is leaking water"]) {
     assert.equal(isGeQuestion(p), false, p);
   }
   assert.equal(plannerHref(4, ["Languages", "Film and media"]), "/hub?section=electives&credits=4&likes=languages%2Cfilm");

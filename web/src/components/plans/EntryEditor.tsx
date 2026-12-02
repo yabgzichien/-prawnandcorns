@@ -37,6 +37,7 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
   const [error, setError] = useState("");
   const [touched, setTouched] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const items = useTimeline();
   // the end follows the start until the student sets an end themselves
   const [endIsAuto, setEndIsAuto] = useState(mode === "create" && (!initial.end || initial.end === hourAfter(initial.start)));
@@ -45,7 +46,7 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
 
   const set = (patch: Partial<EntryDraft>) => { setError(""); setD((cur) => ({ ...cur, ...patch })); };
   const setStart = (start: string) => set({ start, ...(d.kind === "event" && endIsAuto && isTime(start) ? { end: hourAfter(start) } : {}) });
-  const setKind = (kind: EntryKind) => { setError(""); setD((cur) => ({ ...cur, kind, end: kind === "event" ? cur.end || hourAfter(cur.start) : "" })); };
+  const setKind = (kind: EntryKind) => { if (stickyActions) formRef.current?.parentElement?.scrollTo({ top: 0 }); setError(""); setD((cur) => ({ ...cur, kind, end: kind === "event" ? cur.end || hourAfter(cur.start) : "" })); };
 
   const overlaps = useMemo(() => overlapsFor(items, d), [items, d]);
   const blocking = touched ? validateDraft(d) : null;
@@ -54,21 +55,23 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
     e.preventDefault();
     setTouched(true);
     const r = onSave(d);
-    if (!r.ok) setError(r.error);
+    if (!r.ok) { setError(r.error); if (!d.title.trim()) titleRef.current?.focus(); }
   };
 
   const id = (k: string) => `${idPrefix}-${k}`;
   const shownError = error || blocking || "";
+  const titleError = !!shownError && !d.title.trim();
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-3.5">
+    <form ref={formRef} onSubmit={submit} noValidate className="space-y-3.5">
       {mode === "create" && d.kind !== "reminder" && (
         <Segmented label="What are you adding" value={d.kind as "event" | "todo"} options={KIND_OPTIONS} onChange={setKind} />
       )}
 
       <div>
         <label htmlFor={id("title")} className={label}>Title</label>
-        <input id={id("title")} ref={titleRef} value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={120} autoComplete="off" enterKeyHint="done" placeholder={d.kind === "todo" ? "Buy a calculator" : d.kind === "reminder" ? "Bring my ID" : "Dentist appointment"} className={field} aria-invalid={!!shownError && !d.title.trim()} />
+        <input id={id("title")} ref={titleRef} value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={120} autoComplete="off" enterKeyHint="done" placeholder={d.kind === "todo" ? "e.g. Buy a calculator" : d.kind === "reminder" ? "e.g. Bring my ID" : "e.g. Dentist appointment"} className={`${field}${titleError ? " ring-red" : ""}`} aria-invalid={titleError} aria-describedby={titleError ? id("title-error") : undefined} />
+        {titleError && <p id={id("title-error")} role="alert" className="mt-1 text-sm font-medium text-red">{shownError}</p>}
       </div>
 
       {d.kind === "todo" ? (
@@ -103,7 +106,7 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
           {d.kind === "event" && (
             <div>
               <label htmlFor={id("place")} className={label}>Place <span className="font-normal text-label-3">(optional)</span></label>
-              <input id={id("place")} value={d.place} onChange={(e) => set({ place: e.target.value })} maxLength={60} autoComplete="off" placeholder="A3-G01, Library, Town" className={field} />
+              <input id={id("place")} value={d.place} onChange={(e) => set({ place: e.target.value })} maxLength={60} autoComplete="off" placeholder="A3-601, Library, Town" className={field} />
             </div>
           )}
         </>
@@ -116,13 +119,13 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
         </div>
       )}
       {notes.length > 0 && <p className="t-caption [overflow-wrap:anywhere]">{notes.join(" ")}</p>}
-      {shownError && <p role="alert" className="text-[0.88rem] font-semibold text-red [overflow-wrap:anywhere]">{shownError}</p>}
+      {shownError && !titleError && <p role="alert" className="text-[0.88rem] font-semibold text-red [overflow-wrap:anywhere]">{shownError}</p>}
 
-      <div className={`flex flex-wrap items-center gap-2 pt-1 ${stickyActions ? "sticky bottom-0 z-10 -mx-5 border-t border-sep bg-surface px-5 py-3" : ""}`}>
+      <div className={`flex flex-wrap items-center gap-2 pt-1 ${stickyActions ? "sticky bottom-0 z-10 -mx-5 border-t border-sep bg-surface px-5 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]" : ""}`}>
         {mode === "edit" && onDelete && (
           <button type="button" onClick={onDelete} className="press btn btn-plain mr-auto text-red"><Trash2 size={16} /> Delete</button>
         )}
-        <span className="ml-auto flex gap-2">
+        <span className="ml-auto flex min-w-0 flex-wrap justify-end gap-2">
           {onCancel && <button type="button" onClick={onCancel} className="press btn btn-plain">Cancel</button>}
           <button type="submit" className="press btn btn-primary">{d.kind === "todo" ? <CheckSquare size={16} /> : <CalendarDays size={16} />} {submitLabel ?? (mode === "edit" ? "Save" : d.kind === "todo" ? "Add to-do" : "Add to calendar")}</button>
         </span>

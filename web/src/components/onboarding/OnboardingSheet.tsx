@@ -73,7 +73,11 @@ function Content({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4 pt-3 lg:pt-7">
         <div className="flex items-center gap-3">
           <Image src="/brand/corn-prawn-logo.png" alt="" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
-          <p className="t-eyebrow">Welcome to XMUM Compass</p>
+          <p className="t-eyebrow flex-1">Welcome to XMUM Compass</p>
+          <div className="flex shrink-0 items-center gap-1" role="img" aria-label={result ? "Step 2 of 2" : "Step 1 of 2"}>
+            <span className="h-1.5 w-4 rounded-full bg-accent" />
+            <span className={`h-1.5 w-4 rounded-full transition-colors ${result ? "bg-accent" : "bg-sep"}`} />
+          </div>
         </div>
 
         {!result ? (
@@ -81,13 +85,22 @@ function Content({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
             <h2 ref={headingRef} tabIndex={-1} className="t-title mt-5 !text-[1.6rem] outline-none">Connect your campus systems</h2>
             <p className="t-sub mt-2">Signed in as {STUDENT.name} (demo student). These four systems are invented, so there is no password to enter.</p>
 
-            <h3 className="t-eyebrow mt-7">Compass would like to read</h3>
+            <div className="mt-7 flex items-center justify-between gap-2">
+              <h3 className="t-eyebrow">Compass would like to read</h3>
+              <button
+                type="button"
+                onClick={() => setPicked(picked.length === SYSTEM_IDS.length ? [] : [...SYSTEM_IDS])}
+                className="press text-xs font-semibold text-accent underline-offset-2 hover:underline"
+              >
+                {picked.length === SYSTEM_IDS.length ? "Clear all" : "Select all"}
+              </button>
+            </div>
             <ul className="mt-3 space-y-2">
               {SYSTEM_IDS.map((system) => {
                 const Icon = SYSTEM_ICON[system];
                 return (
                   <li key={system}>
-                    <label className="press flex min-h-[64px] cursor-pointer items-center gap-3 rounded-2xl bg-surface p-3.5 ring-1 ring-sep has-[:checked]:ring-accent/45has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
+                    <label className="press flex min-h-[64px] cursor-pointer items-center gap-3 rounded-2xl bg-surface p-3.5 ring-1 ring-sep transition-colors has-[:checked]:bg-accent-soft/35 has-[:checked]:ring-accent/55 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent" aria-hidden><Icon size={20} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold tracking-[-0.01em]">{SYSTEM_LABEL[system]}</span>
@@ -122,8 +135,13 @@ function Content({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
                 const on = Boolean(connections[system]);
                 const problem = problems.find((f) => f.system === system);
                 const last = snapshot?.fetchedAt[system];
+                const rowTone = on && problem
+                  ? "bg-orange-soft/20 ring-orange/45"
+                  : on && last
+                    ? "bg-green-soft/15 ring-green/35"
+                    : "bg-surface ring-sep";
                 return (
-                  <li key={system} className="flex min-h-[64px] items-center gap-3 rounded-2xl bg-surface p-3.5 ring-1 ring-sep">
+                  <li key={system} className={`flex min-h-[64px] items-center gap-3 rounded-2xl p-3.5 ring-1 transition-colors ${rowTone}`}>
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent" aria-hidden><Icon size={20} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2 font-semibold tracking-[-0.01em]">

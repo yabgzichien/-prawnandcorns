@@ -35,11 +35,11 @@ export function floorPlan(level: 2 | 3): FloorPlan {
       wings: [{ wing: "North", x: 180, y: 9, label: "North wing" }, { wing: "South", x: 180, y: 228, label: "South wing" }, { wing: "West", x: 30, y: 116, label: "W" }, { wing: "East", x: 330, y: 116, label: "E" }],
     };
   }
-  // Level 3: the student success rooms in the west wing, the rest of the floor left open.
+  // Floor 3: the student success rooms in the west wing, the rest of the floor left open.
   return {
     level, width: W, height: H,
     rooms: column(inWing(3, "West"), 14, 62, 20, 212),
-    commons: { x: 88, y: 20, w: 258, h: 192, label: "Level 3 reading area" },
+    commons: { x: 88, y: 20, w: 258, h: 192, label: "Floor 3 reading area" },
     wings: [{ wing: "West", x: 45, y: 226, label: "West wing" }],
   };
 }

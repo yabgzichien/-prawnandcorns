@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, Check, Copy, ExternalLink, Mail, Pencil, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, Copy, ExternalLink, Mail, Pencil, Undo2 } from "lucide-react";
 import { extraHardBlocks } from "@/lib/intelligence";
 import { checkFix, type FixCheck } from "@/lib/updates/validate";
 import type { Fix, UpdatesProposal } from "@/lib/updates/types";
@@ -13,6 +13,7 @@ import { DEMO_NOW, dateShort, dayShort, timeOf } from "@/lib/time";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { Pill } from "@/components/ui/kit";
+import { SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
 
 const when = (iso: string) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${dayShort(d)} ${dateShort(d)}, ${timeOf(d)}` : "invalid time"; };
 const range = (a: string, b: string) => `${when(a)} to ${timeOf(new Date(b))}`;
@@ -95,13 +96,31 @@ export function UpdatesCard({
   const answered = effective.filter((f) => f.type === "ask_question" && answers[f.id]);
   const blocked = chosen.filter((f) => checks.get(f.id)?.ok === false);
 
+  // Notes that only mark notices as reviewed change nothing in the plan, so they are saved at once
+  // with an Undo. Anything that adds, moves or removes something still waits for the student.
+  const autoTried = useRef(false);
+  const onlyAcknowledgements = proposal.fixes.length > 0 && proposal.fixes.every((f) => f.type === "acknowledge");
+  const readyToAuto = onlyAcknowledgements && !historical && reviewing && !cardState && chosen.length === proposal.fixes.length && blocked.length === 0;
+  useEffect(() => {
+    if (!readyToAuto || autoTried.current) return;
+    autoTried.current = true;
+    const result = applyUpdates(chosen);
+    queueMicrotask(() => {
+      if (result.ok) {
+        setStatus({ kind: "saved", applyId: result.applyId, summary: result.summary });
+        onCardStateChange?.({ status: "saved", summary: result.summary, at: new Date().toISOString() });
+      } else setError(result.error);
+    });
+  });
+
   if (effectiveStatus.kind === "rejected") {
-    return <div className="rounded-2xl bg-surface p-4 text-[0.9rem] font-medium" role="status">Rejected. Nothing was saved, and these updates are still waiting for review.</div>;
+    return <div className="rounded-2xl border border-sep bg-surface p-4 text-[0.9rem] font-medium" role="status">Rejected. Nothing was saved, and these updates are still waiting for review.</div>;
   }
   if (effectiveStatus.kind === "saved") {
     const canUndo = effectiveStatus.applyId > 0 && lastApply?.id === effectiveStatus.applyId;
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4" role="status">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-sep bg-surface p-4" role="status">
+        <CheckCircle2 size={18} className="shrink-0 text-green" aria-hidden />
         <p className="min-w-0 flex-1 text-[0.9rem] font-medium">
           {effectiveStatus.applyId < 0 ? `Previously approved: ${effectiveStatus.summary}` : effectiveStatus.summary}
         </p>
@@ -113,17 +132,24 @@ export function UpdatesCard({
   const changesList = effective.filter((f) => isChange(f));
   const notedList = effective.filter((f) => f.type === "acknowledge");
   const questions = effective.filter((f) => f.type === "ask_question");
+  const selectableFixes = effective.filter((f) => f.type !== "ask_question");
+  const allFixesSelected = selectableFixes.length > 0 && selectableFixes.every((f) => selected.has(f.id));
   const set = (id: string, patch: Record<string, string>) => { setError(""); setEdits((all) => ({ ...all, [id]: { ...(all[id] ?? {}), ...patch } })); };
   const toggle = (id: string) => setSelected((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const toggleAllSelectable = () => {
+    setSelected(allFixesSelected ? new Set() : new Set(selectableFixes.map((f) => f.id)));
+  };
 
   const row = (f: Fix) => {
     const check = checks.get(f.id);
     const bad = check && !check.ok ? check.error : "";
+    const isSelected = selected.has(f.id);
+    const hasConflict = Boolean(bad && isSelected);
     const original = f.type === "move_study_session" ? studySessions.find(s => s.id === f.sessionId) : undefined;
     return (
-      <li key={f.id} className="py-3">
+      <li key={f.id} className={`py-3 transition-opacity ${hasConflict ? "-mx-1 rounded-xl bg-red-soft/45 px-2.5 ring-1 ring-red/30" : !isSelected ? "opacity-65" : ""}`}>
         <div className="flex items-start gap-3">
-          <input type="checkbox" checked={selected.has(f.id)} onChange={() => toggle(f.id)} aria-label={title(f, studySessions)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" />
+          <input type="checkbox" checked={isSelected} onChange={() => toggle(f.id)} aria-label={title(f, studySessions)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" />
           <div className="min-w-0 flex-1">
             {f.type === "move_study_session" && original ? <>
               <p className="break-words text-[0.9rem] font-semibold leading-snug">{original.title}</p>
@@ -154,9 +180,19 @@ export function UpdatesCard({
                 ) : null}
               </div>
             )}
-            {bad && selected.has(f.id) && <p className="mt-1.5 text-[0.8rem] text-red" role="alert">{bad}</p>}
+            {bad && isSelected && <p className="mt-1.5 text-[0.8rem] text-red" role="alert">{bad}</p>}
           </div>
-          {editable(f) && <button type="button" onClick={() => setEditing(editing === f.id ? null : f.id)} aria-expanded={editing === f.id} className="press inline-flex shrink-0 items-center gap-1 text-[0.78rem] font-semibold text-accent underline-offset-2 hover:underline" aria-label={`Edit: ${title(f, studySessions)}`}><Pencil size={13} /> Edit</button>}
+          {editable(f) && (
+            <button
+              type="button"
+              onClick={() => setEditing(editing === f.id ? null : f.id)}
+              aria-expanded={editing === f.id}
+              className={`press inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[0.78rem] font-semibold transition-colors ${editing === f.id ? "bg-accent-soft text-accent" : "bg-surface-2 text-accent hover:bg-accent-soft"}`}
+              aria-label={`Edit: ${title(f, studySessions)}`}
+            >
+              <Pencil size={13} aria-hidden /> {editing === f.id ? "Done" : "Edit"}
+            </button>
+          )}
         </div>
       </li>
     );
@@ -172,47 +208,63 @@ export function UpdatesCard({
   };
 
   return (
-    <section className="rounded-2xl bg-surface p-3.5" aria-label="Review proposed updates">
-      <div className="mb-2 flex items-start justify-between gap-2">
+    <section className="overflow-hidden rounded-2xl border border-sep bg-surface shadow-[var(--shadow-sm)]" aria-label="Review proposed updates">
+      <div className="flex items-start justify-between gap-2 border-b border-sep bg-surface-2/60 px-3.5 py-3">
         <div><h3 className="text-[0.95rem] font-semibold">Proposed updates</h3><p className="t-caption">{historical ? "Historical proposal, checked against current plans. " : ""}Your own plan only. Moodle, AC and Finance are never changed.</p></div>
         <Pill tone="orange">Not saved</Pill>
       </div>
 
-      {proposal.notes.map((n) => <p key={n} className="mb-2 flex gap-2 rounded-lg bg-orange-soft px-3 py-2 text-[0.8rem] text-orange"><AlertTriangle size={15} className="mt-0.5 shrink-0" />{n}</p>)}
-      {proposal.fixes.length === 0 && <p className="rounded-lg bg-surface-2 px-3 py-2 text-[0.85rem]">Nothing to change in your plan.</p>}
+      <div className="p-3.5">
+        {proposal.notes.map((n) => <p key={n} className="mb-2 flex gap-2 rounded-lg bg-orange-soft px-3 py-2 text-[0.8rem] text-orange"><AlertTriangle size={15} className="mt-0.5 shrink-0" />{n}</p>)}
+        {proposal.fixes.length === 0 && <p className="rounded-lg bg-surface-2 px-3 py-2 text-[0.85rem]">Nothing to change in your plan.</p>}
 
-      {changesList.length > 0 && <>
-        <h4 className="t-eyebrow mt-2">Changes to your plan</h4>
-        <ul className="divide-y divide-sep">{changesList.map(row)}</ul>
-      </>}
-      {notedList.length > 0 && <>
-        <h4 className="t-eyebrow mt-3">Mark as reviewed</h4>
-        <ul className="divide-y divide-sep">{notedList.map(row)}</ul>
-      </>}
-      {questions.length > 0 && <>
-        <h4 className="t-eyebrow mt-3">Not sure, so asking you</h4>
-        <ul className="divide-y divide-sep">
-          {questions.map((f) => f.type !== "ask_question" ? null : (
-            <li key={f.id} className="py-3">
-              <p className="break-words text-[0.9rem] font-semibold leading-snug">{f.question}</p>
-              <p className="mt-1 flex flex-wrap gap-1.5"><Pill tone="blue">from {f.source}</Pill><Pill tone="orange">Low confidence</Pill></p>
-              {answers[f.id] ? (
-                <p className="mt-2 text-[0.82rem] font-medium text-label-2" role="status">{answers[f.id] === "asked" ? "Draft ready below. Approve to mark this as reviewed." : "Ignored. Approve to mark this as reviewed."}</p>
-              ) : (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {f.to && <button type="button" onClick={() => { setAnswers((a) => ({ ...a, [f.id]: "asked" })); setDraftFor(f.id); }} className="press btn btn-sm btn-tint"><Mail size={14} /> Ask {f.to.name.replace(/\s*\(demo\)/i, "")}</button>}
-                  <button type="button" onClick={() => setAnswers((a) => ({ ...a, [f.id]: "ignored" }))} className="press btn btn-sm btn-plain">Ignore</button>
-                </div>
-              )}
-              {draftFor === f.id && f.to && <LecturerDraft name={f.to.name} email={f.to.email} question={`Your message said "${f.quote ?? "something about the schedule"}"`} onToast={showToast} />}
-            </li>
-          ))}
-        </ul>
-      </>}
+        {changesList.length > 0 && <>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <h4 className="t-eyebrow">Changes to your plan</h4>
+            {changesList.length + notedList.length >= 2 && (
+              <button type="button" onClick={toggleAllSelectable} className="press text-xs font-semibold text-accent underline-offset-2 hover:underline">
+                {allFixesSelected ? "Clear" : "Select all"}
+              </button>
+            )}
+          </div>
+          <ul className="divide-y divide-sep">{changesList.map(row)}</ul>
+        </>}
+        {notedList.length > 0 && <>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <h4 className="t-eyebrow">Mark as reviewed</h4>
+            {changesList.length === 0 && notedList.length >= 2 && (
+              <button type="button" onClick={toggleAllSelectable} className="press text-xs font-semibold text-accent underline-offset-2 hover:underline">
+                {allFixesSelected ? "Clear" : "Select all"}
+              </button>
+            )}
+          </div>
+          <ul className="divide-y divide-sep">{notedList.map(row)}</ul>
+        </>}
+        {questions.length > 0 && <>
+          <h4 className="t-eyebrow mt-3">Not sure, so asking you</h4>
+          <ul className="divide-y divide-sep">
+            {questions.map((f) => f.type !== "ask_question" ? null : (
+              <li key={f.id} className="py-3">
+                <p className="break-words text-[0.9rem] font-semibold leading-snug">{f.question}</p>
+                <p className="mt-1 flex flex-wrap gap-1.5"><Pill tone="blue">from {f.source}</Pill><Pill tone="orange">Low confidence</Pill></p>
+                {answers[f.id] ? (
+                  <p className="mt-2 text-[0.82rem] font-medium text-label-2" role="status">{answers[f.id] === "asked" ? "Draft ready below. Approve to mark this as reviewed." : "Ignored. Approve to mark this as reviewed."}</p>
+                ) : (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {f.to && <button type="button" onClick={() => { setAnswers((a) => ({ ...a, [f.id]: "asked" })); setDraftFor(f.id); }} className="press btn btn-sm btn-tint"><Mail size={14} /> Ask {f.to.name.replace(/\s*\(demo\)/i, "")}</button>}
+                    <button type="button" onClick={() => setAnswers((a) => ({ ...a, [f.id]: "ignored" }))} className="press btn btn-sm btn-plain">Ignore</button>
+                  </div>
+                )}
+                {draftFor === f.id && f.to && <LecturerDraft name={f.to.name} email={f.to.email} question={`Your message said "${f.quote ?? "something about the schedule"}"`} onToast={showToast} />}
+              </li>
+            ))}
+          </ul>
+        </>}
 
-      {error && <p className="mt-3 rounded-lg bg-red-soft px-3 py-2 text-[0.8rem] text-red" role="alert">{error}</p>}
-      <p className="t-caption mt-3">Approving saves to this browser only. You can undo it straight after.</p>
-      <div className="sticky bottom-0 z-10 -mx-3.5 mt-3 border-t border-sep bg-surface px-3.5 pb-3 pt-3 shadow-[0_-6px_18px_-12px_rgba(0,0,0,0.3)]" aria-label="Updates review actions">
+        {error && <p className="mt-3 rounded-lg bg-red-soft px-3 py-2 text-[0.8rem] text-red" role="alert">{error}</p>}
+        <p className="t-caption mt-3">Approving saves to this browser only. You can undo it straight after.</p>
+      </div>
+      <div className="sticky bottom-0 z-10 border-t border-sep bg-surface px-3.5 py-3 shadow-[0_-6px_18px_-12px_rgba(0,0,0,0.3)]" aria-label="Updates review actions">
         <div className="flex flex-col gap-2 sm:flex-row">
           <button type="button" onClick={approve} disabled={(chosen.length === 0 && answered.length === 0) || blocked.length > 0} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40">
             <Check size={16} /> Approve selected ({chosen.length + answered.length})
@@ -231,12 +283,14 @@ export function UpdatesCard({
 function LecturerDraft({ name, email, question, onToast }: { name: string; email: string; question: string; onToast: (t: string) => void }) {
   const draft = composeLecturerEmail(name, email, question);
   const [copied, setCopied] = useState(false);
+  const { wasSent } = useSentMail();
   return (
     <div className="mt-3 overflow-hidden rounded-xl bg-surface-2">
       <div className="space-y-0.5 border-b border-sep px-3 py-2"><p className="t-caption"><span className="font-semibold text-label">To:</span> {draft.to.name} &lt;{draft.to.email}&gt;</p><p className="t-caption"><span className="font-semibold text-label">Subject:</span> {draft.subject}</p></div>
       <pre className="max-h-[180px] overflow-y-auto whitespace-pre-wrap px-3 py-2 font-sans text-[0.84rem] leading-[1.5]">{draft.body}</pre>
       <div className="flex flex-wrap items-center gap-2 border-t border-sep px-3 py-2">
-        <span className="mr-auto text-[0.76rem] font-semibold text-orange">Draft only, not sent</span>
+        <span className="mr-auto text-[0.76rem] font-semibold text-orange">{wasSent(draft) ? "Sent in the demo, not delivered anywhere" : "Not sent yet"}</span>
+        <SendEmailButton mail={draft} />
         <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`Subject: ${draft.subject}\n\n${draft.body}`); setCopied(true); setTimeout(() => setCopied(false), 1600); onToast("Draft copied"); } catch { onToast("Could not copy. Select the text instead."); } }} className="press btn btn-sm btn-plain">{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}</button>
         <a href={mailtoHref(draft)} className="press btn btn-sm btn-plain"><ExternalLink size={14} /> Open in mail app</a>
       </div>

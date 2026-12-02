@@ -81,7 +81,7 @@ test("extract_notice sends a strict JSON request, then checks the answer in code
   const fetcher: typeof fetch = async (_url, init) => {
     sent = JSON.parse(String(init?.body));
     return ok(json({ facts: [
-      { type: "event", summary: "Robotics info session", quote: "hosting an info session on Wed 25 Nov at 19:00 in A5-L3", confidence: "high", newDate: "2026-11-25T19:00:00+08:00", newRoom: "A5-L3" },
+      { type: "event", summary: "Robotics info session", quote: "hosting an info session on Wed 25 Nov at 19:00 in A5-201", confidence: "high", newDate: "2026-11-25T19:00:00+08:00", newRoom: "A5-201" },
       { type: "event", summary: "Second thing", quote: "made up sentence", confidence: "high", newDate: "2026-11-25T19:00:00+08:00", newRoom: "Z9-999" },
     ] }));
   };
@@ -111,7 +111,7 @@ test("extract_notice sends a strict JSON request, then checks the answer in code
           message: {
             content: JSON.stringify({
               facts: [
-                { type: "event", summary: "Robotics info session", quote: "hosting an info session on Wed 25 Nov at 19:00 in A5-L3", confidence: "high", newDate: "2026-11-25T19:00:00+08:00", newRoom: "A5-L3" },
+                { type: "event", summary: "Robotics info session", quote: "hosting an info session on Wed 25 Nov at 19:00 in A5-201", confidence: "high", newDate: "2026-11-25T19:00:00+08:00", newRoom: "A5-201" },
               ],
             }),
           },

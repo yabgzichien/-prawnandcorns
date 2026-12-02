@@ -18,6 +18,9 @@ import { EventApplicationSheet } from "@/components/events/EventApplicationSheet
 import { OnboardingSheet } from "@/components/onboarding/OnboardingSheet";
 import { FloatingIconBackground } from "@/components/shell/FloatingIconBackground";
 
+import { NotificationBell, NotificationSheet } from "./NotificationCenter";
+import { useNotifications } from "./useNotifications";
+
 const NAV = [
   { href: "/", label: "Today", icon: Home },
   { href: "/hub", label: "Student hub", icon: GraduationCap },
@@ -30,6 +33,8 @@ const TABS = ["/", "/hub", "/mail"];
 const active = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const notif = useNotifications();
+  const [notifOpen, setNotifOpen] = useState(false);
   const path = usePathname();
   const { openAgent, agentOpen, closeAgent, toast, resetDemo, askaDraft, closeAskaTicket, eventDraft, closeEventApplication } = useApp();
   const [moreAt, setMoreAt] = useState<string | null>(null);
@@ -83,6 +88,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+        <Link className="press btn btn-sm btn-plain" href="/more">Settings</Link>
+        <NotificationBell variant="sidebar" unread={notif.unread} onOpen={() => setNotifOpen(true)} />
         <button onClick={resetDemo} className="press flex min-h-[36px] items-center justify-center gap-2 rounded-xl text-[0.8rem] font-semibold text-label-2"><RotateCcw size={14} /> Reset demo</button>
         <div className="mt-1 flex items-center justify-between px-1">
           <DemoBadge />
@@ -126,10 +133,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </div>
           <button onClick={() => { resetDemo(); setMoreAt(null); }} className="press mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-surface font-semibold text-label-2"><RotateCcw size={16} /> Reset demo</button>
+          <Link className="press btn btn-sm btn-plain" href="/more" onClick={() => setMoreAt(null)}>Settings</Link>
+          <NotificationBell variant="sidebar" unread={notif.unread} onOpen={() => { setMoreAt(null); setNotifOpen(true); }} />
           <div className="mt-4 flex justify-center"><DemoBadge /></div>
         </div>
       </Sheet>
 
+      <NotificationSheet open={notifOpen} onClose={() => { setNotifOpen(false); notif.markAllRead(); }} state={notif} />
       <UpdatesBanner />
       <main id="main" className={`app-main relative z-10 mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${path === "/" ? "home-main today-workspace" : ""}`}>
         <AgentPanel inline={path === "/"} />

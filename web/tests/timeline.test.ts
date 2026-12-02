@@ -27,7 +27,7 @@ test("cancelled, moved and replacement classes say so in words", () => {
   const by = (id: string) => items.find((i) => i.id === `class:${id}`)!;
   assert.equal(by("c2").stateLabel, "Cancelled");
   assert.equal(by("c6").stateLabel, "Room changed");
-  assert.match(by("c6").detail, /moved from A5-L1/);
+  assert.match(by("c6").detail, /moved from A5-107/);
   assert.equal(by("c8").stateLabel, "Make-up class");
 });
 

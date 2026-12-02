@@ -86,6 +86,7 @@ test("asking Compass in plain words gives a set that fits and a link to the plan
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Which electives fit my timetable? I need 4 credits and like languages");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();

@@ -60,14 +60,14 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
       { op: "cancelClass", classId: "c10" },
       {
         op: "addClass",
-        session: { id: "c12", courseId: "eng1101", day: 3, start: "12:00", end: "14:00", kind: "Lecture", room: "A3-201", status: "makeup", noticeId: "ac-n-makeup" },
+        session: { id: "c12", courseId: "eng1101", day: 3, start: "12:00", end: "14:00", kind: "Lecture", room: "A3-501", status: "makeup", noticeId: "ac-n-makeup" },
       },
       {
         op: "addAnnouncement",
         notice: {
           id: "ac-n-makeup", system: "ac", kind: "cancellation", courseId: "eng1101",
           title: "ENG1101 Friday lecture cancelled, make-up on Thursday",
-          body: "The Fri 27 Nov 09:00 ENG1101 lecture is cancelled. A make-up lecture is on Thu 26 Nov, 12:00 in A3-201.",
+          body: "The Fri 27 Nov 09:00 ENG1101 lecture is cancelled. A make-up lecture is on Thu 26 Nov, 12:00 in A3-501.",
           posted: "2026-11-23T13:26:00+08:00", source: "Academic Centre (demo)",
         },
       },

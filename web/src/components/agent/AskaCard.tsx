@@ -8,7 +8,7 @@ import { Pill } from "@/components/ui/kit";
 
 /** A help desk ticket the assistant prepared. The student reviews and submits it; nothing is sent from here. */
 export function AskaCard({ draft }: { draft: AskaDraft }) {
-  const { openAskaTicket, tickets } = useApp();
+  const { openAskaTicket, tickets, submitAskaTicket, showToast } = useApp();
   const [copied, setCopied] = useState(false);
   const where = draft.block && draft.room ? `${draft.block}-${draft.room}` : null;
   const already = tickets.some((t) => t.title === draft.title && t.description === draft.description);
@@ -26,10 +26,11 @@ export function AskaCard({ draft }: { draft: AskaDraft }) {
       </dl>
       <pre className="max-h-[170px] overflow-y-auto whitespace-pre-wrap border-t border-sep px-3.5 py-3 font-sans text-[0.86rem] leading-[1.5]">{draft.description}</pre>
       <div className="flex flex-wrap gap-2 border-t border-sep p-3">
-        <button type="button" onClick={() => openAskaTicket(draft)} className="press btn btn-sm btn-primary"><LifeBuoy size={14} /> Review and submit</button>
+        {where && !already && <button type="button" onClick={() => { const r = submitAskaTicket(draft); showToast(r.ok ? `Ticket ${r.ticket.id} submitted (demo)` : r.error); }} className="press btn btn-sm btn-primary"><LifeBuoy size={14} /> Submit ticket</button>}
+        {!already && <button type="button" onClick={() => openAskaTicket(draft)} className={`press btn btn-sm ${where ? "btn-plain" : "btn-primary"}`}>{!where && <LifeBuoy size={14} />} Review and submit</button>}
         <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`${draft.path}\n${draft.title}\n\n${draft.description}`); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch {} }} className="press btn btn-sm btn-plain">{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy text"}</button>
       </div>
-      <p className="t-caption border-t border-sep px-3.5 py-2.5">Draft only. On the real help desk you paste this in yourself. Nothing is sent from Compass.</p>
+      <p className="t-caption border-t border-sep px-3.5 py-2.5">Demo only: Submit saves the ticket in this browser. Nothing reaches a real help desk.</p>
     </section>
   );
 }

@@ -139,7 +139,7 @@ test("P0.2 daily briefing prioritises urgent tasks, departure estimates, cancell
   assert.equal(normal.metrics.cancelledToday, 1);
   assert.ok(normal.metrics.urgentDeadlines >= 1);
   assert.equal(normal.urgentTask?.id, "a1");
-  assert.equal(normal.nextCommitment?.room, "A3-G01");
+  assert.equal(normal.nextCommitment?.room, "A3-601");
   assert.ok(normal.nextCommitment?.departure);
   assert.equal(normal.nextCommitment?.departure?.from, "A2-203");
   assert.ok(normal.freeOpportunity && normal.freeOpportunity.minutes >= 120);

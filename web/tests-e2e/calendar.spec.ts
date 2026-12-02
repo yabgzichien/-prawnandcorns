@@ -3,12 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 /** Today starts as the master calendar alone. These specs use a fresh layout, not the older cards the other specs switch on. */
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => {
-    try { const k = "xmum-compass:v1"; const s = JSON.parse(localStorage.getItem(k) ?? "{}"); if (!sessionStorage.getItem("cal-spec")) { delete s.widgets; localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem("cal-spec", "1"); } } catch {}
+    try { const k = "xmum-compass:v1"; const s = JSON.parse(localStorage.getItem(k) ?? "{}"); if (!sessionStorage.getItem("cal-spec")) { s.widgets = [{id:"calendar", hidden:false}, ...["alerts","attention","fees","progress","clubs","find","plans"].map(id=>({id,hidden:true}))]; localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem("cal-spec", "1"); } } catch {}
   });
 });
 
 const calendar = (page: Page) => page.getByRole("region", { name: "Master calendar" });
-const open = async (page: Page) => { await page.goto("/", { waitUntil: "networkidle" }); await expect(calendar(page)).toBeVisible(); return calendar(page); };
+const open = async (page: Page, view = "Week") => { await page.goto("/", { waitUntil: "networkidle" }); await expect(calendar(page)).toBeVisible(); if (view === "Week") await calendar(page).getByRole("tab", { name: "Week" }).click(); return calendar(page); };
 
 test("desktop cards pack in reading order and keep keyboard-selected sizes after reload", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 900 });
@@ -61,8 +61,8 @@ test("desktop cards pack in reading order and keep keyboard-selected sizes after
   await expect(attention).toHaveAttribute("data-size", "wide");
   await expect(fees).toHaveAttribute("data-size", "compact");
   await page.getByRole("button", { name: "Customise" }).click();
-  const feeHandle = panel.getByRole("img", { name: "Reorder Fees" });
-  const progressHandle = panel.getByRole("img", { name: "Reorder Degree progress" });
+  const feeHandle = panel.getByRole("button", { name: "Reorder Fees" });
+  const progressHandle = panel.getByRole("button", { name: "Reorder Degree progress" });
   await progressHandle.scrollIntoViewIfNeeded();
   const [from, to] = await Promise.all([progressHandle.boundingBox(), feeHandle.boundingBox()]);
   await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
@@ -81,16 +81,16 @@ test("desktop cards pack in reading order and keep keyboard-selected sizes after
     return !!cal && !!a && !!b && !!c && [a, b, c].every((box) => box.width === cal.width)
       && a.y >= cal.y + cal.height && b.y >= a.y + a.height && c.y >= b.y + b.height;
   }).toBe(true);
-  await page.getByRole("button", { name: "Customise" }).click();
+  await page.getByRole("button", { name: "Customise", exact: true }).click();
   await expect(panel.getByRole("combobox", { name: /^Resize/ })).toHaveCount(0);
 });
 
-test("a fresh visit shows only the master calendar, as a week", async ({ page }) => {
-  const cal = await open(page);
+test("a fresh visit shows only the master calendar, as a daily agenda", async ({ page }) => {
+  const cal = await open(page, "Today");
   await expect(page.locator(".home-widget")).toHaveCount(1);
   for (const name of ["Up next", "Due soon", "Class changes", "Today", "Find a room", "Clubs & events"]) await expect(page.getByRole("region", { name, exact: true })).toHaveCount(0);
-  await expect(cal.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
-  await expect(cal.getByRole("heading", { name: "Mon 23 Nov to Sun 29 Nov" })).toBeVisible();
+  await expect(cal.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+  await expect(cal.getByRole("region", { name: /^Today,/ })).toBeVisible();
 });
 
 test("the week grid shows the classes, a Now line, the strip, an overdue notice and the cancelled class in words", async ({ page }) => {
@@ -196,15 +196,15 @@ test("Customise switches the master calendar off and on, and the choice is kept"
   }).toBe(true);
 });
 
-test("Reset to default brings back the calendar alone", async ({ page }) => {
+test("Reset to default restores the upstream default widgets", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Customise" }).click();
   const dialog = page.getByRole("dialog", { name: "Customise dashboard" });
   await dialog.getByRole("switch", { name: "Show Fees" }).click();
   await dialog.getByRole("button", { name: "Reset to default" }).click();
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.locator(".home-widget")).toHaveCount(1);
-  await expect(calendar(page)).toBeVisible();
+  await expect(page.locator(".home-widget")).toHaveCount(4);
+  for (const id of ["calendar","attention","alerts","plans"]) await expect(page.locator(`[data-widget="${id}"]`)).toBeVisible();
 });
 
 test("a saved reminder shows up marked as saved in this browser", async ({ page }) => {

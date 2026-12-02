@@ -19,9 +19,11 @@ const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(loca
 async function openCalendar(page: Page) {
   await page.goto("/", { waitUntil: "networkidle" });
   await expect(calendar(page)).toBeVisible();
+  await calendar(page).getByRole("tab", { name: "Week" }).click();
 }
 async function ask(page: Page, text: string) {
   await page.keyboard.press("ControlOrMeta+k");
+  await assistant(page).getByText("Assistant settings", { exact: true }).click();
   await assistant(page).getByRole("button", { name: "Demo", exact: true }).click();
   await assistant(page).getByRole("textbox", { name: "Message Compass" }).fill(text);
   await assistant(page).getByRole("button", { name: "Send", exact: true }).click();
@@ -79,11 +81,12 @@ test("add by hand: Add opens a sheet, a missing title is said plainly and nothin
   await expect(dialog.getByRole("alert")).toHaveText("Give it a title.");
   expect(await stored(page, "personalEvents")).toEqual([]);
   await dialog.getByLabel("Title").fill("Study group");
-  await dialog.getByLabel("Place").fill("A3-G01");
+  await dialog.getByLabel("Place").fill("A3-601");
   await dialog.getByRole("button", { name: "Add to calendar" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(calendar(page).getByRole("button", { name: /^Calendar entry: Study group, 17:00 to 18:00, saved in this browser\. Edit$/ })).toBeVisible();
   await page.reload({ waitUntil: "networkidle" });
+  await calendar(page).getByRole("tab", { name: "Week" }).click();
   await expect(calendar(page).getByRole("button", { name: /^Calendar entry: Study group/ })).toBeVisible();
 });
 
@@ -91,7 +94,9 @@ test("click an empty hour in the week grid to add something there", async ({ pag
   await openCalendar(page);
   const sat = calendar(page).getByRole("list", { name: "Sat 28 Nov, timetable" });
   const box = (await sat.boundingBox())!;
-  await sat.click({ position: { x: box.width / 2, y: (17 - 8) * 28 + 4 } });
+  const hour = calendar(page).getByText("17:00", { exact: true }).first();
+  const hourBox = (await hour.boundingBox())!;
+  await sat.click({ position: { x: box.width / 2, y: hourBox.y + hourBox.height / 2 - box.y + 2 } });
   const dialog = page.getByRole("dialog", { name: "Add to calendar" });
   await expect(dialog.getByLabel("Date")).toHaveValue("2026-11-28");
   await expect(dialog.getByLabel("Starts")).toHaveValue("17:00");

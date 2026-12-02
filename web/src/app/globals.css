@@ -687,7 +687,7 @@ dialog::backdrop {
 
 /* Site-wide dark mode tokens matching the shared Compass workspace. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #0f1724;
     --surface: #162133;
@@ -873,3 +873,359 @@ dialog::backdrop {
     padding-inline-start: 1rem;
   }
 }
+
+/* Student mail: a compact request and recipient flow, not a mailbox. */
+.mail-adaptive-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
+.mail-section { padding:16px; box-shadow:none !important; translate:none !important; min-width:0; }
+.mail-workflow { display:flex; align-items:center; gap:10px; margin-bottom:16px; color:var(--label-2); font-size:.82rem; font-weight:500; }
+.mail-workflow .is-current { color:var(--accent); font-weight:650; }
+.mail-step-line { height:1px; width:24px; background:var(--sep); }
+.mail-field { border:1px solid var(--sep); border-radius:12px; padding:12px; background:var(--surface-2); min-width:0; color:var(--label); outline:none; font-size:1rem; }
+.mail-field:focus-within { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.mail-field-label { display:block; margin:12px 0 6px; font-size:.82rem; font-weight:600; color:var(--label-2); }
+.mail-example { display:inline-flex; min-height:44px; align-items:center; padding:8px 12px; border-radius:12px; background:var(--surface-2); color:var(--label); font-size:.82rem; font-weight:500; }
+.mail-recipient { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--sep); border-radius:12px; }
+.mail-directory-trigger { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:44px; color:var(--accent); font-size:.875rem; font-weight:600; padding:4px 2px; }
+.mail-draft-to { display:flex; align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid var(--sep); }
+.mail-empty { display:grid; justify-items:center; text-align:center; gap:8px; padding:28px 12px; }
+.mail-safety { line-height:1.45; overflow-wrap:anywhere; }
+.mail-page .workspace-header { padding-bottom:12px; }
+@media(max-width:1023px) {
+  .mail-page[data-review="false"] .mail-draft, .mail-page[data-review="true"] .mail-compose { display:none; }
+  .mail-page[data-review="true"] .mail-page-heading .t-sub { display:none; }
+  .mail-open { width:100%; }
+}
+@media(min-width:1024px) {
+  .mail-adaptive-layout { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:20px; }
+  .mail-workflow,.mail-review-button,.mail-back { display:none; }
+}
+
+@media(max-width:767px) {
+  .app-shell:has(.home-search[data-inline-ask-visible="true"]) .compass-ask-fab { visibility:hidden; pointer-events:none; }
+}
+
+html:has([data-map-fullscreen="true"]) .app-shell {
+  padding-left: 0 !important;
+}
+html:has([data-map-fullscreen="true"]) .app-main {
+  max-width: none !important;
+  padding: 0 !important;
+  z-index: 70 !important;
+}
+html:has([data-map-fullscreen="true"]) .hub-content-panel {
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transform: none !important;
+  animation: none !important;
+}
+html:has([data-map-fullscreen="true"]) #hub-content {
+  height: 100dvh !important;
+}
+html:has([data-map-fullscreen="true"]) .app-main > * {
+  animation: none !important;
+}
+html:has([data-map-fullscreen="true"]) .hub-page > header,
+html:has([data-map-fullscreen="true"]) .hub-nav,
+html:has([data-map-fullscreen="true"]) .app-sidebar,
+html:has([data-map-fullscreen="true"]) .compass-bottom-nav,
+html:has([data-map-fullscreen="true"]) .compass-bell-fab,
+html:has([data-map-fullscreen="true"]) .compass-ask-fab {
+  display: none !important;
+}
+
+/* Site-wide HCI feedback animations */
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.today-focus-layout .home-header {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.today-focus-layout .home-header-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.today-header-controls {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.home-customise {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--label);
+  border: 1px solid var(--sep);
+  box-shadow: var(--shadow-sm);
+}
+.home-customise .home-customise-icon {
+  color: var(--accent);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.home-customise[data-active="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+@media (max-width: 420px) {
+  .home-customise {
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 0.82rem;
+  }
+}
+
+.today-metric-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--sep) 75%, transparent);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+@media (max-width: 420px) {
+  .today-metric-tile {
+    padding: 8px 9px;
+  }
+}
+
+.home-search,
+.chat-composer,
+.mail-field {
+  transition: box-shadow 160ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out;
+}
+.home-search:focus-within {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 75%, transparent), var(--shadow-lg) !important;
+}
+.today-quick-toggle svg {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.today-quick-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .btn:not(:disabled):hover { transform: translateY(-1px); }
+  .btn:not(:disabled):active { transform: scale(0.965) translateY(0); }
+  .btn-primary:not(:disabled):hover { box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--accent) 44%, transparent); }
+  .btn-tint:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  .btn-plain:not(:disabled):hover { background: color-mix(in srgb, var(--label) 11%, var(--surface-3)); }
+
+  .press-row:hover { background: color-mix(in srgb, var(--surface-3) 65%, transparent); }
+  .sidebar-nav a { transition: background-color 150ms ease-out, color 150ms ease-out, transform 130ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .sidebar-nav a svg { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .sidebar-nav a:not([aria-current="page"]):hover { background: color-mix(in srgb, var(--surface-3) 75%, transparent); }
+  .sidebar-nav a:hover svg { transform: translateX(1.5px); }
+
+  .sidebar-toggle { transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease-out; }
+  .sidebar-toggle:hover { transform: scale(1.06); box-shadow: var(--shadow-lg); }
+  .sidebar-toggle:active { transform: scale(0.94); }
+
+  .hub-tile { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease-out, border-color 160ms ease-out; }
+  .hub-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .hub-tile:active { transform: scale(0.985) translateY(0); }
+  .hub-tile .hub-tile-icon { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .hub-tile:hover .hub-tile-icon { transform: scale(1.06); }
+
+  .compass-ask-fab { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease-out; }
+  .compass-ask-fab:hover { transform: translateY(-2px) scale(1.03); box-shadow: var(--shadow-lg); }
+  .compass-ask-fab:active { transform: scale(0.94); }
+
+  .mail-example { transition: background-color 140ms ease-out, transform 130ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .mail-example:hover { background: var(--surface-3); transform: translateY(-1px); }
+
+  .home-customise:not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--sep));
+    box-shadow: var(--shadow-md);
+  }
+  .home-customise:not(:disabled):hover .home-customise-icon {
+    transform: rotate(12deg) scale(1.06);
+  }
+  .home-quick-tasks button {
+    transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease-out, box-shadow 150ms ease-out;
+  }
+  .home-quick-tasks button:hover {
+    background: var(--surface-2);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+  }
+  .today-metric-tile:hover {
+    background: var(--surface-3);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--sep));
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .app-main > * {
+    animation: page-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes page-enter {
+    from { opacity: 0.92; }
+    to { opacity: 1; }
+  }
+
+  .sidebar-nav a[aria-current="page"] svg,
+  .compass-bottom-nav-item.is-active .compass-bottom-nav-icon {
+    animation: nav-icon-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes nav-icon-pop {
+    0% { transform: scale(0.86); }
+    60% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+
+  .today-settings-panel {
+    transform-origin: top right;
+    animation: popover-pop 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes popover-pop {
+    from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .today-focus-layout .home-quick-tasks[data-open="true"] {
+    animation: today-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  details[open] > :not(summary) {
+    animation: today-reveal 180ms ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .press-row,
+  .home-search,
+  .chat-composer,
+  .mail-field,
+  .today-quick-toggle svg,
+  .sidebar-nav a,
+  .sidebar-nav a svg,
+  .sidebar-toggle,
+  .hub-tile,
+  .hub-tile .hub-tile-icon,
+  .compass-ask-fab,
+  .mail-example,
+  .today-metric-tile {
+    transition: none;
+  }
+  .btn:active,
+  .press-row:active,
+  .sidebar-toggle:active,
+  .hub-tile:active,
+  .compass-ask-fab:active,
+  .today-metric-tile:active {
+    transform: none;
+  }
+}
+
+/* Map motion: one layout owner, persistent map layers. No movement in reduced-motion mode. */
+.map-height-transition { transition: height var(--motion-layout) cubic-bezier(.2,.8,.25,1); overflow-anchor: none; }
+.map-layer { transition: opacity var(--motion-disclosure) ease-out; }
+@media (prefers-reduced-motion: reduce) { .map-height-transition, .map-layer { transition: none; } }
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f1724;
+    --surface: #162133;
+    --surface-2: #1d2b42;
+    --surface-3: #243552;
+    --label: #eef4fc;
+    --label-2: rgb(238 244 252 / 0.78);
+    --label-3: rgb(238 244 252 / 0.56);
+    --sep: rgb(148 180 220 / 0.22);
+    --hairline-top: rgb(255 255 255 / 0.08);
+    --accent: #74a9e2;
+    --accent-soft: rgb(116 169 226 / 0.22);
+    --accent-fg: #0b1320;
+    --green: #7cc09e;
+    --green-soft: rgb(124 192 158 / 0.2);
+    --orange: #f4b768;
+    --orange-soft: rgb(244 183 104 / 0.2);
+    --red: #ff7b89;
+    --red-soft: rgb(255 123 137 / 0.2);
+    --purple: #c59eff;
+    --purple-soft: rgb(197 158 255 / 0.2);
+    --teal: #5fd2cf;
+    --teal-soft: rgb(95 210 207 / 0.2);
+    --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.32), 0 1px 2px rgb(0 0 0 / 0.22);
+    --shadow-md: 0 10px 26px rgb(0 0 0 / 0.36), 0 2px 6px rgb(0 0 0 / 0.24);
+    --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.55), 0 6px 18px rgb(0 0 0 / 0.32);
+    --glass: rgb(15 23 36 / 0.92);
+    --scrim: rgb(0 0 0 / 0.62);
+    --map-ground: #15221a;
+    --map-grass: #1c3124;
+    --map-water: #17304d;
+    --map-path: #2c2824;
+    --map-road: #252f3d;
+    --map-bldg: #1c293d;
+    --map-bldg-stroke: #3f5573;
+    --hub-green-a: #162438;
+    --hub-green-b: #1c2c42;
+    --hub-cream-a: #182334;
+    --hub-cream-b: #1e2a3d;
+    --hub-border: rgb(148 180 220 / 0.2);
+    --hub-icon-bg: rgb(255 255 255 / 0.08);
+    --hub-orb: rgb(116 169 226 / 0.12);
+    --hub-shadow: 0 10px 28px rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    --hub-panel: rgb(22 33 51 / 0.92);
+    --hub-panel-shadow: 0 18px 50px rgb(0 0 0 / 0.42);
+    --hub-sel-border: rgb(116 169 226 / 0.55);
+    --hub-sel-ring: rgb(116 169 226 / 0.28);
+  }
+/* Compass Design System 1.0 shared scale. Existing semantic palette is unchanged. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-control: 12px;
+  --radius-panel: 16px;
+  --radius-pill: 999px;
+  --type-body: 1rem;
+  --type-caption: .8125rem;
+  --type-section: 1.125rem;
+  --type-page: clamp(1.5rem, 2.8vw, 2.25rem);
+  --motion-press: 120ms;
+  --motion-disclosure: 180ms;
+  --motion-layout: 300ms;
+}
+.workspace-header {
+  display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: var(--space-3);
+  padding-block: var(--space-2) var(--space-6);
+}
+.workspace-header-copy { min-width: 0; flex: 1 1 240px; }
+.workspace-header .workspace-title {
+  font-family: var(--font-sans); font-size: var(--type-page);
+  font-weight: 650; line-height: 1.2; letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.workspace-header .workspace-action { min-width: 0; max-width: 100%; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.workspace-header .t-sub { margin-top: var(--space-2); }
+.shared-card-title { font-family: var(--font-sans); font-size: var(--type-section); font-weight: 650; }

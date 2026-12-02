@@ -83,7 +83,7 @@ test("classes on other dates: normal weekly classes in teaching weeks, this week
   // next Monday it is back, in its normal room
   assert.ok(classesOnDate("2026-11-30").some((c) => c.id === "c2"));
   // the moved lab goes back to its usual room next week, and this week's make-up does not repeat
-  assert.equal(classesOnDate("2026-12-02").find((c) => c.id === "c6")?.room, "A5-L1");
+  assert.equal(classesOnDate("2026-12-02").find((c) => c.id === "c6")?.room, "A5-107");
   assert.ok(!classesOnDate("2026-12-03").some((c) => c.id === "c8"));
   assert.deepEqual(classesOnDate("2026-12-29"), []);
   // a lecturer's replacement class this week counts this week

@@ -19,34 +19,34 @@ export const LECTURER = {
   other: [
     { day: 1, start: "14:00", end: "16:00", label: "CST2105 Web Programming lecture", room: "A2-305" },
     { day: 2, start: "16:00", end: "17:00", label: "Faculty meeting" },
-    { day: 3, start: "11:00", end: "13:00", label: "CST2105 Web Programming lab", room: "A5-L1" },
+    { day: 3, start: "11:00", end: "13:00", label: "CST2105 Web Programming lab", room: "A5-107" },
   ] satisfies Block[],
 };
 
 /** Sections of the other courses the cohort takes, with this week's times. */
 const SECTIONS: Record<string, Block[]> = {
-  "MAT1101 Lecture": [{ day: 1, start: "09:00", end: "11:00", label: "MAT1101 Lecture", room: "A3-G01" }],
+  "MAT1101 Lecture": [{ day: 1, start: "09:00", end: "11:00", label: "MAT1101 Lecture", room: "A3-601" }],
   // Tutorial group 1 lost Monday's class; this week it meets for the make-up on Thursday instead.
   "MAT1101 Tutorial 1": [{ day: 3, start: "10:00", end: "12:00", label: "MAT1101 Tutorial", room: "A2-104" }],
   "MAT1101 Tutorial 2": [{ day: 2, start: "16:00", end: "18:00", label: "MAT1101 Tutorial", room: "A2-104" }],
   "CST1103 Lecture": [{ day: 1, start: "14:00", end: "16:00", label: "CST1103 Lecture", room: "A4-301" }],
-  "CST1103 Lab 1": [{ day: 3, start: "14:00", end: "16:00", label: "CST1103 Lab", room: "A5-L3" }],
-  "CST1103 Lab 2": [{ day: 4, start: "16:00", end: "18:00", label: "CST1103 Lab", room: "A5-L3" }],
+  "CST1103 Lab 1": [{ day: 3, start: "14:00", end: "16:00", label: "CST1103 Lab", room: "A5-201" }],
+  "CST1103 Lab 2": [{ day: 4, start: "16:00", end: "18:00", label: "CST1103 Lab", room: "A5-201" }],
   "ENG1101 Group 1": [
-    { day: 0, start: "16:00", end: "18:00", label: "ENG1101 Lecture", room: "A3-G01" },
-    { day: 4, start: "09:00", end: "11:00", label: "ENG1101 Lecture", room: "A3-201" },
+    { day: 0, start: "16:00", end: "18:00", label: "ENG1101 Lecture", room: "A3-601" },
+    { day: 4, start: "09:00", end: "11:00", label: "ENG1101 Lecture", room: "A3-501" },
   ],
   "ENG1101 Group 2": [
-    { day: 1, start: "11:00", end: "13:00", label: "ENG1101 Lecture", room: "A3-201" },
-    { day: 3, start: "16:00", end: "18:00", label: "ENG1101 Lecture", room: "A3-201" },
+    { day: 1, start: "11:00", end: "13:00", label: "ENG1101 Lecture", room: "A3-501" },
+    { day: 3, start: "16:00", end: "18:00", label: "ENG1101 Lecture", room: "A3-501" },
   ],
-  "GEN1201 Malaysian Studies": [{ day: 2, start: "14:00", end: "16:00", label: "GEN1201 Lecture", room: "A3-G01" }],
+  "GEN1201 Malaysian Studies": [{ day: 2, start: "14:00", end: "16:00", label: "GEN1201 Lecture", room: "A3-601" }],
   "GE Chinese Culture": [{ day: 3, start: "11:00", end: "13:00", label: "GE Chinese Culture", room: "A2-305" }],
   "GE Design Thinking": [{ day: 4, start: "14:00", end: "17:00", label: "GE Design Thinking", room: "A2-305" }],
   "SWE1101 Lecture": [{ day: 2, start: "14:00", end: "16:00", label: "SWE1101 Lecture", room: "A2-203" }],
   "SWE1101 Tutorial": [{ day: 3, start: "11:00", end: "12:00", label: "SWE1101 Tutorial", room: "A1-102" }],
   "DSC1101 Lecture": [{ day: 1, start: "16:00", end: "18:00", label: "DSC1101 Lecture", room: "A2-203" }],
-  "DSC1101 Lab": [{ day: 3, start: "16:00", end: "18:00", label: "DSC1101 Lab", room: "A5-L1" }],
+  "DSC1101 Lab": [{ day: 3, start: "16:00", end: "18:00", label: "DSC1101 Lab", room: "A5-107" }],
   "Co-curriculum Wednesday": [{ day: 2, start: "08:00", end: "10:00", label: "Co-curricular activity" }],
   "Co-curriculum Thursday": [{ day: 3, start: "18:00", end: "20:00", label: "Co-curricular activity" }],
   "MAT1105 Statistics": [
@@ -122,9 +122,9 @@ export const COHORT_SIZE = PROGRAMMES.reduce((s, p) => s + p.count, 0);
 
 /** Rooms the desk may offer, by the kind of class. */
 export const CANDIDATE_ROOMS: Record<ClassSession["kind"], string[]> = {
-  Lecture: ["A3-G02", "A2-203", "A4-301", "A3-201"],
-  Tutorial: ["A4-105", "A2-104", "A1-102", "A1-210", "A3-201", "A4-301"],
-  Lab: ["A5-L2", "A5-L1"],
+  Lecture: ["A3-602", "A2-203", "A4-301", "A3-501"],
+  Tutorial: ["A4-105", "A2-104", "A1-102", "A1-210", "A3-501", "A4-301"],
+  Lab: ["A5-108", "A5-107"],
 };
 
 /** Every room booked this week by a known section, the lecturer's duties or the demo timetable. */

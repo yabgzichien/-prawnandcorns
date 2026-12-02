@@ -2,13 +2,13 @@ import { box, cell, COL, room, ROW } from "./a-block-upper.ts";
 import type { Level, Space } from "./interiors.ts";
 
 /**
- * Block A5's Levels 1 to 5, from the fire evacuation plan posted in the building (team photos, November 2026). A5 is a
+ * Block A5's Floors 1 to 5, from the fire evacuation plan posted in the building (team photos, November 2026). A5 is a
  * lab block, so its floors differ from the other A blocks; they sit on the same grid so every block lines up.
- * Simplified like the others: porches on Level 1 only, stairs and lifts kept, no round centre feature and no small
+ * Simplified like the others: porches on Floor 1 only, stairs and lifts kept, no round centre feature and no small
  * service rooms. Small clusters of rooms are drawn as fewer, tidier ones.
  *
- * The plans show room uses, not numbers. A5-L1, A5-L2 (computing labs) and A5-L3 (electronics lab) are the demo
- * timetable's rooms, placed on Level 1 and Level 2 by assumption, as are the Level 1 classroom numbers.
+ * The plans show room uses, not numbers. A5-107, A5-108 (computing labs) and A5-201 (electronics lab) are the demo
+ * timetable's rooms, placed on Floor 1 and Floor 2 by assumption, as are the Floor 1 classroom numbers.
  */
 
 type Side = "top" | "right" | "bottom" | "left";
@@ -36,7 +36,7 @@ const core = (level: number): Space[] => [
 ];
 
 const NOTE = "Traced from the fire evacuation plan posted in the block. Simplified, and room numbers are not on the plan.";
-const level = (n: number, title: string, spaces: Space[]): Level => ({ id: String(n), label: `Level ${n}`, short: String(n), title, holes: [], note: NOTE, spaces });
+const level = (n: number, title: string, spaces: Space[]): Level => ({ id: String(n), label: `Floor ${n}`, short: String(n), title, holes: [], note: NOTE, spaces });
 
 const classroom = (n: number, shape: Shape, side: Side) => coded(`A5-10${n}`, `Classroom 10${n}`, "classroom", shape, side);
 
@@ -48,9 +48,9 @@ const first = level(1, "Computing labs, classrooms and offices", [
   classroom(1, across(1128, 1228, TOP), "bottom"),
   classroom(2, across(1232, 1332, TOP), "bottom"),
   classroom(3, across(1336, 1433, TOP), "bottom"),
-  coded("A5-L2", "Computing Lab 2", "lab", cell(COL.west, ROW.upper), "right"),
+  coded("A5-108", "Computing Lab 2", "lab", cell(COL.west, ROW.upper), "right"),
   porch("left", cell(COL.west, ROW.porch)),
-  coded("A5-L1", "Computing Lab 1", "lab", cell(COL.west, ROW.lower), "right"),
+  coded("A5-107", "Computing Lab 1", "lab", cell(COL.west, ROW.lower), "right"),
   office("A5-1-office-east", "Office, east", box(COL.east[0], 637, COL.east[1], 668), "left"),
   classroom(4, box(COL.east[0], 672, COL.east[1], 775), "left"),
   porch("right", cell(COL.east, ROW.porch)),
@@ -74,7 +74,7 @@ const second = level(2, "Lab equipment rooms", [
   equipment("2-back-1", "back 1", across(896, 1092, TOP), "bottom"),
   equipment("2-back-2", "back 2", across(1096, 1292, TOP), "bottom"),
   equipment("2-back-3", "back corner", across(1296, 1433, TOP), "bottom"),
-  coded("A5-L3", "Electronics Lab 3", "lab", cell(COL.west, SIDE_ROWS.upper), "right"),
+  coded("A5-201", "Electronics Lab 3", "lab", cell(COL.west, SIDE_ROWS.upper), "right"),
   equipment("2-west", "west", cell(COL.west, SIDE_ROWS.lower), "right"),
   equipment("2-east-1", "east 1", cell(COL.east, SIDE_ROWS.upper), "left"),
   equipment("2-east-2", "east 2", cell(COL.east, SIDE_ROWS.lower), "left"),
@@ -89,7 +89,7 @@ const second = level(2, "Lab equipment rooms", [
   equipment("2-front-4", "front right", across(1296, 1433, BOTTOM), "top"),
 ]);
 
-/** Levels 3 and 4 share their sides and middle: process rooms, three offices and the marine study lab. */
+/** Floors 3 and 4 share their sides and middle: process rooms, three offices and the marine study lab. */
 const middle = (n: 3 | 4): Space[] => [
   toilets(n),
   lab(`A5-${n}-process-1`, "Process Room, west 1", "Process", cell(COL.west, SIDE_ROWS.upper), "right"),

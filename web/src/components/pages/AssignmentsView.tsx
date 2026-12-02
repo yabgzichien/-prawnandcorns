@@ -2,7 +2,8 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
-import { CalendarPlus, Check, CheckCircle2, Link2, Loader2, RefreshCw, Unplug } from "lucide-react";
+import { CalendarPlus, Check, CheckCircle2, Link2, RefreshCw, Unplug } from "lucide-react";
+import { AgentOrb } from "@/components/agent/AgentStatusIndicator";
 import { COURSE_BY_ID, type Assignment } from "@/lib/data/academics";
 import { dueLabel, relative, atDay } from "@/lib/time";
 import { deadlinesICS, download } from "@/lib/ics";
@@ -60,7 +61,7 @@ export function AssignmentsView() {
         </div>
         {moodle === "connected" ? (
           <div className="flex gap-2">
-            <button onClick={() => { void syncNow(); showToast("Reading Moodle again"); }} disabled={syncing} className="press btn btn-sm btn-plain disabled:opacity-40">{syncing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Sync now</button>
+            <button onClick={() => { void syncNow(); showToast("Reading Moodle again"); }} disabled={syncing} className="press btn btn-sm btn-plain disabled:opacity-40">{syncing ? <AgentOrb state="connecting" /> : <RefreshCw size={14} />} Sync now</button>
             <button onClick={() => disconnect("moodle")} className="press btn btn-sm btn-plain"><Unplug size={14} /> Disconnect</button>
           </div>
         ) : (

@@ -13,13 +13,13 @@ export type Club = {
 };
 
 export const CLUBS: Club[] = [
-  { id: "robo", name: "Robotics & AI Society", category: "Tech", blurb: "Build line-followers, train small models, enter regional contests.", meets: "Wed 19:00", room: "A5-L3", members: 64, recruiting: true, tags: ["robotics", "ai", "coding", "engineering", "hardware"] },
+  { id: "robo", name: "Robotics & AI Society", category: "Tech", blurb: "Build line-followers, train small models, enter regional contests.", meets: "Wed 19:00", room: "A5-201", members: 64, recruiting: true, tags: ["robotics", "ai", "coding", "engineering", "hardware"] },
   { id: "code", name: "Coding Guild", category: "Tech", blurb: "Weekly algorithm nights and a hack-day every semester.", meets: "Tue 20:00", room: "A4-301", members: 112, recruiting: true, tags: ["coding", "programming", "algorithms", "hackathon", "web"] },
   { id: "photo", name: "Photography Club", category: "Arts", blurb: "Sunrise lake walks, edit workshops and a campus exhibition.", meets: "Sat 08:00", room: "Lakefront Café", members: 48, recruiting: true, tags: ["photography", "art", "creative", "outdoors", "film"] },
   { id: "basket", name: "Basketball Club", category: "Sports", blurb: "Friendly games and inter-faculty league. All levels welcome.", meets: "Thu 17:30", room: "Outdoor Courts", members: 86, recruiting: true, tags: ["basketball", "sports", "fitness", "team"] },
   { id: "badm", name: "Badminton Club", category: "Sports", blurb: "Social doubles every week; beginners get a coach for the first month.", meets: "Mon 18:30", room: "B1 Hall", members: 73, recruiting: false, tags: ["badminton", "sports", "fitness"] },
   { id: "calli", name: "Chinese Calligraphy Society", category: "Culture", blurb: "Brush, ink and a slow hour away from screens.", meets: "Fri 16:00", room: "A2-104", members: 29, recruiting: true, tags: ["calligraphy", "chinese", "culture", "art", "calm"] },
-  { id: "debate", name: "Debate Society", category: "Culture", blurb: "Parliamentary-style debates, English and Mandarin sessions.", meets: "Tue 18:30", room: "A3-201", members: 41, recruiting: true, tags: ["debate", "speaking", "english", "public speaking", "leadership"] },
+  { id: "debate", name: "Debate Society", category: "Culture", blurb: "Parliamentary-style debates, English and Mandarin sessions.", meets: "Tue 18:30", room: "A3-501", members: 41, recruiting: true, tags: ["debate", "speaking", "english", "public speaking", "leadership"] },
   { id: "volun", name: "Volunteer Corps", category: "Service", blurb: "Beach clean-ups, tutoring and community drives around Sepang.", meets: "Sun 09:00", members: 95, recruiting: true, tags: ["volunteer", "community", "service", "outdoors"] },
   { id: "band", name: "Music & Band Club", category: "Arts", blurb: "Jam room, open-mic nights and the end-of-semester showcase.", meets: "Fri 19:30", room: "B1 Hall", members: 57, recruiting: true, tags: ["music", "band", "guitar", "singing", "creative"] },
 ];

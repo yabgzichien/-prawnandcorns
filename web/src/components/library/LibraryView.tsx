@@ -128,7 +128,7 @@ export function LibraryView() {
           {!day && !problem && <p className="t-sub" role="status">Loading the day&rsquo;s availability.</p>}
           {wings.map((wing) => (
             <section key={wing} className="mb-5" aria-label={`${CATEGORY_INFO[tab].title}, ${wing} wing`}>
-              <h2 className="t-eyebrow mb-2 px-1">{wing} wing, Level {visible.find((r) => r.wing === wing)?.level}</h2>
+              <h2 className="t-eyebrow mb-2 px-1">{wing} wing, Floor {visible.find((r) => r.wing === wing)?.level}</h2>
               <ul className="card divide-y divide-sep overflow-hidden">
                 {visible.filter((r) => r.wing === wing).map((room) => (
                   <li key={room.id} className="px-4 py-3.5">

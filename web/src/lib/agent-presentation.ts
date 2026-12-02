@@ -30,6 +30,8 @@ export function presentGeminiAnswer(
  */
 export function normalizeGeneratedCopy(text: string): string {
   return text
+    // Drop stray card placeholders such as "[Acknowledge updates: ENG1101 make-up lecture]".
+    .replace(/^[ \t]*\[[^\]\n:]{2,40}: [^\]\n]{1,120}\][ \t]*$\n?/gm, "")
     .replace(/(^|\n)[ \t]*[\u00b7\u2022\u2027\u2219\u30fb\u22c5][ \t]+/g, "$1- ")
     .replace(/[ \t]*[\u00b7\u2022\u2027\u2219\u30fb\u22c5][ \t]*/g, ", ")
     .replace(/(\d)[ \t]*[\u2013\u2014\u2015][ \t]*(?=\d)/g, "$1 to ")

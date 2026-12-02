@@ -31,9 +31,9 @@ test("book a room with the map pulled out, hit the one-per-day rule, then cancel
 
   await page.getByRole("button", { name: "N205, 09:00 to 11:00, available" }).click();
   const dialog = page.getByRole("dialog", { name: "Book N205" });
-  await expect(dialog.getByText("A3 Library, Level 2, North wing")).toBeVisible();
+  await expect(dialog.getByText("A3 Library, Floor 2, North wing")).toBeVisible();
   await expect(dialog.getByRole("application", { name: /Interactive campus map/ })).toBeVisible();
-  await expect(dialog.getByRole("img", { name: /Schematic floor plan of Level 2\. Room N205 is in the North wing/ })).toBeVisible();
+  await expect(dialog.getByRole("img", { name: /Schematic floor plan, Floor 2\. Room N205 is in the North wing/ })).toBeVisible();
   await expect(dialog.getByRole("link", { name: /Open the full campus map/ })).toHaveAttribute("href", /focus=N205/);
   await dialog.getByRole("button", { name: "Confirm booking" }).click();
   await expect(dialog).toBeHidden();
@@ -100,6 +100,7 @@ async function askCompass(page: Page, text: string) {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill(text);
   await dialog.getByRole("button", { name: "Send", exact: true }).click();
