@@ -4,10 +4,10 @@ import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { BookOpen, Home, Mail, MoreHorizontal, Plug, RotateCcw, Sparkles, Undo2 } from "lucide-react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { BookOpen, Home, Mail, MessageCircle, MoreHorizontal, Plug, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { useApp } from "@/lib/state";
-import { SPRING } from "@/lib/hooks";
+import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { Sheet } from "@/components/ui/Sheet";
 import { AgentPanel } from "@/components/agent/AgentPanel";
 import { TodayDivider } from "./TodayDivider";
@@ -27,12 +27,19 @@ const NAV = [
   { href: "/connections", label: "Connections", icon: Plug },
 ] as const;
 
-const TABS = ["/", "/mail"];
+const MOBILE_TABS = [
+  { href: "/", label: "Compass", icon: MessageCircle },
+  { href: "/today", label: "Today", icon: Home },
+  { href: "/mail", label: "Mail assistant", icon: Mail },
+] as const;
 
 const active = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const mobile = useMediaQuery("(max-width: 1023px)");
+  const mobileChat = mobile && path === "/";
+  const shellRef = useRef<HTMLDivElement>(null);
   const notif = useNotifications(!path.startsWith("/demo"));
   const [notifOpen, setNotifOpen] = useState(false);
   const { openAgent, agentOpen, closeAgent, toast, resetDemo, askaDraft, closeAskaTicket, eventDraft, closeEventApplication } = useApp();
@@ -50,11 +57,40 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [agentOpen, openAgent, closeAgent]);
 
+  // iOS Safari can shrink the visual viewport without changing 100dvh when
+  // the software keyboard opens. Keep the composer reachable in that case.
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!mobileChat || !shell) return;
+    const viewport = window.visualViewport;
+    const update = () => {
+      const active = document.activeElement;
+      const editing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
+      const keyboard = !!viewport && viewport.scale === 1 && editing && window.innerHeight - viewport.height > 120;
+      shell.toggleAttribute("data-mobile-keyboard", keyboard);
+      if (keyboard) shell.style.setProperty("--agent-viewport-height", Math.round(viewport.height) + "px");
+      else shell.style.removeProperty("--agent-viewport-height");
+    };
+    viewport?.addEventListener("resize", update);
+    window.addEventListener("resize", update);
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", update);
+    update();
+    return () => {
+      viewport?.removeEventListener("resize", update);
+      window.removeEventListener("resize", update);
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", update);
+      shell.removeAttribute("data-mobile-keyboard");
+      shell.style.removeProperty("--agent-viewport-height");
+    };
+  }, [mobileChat]);
+
   // The presenter console is its own window: no student navigation, no assistant, no banner.
   if (path.startsWith("/demo")) return <main id="main">{children}</main>;
 
   return (
-    <div className="app-shell relative isolate min-h-dvh">
+    <div ref={shellRef} className="app-shell relative isolate min-h-dvh" data-mobile-agent-home={path === "/" ? "true" : undefined}>
       {path === "/" ? (
         <div className="fixed inset-0 z-0 pointer-events-none bg-bg" aria-hidden="true" />
       ) : <FloatingIconBackground />}
@@ -94,16 +130,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Tab bar (phone): translucent layer, content scrolls under it */}
       <nav className="compass-bottom-nav glass flex min-w-0 items-center justify-between rounded-[26px] p-1 lg:hidden" aria-label="Primary">
-        {NAV.filter((n) => TABS.includes(n.href)).map(({ href, label, icon: Icon }) => {
+        {MOBILE_TABS.map(({ href, label, icon: Icon }) => {
           const on = active(path, href);
           return (
-            <Link key={href} href={href} aria-label={label} aria-current={on ? "page" : undefined} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: on ? "var(--accent)" : "var(--label-2)" }}>
+            <Link key={href} href={href} onClick={() => { closeAgent(); setMoreAt(null); }} aria-label={label} aria-current={on ? "page" : undefined} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: on ? "var(--accent)" : "var(--label-2)" }}>
               <Icon size={22} strokeWidth={on ? 2.4 : 1.9} />
               <span className="max-w-full whitespace-nowrap text-center leading-tight">{label === "Mail assistant" ? "Mail" : label}</span>
             </Link>
           );
         })}
-        <button onClick={() => setMore(true)} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: !TABS.includes(path) && path !== "/" ? "var(--accent)" : "var(--label-2)" }}>
+        <button onClick={() => setMore(true)} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: !MOBILE_TABS.some(n => active(path, n.href)) ? "var(--accent)" : "var(--label-2)" }}>
           <MoreHorizontal size={22} />
           More
         </button>
@@ -116,7 +152,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <h2 className="t-headline px-2 pb-3">More</h2>
           <p className="t-caption px-2 pb-3">Demo: campus data is fictional. No real university systems are connected.</p>
           <div className="grid grid-cols-2 gap-2">
-            {NAV.filter((n) => !TABS.includes(n.href)).map(({ href, label, icon: Icon }) => (
+            {NAV.filter((n) => n.href === "/connections").map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} aria-current={active(path, href) ? "page" : undefined} className="press flex min-h-[64px] items-center gap-3 rounded-2xl bg-surface p-4 font-semibold">
                 <Icon size={20} className="text-accent" /> {label}
               </Link>
@@ -129,11 +165,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sheet>
 
       <NotificationSheet open={notifOpen} onClose={() => { setNotifOpen(false); notif.markAllRead(); }} state={notif} />
-      <UpdatesBanner followUps={notif.items.filter(n => (n.assignmentChangeId || (n.watchAssignmentId && n.action)) && notif.isUnread(n.key))} onFollowUpSeen={notif.markRead} />
+      <UpdatesBanner suppress={mobileChat} followUps={notif.items.filter(n => (n.assignmentChangeId || (n.watchAssignmentId && n.action)) && notif.isUnread(n.key))} onFollowUpSeen={notif.markRead} />
       <main id="main" className={`app-main relative z-10 mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${path === "/" ? "home-main today-workspace" : ""}`}>
         <AgentPanel inline={path === "/"} followUps={notif.items.filter(n => (n.assignmentChangeId || n.watchAssignmentId) && notif.isUnread(n.key))} />
         {path === "/" && <TodayDivider />}
-        {path === "/" ? <div className="today-dashboard">{children}</div> : children}
+        {path === "/" ? <div className="today-dashboard hidden lg:block">{children}</div> : children}
       </main>
       <OnboardingSheet enabled={path === "/"} />
       <AskaTicketSheet draft={askaDraft} onClose={closeAskaTicket} />

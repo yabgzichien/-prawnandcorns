@@ -33,7 +33,7 @@ const list = (systems: SystemId[]) => {
  * A translucent layer that floats over the page. It appears when a sync finds something new,
  * and it never blocks what is underneath. It materialises (blur and scale) rather than just fading.
  */
-export function UpdatesBanner({ followUps = [], onFollowUpSeen }: { followUps?: readonly Notification[]; onFollowUpSeen?: (key: string) => void }) {
+export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false }: { followUps?: readonly Notification[]; onFollowUpSeen?: (key: string) => void; suppress?: boolean }) {
   const { changes: unreviewed, pending, failed, syncNow, syncing, snapshot, data } = useCampus();
   const delivered = parseDelivered(useStored(PROACTIVE_CHAT_KEY));
   const changes = unreviewed.filter(c => !delivered.includes("chg:" + c.id));
@@ -68,7 +68,7 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen }: { followUps?: 
   const [hiddenFor, setHiddenFor] = useState("");
   const signature = JSON.stringify([changes.map(c => c.id), failed.map(f => f.system), alerts.map(a => `${a.ticket.id}:${a.update.status}`), events.alerts.map(a => a.stamp), classes.alerts.map(r => `${r.id}:${r.stamp}`), queue.map(a => a.key)]);
   const followUp = primary?.kind === "followup" ? primary.notification : undefined;
-  const visible = ((changes.length > 0 || failed.length > 0 || alerts.length > 0 || events.alerts.length > 0 || classes.alerts.length > 0) && hiddenFor !== signature || !!followUp) && !agentOpen;
+  const visible = ((changes.length > 0 || failed.length > 0 || alerts.length > 0 || events.alerts.length > 0 || classes.alerts.length > 0) && hiddenFor !== signature || !!followUp) && !agentOpen && !suppress;
   const systems = [...new Set(changes.map((c) => c.system))];
   const deadlines = changes.filter(c => c.item.kind === "deadline").sort((a,b) => primary?.kind === "assignment" ? Number(b.id === primary.changeId) - Number(a.id === primary.changeId) : 0);
   const repairs = queue.flatMap(a => a.kind === "repair" ? [a.repair] : []);

@@ -135,7 +135,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   } = useApp();
   const eventDecisions = useDecisions();
   const campus = useCampus();
-  const desktop = useMediaQuery("(min-width: 900px)");
+  const desktop = useMediaQuery("(min-width: 1024px)");
 
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
@@ -381,7 +381,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const savedMode = chatHistoryStore.getLayoutMode(STUDENT.id);
       if (savedMode === "fullscreen") {
         setLayoutMode("fullscreen");
-        if (typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches) {
+        if (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches) {
           setHistoryOpen(true);
         }
       }
@@ -1518,7 +1518,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     // show the tool from its top, not the end of a long timetable
     nearBottomRef.current = false;
     // the side chat is too narrow for a timetable or map, so a tool opens the chat full screen
-    if (inline ? !todayFullscreen : desktop && layoutMode !== "fullscreen") switchLayoutMode("fullscreen");
+    if (inline ? desktop && !todayFullscreen : desktop && layoutMode !== "fullscreen") switchLayoutMode("fullscreen");
     const conv = activeConvRef.current;
     const nowIso = new Date().toISOString();
     const text = `Open ${tool.title}`;
@@ -1641,7 +1641,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
   useEffect(() => {
     if (!isExpanded) return;
-    const query = window.matchMedia("(min-width: 900px)");
+    const query = window.matchMedia("(min-width: 1024px)");
     const closeOverlayOnResize = (event: MediaQueryListEvent) => {
       if (!event.matches) setHistoryOpen(false);
     };
@@ -1802,6 +1802,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             </button>}
           </header>
 
+          {inline && <p className="mobile-chat-disclosure hidden px-4 pb-1 text-[0.7rem] text-label-2">Demo campus data</p>}
           <details style={activeConv.temporary ? { background: "transparent" } : undefined} className="shrink-0 bg-surface px-4 pb-1.5 text-xs sm:px-5">
             <summary className="w-fit cursor-pointer rounded-md px-1 py-1 font-medium text-label-2 hover:bg-surface-2">Assistant settings</summary>
             <div className="flex flex-wrap items-center gap-2 pt-2 text-[0.8rem]" role="group" aria-label="Assistant model mode">
@@ -1954,7 +1955,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       <span>Explore tools</span>
                     </button>
                   </div>
-                  <CampusTools onOpen={openTool} />
+                  <CampusTools onOpen={openTool} featuredOnly={inline && !desktop} />
                   </>}
                 </div>
               ) : (

@@ -12,6 +12,8 @@ for (const width of [320, 390, 768, 834]) {
     const before=(await nav.boundingBox())!;
     expect(844-before.y-before.height).toBeCloseTo(4,0);
     expect(before.width).toBeLessThanOrEqual(366);
+    await nav.getByRole("link",{name:"Today",exact:true}).click();
+    await expect(page).toHaveURL(/\/today$/);
     await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
     await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
     expect((await nav.boundingBox())!.y).toBeCloseTo(before.y,0);

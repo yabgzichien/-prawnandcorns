@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+
+### 4 Dec 2026, mobile agent-first navigation
+
+- Below 1024 px, the root is an edge-to-edge Compass chat with fixed Compass, Today, Mail and More tabs. Today opens the existing HomeView at /today; no dashboard features or teammate contributions removed. Desktop keeps the split workspace. Shared conversation storage and the existing campus-map task handoff are preserved.
+- Mobile empty chat keeps three featured campus tools; remaining tools are still available through Explore tools. The composer has a visual-viewport keyboard adjustment, and duplicate global update banners are suppressed on the mobile chat home; notifications remain accessible. Safe-area and prior navigation/identity fixes retained.
+- Default production build passed, 608 unit tests passed (3 skipped), targeted lint and copy checks passed, and all 15 targeted production Chromium tests passed. Includes 320/390/834 px home, 768 px navigation, reduced viewport height, Today round trip, retained conversation, destination handoff to map and return, desktop split, dark-mode What If and disclosure. Real iPhone Safari keyboard, camera, location and AR remain unverified. Production preview at 127.0.0.1:3495 uses fictional data; no live provider credentials copied. This mobile revision is separate from the already deployed intelligence commit 9169188; local review only.
+
+
 ### 4 Dec 2026, assistant intelligence release verification
 
 - Rebased on the first-run welcome briefing commit 72ca758; both change logs and both chat behaviors retained. Default Turbopack production build passed, 608 unit tests passed with 3 skipped, lint zero errors and 6 existing warnings. All 26 focused production Chromium tests passed, including welcome onboarding, proactive chat and mail, intelligence, mobile navigation and long agent identity names. Real device and provider checks remain pending.
