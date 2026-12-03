@@ -24,8 +24,9 @@ test("view a room inside its block from the map, switch floor and building, then
   await expect(rooms.getByRole("listitem")).toHaveCount(15);
   for (const code of ["A4-G05", "A4-G10"]) await expect(rooms.getByRole("button", { name: new RegExp(code) })).toBeVisible();
 
-  await viewer.getByRole("button", { name: /^Level 1/ }).click();
-  await expect(viewer.getByRole("button", { name: /^Level 1/ })).toHaveAttribute("aria-pressed", "true");
+  const a4FirstFloor = viewer.getByRole("button", { name: /^Floor 1:/ });
+  await a4FirstFloor.click();
+  await expect(a4FirstFloor).toHaveAttribute("aria-pressed", "true");
   await expect(rooms.getByRole("button").first()).toContainText("Toilets");
   await expect(viewer.getByText(/Not confirmed|not confirmed/).first()).toBeVisible();
 
@@ -97,6 +98,26 @@ test("the cafeterias, opened straight from a link: D6 has three levels of stalls
   await ly3.getByRole("button", { name: /^Level 1/ }).click();
   await expect(ly3.getByRole("list", { name: "Rooms on this floor" }).getByRole("listitem")).toHaveCount(9);
   expect(errors).toEqual([]);
+});
+
+test("the D6 map entry opens the detailed model and surveyed views", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/hub?section=map&inside=CANTEEN");
+  const interior = page.getByRole("region", { name: "Inside D6 Cafeteria" });
+  const link = interior.getByRole("link", { name: "Open detailed D6 3D model in a new tab" });
+  await expect(link).toBeVisible();
+  const [model] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+  await expect(model).toHaveURL(/\/d6\/model\.html$/);
+  await expect(model.getByRole("heading", { name: "D6 Cafeteria" })).toBeVisible();
+  await expect(model.getByRole("status")).toBeHidden({ timeout: 20_000 });
+  await model.getByRole("button", { name: "2F", exact: true }).click();
+  await expect(model.getByText("UNIQ 201", { exact: true })).toBeVisible();
+  await model.getByRole("button", { name: "Front terrace", exact: true }).click();
+  await expect(model.getByText(/timber tables sit beneath the curved white canopy/i)).toBeVisible();
+  await model.getByRole("button", { name: "Left stairs", exact: true }).click();
+  await model.getByRole("button", { name: "1F landing", exact: true }).click();
+  await expect(model.getByText(/first-floor landing has a red brick wall/i)).toBeVisible();
+  await expect(interior.getByRole("button", { name: "Back to the campus map" })).toBeVisible();
 });
 
 test("D6 inspection camera pans, zooms locally, focuses small features and resets", async ({ page }) => {

@@ -399,6 +399,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, detailed D6 cafeteria model
+
+- Added a Detailed 3D link to the D6 interior header and same-origin viewer assets under `web/public/d6/`. The viewer includes the three floors, both stair routes, the narrow UNIQ Arabura entrance, lift access and the covered front terrace. The room directory and floor picker remain available in Campus map.
+- Added a Chromium check covering the new map link, model loading, second-floor landmarks, terrace and left stairs. Updated the A4 test selector to match the existing Floor 1 label.
+- Copy check passed. Unit tests reported 435 passes and one skipped live test. Lint reported six warnings and zero errors. The production build passed with Webpack and the existing Tailwind loader. The default Turbopack build hit a local worker port restriction. All four interior tests passed in Chromium, and the hosted viewer rendered at 1280 and 390 pixels.
+
 ### 2 Dec 2026, final local briefing for main
 
 - Included the local Today layout and remaining briefing edits for publication. Excluded the untracked runtime debug log.

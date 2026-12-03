@@ -202,6 +202,18 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
             <p className="text-xs text-label-2">Inside</p>
             <h2 className="truncate text-[1.02rem] font-semibold tracking-[-0.01em]">{interior.name}</h2>
           </div>
+          {place === "CANTEEN" && (
+            <a
+              href="/d6/model.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open detailed D6 3D model in a new tab"
+              className="press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface-3 px-2.5 text-xs font-semibold sm:px-3"
+            >
+              <Box size={15} aria-hidden="true" />
+              <span className="hidden sm:inline">Detailed</span> 3D
+            </a>
+          )}
           {!desktop && <div className="glass relative flex h-10 w-[84px] shrink-0 items-center rounded-full">
             <select aria-label="Choose building" value={place} onChange={e=>switchTo(e.target.value)} className="press h-full w-full appearance-none rounded-full bg-transparent pl-3 pr-7 text-[0.85rem] font-semibold text-label outline-offset-2">{INTERIORS.map(i=><option key={i.place} value={i.place}>{SHORT_NAME[i.place]??i.place}</option>)}</select>
             <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute right-2.5 text-label-2" />
