@@ -399,6 +399,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, proactive agent demo walkthrough
+
+- Added a focused /demo walkthrough using existing fictional scenario triggers and connection/first-read readiness checks. Covers new assignment, deadline conflict, cancelled class, ambiguous quiz email, club invitation, and newsletter/credential-risk email. Open Compass in another tab of the same browser. Deadline repair requires an existing conflicting study session. Added explicit 24-hour simulation for the observed fictional a7 assignment only, without altering original notification timestamps or bypassing submission/session guards. The simulated follow-up is labelled and the flag clears on scenario reset. Higher-priority suggestions may need dismissal; use the existing full demo reset for a fresh run. No additional runtime or real campus access.
+- Verified 8 targeted unit tests, targeted ESLint, copy check and TypeScript on the isolated PR snapshot. Browser interaction and latest Vercel preview still need presenter verification. No full regression/build locally due to disk constraints. No merge.
+
+
 ### 3 Dec 2026, isolate proactive agent PR candidate
 
 - Prepared a candidate based on the fetched origin/main with only the proactive-agent feature files, tests, and two AppShell wiring changes. Shared worktree and normal Git index remain unchanged. The prior shared-checkout test suite passed 491 with one skipped; the isolated candidate based on 5d6690f passed 480 unit tests with one skipped, full lint (0 errors, 6 warnings), copy check and TypeScript. Main advanced to 5f7492b with no overlapping feature paths; the patch was applied to that base in a temporary index. On the isolated latest-base snapshot, full copy check and unit suite passed (484 passed, 1 skipped, 0 failed), full lint passed with 6 existing warnings and 0 errors, and TypeScript passed. Production build and full browser regression remain unverified on this branch. Tests reused installed dependencies via a temporary archive; no checkout switch or new worktree. Local commit created through a separate Git index; no push, PR publication, merge or deployment. No merge or deployment.

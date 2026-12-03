@@ -37,3 +37,14 @@ test("follow-up stops when the assignment is completed, removed, overdue or has 
   assert.deepEqual(assignmentFollowUps({ ...input, studySessions: [{ id: "saved", taskId: "a7", title: "Lab", start: "2026-11-24T18:00:00+08:00", end: "2026-11-24T19:00:00+08:00" }] }), []);
   assert.equal(assignmentFollowUps({ ...input, studySessions: [{ id: "late", taskId: "a7", title: "Lab", start: "2026-11-27T18:00:00+08:00", end: "2026-11-27T19:00:00+08:00" }] }).length, 1);
 });
+
+test("explicit demo acceleration is limited to the observed fictional assignment and retains approval checks", async () => {
+  const { input, firstSeen, change } = await fixture();
+  const early = { ...input, observedAt: new Date(firstSeen + 1000).toISOString() };
+  assert.deepEqual(assignmentFollowUps({ ...early, demoElapsedChangeId: "wrong" }), []);
+  const demo = { ...early, demoElapsedChangeId: change.id };
+  assert.match(assignmentFollowUps(demo)[0].text, /Demo: 24 hours simulated/);
+  assert.deepEqual(assignmentFollowUps({ ...demo, store: {} }), []);
+  assert.deepEqual(assignmentFollowUps({ ...demo, submitted: ["a7"] }), []);
+  assert.deepEqual(assignmentFollowUps({ ...demo, studySessions: [{ id: "saved", taskId: "a7", title: "Lab", start: "2026-11-24T18:00:00+08:00", end: "2026-11-24T19:00:00+08:00" }] }), []);
+});

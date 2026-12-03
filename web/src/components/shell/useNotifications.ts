@@ -8,7 +8,7 @@ import { useStored } from "@/components/portal/useScenario";
 import { buildNotifications, NOTIF_KEY, parseStore, type NotifStore } from "@/lib/notifications";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
-import { assignmentFollowUps } from "@/lib/sync/assignment-followup";
+import { assignmentFollowUps, DEMO_FOLLOWUP_KEY, parseDemoFollowup } from "@/lib/sync/assignment-followup";
 
 const write = (store: NotifStore) => {
   try { localStorage.setItem(NOTIF_KEY, JSON.stringify(store)); window.dispatchEvent(new Event("compass:scenario-changed")); } catch {}
@@ -31,7 +31,8 @@ export function useNotifications(enabled = true) {
   const answers = useReplacementAnswers();
   const storeText = useStored(NOTIF_KEY);
   const store = useMemo(() => parseStore(storeText), [storeText]);
-  const followUps = useMemo(() => enabled && hydrated && data.live.includes("moodle") && !failed.some(f => f.system === "moodle") ? assignmentFollowUps({ changes: pending, assignments: data.assignments, studySessions, submitted, store, observedAt }) : [], [enabled, hydrated, data, failed, pending, studySessions, submitted, store, observedAt]);
+  const demoElapsedChangeId = parseDemoFollowup(useStored(DEMO_FOLLOWUP_KEY));
+  const followUps = useMemo(() => enabled && hydrated && data.live.includes("moodle") && !failed.some(f => f.system === "moodle") ? assignmentFollowUps({ changes: pending, assignments: data.assignments, studySessions, submitted, store, observedAt, demoElapsedChangeId }) : [], [enabled, hydrated, data, failed, pending, studySessions, submitted, store, observedAt, demoElapsedChangeId]);
 
   const items = useMemo(() => buildNotifications({
     changes: pending, acknowledged, tickets, askaUpdates, replacements, answers, applications: eventApplications, decisions, store,
