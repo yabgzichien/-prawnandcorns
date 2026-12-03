@@ -22,3 +22,37 @@ test("sticky chat fills the available viewport as Today scrolls", async ({ page 
     return Math.abs(1200 - (b!.y + b!.height) - 16);
   }).toBeLessThan(3);
 });
+
+test("nested scrollport expands sticky chat without document scrolling", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "dark" });
+  await page.route("**/api/agent", r => r.fulfill({ json: { configured: false } }));
+  await page.route("**/api/briefing", r => r.fulfill({ json: { configured: false } }));
+  await page.setViewportSize({ width: 1568, height: 930 });
+  await page.goto("/");
+  const chat = page.locator("#today-chat");
+  await expect(chat).toBeVisible();
+  await page.evaluate(() => {
+    const shell = document.querySelector<HTMLElement>(".app-shell")!;
+    shell.style.height = "100dvh";
+    shell.style.overflowY = "auto";
+    document.documentElement.style.overflow = "hidden";
+  });
+  const read = () => chat.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const dialog = el.querySelector("dialog")!.getBoundingClientRect();
+    return { gap: innerHeight - box.bottom, top: box.top, height: box.height, dialogGap: box.bottom - dialog.bottom };
+  });
+  await expect.poll(async () => Math.abs((await read()).gap - 16)).toBeLessThan(3);
+  const start = await read();
+  for (const y of [80, 400, 800, 5000]) {
+    await page.evaluate(y => document.querySelector(".app-shell")!.scrollTo({ top: y, behavior: "instant" }), y);
+    await expect.poll(async () => Math.abs((await read()).gap - 16)).toBeLessThan(3);
+    expect((await read()).dialogGap).toBeLessThan(3);
+  }
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect((await read()).height).toBeGreaterThan(start.height + 40);
+  await page.setViewportSize({ width: 1568, height: 760 });
+  await expect.poll(async () => Math.abs((await read()).gap - 16)).toBeLessThan(3);
+  await page.evaluate(() => document.querySelector(".app-shell")!.scrollTo({ top: 0, behavior: "instant" }));
+  await expect.poll(async () => Math.abs((await read()).gap - 16)).toBeLessThan(3);
+});
