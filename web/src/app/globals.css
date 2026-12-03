@@ -1277,3 +1277,97 @@ button:disabled,
 /* The Today chat stays mounted when it enters the native modal top layer. */
 .compass-today-window::backdrop { background: var(--today-scrim, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .compass-today-window[open] { border-radius: 24px; }
+
+/* Compass Live conversation surface */
+.live-call-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(480px, calc(100% - 32px));
+  height: min(700px, calc(100dvh - 32px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--sep);
+  border-radius: 32px;
+  background: var(--surface);
+  color: var(--label);
+  box-shadow: 0 28px 90px rgb(15 33 52 / .2);
+  overflow: hidden;
+}
+.live-call-dialog[open] { animation: live-call-arrive 240ms cubic-bezier(.16,1,.3,1) both; }
+.live-call-dialog::backdrop { background: rgb(15 30 48 / .32); }
+.live-call-dialog[open]::backdrop { animation: live-call-backdropIn 180ms ease-out both; }
+@keyframes live-call-arrive { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes live-call-backdropIn { from { opacity: 0; } to { opacity: 1; } }
+.live-call-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+  padding: 20px 24px;
+  background: var(--surface);
+}
+.live-call-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.live-call-headerTitle { font-size: 1rem; font-weight: 650; letter-spacing: -.015em; }
+.live-call-timer:empty { display: none; }
+.live-call-timer { font-size: .75rem; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.live-call-iconButton { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--label-2); }
+.live-call-iconButton:hover { background: var(--surface-3); }
+.live-call-stage { display: grid; grid-template-rows: minmax(105px, 1fr) auto minmax(92px, .76fr); align-items: center; min-height: 0; padding: 8px 0; }
+.live-call-visual {
+  --live-level: 0;
+  width: min(100%, clamp(120px, 35dvh, 280px));
+  aspect-ratio: 1;
+  position: relative;
+  justify-self: center;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+}
+.live-call-voiceRing { position: absolute; inset: 0; width: 100% !important; height: 100% !important; pointer-events: none; }
+.live-call-visual[data-phase="muted"] .live-call-voiceRing,
+.live-call-visual[data-phase="ended"] .live-call-voiceRing,
+.live-call-visual[data-phase="error"] .live-call-voiceRing { opacity: .42; filter: saturate(.35); }
+.live-call-orbIcon { position: relative; z-index: 1; color: var(--label-2); }
+.live-call-status { min-height: 44px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+.live-call-status h3 { font-size: clamp(1.25rem, 3.4vw, 1.55rem); font-weight: 650; letter-spacing: -.035em; line-height: 1.25; }
+.live-call-status p { font-size: .82rem; line-height: 1.45; color: var(--label-2); }
+.live-call-statusChange { animation: live-call-reveal 150ms ease-out both; }
+@keyframes live-call-reveal { from { opacity: .4; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.live-call-captionRegion { min-height: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 4px; }
+.live-call-captionScroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: 8px; font-size: .92rem; line-height: 1.5; }
+.live-call-captionUser { color: var(--label-2); overflow-wrap: anywhere; }
+.live-call-captionAnswer { color: var(--label); font-weight: 550; overflow-wrap: anywhere; }
+.live-call-captionName { font-size: .71rem; font-weight: 650; display: block; margin-bottom: 2px; color: var(--label-2); }
+.live-call-emptyCaption { text-align: center; font-size: .85rem; color: var(--label-2); max-width: 32ch; align-self: center; line-height: 1.5; }
+.live-call-footer { display: flex; flex-direction: column; gap: 12px; padding-top: 10px; }
+.live-call-controls { display: flex; justify-content: center; gap: clamp(14px, 5vw, 30px); }
+.live-call-control { display: flex; align-items: center; flex-direction: column; gap: 7px; min-width: 68px; font-size: .73rem; color: var(--label-2); }
+.live-call-controlCircle { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--surface-3); color: var(--label); transition: background 150ms ease, transform 120ms ease; }
+.live-call-control:active .live-call-controlCircle { transform: scale(.94); }
+.live-call-control[aria-pressed="true"] .live-call-controlCircle { background: color-mix(in srgb, var(--accent) 19%, var(--surface)); color: var(--label); }
+.live-call-control:disabled { opacity: .5; }
+.live-call-controlEnd .live-call-controlCircle { background: var(--red); color: white; }
+.live-call-footnote { font-size: .71rem; line-height: 1.4; text-align: center; color: var(--label-2); }
+.live-call-privacy { font-size: .73rem; text-align: center; color: var(--label-2); }
+.live-call-privacy summary { cursor: pointer; width: fit-content; margin: 0 auto; }
+.live-call-privacy p { padding: 8px 4px 0; line-height: 1.5; text-align: left; }
+.live-call-notice { font-size: .8rem; line-height: 1.4; color: var(--label); text-align: center; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .live-call-dialog { width: 100%; height: 100dvh; border-radius: 0; border: 0; }
+  .live-call-shell { padding: max(20px, env(safe-area-inset-top)) 22px max(20px, env(safe-area-inset-bottom)); }
+}
+@media (max-height: 520px) {
+  .live-call-shell { padding: 10px 16px; overflow-y: auto; grid-template-rows: auto minmax(190px, 1fr) auto; }
+  .live-call-stage { grid-template-rows: minmax(66px, 1fr) auto minmax(56px, .8fr); }
+  .live-call-visual { width: 76px; }
+  .live-call-status { min-height: 48px; }
+  .live-call-controlCircle { width: 44px; height: 44px; }
+  .live-call-footer { gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-call-dialog[open], .live-call-dialog[open]::backdrop, .live-call-statusChange { animation: none; }
+  .live-call-controlCircle { transition: none; }
+  .live-call-control:active .live-call-controlCircle { transform: none; }
+}
