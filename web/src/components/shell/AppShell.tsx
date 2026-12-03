@@ -32,9 +32,9 @@ const TABS = ["/", "/mail"];
 const active = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const notif = useNotifications();
-  const [notifOpen, setNotifOpen] = useState(false);
   const path = usePathname();
+  const notif = useNotifications(!path.startsWith("/demo"));
+  const [notifOpen, setNotifOpen] = useState(false);
   const { openAgent, agentOpen, closeAgent, toast, resetDemo, askaDraft, closeAskaTicket, eventDraft, closeEventApplication } = useApp();
   const [moreAt, setMoreAt] = useState<string | null>(null);
   const more = moreAt === path; // the sheet belongs to the page it was opened on, so navigating closes it
@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sheet>
 
       <NotificationSheet open={notifOpen} onClose={() => { setNotifOpen(false); notif.markAllRead(); }} state={notif} />
-      <UpdatesBanner />
+      <UpdatesBanner followUps={notif.items.filter(n => n.assignmentChangeId && notif.isUnread(n.key))} onFollowUpSeen={notif.markRead} />
       <main id="main" className={`app-main relative z-10 mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${path === "/" ? "home-main today-workspace" : ""}`}>
         <AgentPanel inline={path === "/"} />
         {path === "/" && <TodayDivider />}

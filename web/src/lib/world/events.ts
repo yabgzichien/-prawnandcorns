@@ -51,6 +51,14 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
     ],
   },
   {
+    id: "shorten-problem-set-deadline",
+    title: "Bring the Calculus problem set deadline forward",
+    group: "Lecturer",
+    system: "moodle",
+    summary: "The fictional MAT1101 problem set is now due Tuesday at 20:00. A study session booked for Wednesday may need to move.",
+    effects: [{ op: "setDue", assignmentId: "a3", due: "2026-11-24T20:00:00+08:00" }],
+  },
+  {
     id: "cancel-lecture-makeup",
     title: "Cancel Friday's ENG1101 lecture, add a Thursday make-up",
     group: "Academic Centre",
@@ -90,7 +98,7 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
     effects: [
       {
         op: "addAssignment",
-        assignment: { id: "a7", courseId: "cst1103", title: "Lab 4: Flip-Flops Worksheet", due: "2026-11-26T23:59:00+08:00", weight: 5, type: "Submission", status: "todo" },
+        assignment: { id: "a7", courseId: "cst1103", title: "Lab 4: Flip-Flops Worksheet", due: "2026-11-26T23:59:00+08:00", weight: 5, type: "Submission", status: "todo", publishedBy: "Dr. Ooi (demo)" },
       },
     ],
   },

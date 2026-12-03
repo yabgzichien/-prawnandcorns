@@ -75,7 +75,7 @@ export function ConnectionsView() {
       </Stagger>
 
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={SPRING} className="t-caption mt-6 px-1" aria-live="polite">
-        {lastSyncAt ? `Last sync finished at ${timeOf(lastSyncAt)}. ` : ""}Everything Compass reads is invented demo data and is kept in this browser only. Disconnecting removes what Compass read from that system.
+        {lastSyncAt ? `Last sync finished at ${timeOf(lastSyncAt)}. ` : ""}Connected systems are checked about every 3 minutes while Compass is open and online. Everything Compass reads is invented demo data and is kept in this browser only. Disconnecting removes what Compass read from that system.
       </motion.p>
 
       <ConsentSheet system={asking} onClose={() => setAsking(null)} />

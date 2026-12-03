@@ -6,6 +6,7 @@ import { EVENT_BY_ID, EVENT_GROUPS, SCENARIO_EVENTS } from "@/lib/world/events";
 import { resetScenario, triggerEvent } from "@/lib/world/storage";
 import type { EventGroup, ScenarioEvent } from "@/lib/world/types";
 import { Badge, PButton, PCard, PageTitle, type PTone } from "./ui";
+import { ProactiveAgentDemo } from "./ProactiveAgentDemo";
 import { useTriggered } from "./useScenario";
 
 const GROUP_TONE: Record<EventGroup, PTone> = { Lecturer: "blue", "Academic Centre": "purple", "Finance Office": "green", Clubs: "orange", Library: "teal", "Inbox and systems": "gray" };
@@ -27,6 +28,7 @@ export function EventsPage() {
       <PageTitle title="Demo console" crumbs={["E-Services", "Announcements"]} />
       <p className="mb-5 max-w-3xl text-[0.92rem] leading-relaxed text-[var(--p-muted)]">Trigger a fictional campus update, then review it in Compass.</p>
 
+      <ProactiveAgentDemo />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center gap-2">
