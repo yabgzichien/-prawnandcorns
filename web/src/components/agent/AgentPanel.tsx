@@ -7,7 +7,7 @@ import { deleteConversationTasks, getTaskSnapshot, markTemporaryTaskConversation
 import { ResumeTasks } from "@/components/workspace/ResumeTasks";
 import { createWorkspaceTask, getWorkspaceTask, workspaceContextReply, clearWorkspaceTasks } from "@/lib/workspace-task";
 import {
-  AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown, ChevronLeft, ChevronRight,
+  AlertCircle, ArrowDown, ArrowUp, Phone, Check, ChevronDown, ChevronLeft, ChevronRight,
   Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Square, X,
 } from "lucide-react";
@@ -49,6 +49,10 @@ import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
 import { GuidedQuestionCard } from "./GuidedQuestionCard";
 import { LiveConversation } from "./LiveConversation";
+import { AGENT_PROFILE_KEY, avatarSource, parseAgentProfile, sanitizeAddressName } from "@/lib/agent-profile";
+import Image from "next/image";
+import { AgentProfileDialog } from "./AgentProfileEditor";
+import { readVoiceCampusTool } from "@/lib/voice-campus-tools";
 import type { LiveTurn } from "@/lib/live-protocol";
 import { prepareGuidedCommunication, finishGuidedCommunication, type GuidedCommunication } from "@/lib/guided-communication";
 import type { GuidedAnswer } from "@/lib/guided-questions";
@@ -136,6 +140,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [historyReady, setHistoryReady] = useState(false);
   const deliveryAttempts = useRef(new Set<string>());
   const deliveredText = useStored(PROACTIVE_CHAT_KEY);
+  const profileText = useStored(AGENT_PROFILE_KEY);
+  const agentProfile = useMemo(() => parseAgentProfile(profileText), [profileText]);
+  const [profileOpen, setProfileOpen] = useState(false);
   const dismissedText = useStored(PROACTIVE_DISMISSED_KEY);
   const [activeConv, setActiveConv] = useState<ConversationRecord>(() => createConversation(STUDENT.id));
   const [restoredIds, setRestoredIds] = useState<Set<string>>(() => new Set());
@@ -927,7 +934,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             attachFile && useGem
               ? runPictureCheck(attachFile, ctx, ac.signal, selectedModel)
               : useGem
-                ? runGeminiAgent(contextualPrompt, ctx, ac.signal, selectedModel, modelContinuation ?? text, interactions, socialEligible)
+                ? runGeminiAgent(contextualPrompt, ctx, ac.signal, selectedModel, modelContinuation ?? text, interactions, socialEligible, sanitizeAddressName(studentFirst), agentProfile.name)
                 : runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal),
           );
           if (reply && useGem && !ac.signal.aborted) answeredReply = true;
@@ -1016,7 +1023,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         commitConversation(updatedConv, true);
       }
     }
-  }, [cancelDictation, cancelReactionFeedback, campus.data, submitted, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
+  }, [agentProfile.name, studentFirst, cancelDictation, cancelReactionFeedback, campus.data, submitted, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
 
   const run = useCallback(async (prompt: string, includeReply = false) => {
     const pic = picture;
@@ -1419,6 +1426,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   };
 
   const dismiss = () => {
+    setProfileOpen(false);
     cancelReactionFeedback();
     setLiveConversationId(null);
     cancelDictation();
@@ -1699,9 +1707,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             </button>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <h2 className="t-headline min-w-0 max-w-full truncate !text-base" title={activeConv.temporary ? "Temporary chat" : "Compass"}>
-                  {activeConv.temporary ? "Temporary chat" : isInline ? "Ask Compass" : msgs.length > 0 ? activeConv.title : "Compass"}
-                </h2>
+                <button type="button" aria-label="Customize agent" title={"Customize " + agentProfile.name} className="press agent-identity-trigger" onClick={() => setProfileOpen(true)}>
+                  <Image src={avatarSource(agentProfile)} unoptimized={agentProfile.avatar === "custom"} alt="" width={38} height={38} className="agent-identity-avatar"/>
+                  <span className="agent-identity-copy">
+                    <span className="agent-identity-name">{agentProfile.name}<ChevronDown size={13} aria-hidden="true"/></span>
+                    <span className="agent-identity-subtitle">{activeConv.temporary ? "Temporary chat" : msgs.length > 0 && !isInline ? activeConv.title : "Your campus agent"}</span>
+                  </span>
+                </button>
                 {activeConv.temporary && (
                   <span className="sr-only">
                     <EyeOff size={10} aria-hidden="true" /> Not saved
@@ -2094,7 +2106,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                   }
                 }}
                 readOnly={dictationBusy}
-                placeholder="Ask anything"
+                placeholder={"Message " + agentProfile.name}
                 aria-label="Message Compass"
                 aria-describedby="voice-dictation-hint"
                 autoFocus={!isInline}
@@ -2138,13 +2150,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 type={composerAction === "send" ? "submit" : "button"}
                 onClick={composerAction === "stop" ? stop : composerAction === "live" ? () => { cancelReactionFeedback(); setLiveConversationId(activeConv.id); } : undefined}
                 aria-label={composerAction === "stop" ? "Stop" : composerAction === "live" ? "Open live conversation" : "Send"}
-                title={composerAction === "live" ? "Live conversation" : undefined}
+                title={composerAction === "live" ? "Voice call" : undefined}
                 disabled={composerAction === "send" && ((!input.trim() && !picture) || dictationBusy)}
                 data-composer-action={composerAction}
                 className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-30 ${composerAction === "stop" ? "bg-label text-bg" : "bg-accent text-accent-fg"}`}
               >
                 <span key={composerAction} className="compass-composer-icon grid place-items-center" aria-hidden="true">
-                  {composerAction === "stop" ? <Square size={14} fill="currentColor" /> : composerAction === "live" ? <AudioLines size={20} /> : <ArrowUp size={19} strokeWidth={2.6} />}
+                  {composerAction === "stop" ? <Square size={14} fill="currentColor" /> : composerAction === "live" ? <Phone size={19} /> : <ArrowUp size={19} strokeWidth={2.6} />}
                 </span>
               </button>
               </div>
@@ -2185,7 +2197,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       >
         {content}
       </Sheet>}
-      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} onClose={finishLiveConversation}/>}
+      {isOpen && profileOpen && <AgentProfileDialog profile={agentProfile} onClose={() => setProfileOpen(false)}/>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} onCampusTool={name => readVoiceCampusTool(name, ctxRef.current)} onClose={finishLiveConversation}/>}
     </>
   );
 }

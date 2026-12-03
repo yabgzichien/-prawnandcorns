@@ -301,7 +301,7 @@ function SignIn({ name, setName, onNext }: { name: string; setName: (v: string) 
           data-empty={!typed || undefined}
           className="onb-field mt-2 block h-14 w-full rounded-2xl bg-surface px-4 text-[1.15rem] tracking-[-0.01em] outline-none ring-1 ring-sep transition-shadow placeholder:text-label-3 focus:ring-2 focus:ring-accent"
         />
-        <p className="t-caption mt-2">No student ID or password: this campus is made up. Only your name is kept, in this browser, and Reset demo clears it.</p>
+        <p className="t-caption mt-2">Use a fictional name for this demo. Your name is stored in this browser and used in demo requests. Your first name helps the AI address you. Reset demo clears the local name.</p>
       </form>
       <Rise i={3} className="mt-5"><StudentCard name={typed} compact /></Rise>
     </Frame>

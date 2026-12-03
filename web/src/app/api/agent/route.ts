@@ -1,3 +1,4 @@
+import { sanitizeAddressName, sanitizeAgentName } from "@/lib/agent-profile";
 import { isSocialReactionCandidate, sanitizeInteractionContext, sanitizeReactionFeedback } from "@/lib/chat-history/interactions";
 import { reactionBudget } from "@/lib/reaction-budget";
 import { runReactionFollowUp } from "@/lib/reaction-follow-up";
@@ -73,6 +74,8 @@ export async function POST(request: Request) {
     const originalPrompt = typeof body.originalPrompt === "string" ? body.originalPrompt.trim() : "";
     if (discardedMemory && originalPrompt && originalPrompt.length <= 1200) prompt = originalPrompt;
     const interactions = sanitizeInteractionContext(body.interactions);
+    const addressName = sanitizeAddressName(body.addressName);
+    const agentName = sanitizeAgentName(body.agentName);
     const allowSocialReaction = body.allowSocialReaction === true && !interactions?.reply && isSocialReactionCandidate(prompt);
     const { model, fallbackModel } = resolved;
     const wantsStream = body.stream === true;
@@ -80,7 +83,7 @@ export async function POST(request: Request) {
 
     if (!wantsStream) {
       const result = await runGeminiWithFallback({
-        prompt, apiKey: config.apiKey, provider: config.provider, model, fallbackModel, memoryContext, interactions, allowSocialReaction,
+        prompt, apiKey: config.apiKey, provider: config.provider, model, fallbackModel, memoryContext, interactions, allowSocialReaction, addressName, agentName,
         signal: request.signal,
         executeTool: createDemoExecutor({ prompt, context, apiKey: config.apiKey, provider: config.provider, model: config.model, signal: request.signal }),
       });
@@ -105,6 +108,8 @@ export async function POST(request: Request) {
             fallbackModel,
             memoryContext,
             interactions,
+            addressName,
+            agentName,
             allowSocialReaction,
             stream: true,
             signal: request.signal,

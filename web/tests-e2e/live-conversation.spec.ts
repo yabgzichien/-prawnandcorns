@@ -28,6 +28,7 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
   let audioCount = 0;
   let socketClosed = false;
   let streamEnded = false;
+  let toolResult: Record<string, unknown> | undefined;
   // Headless macOS can leave AudioContext.resume pending. Exercise the actual
   // WebSocket client and UI with deterministic WebAudio and microphone adapters.
   await page.addInitScript(() => {
@@ -63,7 +64,8 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
     ws.onClose(() => { socketClosed = true; });
     ws.onMessage(raw => {
       const msg = JSON.parse(String(raw));
-      if (msg.setup) ws.send(JSON.stringify({ setupComplete: {} }));
+      if (msg.setup) { ws.send(JSON.stringify({ setupComplete: {} })); ws.send(JSON.stringify({ toolCall: { functionCalls: [{ id: "timetable-test", name: "get_demo_timetable" }] } })); }
+      if (msg.toolResponse) toolResult = msg.toolResponse.functionResponses[0]?.response;
       if (msg.realtimeInput?.audio) {
         audioCount++;
         if (audioCount === 2) {
@@ -83,6 +85,8 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
   const dialog = page.getByRole("dialog", { name: "Compass Live" });
   await dialog.getByRole("button", { name: "Start call" }).click();
   await expect(dialog.getByText("Hello, how can I help?")).toBeVisible({ timeout: 20000 });
+  await expect.poll(() => toolResult?.source).toBe("fictional_demo");
+  expect(Array.isArray(toolResult?.classes)).toBe(true);
   await expect(dialog.locator("[data-live-orb]")).toHaveAttribute("data-phase", "speaking");
   await expect.poll(async () => Number(await dialog.locator("[data-live-orb]").evaluate(el => (el as HTMLElement).style.getPropertyValue("--live-level")))).toBeGreaterThan(.2);
   await expect(dialog).toHaveCSS("position", "fixed");
@@ -167,4 +171,124 @@ test("animated ring pixels remain centered and undistorted on dark and light sur
     })).toBe(true);
   }
   await expect(dialog.locator(".live-call-ringFallback")).toHaveCount(0);
+});
+
+test("desktop agent personalization persists across calls and reloads", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: { configured: false, localOnly: true } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  await dialog.getByRole("button", { name: "Customize agent" }).click();
+  await dialog.getByLabel("Agent name").fill("Milo");
+  await dialog.getByRole("button", { name: "Corn mascot" }).click();
+  await dialog.getByLabel("Voice", { exact: true }).selectOption("Kore");
+  await dialog.getByLabel("Conversation style").selectOption("concise");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog.getByRole("heading", { name: "Milo" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close live conversation" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Customize agent" })).toContainText("Milo");
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  await dialog.getByRole("button", { name: "Customize agent" }).click();
+  await expect(dialog.getByLabel("Agent name")).toHaveValue("Milo");
+  await expect(dialog.getByRole("button", { name: "Corn mascot" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByLabel("Voice", { exact: true })).toHaveValue("Kore");
+  await expect(dialog.getByLabel("Conversation style")).toHaveValue("concise");
+});
+
+test("chat identity uses onboarding nickname without a separate permission switch", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: { configured: false, localOnly: true } }));
+  await page.addInitScript(() => localStorage.setItem("compass:student-name:v1", "Jamie Example"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const identity = page.getByRole("button", { name: "Customize agent" });
+  await expect(identity).toContainText("Compass");
+  await expect(identity.locator("img")).toHaveAttribute("src", /corn-graduate/);
+  await identity.click();
+  const settings = page.getByRole("dialog", { name: "Customize agent" });
+  await expect(settings.getByText("Call me Jamie")).toHaveCount(0);
+  await expect(settings.getByRole("checkbox", { name: "Allow AI to use my first name" })).toHaveCount(0);
+  await settings.getByLabel("Agent name").fill("Milo");
+  await settings.getByRole("button", { name: "Prawn mascot" }).click();
+  await settings.getByRole("button", { name: "Save changes" }).click();
+  await expect(identity).toContainText("Milo");
+  await expect(identity.locator("img")).toHaveAttribute("src", /prawn-teacher/);
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const call = page.getByRole("dialog", { name: "Compass Live" });
+  await expect(call.getByRole("heading", { name: "Milo" })).toBeVisible();
+  await expect(call.getByText("Ready when you are, Jamie.")).toBeVisible();
+  await expect(call.locator(".live-call-avatar")).toHaveAttribute("src", /prawn-teacher/);
+});
+
+test("custom avatar is cropped locally, shared between chat and calls, and removable", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: { configured: false, localOnly: true } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const identity = page.getByRole("button", { name: "Customize agent" });
+  await identity.click();
+  const settings = page.getByRole("dialog", { name: "Customize agent" });
+  const chooser = settings.getByLabel("Choose avatar image");
+  await chooser.setInputFiles({ name: "invalid.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") });
+  await expect(settings.getByRole("alert")).toContainText("Choose a JPG");
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320; canvas.height = 180;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#e59944"; ctx.fillRect(0, 0, 320, 180);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await chooser.setInputFiles({ name: "avatar.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await expect(settings.getByRole("button", { name: "Custom avatar" })).toHaveAttribute("aria-pressed", "true");
+  await settings.getByLabel("Agent name").fill("Nova");
+  await settings.getByRole("button", { name: "Save changes" }).click();
+  await expect(identity.locator("img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+  await expect(identity).toContainText("Nova");
+  await page.reload();
+  await expect(identity).toContainText("Nova");
+  await expect(identity.locator("img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const call = page.getByRole("dialog", { name: "Compass Live" });
+  await expect(call.locator(".live-call-avatar")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+  await expect(call.getByRole("heading", { name: "Nova" })).toBeVisible();
+  await call.getByRole("button", { name: "Close live conversation" }).click();
+  await identity.click();
+  await settings.getByRole("button", { name: "Remove uploaded avatar" }).click();
+  await settings.getByRole("button", { name: "Save changes" }).click();
+  await expect(identity.locator("img")).toHaveAttribute("src", /corn-graduate/);
+});
+test("text provider receives the current first name and agent name automatically", async ({ page }) => {
+  let request: Record<string, unknown> | undefined;
+  await page.addInitScript(() => {
+    localStorage.setItem("compass:student-name:v1", "Jamie Example");
+    localStorage.setItem("compass:agent-profile:v1", JSON.stringify({ name: "Nova" }));
+  });
+  await page.route("**/api/agent", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { configured: true, model: "gemini-2.5-flash", data: "fictional_demo" } });
+    request = route.request().postDataJSON();
+    return route.fulfill({ json: { mode: "gemini", model: "gemini-2.5-flash", text: "Hello Jamie!", tools: [], cards: [], saved: false } });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await chat.getByRole("textbox", { name: "Message Compass" }).fill("What is due tomorrow?");
+  await chat.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(chat.getByText("Hello Jamie!")).toBeVisible();
+  expect(request?.addressName).toBe("Jamie");
+  expect(request?.agentName).toBe("Nova");
+  // Existing campus tools use the complete display name for demo drafts.
+  // Only the new conversational address field is restricted to the first name.
+  expect((request?.context as { studentName?: string }).studentName).toBe("Jamie Example");
+});
+
+test("deployed voice disabled state explains that text chat is still available", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: { configured: false, reason: "deployment_disabled", localOnly: true } }));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const call = page.getByRole("dialog", { name: "Compass Live" });
+  await expect(call.getByRole("alert")).toContainText("You can still use text chat.");
+  await expect(call.getByRole("button", { name: "Start call" })).toBeDisabled();
+  await call.getByRole("button", { name: "Close live conversation" }).click();
+  await expect(page.getByRole("textbox", { name: "Message Compass" })).toBeVisible();
 });

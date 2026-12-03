@@ -399,6 +399,40 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, personalization release gate
+
+- Production build passed with the project default Turbopack configuration. All 26 focused Chromium browser tests passed, covering onboarding, personalization, mobile call layouts, mocked audio and campus tools, and unavailable deployed voice. 601 unit tests passed with 3 skipped; TypeScript and targeted lint passed with existing warnings. An earlier webpack-only run omitted Tailwind utilities and is superseded by the proper production build.
+- Remote voice token issuance remains disabled. Real Gemini Live audio, provider tool calls and production remote access are not verified; do not remove the local-only gate without access control, durable usage limits and real-provider verification. No credentials or personal avatars are deployed.
+- Scope is the approved assistant personalization and call UI MVP. No vision, additional agent functionality, or production data changes.
+
+
+### 4 Dec 2026, icon-only avatar upload
+
+- Removed the visible Upload label and centered the upload icon. Preserved the accessible button name, tooltip, existing size and upload behavior. Files: AgentProfileEditor.tsx and globals.css. Diff and copy checks only; no browser rerun or merge.
+
+
+### 4 Dec 2026, automatic address and custom agent avatar
+
+- Removed the separate user-name consent switch from agent settings. Chat and live conversations use the current locally stored onboarding first name automatically; the agent display name is also supplied as a sanitized identity label, not a system instruction or identity credential. Existing demo campus tools still receive the full display name for drafts. Onboarding copy now explains that a fictional name is used in demo requests.
+- Added local JPG, PNG and WebP avatar uploads with type, size and decoding checks, square cropping and JPEG compression. The custom avatar and editable agent name persist in browser preferences, appear in both chat and call, and can be changed or removed. Avatar images are not included in provider requests.
+- Verification: TypeScript passed; 601 unit tests passed, 3 skipped. Targeted ESLint completed with zero errors and four existing unused-variable warnings in gemini-agent.ts. Four focused Chromium cases passed on the first run (mocked live audio, profile persistence, automatic onboarding nickname, upload/removal). The fifth case initially incorrectly expected no full name anywhere in the existing campus request; corrected it to distinguish the conversational first-name field from the pre-existing campus draft context, and it passed on rerun. Diff whitespace check passed. Real provider responses, production build, full browser suite and physical microphone remain unverified. Local preview stays at 127.0.0.1:3488; no merge or deployment.
+
+
+### 4 Dec 2026, chat identity and onboarding name refinement
+
+- User requested a single mascot rather than combined brand logo, clickable avatar/name in the chat header and reuse of onboarding name. Corn is the default, Prawn remains selectable, and legacy original avatar preference migrates to Corn. Both chat and call share the same saved profile. Chat header opens an accessible editor with draft and Save changes. Desktop call surface is narrower, portrait larger, and voice-only mode no longer reserves the transcript region.
+- The existing local onboarding first name is displayed in the call greeting and transcript labels. The new explicit opt-in allows that first name to be used by the text AI provider and Gemini Live. Only the current matching approved nickname is added to model instructions, validated separately from campus student identity; fictional demo data and approval rules remain unchanged. The profile name and avatar themselves are local display choices. No full onboarding name or personal campus record is added to provider context. Turning permission off prevents adding the nickname to new requests but does not erase existing conversation history.
+- Verified: 600 unit tests passed and 3 skipped; targeted Chromium 4 passed (unconfigured API, mocked call/tool flow, profile persistence and chat-to-call identity). TypeScript passed. Targeted ESLint initially reported zero errors, four existing unused-variable warnings and one new ARIA warning; removed the unsupported ARIA attribute in the final cleanup. Copy check passed as part of unit suite. Real AI provider responses, real microphone, full browser matrix and production build remain unverified. Preview remains local on 127.0.0.1:3488; no real keys copied, commit, push, deployment or merge.
+
+
+### 4 Dec 2026, personal agent identity and desktop call MVP
+
+- Task: personalize one agent with local display name, original or individual team mascot, allowlisted voice and conversation style, and remembered caption visibility. Preserve the existing dialog and Gemini audio transport rather than create a second voice runtime. The wider desktop call window uses the existing design tokens and original brand assets; the composer now has a phone icon. Names and avatars remain local. Voice and style apply to voice sessions only. Custom photo uploads, multiple profiles and vision are out of scope.
+- Gemini Live token and client setup share validated voice preferences. Retain local-development-only token issuance, single-use tokens, five-minute limit, explicit microphone activation, teardown and transcript return. A small read-only dispatcher reads current fictional classes and outstanding assignments from the same context and tasksFrom helper as text chat. No mutation tools, email contents, student identity or new private data are exposed. Actions continue in text chat with the existing approval flow. Caption visibility does not disable transcription.
+- Verified copy check, 598 unit tests passed and 3 skipped, TypeScript and targeted ESLint passed before the final accessibility and request-validation refinements. Chromium: unconfigured error handling and mocked audio/tool response/mute/interrupt/transcript tests passed; personalization persistence passed on rerun after adding explicit accessible select names. Initial browser run failed to load due to shared node_modules symlink resolution; APFS copy-on-write dependency tree fixed it without reinstall. Existing XR CSS warning remains. Real Gemini voice selection, microphone hardware, provider tool calling, production build, full E2E and Safari remain unverified. No remote API enablement, commit, push, merge or deployment.
+- Isolated worktree /Users/davidyong/.devspace/worktrees/prawnandcorns-33cc57c5 based on origin/main 18b5b01. Isolation protects the dirty integration checkout and other agents' work. Four linked worktrees total; keep this one because it contains uncommitted changes. No API keys copied. Review before merge.
+
+
 ### 4 Dec 2026, competition navigation acceptance and production smoke
 
 - The user accepted the existing navigation integration for the competition MVP and froze feature scope. Remote main `18b5b01` includes navigation commit `1fa2af8`. Later main changes preserve the walking panel and update map selection for workspace context. No feature code changed in this follow-up.
