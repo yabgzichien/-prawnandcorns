@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, production voice call access fix
+
+- Fixed the hardcoded local-only live-token route. Production voice is explicitly opt-in for the approved HTTPS origin with a dedicated Gemini Live credential and a shared Upstash Redis budget. Preview remains disabled. The atomic global budget permits eight token reservations per minute and 120 per rolling 24-hour window from the first reservation; missing settings and unavailable protection fail closed. No user identifiers are stored by the budget. Origin checks protect browsers, not against forged requests from arbitrary clients; the public demo has no authentication or per-user quotas. Provider quotas and monitoring are still recommended. Text chat and existing voice token expiration and single-use rules are unchanged.
+- Files: web/src/app/api/live-token/route.ts, web/src/lib/live-access.ts, web/tests/live-access.test.ts, web/.env.example and this handoff. To activate on Vercel production, configure GEMINI_LIVE_ENABLE_REMOTE=true, GEMINI_LIVE_ALLOWED_ORIGIN=https://xmum-compass.vercel.app, GEMINI_LIVE_API_KEY and UPSTASH_REDIS_REST_URL/TOKEN, then redeploy. Do not commit or expose credentials. The remote environment settings were not accessible during this session; do not claim live production calling is enabled until a real call is verified.
+- Verified on base 426cec1: copy check, 612 unit tests passed (3 skipped), lint zero errors and 6 existing warnings, and default Turbopack production build passed. An isolated production server with dummy configuration reported configured=true/localOnly=false; rejected missing/cross-origin requests with 403 and malformed JSON with 400. Live Gemini token issuance also succeeded separately using the local dedicated key (no token or key logged). Redis integration and real microphone/audio calls on Vercel remain unverified. No UI change or browser suite rerun. Existing dirty checkouts preserved; built in an isolated temporary snapshot.
+
+
 
 ### 4 Dec 2026, mobile agent-first navigation
 
