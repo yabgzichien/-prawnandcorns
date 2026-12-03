@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
   AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown,
@@ -123,6 +123,59 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [layoutMode, setLayoutMode] = useState<AssistantLayoutMode>("side");
   const [todayFullscreen, setTodayFullscreen] = useState(false);
+  const todayWindow = useRef<HTMLDialogElement>(null);
+  const todaySlot = useRef<HTMLElement>(null);
+  const todayAnimation = useRef<Animation | null>(null);
+  const todayStartRect = useRef<DOMRect | null>(null);
+  const todayBackdropAnimation = useRef<Animation | null>(null);
+  // Keep one mounted window. Native modal top layer avoids clipping by the Today grid.
+  useLayoutEffect(() => {
+    const el = todayWindow.current;
+    const slot = todaySlot.current;
+    if (!inline || !el || !slot) return;
+    const from = todayStartRect.current ?? el.getBoundingClientRect();
+    todayStartRect.current = null;
+    todayAnimation.current?.cancel();
+    todayBackdropAnimation.current?.cancel();
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const geometry = (r: {left:number; top:number; width:number; height:number}) => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    const slotRect = slot.getBoundingClientRect();
+    const target = todayFullscreen ? { left: 12, top: 12, width: window.innerWidth - 24, height: window.innerHeight - 24 } : { left: slotRect.left + slot.clientLeft, top: slotRect.top + slot.clientTop, width: slot.clientWidth, height: slot.clientHeight };
+    if (todayFullscreen && !el.open) el.showModal();
+    if (!el.open) return;
+    Object.assign(el.style, { position: "fixed", inset: "auto", margin: "0", maxWidth: "none", maxHeight: "none", ...geometry(target) });
+    const finish = () => {
+      if (!todayFullscreen && el.open) {
+        el.close();
+        for (const name of ["inset", "left", "top", "height"]) el.style.removeProperty(name);
+        Object.assign(el.style, { position: "relative", margin: "0", width: "100%", maxWidth: "none", maxHeight: "none" });
+      }
+    };
+    // Fade the scrim earlier than the window settles, so the final modal close has no brightness jump.
+    const backdropColor = todayFullscreen ? "rgb(0 0 0 / 0.16)" : "transparent";
+    el.style.setProperty("--today-scrim", backdropColor);
+    if (reduce) { finish(); return; }
+    const backdropAnimation = el.animate(
+      [{ backgroundColor: todayFullscreen ? "transparent" : "rgb(0 0 0 / 0.16)" }, { backgroundColor: backdropColor }],
+      { pseudoElement: "::backdrop", duration: todayFullscreen ? 280 : 300, easing: "ease-out", fill: "forwards" },
+    );
+    todayBackdropAnimation.current = backdropAnimation;
+    const animation = el.animate([geometry(from), geometry(target)], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+    todayAnimation.current = animation;
+    animation.onfinish = finish;
+    return () => { animation.onfinish = null; animation.cancel(); backdropAnimation.cancel(); };
+  }, [inline, todayFullscreen]);
+  useEffect(() => {
+    if (!inline || !todayFullscreen) return;
+    const resize = () => {
+      const el = todayWindow.current;
+      if (!el?.open) return;
+      todayAnimation.current?.finish();
+      Object.assign(el.style, { width: `${window.innerWidth - 24}px`, height: `${window.innerHeight - 24}px` });
+    };
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [inline, todayFullscreen]);
   const isInline = inline && !todayFullscreen;
   const isOpen = agentOpen || inline;
   const mobileHistory = !desktop && isOpen;
@@ -1104,14 +1157,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     setDictationError(null);
     setDictationMessage(null);
     if (isInline || todayFullscreen || !desktop) setHistoryOpen(false);
+    if (inline) todayStartRect.current = todayWindow.current?.getBoundingClientRect() ?? null;
     setTodayFullscreen(false);
     closeAgent();
   };
 
   const switchLayoutMode = useCallback((nextMode: AssistantLayoutMode) => {
     if (inline) {
+      todayStartRect.current = todayWindow.current?.getBoundingClientRect() ?? null;
       setTodayFullscreen(nextMode === "fullscreen");
-      setHistoryOpen(nextMode === "fullscreen");
+      setHistoryOpen(false);
       return;
     }
     setLayoutMode(nextMode);
@@ -1196,7 +1251,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const isExpanded = inline ? todayFullscreen : layoutMode === "fullscreen";
   const isFullscreenDesktop = desktop && isExpanded;
   const useSerifGreeting = isInline || isExpanded;
-  const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
+  const showFullscreenBackground = !inline && (!desktop || isFullscreenDesktop);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -1451,7 +1506,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                     style={useSerifGreeting ? {
                       fontFamily: '"Instrument Serif", Georgia, serif',
                       fontSynthesis: "weight",
-                      fontSize: activeConv.temporary ? "clamp(1.5rem, 3vw, 2.25rem)" : isExpanded ? "clamp(1.75rem, calc((100vw - 24px) * 0.0465), 8.5rem)" : undefined,
+                      fontSize: activeConv.temporary ? "clamp(1.5rem, 3vw, 2.25rem)" : inline ? "1.8rem" : isExpanded ? "clamp(1.75rem, calc((100vw - 24px) * 0.0465), 8.5rem)" : undefined,
                       wordSpacing: "0.06em",
                       overflowWrap: isExpanded ? "anywhere" : undefined,
                     } : undefined}
@@ -1725,12 +1780,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   return (
     <>
       {inline && (
-        <aside id="today-chat" aria-label="Compass assistant" aria-hidden={!isInline || undefined} className="today-agent">
-          {isInline && content}
+        <aside ref={todaySlot} id="today-chat" role="presentation" className="today-agent">
+          <dialog ref={todayWindow} role={todayFullscreen ? "dialog" : "complementary"} aria-label="Compass assistant" aria-modal={todayFullscreen || undefined}
+            onCancel={(event) => { event.preventDefault(); if (historyOpen) setHistoryOpen(false); else if (editingMsgId !== null) setEditingMsgId(null); else switchLayoutMode("side"); }}
+            className="compass-today-window" style={{ display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, minWidth: 0, padding: 0, border: 0, borderRadius: "inherit", background: "var(--surface)", color: "var(--label)", overflow: "hidden", position: "relative", margin: 0, width: "100%", maxWidth: "none", maxHeight: "none" }}>
+            {content}
+          </dialog>
         </aside>
       )}
-      {!isInline && <Sheet
-        open={inline ? todayFullscreen : agentOpen}
+      {!inline && <Sheet
+        open={agentOpen}
         onClose={dismiss}
         onEscape={() => {
           if (!desktop && historyOpen) { setHistoryOpen(false); return true; }

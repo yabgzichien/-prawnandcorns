@@ -399,6 +399,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, expand the existing Today chat and soften the backdrop
+
+- Replaced the separate fullscreen sheet for Today with the same mounted chat window promoted to the native modal top layer. Animate its measured rectangle in both directions over 380ms, preserve the composer DOM and draft, and keep normal and temporary surfaces consistent. Reduced Motion skips geometry animation. The dim is 16% and fades out over 300ms before modal close. Other Sheet instances retain their entrance behavior.
+- Ten targeted Chromium regression cases passed before the scrim refinement, including mobile history and temporary chat. Four focused cases passed after the refinement, and three dedicated expansion cases passed including computed backdrop fade before modal close. Targeted ESLint and copy check passed. Physical Safari and rapid resize or reversal edge cases remain unverified. Existing autoscroll failures and merge conflicts are not resolved by this change. No merge or deployment.
+
 ### 3 Dec 2026, temporary chat without a different background
 
 - Replaced the warm tint with the normal theme surface in AgentPanel.tsx and globals.css. Centered the dedicated temporary empty state with a dashed circular privacy icon, hid the default quick tasks in temporary mode, retained tools under the plus menu, and used a subtle dashed composer outline. Header continues to identify the mode. Existing persistence behavior and team changes are untouched.
