@@ -245,9 +245,16 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (/\b(plan (my|the|this|next|our)?\s*week|weekly plan|study plan|study schedule|schedule (my|some|a)?\s*study|when can i (study|work on)|help me plan|plan (my|some) (study|assignment)|prioriti[sz]e my week|top priorities this week|priorities this week)\b/.test(t)) return "study";
   // "I have a dentist appointment on Friday at 3pm", "remind me to buy a calculator tomorrow": a statement, never a question
   if (parsePlanRequest(raw).isRequest) return "plan";
-  const aliasHit = Object.values(WIDGET_META).some((m) => m.aliases.some((a) => t.includes(a)));
-  if (has(t, /\b(widget|widgets|dashboard|home ?screen|layout|personali[sz]e|customi[sz]e)\b/) ||
-      (aliasHit && has(t, /\b(add|show|hide|remove|move|put|only|pin|reorder|first|top)\b/) && !has(t, /\b(email|mail|draft)\b/) && !has(t, /\bwhere\b/))) return "layout";
+  // A read-only query should never become a dashboard mutation merely because
+  // its topic matches a widget alias. Keep explicit customisation and legacy
+  // commands such as "show only deadlines and fees" available.
+  const aliasHit = Object.values(WIDGET_META).some((m) => m.aliases.some((a) => new RegExp(`\\b${a}\\b`).test(t)));
+  const layoutTarget = has(t, /\b(widget|widgets|dashboard|home ?screen|layout)\b/);
+  const layoutVerb = has(t, /\b(personali[sz]e|customi[sz]e|hide|remove|move|reorder|pin)\b/);
+  const exclusiveWidgets = has(t, /^\s*show\s+only\b/) && !has(t, /\b(today|tomorrow|next week|this week)\b/);
+  const explicitPlacement = has(t, /\b(add|show|put|include|bring)\b/) && has(t, /\b(on|to|in) (my |the )?(home|dashboard|home ?screen)\b|\b(at the top|above everything)\b/);
+  const isMail = has(t, /\b(email|e-mail|mail|draft)\b/);
+  if (!isMail && (layoutTarget || (aliasHit && (layoutVerb || exclusiveWidgets || explicitPlacement)))) return "layout";
   if (has(t, /\b(draft|write|compose)\b.*\b(email|e-mail|mail|message|letter)\b|\b(email|e-mail)\b/)) return "email";
   if (has(t, /\b(exams?|finals?|mid-?terms?|revision week|study week|exam weeks?|exam timetable)\b/)) return "exams";
   if (has(t, /\b(where|locate|find|directions?|how (do|to) (i )?get)\b/) || has(t, /\b[a-d]\d?-?(g\d{2}|l\d|\d{3}|lib|hall)\b/i)) return "room";

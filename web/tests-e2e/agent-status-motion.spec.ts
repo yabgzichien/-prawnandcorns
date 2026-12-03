@@ -1,8 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const SCREENSHOT_DIR =
-  "/Users/davidyong/.gemini/antigravity/brain/862feeda-5f44-4a12-9714-133ccb827f21/scratch/screenshots";
-
 async function installControlledAgentStream(page: Page) {
   await page.addInitScript(() => {
     const origFetch = window.fetch.bind(window);
@@ -57,13 +54,14 @@ async function installControlledAgentStream(page: Page) {
 }
 
 async function openAssistantAndSend(page: Page, prompt: string) {
-  const askButton = page.getByRole("button", { name: /Ask Compass|Ask/i }).first();
-  if (await askButton.isVisible()) {
-    await askButton.click();
-  } else {
-    await page.keyboard.press("ControlOrMeta+k");
+  const inline = page.getByRole("complementary", { name: "Compass assistant" });
+  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = inline.or(dialog);
+  if (!(await assistant.isVisible())) {
+    const askButton = page.getByRole("button", { name: /Ask Compass|Ask/i }).first();
+    if (await askButton.isVisible()) await askButton.click();
+    else await page.keyboard.press("ControlOrMeta+k");
   }
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
   await expect(assistant).toBeVisible();
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
   await composer.fill(prompt);
@@ -102,7 +100,7 @@ async function exerciseRealPhaseTransitions(
   await expect(processingRegion).toContainText("Checking campus information");
 
   if (options.captureScreenshots) {
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/${label}-1-searching.png` });
+    await page.screenshot({ path: test.info().outputPath(`${label}-1-searching.png`) });
   }
 
   // 2. Planning / weaving phase (study plan tool running)
@@ -133,7 +131,7 @@ async function exerciseRealPhaseTransitions(
   await expect(processingRegion).toContainText("Planning your schedule");
 
   if (options.captureScreenshots) {
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/${label}-2-weaving.png` });
+    await page.screenshot({ path: test.info().outputPath(`${label}-2-weaving.png`) });
   }
 
   // 3. Composing phase (text streaming, beam turns off, orb stays in composing)
@@ -161,7 +159,7 @@ async function exerciseRealPhaseTransitions(
   await expect(processingRegion).toContainText("Writing response");
 
   if (options.captureScreenshots) {
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/${label}-3-composing.png` });
+    await page.screenshot({ path: test.info().outputPath(`${label}-3-composing.png`) });
   }
 
   // 4. Waiting for user confirmation (done + card: both orb and beam are off)
@@ -201,7 +199,7 @@ async function exerciseRealPhaseTransitions(
   await expect(beamWrapper).toHaveCount(0);
 
   if (options.captureScreenshots) {
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/${label}-4-awaiting-confirm.png` });
+    await page.screenshot({ path: test.info().outputPath(`${label}-4-awaiting-confirm.png`) });
   }
 
   // Verify no horizontal overflow

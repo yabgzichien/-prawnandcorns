@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, ArchiveRestore, Check, EyeOff, MessageSquare, Pencil, Pin, PinOff, Search, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Check, MessageSquare, Pencil, Pin, PinOff, Search, Trash2, X } from "lucide-react";
 import {
   groupConversationsByDate,
   previewOfConversation,
@@ -14,13 +14,13 @@ export type ConversationHistoryPanelProps = {
   activeId: string | null;
   isTemporary: boolean;
   mobileOverlay: boolean;
+  animatedDrawer?: boolean;
   wide?: boolean;
   onSelect: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onTogglePin: (id: string) => void;
   onToggleArchive: (id: string) => void;
   onDelete: (id: string) => void;
-  onStartTemporary: () => void;
   onClose: () => void;
 };
 
@@ -40,13 +40,13 @@ export function ConversationHistoryPanel({
   activeId,
   isTemporary,
   mobileOverlay,
+  animatedDrawer = false,
   wide = false,
   onSelect,
   onRename,
   onTogglePin,
   onToggleArchive,
   onDelete,
-  onStartTemporary,
   onClose,
 }: ConversationHistoryPanelProps) {
   const [query, setQuery] = useState("");
@@ -213,12 +213,14 @@ export function ConversationHistoryPanel({
     <aside
       aria-label="Conversation history"
       className={
-        mobileOverlay
+        animatedDrawer
+          ? "mobile-history-panel flex h-full min-h-0 flex-col"
+          : mobileOverlay
           ? "absolute inset-0 z-30 flex flex-col bg-surface"
           : `flex shrink-0 flex-col border-r border-sep bg-surface-2/80 ${wide ? "w-[284px]" : "w-[256px]"}`
       }
     >
-      <div className="flex items-center justify-between gap-2 border-b border-sep px-3 py-2.5">
+      <div className="history-panel-header flex items-center justify-between gap-2 border-b border-sep px-3 py-2.5">
         <div className="flex items-center gap-1.5">
           <MessageSquare size={14} className="text-accent" aria-hidden="true" />
           <span className="text-[0.84rem] font-semibold text-label">History</span>
@@ -319,20 +321,6 @@ export function ConversationHistoryPanel({
       </div>
 
       <div className="space-y-2 border-t border-sep p-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            onStartTemporary();
-            if (mobileOverlay) onClose();
-          }}
-          aria-pressed={isTemporary}
-          className={`press flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl px-3 text-[0.78rem] font-semibold ${
-            isTemporary ? "bg-orange-soft text-orange ring-1 ring-orange/30" : "bg-surface text-label-2 ring-1 ring-sep hover:text-label"
-          }`}
-        >
-          <EyeOff size={13} aria-hidden="true" />
-          <span>{isTemporary ? "Temporary chat active" : "Temporary chat"}</span>
-        </button>
         <p className="text-center text-[0.69rem] text-label-3">
           History stays in this browser only. Reset demo removes all saved chats.
         </p>

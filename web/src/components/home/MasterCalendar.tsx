@@ -4,7 +4,7 @@ import { COURSE_BY_ID, sessionDate } from "@/lib/data/academics";
 import { PLACE_BY_ID, ROOM_BY_CODE } from "@/lib/data/campus";
 import { upcomingClasses } from "@/lib/schedule";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { Fragment, useCallback, useEffect, useRef, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, BookOpen, Bookmark, CalendarDays, CalendarRange, CheckSquare, ChevronLeft, ChevronRight, GraduationCap, Hourglass, Plus, Users, Wallet, type LucideIcon } from "lucide-react";
@@ -17,7 +17,7 @@ import { CardInfo } from "./CardInfo";
 import { EventPopup } from "./EventPopup";
 import { TodoPanel } from "./TodoPanel";
 import { useTimeline } from "./useTimeline";
-import { SPRING } from "@/lib/hooks";
+import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { DEMO_NOW, minutesBetween, relative, timeOf } from "@/lib/time";
@@ -46,7 +46,8 @@ type Editor = { draft: EntryDraft; mode: "create" | "edit"; key: number };
 export function MasterCalendar() {
   const { personalEvents, reminders, todos, saveEntry, deleteEntry, setTodoDone } = useApp();
   const items = useTimeline();
-  const reduce = useReducedMotion();
+  // Keep the initial server and hydration render visible and motion-free.
+  const reduce = useMediaQuery("(prefers-reduced-motion: reduce)", true);
   const calendarRoot = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {

@@ -150,26 +150,26 @@ body {
 .home-plans-wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 16px; }
 .app-shell:has(.home-view) .floating-icon-background { background: var(--bg); }
 .app-shell:has(.home-view) .floating-icon { opacity: .16; }
-.home-widget .card-title-text { background-color: var(--accent-soft); border-radius: 6px; padding: 4px 10px; min-width: 0; }
+.home-widget .card-title-text { min-width: 0; overflow-wrap: anywhere; }
 .home-widget { position: relative; min-width: 0; overflow: hidden; }
 .home-widget.card {
-  --widget-border: color-mix(in srgb, var(--sep), var(--accent) 28%);
+  --widget-border: var(--sep);
   border-color: var(--widget-border);
 }
-:is(.home-widget, :where(.mail-layout, .mail-layout > div) > section).card {
+:where(.mail-layout, .mail-layout > div) > section.card {
   box-shadow: 0 4px 14px rgb(33 63 104 / 0.14), 0 1px 3px rgb(33 63 104 / 0.08), inset 0 1px 0 var(--hairline-top);
 }
 @media (hover: hover) and (pointer: fine) {
-  :is(.home-widget, :where(.mail-layout, .mail-layout > div) > section).card {
+  :where(.mail-layout, .mail-layout > div) > section.card {
     transition: translate 150ms ease-out, box-shadow 150ms ease-out, border-color 150ms ease-out;
   }
-  :is(.home-widget, :where(.mail-layout, .mail-layout > div) > section).card:hover {
+  :where(.mail-layout, .mail-layout > div) > section.card:hover {
     border-color: color-mix(in srgb, var(--widget-border, var(--sep)), var(--accent) 25%);
     box-shadow: 0 7px 19px rgb(33 63 104 / 0.18), 0 2px 4px rgb(33 63 104 / 0.10), inset 0 1px 0 var(--hairline-top);
   }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :is(.home-widget, :where(.mail-layout, .mail-layout > div) > section).card:hover { translate: 0 -2.5px; }
+  :where(.mail-layout, .mail-layout > div) > section.card:hover { translate: 0 -2.5px; }
 }
 .home-widget[data-widget="calendar"] { grid-column: 1 / -1; }
 .home-widget-art { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; object-position: right bottom; opacity: .16; filter: grayscale(1) sepia(.38) hue-rotate(175deg) saturate(1.2); pointer-events: none; border-radius: inherit; }
@@ -648,10 +648,9 @@ body {
   background: var(--surface);
   border: 1px solid var(--today-agent-outline);
   border-radius: var(--radius-card);
-  box-shadow: inset 3px 0 var(--today-agent-frame), inset -3px 0 var(--today-agent-frame);
+  box-shadow: none;
 }
 
-.today-agent-header,
 .today-agent-model-controls,
 .today-agent-help {
   background: var(--today-agent-frame);
@@ -773,14 +772,7 @@ dialog::backdrop {
     border-radius: 20px;
   }
 
-  @supports (position-area: block-end) {
-    .explore-tools-popover {
-      inset: auto;
-      margin: 0.5rem 0 0 0;
-      position-area: block-end span-inline-end;
-      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    }
-  }
+
 }
 
 @media (max-width: 899px) {
@@ -799,6 +791,13 @@ dialog::backdrop {
     background: var(--scrim);
   }
 }
+
+/* The compact attachment menu is anchored to the composer at all widths. */
+.composer-menu-popover {
+  border: 1px solid var(--sep);
+  border-radius: 16px;
+}
+.composer-menu-popover::backdrop { background: transparent; }
 
 @media (prefers-reduced-motion: no-preference) {
   [popover].explore-tools-popover {
@@ -1234,3 +1233,47 @@ button:disabled,
 .today-brief-actions { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
 .briefing-more-actions summary { list-style: none; }
 .briefing-extra-actions { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 4px; }
+
+/* Mobile history overlays a stationary chat. Only translation and scrim opacity animate. */
+@media (max-width: 899px) {
+  .compass-assistant-surface { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  [data-mobile-history="true"] { isolation: isolate; touch-action: pan-y pinch-zoom; }
+}
+.mobile-history-scrim {
+  position: absolute; inset: 0; z-index: 49; background: #000;
+  will-change: opacity;
+}
+.mobile-history-drawer {
+  position: absolute; inset-block: 0; left: 0; width: min(80%, 320px); z-index: 50;
+  background: var(--surface);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 8%, var(--surface)) 0%, color-mix(in srgb, var(--surface) 97%, transparent) 46%, color-mix(in srgb, var(--surface-2) 94%, transparent) 100%);
+  border-radius: 0 20px 20px 0;
+  overflow: hidden; will-change: transform;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.mobile-history-panel { color: var(--label); padding: max(4px, env(safe-area-inset-top)) 10px max(4px, env(safe-area-inset-bottom)); }
+.mobile-history-panel .history-panel-header { padding: 12px 12px 8px; border: 0; }
+.mobile-history-panel .history-panel-header > div > span { font-size: 1.35rem; font-weight: 600; }
+.mobile-history-panel .history-panel-header > div > svg { display: none; }
+.mobile-history-panel .history-panel-header button { width: 44px; height: 44px; background: transparent; }
+.mobile-history-panel .history-panel-header + div, .mobile-history-panel > div:last-of-type { border-color: transparent; }
+.mobile-history-panel input[type="search"] { min-height: 44px; font-size: 1rem; border: 0; background: color-mix(in srgb, var(--surface-3) 54%, transparent); }
+.mobile-history-panel li > div > button { min-height: 44px; }
+.mobile-history-panel li > div > button span { font-size: .9rem; }
+.mobile-history-panel li > div > button span:last-child { font-size: .75rem; }
+.mobile-history-panel li > div > div > button { width: 40px; height: 40px; }
+@media (prefers-reduced-transparency: reduce) { .mobile-history-drawer { background: var(--surface); } }
+
+/* Calm Today: information surfaces are not clickable buttons. */
+.home-view .home-widget.card, .home-view .home-widget.card:hover { box-shadow: 0 2px 8px rgb(33 63 104 / 0.045); border-color: var(--sep); translate: none; }
+.today-agent-header { background: var(--surface); }
+
+/* Temporary mode uses the regular theme surface and a subtle dashed composer. */
+[data-chat-main][data-temporary-chat="true"] { background: var(--surface); }
+[data-temporary-chat="true"] > header,
+[data-temporary-chat="true"] > details { background: transparent; }
+[data-temporary-chat="true"] .chat-composer { border-style: dashed; }
+
+/* The Today chat stays mounted when it enters the native modal top layer. */
+.compass-today-window::backdrop { background: var(--today-scrim, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.compass-today-window[open] { border-radius: 24px; }
