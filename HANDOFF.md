@@ -399,11 +399,30 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, consolidate competition MVP work into PR 22
+
+- Consolidated the scenario-tested candidate with existing draft PR 22 head 9435558 and current main 4b6cd2b. Preserved both histories and archived conversation scope. Compared with the production-tested candidate, the only additional runtime changes are main's sticky chat viewport CSS and TodayDivider fix.
+- On the final combined source, full npm test and copy check passed: 527 total, 524 passed, three opt-in live tests skipped, zero failed. TypeScript noEmit and full ESLint passed (zero errors, six warnings). Production build and ten focused Chromium tests passed on the immediately preceding 5f7492b-based candidate, not rerun after the final upstream sticky viewport changes because available disk space is approximately 10 GiB. Real-provider and device tests remain pending. Do not merge until the final snapshot's browser/build check is reviewed.
+- Scope is the existing MVP Harness, conversation policy and memory, three demo stories and their tests. No new dependencies, real campus integration or deployment. Keep separate proactive and GPS/AR work out of this PR.
+
+
 ### 3 Dec 2026, competition MVP scenario release candidate
 
 - Feature freeze. Integrated conversation policy, bounded memory and the shared Harness work with main 5f7492b, preserving chat variants and scoping archived variant memory to the current conversation. Added a regression test for foreign archived memory. Added docs/COMPETITION_MVP_DEMO.md and a three-scenario browser suite covering campus update approval and Undo, guided email and simulated send, and next-class room map handoff.
 - On the 5f7492b-based combined tree: npm test 527 total, 524 passed, 3 opt-in live tests skipped, zero failed. Full ESLint zero errors and six warnings. TypeScript passed. Standard production build first failed because the shared dependency symlink was outside the Turbopack root; an APFS clone of the existing dependencies resolved this, with no configuration change or installation. Production build passed (27 static pages). Ten targeted Chromium tests on that production build passed (three MVP scenarios, two chat-version tests, five guided-question tests). Temporary server stopped and dependency symlink restored.
 - All data fictional; no real provider requests or physical-device testing. New-assignment proactive enhancements are in separate PR 20; GPS walking and AR guidance are separate work. Do not present them as verified by this candidate. The scripted and browser baseline is the current competition fallback. Full browser suite remains unrun.
+
+### 3 Dec 2026, resolve MVP harness PR 22 against main
+
+- Merged main at `4b6cd2b` into the PR head in a separate temporary worktree. Resolved HANDOFF by preserving both histories; resolved chat-history helpers by retaining prompt-version restoration and binding both active and archived memory to the same conversation scope. No unrelated local conversation-policy commit included.
+- Full copy check and unit suite passed (517 tests: 515 passed, two skipped, zero failed). TypeScript noEmit and targeted ESLint of the merged helper and AgentPanel passed. No live model calls, production build or browser E2E. No new features, dependencies or production deployment. Keep the PR draft until review.
+
+
+### 3 Dec 2026, sticky Chat viewport preview
+
+- Scope: TodayDivider, two sticky height CSS rules, and a focused browser regression. Measure the intersection of the visible viewport and ancestor scrollports, listen to captured ancestor scroll and visual viewport events, and coalesce geometry updates. Preserve resize controls and the existing desktop/mobile layout.
+- Local integration checkout passed two Chromium viewport tests (document scrolling and nested scroll container at 1568x930 with dark mode, resizing, return to top and inner dialog alignment), targeted ESLint and copy check. Actual user's browser has not been reproduced. Exact isolated snapshot browser tests, full build and full regression pending. No credentials or unrelated changes included. Draft preview only; no merge to main.
+
 
 
 ### 3 Dec 2026, campus tools stay in a bar above the chat
@@ -430,6 +449,7 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Wired successful text-model completions and completed Live turns to the memory marker. Excluded attachment, tool, card, interrupted and offline-fallback paths from eligible retention. History rebuild retains eligible completed dialogue from its own prefix without replaying stale campus cards or reading future branch messages. Legacy unmarked session turns are conservatively discarded when stale.
 - Added five regression tests; four reproduced the missing behavior before implementation. First combined run exposed a removed safety-instruction phrase; restored it. Final targeted run 31 passed, full npm test including copy check 522 total, 519 passed, 3 skipped, zero failed. TypeScript noEmit and targeted ESLint passed. No real model calls, full build or browser E2E. The larger bounded window is not permanent memory, and tool-free dialogue is not a guarantee of factual correctness.
 - Reused the integration worktree on top of campus evaluation commit e1d0a5e. Preserved concurrent conversational policy/evaluation edits. No new dependencies, commit, push, merge or deployment.
+
 
 
 
