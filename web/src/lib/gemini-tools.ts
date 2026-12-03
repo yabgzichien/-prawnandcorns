@@ -1,6 +1,6 @@
 import { normalizePlaceLabel, placeId, smartGap, recoverDay, type GapOverrides } from "./intelligence.ts";
 import { parseWhatIfRequest, simulateScenario, type SimulationParams } from "./simulation.ts";
-import { sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
+import { computeScheduleStamp, formatMemoryForGemini, sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
 import { isTime } from "./events/checks.ts";
 import { getMyClubs, sanitizeJoinedClubs } from "./clubs.ts";
 import { analyzeReportedAbsence } from "./lecturer-absence.ts";
@@ -77,6 +77,12 @@ export function sanitizeDemoContext(raw: unknown): SanitizedDemoRequest {
           : {}),
       }
     : undefined;
+  const candidate = sanitizeAgentMemory(value.memory);
+  const scope = value.memoryScope && typeof value.memoryScope === "object" && !Array.isArray(value.memoryScope)
+    ? value.memoryScope as Record<string, unknown> : null;
+  const memory = candidate && scope && typeof scope.conversationId === "string" &&
+    typeof scope.temporary === "boolean" && candidate.conversationId === scope.conversationId &&
+    candidate.temporary === scope.temporary ? candidate : null;
   return {
     submitted,
     joined: sanitizeJoinedClubs(value.joined),
@@ -92,9 +98,27 @@ export function sanitizeDemoContext(raw: unknown): SanitizedDemoRequest {
           cancelledBookings: sanitizeCancelledBookings((value.library as { cancelledBookings?: unknown }).cancelledBookings),
         }
       : { events: [], bookings: [], cancelledBookings: [] },
-    memory: sanitizeAgentMemory(value.memory),
-    gapOverrides,
+    memory,
+    gapOverrides: memory ? gapOverrides : undefined,
   };
+}
+
+/** Use one server-rebuilt snapshot for prompt memory and tool defaults. */
+export function prepareDemoMemoryContext(raw: unknown) {
+  const context = sanitizeDemoContext(raw);
+  const rebuilt = buildCampusContext(context);
+  const currentStamp = computeScheduleStamp({
+    classes: rebuilt.data.classes, assignments: rebuilt.data.assignments,
+    submitted: context.submitted, studySessions: context.studySessions,
+    personalEvents: context.personalEvents, bookings: context.library.bookings,
+    cancelledBookings: context.library.cancelledBookings, asOf: context.campus.asOf,
+  });
+  const stale = Boolean(context.memory && context.memory.scheduleStamp !== currentStamp);
+  if (stale) {
+    context.memory = null;
+    context.gapOverrides = undefined;
+  }
+  return { context, memoryContext: formatMemoryForGemini(context.memory, stale), currentStamp, discardedMemory: !context.memory };
 }
 
 export type DemoExecutorOptions = {

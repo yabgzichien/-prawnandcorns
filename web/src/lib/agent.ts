@@ -136,6 +136,7 @@ export type AgentContext = {
   attachment?: { kind: "image"; name: string };
   /** Structured session memory for multi-turn follow-ups. */
   memory?: AgentSessionMemory;
+  memoryScope?: { conversationId: string; temporary: boolean };
   intentOverride?: "gap" | "what-if" | "clarify" | "gap-option" | "lecturer-absence";
   gapOverrides?: GapOverrides;
   simulationParams?: SimulationParams;

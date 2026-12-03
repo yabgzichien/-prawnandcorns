@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, scoped context and memory integration
+
+- Reused the existing session memory and conversation store. Bound memory to the demo profile, conversation identity and temporary-chat flag at creation, restore and execution. The text API rejects unscoped or mismatched memory and its implicit gap overrides. This guards accidental cross-conversation mixing in the demo, not authenticated multi-user access. Temporary chats retain their own in-session memory; the existing persistence exclusion remains.
+- Fixed the previous schedule string being truncated on restore by using a compact deterministic v2 fingerprint over classes (including end time and day), assignments, study sessions, events, bookings, submissions and connector versions. On schedule change discard stale derived facts and history from active memory, preserve the session scope, and ask for a fresh check rather than reuse stale option ordinals. The server independently recomputes its snapshot before accepting memory and drops stale tool defaults. The browser sends the original request so the text API can fall back to it if memory is discarded. Rebuild skips explicitly outdated, incomplete or stopped responses; legacy unstamped history is still supported. Preferences and goals are not included in the fingerprint yet.
+- Historical model context is now bounded data in the user message (Gemini and OpenRouter), not injected into system instructions. This is defense in depth, not proof of prompt-injection resistance. Voice transcripts can still contribute to text memory; Live tool execution, reply/reaction references, page context and proactive task context remain unintegrated.
+- Verification: full copy check and unit suite passed (495 tests, 494 passed, zero failed, one skipped), including 12 new integration tests. TypeScript noEmit passed; targeted ESLint exited zero with four existing unused-variable warnings in gemini-agent.ts. No external model calls. Browser E2E, production build and real model behavior not verified. Same isolated integration branch and worktree; no push, merge or deploy.
+
+
 ### 3 Dec 2026, verified calendar creation integration
 
 - Added `calendar-receipts.ts` and wired normal persistent conversation calendar cards through AgentPanel, Cards, PlanEntryCard and AppProvider. Explicit Add is the approval; a stable profile/conversation/message/card action identity binds the reviewed event. Save the event and receipt together in the existing demo snapshot, then independently read back both before reporting success. A reused identity does not write again; a changed, removed or undone event is never recreated from that receipt. Manual calendar editing, to-dos, reminders and temporary-chat save paths retain their existing behavior.

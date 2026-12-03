@@ -1,5 +1,5 @@
 import { STUDENT, type Assignment } from "../data/academics.ts";
-import { createSessionMemory, sanitizeAgentMemory, updateMemoryFromTurn, type AgentSessionMemory } from "../agent-memory.ts";
+import { bindConversationMemory, createSessionMemory, sanitizeAgentMemory, updateMemoryFromTurn, type AgentSessionMemory } from "../agent-memory.ts";
 import {
   CONVERSATION_SCHEMA_VERSION,
   MAX_CONVERSATIONS_PER_PROFILE,
@@ -49,9 +49,10 @@ export function createConversation(
   },
 ): ConversationRecord {
   const nowIso = options?.nowIso ?? new Date().toISOString();
+  const id = options?.id ?? createConversationId();
   return {
     version: CONVERSATION_SCHEMA_VERSION,
-    id: options?.id ?? createConversationId(),
+    id,
     profileId,
     title: options?.title ? cleanTitle(options.title, 80) : options?.temporary ? "Temporary chat" : "New chat",
     titleSource: options?.titleSource ?? "auto",
@@ -62,7 +63,7 @@ export function createConversation(
     ...(options?.temporary ? { temporary: true } : {}),
     ...(options?.branchedFromId ? { branchedFromId: options.branchedFromId } : {}),
     messages: [],
-    memory: createSessionMemory(profileId, options?.scheduleStamp ?? ""),
+    memory: bindConversationMemory(createSessionMemory(profileId, options?.scheduleStamp ?? ""), profileId, id, options?.temporary ?? false),
   };
 }
 
@@ -346,7 +347,7 @@ export function sanitizeConversationRecord(
     if (cleanMsg) messages.push(cleanMsg);
   }
 
-  const sanitizedMemory = sanitizeAgentMemory(r.memory, expectedProfileId) ?? createSessionMemory(expectedProfileId);
+  const sanitizedMemory = bindConversationMemory(sanitizeAgentMemory(r.memory, expectedProfileId) ?? createSessionMemory(expectedProfileId), expectedProfileId, id);
   const titleSource = r.titleSource === "user" ? "user" : "auto";
   const firstUser = messages.find((m) => m.role === "user");
   const title = cleanTitle(r.title, 80) || (firstUser ? generateConversationTitle(firstUser.text) : "New chat");
@@ -417,7 +418,8 @@ export function rebuildMemoryForMessages(
     const cur = messages[i];
     if (cur.role !== "user") continue;
     const next = messages[i + 1];
-    if (!next || next.role !== "agent" || next.status === "error") continue;
+    if (!next || next.role !== "agent" || !next.done || next.status === "error" || next.status === "stopped") continue;
+    if (next.snapshotStamp && next.snapshotStamp !== scheduleStamp) continue;
     if (!next.text && next.cards.length === 0) continue;
     mem = updateMemoryFromTurn(mem, {
       userText: cur.text,
