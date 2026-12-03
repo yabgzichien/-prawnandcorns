@@ -1,4 +1,5 @@
 import { isSocialReactionCandidate, sanitizeInteractionContext, sanitizeReactionFeedback } from "@/lib/chat-history/interactions";
+import { reactionBudget } from "@/lib/reaction-budget";
 import { runReactionFollowUp } from "@/lib/reaction-follow-up";
 import { runGeminiWithFallback } from "@/lib/gemini-agent";
 import { createDemoExecutor, prepareDemoMemoryContext } from "@/lib/gemini-tools";
@@ -57,8 +58,12 @@ export async function POST(request: Request) {
       const resolved = resolveRequestModelAndFallback(body.model, config);
       if (!feedback || !resolved) return Response.json({ error: "Invalid reaction feedback." }, { status: 400, headers });
       // No campus context or tool executor is constructed for this request.
-      const result = await runReactionFollowUp({ feedback, provider: config.provider, apiKey: config.apiKey, model: resolved.model, signal: request.signal });
-      return Response.json({ ...result, saved: false }, { headers });
+      const release = reactionBudget.acquire();
+      if (!release) return Response.json({ text: "", saved: false }, { headers });
+      try {
+        const result = await runReactionFollowUp({ feedback, provider: config.provider, apiKey: config.apiKey, model: resolved.model, signal: request.signal });
+        return Response.json({ ...result, saved: false }, { headers });
+      } finally { release(); }
     }
     let prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     if (prompt.length < 1 || prompt.length > 1200) return Response.json({ error: "Enter a question of at most 1200 characters." }, { status: 400, headers });

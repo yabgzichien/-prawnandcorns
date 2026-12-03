@@ -420,7 +420,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   // programmatic input, attachments and model switches. Never replay on hydration.
   useLayoutEffect(() => () => cancelReactionFeedback(), [
     cancelReactionFeedback, activeConv.id, input, replyDraft, picture, running,
-    isOpen, mode, model, geminiConfigured, dictationBusy, editingMsgId, historyOpen, pathname, automaticFeedback,
+    isOpen, mode, model, geminiConfigured, dictationBusy, editingMsgId, historyOpen, pathname, automaticFeedback, liveConversationId,
   ]);
 
   const selectReply = useCallback((id: number, segment?: number) => {
@@ -440,7 +440,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const messages = toggleMessageReaction(current.messages, id, emoji, undefined, segment);
     if (messages.every((m, index) => m === current.messages[index])) return;
     commitConversation({ ...current, messages, updatedAt: new Date().toISOString() }, true);
-    if (!automaticFeedback || id <= (current.memoryClearedThroughId ?? 0) || current.temporary || !isOpen || mode !== "gemini" || geminiConfigured !== "ready" ||
+    if (!automaticFeedback || liveConversationId || id <= (current.memoryClearedThroughId ?? 0) || current.temporary || !isOpen || mode !== "gemini" || geminiConfigured !== "ready" ||
         input.trim() || picture || replyDraft || dictationBusy || editingMsgId !== null || historyOpen) return;
     const feedback = findActiveFeedback(messages, id, emoji, segment);
     if (!feedback) return;
@@ -489,7 +489,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       }
     }, 1200);
     feedbackTask.current = { controller, timer };
-  }, [running, cancelReactionFeedback, commitConversation, isOpen, mode, geminiConfigured, input, picture, replyDraft, dictationBusy, editingMsgId, historyOpen, model, automaticFeedback]);
+  }, [running, cancelReactionFeedback, commitConversation, isOpen, mode, geminiConfigured, input, picture, replyDraft, dictationBusy, editingMsgId, historyOpen, model, automaticFeedback, liveConversationId]);
 
   const jumpToMessage = useCallback((id: number, segment?: number) => {
     const target = scroller.current?.querySelector<HTMLElement>(segment === undefined ? `[data-chat-message-id="${id}"]` : `[data-chat-segment-id="${id}:${segment}"]`);
@@ -501,6 +501,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
   useEffect(() => {
     const onReset = () => {
+      cancelReactionFeedback();
       setReplyDraft(null);
       abort.current?.abort();
       setRunning(false);
@@ -520,7 +521,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     };
     window.addEventListener("compass:reset", onReset);
     return () => window.removeEventListener("compass:reset", onReset);
-  }, []);
+  }, [cancelReactionFeedback]);
 
   useEffect(() => {
     return () => {
@@ -1342,6 +1343,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   };
 
   const dismiss = () => {
+    cancelReactionFeedback();
     setLiveConversationId(null);
     cancelDictation();
     setDictationError(null);
@@ -1386,7 +1388,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   // Campus tools open in the chat as a card with the live workspace, instead of a separate page. No model call.
   const openTool = useCallback((section: HubSection) => {
     const tool = SECTIONS.find((s) => s.id === section);
-    if (!tool) return;
+    if (!tool || running || abort.current || liveConversationId) return;
+    cancelReactionFeedback();
+    setReplyDraft(null);
     setHelpOpen(false);
     setPrefillHint(null);
     // show the tool from its top, not the end of a long timetable
@@ -1412,7 +1416,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       const cards = document.querySelectorAll<HTMLElement>("[data-tool-card]");
       cards[cards.length - 1]?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }, 350);
-  }, [commitConversation, inline, todayFullscreen, desktop, layoutMode, switchLayoutMode]);
+  }, [commitConversation, inline, todayFullscreen, desktop, layoutMode, switchLayoutMode, running, liveConversationId, cancelReactionFeedback]);
 
   const urgentDeadlinesCount = useMemo(
     () =>
@@ -1823,7 +1827,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               ) : (
                 <div className={`mx-auto flex w-full flex-col gap-4 pt-2 ${isFullscreenDesktop ? "max-w-4xl" : "max-w-3xl"}`}>
                   {msgs.map((m, msgIdx) => m.role === "user" ? (
-                    <div key={`${activeConv.id}-${m.id}`} data-chat-message-id={m.id} tabIndex={-1} className="flex flex-col items-end gap-0 rounded-xl focus:outline-2 focus:outline-accent">
+                    <div key={`${activeConv.id}-${m.id}`} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex flex-col items-end gap-0 rounded-xl focus:outline-2 focus:outline-accent">
                       {editingMsgId === m.id ? (
                         <div role="group" aria-label="Edit message" className="w-full max-w-md space-y-2 rounded-2xl bg-surface-2 p-3">
                           <textarea
@@ -1858,7 +1862,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                       ) : (
                         <>
                           <motion.div
-                            initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                            initial={reduceMotion || restoredIds.has(`${activeConv.id}:${m.id}`) ? false : { opacity: 0, y: 5, scale: 0.99 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             transition={SPRING_FAST}
                             className="ml-6 max-w-[90%] min-w-0 break-words whitespace-pre-wrap rounded-[20px] rounded-br-md bg-accent px-4 py-2.5 text-[0.95rem] text-accent-fg"
@@ -1870,7 +1874,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                           <div className="flex items-center gap-1">
                             <PromptVersionPager conversation={activeConv} userId={m.id} disabled={running} onSwitch={selectPromptVersion} />
                           {!running && (
-                            <div className="flex items-center gap-1">
+                            <div className="compass-message-actions flex items-center gap-0.5">
                             <MessageReplyButton onReply={() => selectReply(m.id)} disabled={Boolean(picture)} />
                             {msgIdx + 1 === lastAgentIndex && isReactionOnlyMessage(msgs[msgIdx + 1]) && <button type="button" onClick={() => regenerateAgentMsg(msgs[msgIdx + 1].id)} aria-label="Regenerate reaction" title="Regenerate reaction" className="press grid h-9 w-11 place-items-center rounded-lg text-label-3 hover:bg-surface-2 hover:text-label"><RotateCcw size={14} aria-hidden="true" /></button>}
                             <button
@@ -1948,7 +1952,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
           <form onSubmit={(e) => { e.preventDefault(); if (!running && !dictationBusy) void run(input, true); }} className="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={isFullscreenDesktop ? "mx-auto w-full max-w-4xl" : "w-full"}>
-            {feedbackPending && <div className="mb-1 flex items-center justify-between gap-2 px-2 text-xs text-label-2"><span role="status">Considering your reaction...</span><button type="button" onClick={cancelReactionFeedback} aria-label="Cancel reaction follow-up" className="press min-h-8 rounded-lg px-2 hover:bg-surface-2">Cancel</button></div>}
+            {feedbackPending && <div className="mb-1 flex items-center justify-between gap-2 px-2 text-xs text-label-2"><span role="status" className="flex items-center gap-1.5"><span className="compass-feedback-dot" aria-hidden="true" />Considering your reaction...</span><button type="button" onClick={cancelReactionFeedback} aria-label="Cancel reaction follow-up" className="press min-h-8 rounded-lg px-2 hover:bg-surface-2">Cancel</button></div>}
             {pendingFlow && pendingFlow.questions.length > 0 && (
               <>
                 {modelQuestionsUnavailable && <p className="mb-2 text-xs text-label-2" role="status">Select an available AI model to continue these questions.</p>}
@@ -2048,7 +2052,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               </div>
               <button
                 type={composerAction === "send" ? "submit" : "button"}
-                onClick={composerAction === "stop" ? stop : composerAction === "live" ? () => setLiveConversationId(activeConv.id) : undefined}
+                onClick={composerAction === "stop" ? stop : composerAction === "live" ? () => { cancelReactionFeedback(); setLiveConversationId(activeConv.id); } : undefined}
                 aria-label={composerAction === "stop" ? "Stop" : composerAction === "live" ? "Open live conversation" : "Send"}
                 title={composerAction === "live" ? "Live conversation" : undefined}
                 disabled={composerAction === "send" && ((!input.trim() && !picture) || dictationBusy)}
@@ -2221,7 +2225,7 @@ function AgentBubble({
   ) : null;
 
   return (
-    <div data-agent-response={m.id} data-chat-message-id={m.id} tabIndex={-1} className="flex min-w-0 flex-col gap-3 rounded-xl focus:outline-2 focus:outline-accent">
+    <div data-agent-response={m.id} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex min-w-0 flex-col gap-2 rounded-xl focus:outline-2 focus:outline-accent">
       {!m.done && (
         <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
           {traceDisclosure ?? (
@@ -2237,12 +2241,12 @@ function AgentBubble({
       {m.directedReply && <div className="max-w-[92%]"><ReplyQuote reference={m.directedReply} onJump={onJumpDirected} /></div>}
       {m.reactionFollowUp && <div className="max-w-[92%]"><div className="mb-1 text-xs text-label-2">Following up on your {m.reactionFollowUp.emoji} reaction</div><ReplyQuote reference={m.reactionFollowUp.target} onJump={onJumpFeedback} /></div>}
 
-      {m.segments?.length ? <div className="flex flex-col items-start gap-2">
-        {m.segments.map((segment, index) => <div key={index} data-chat-segment-id={`${m.id}:${index}`} tabIndex={-1} className="max-w-[96%] min-w-0 rounded-2xl focus:outline-2 focus:outline-accent">
+      {m.segments?.length ? <div className="flex flex-col items-start gap-1">
+        {m.segments.map((segment, index) => <div key={index} data-chat-segment-id={`${m.id}:${index}`} data-fresh={historical ? undefined : "true"} tabIndex={-1} className="compass-segment compass-message-group max-w-[96%] min-w-0 rounded-2xl focus:outline-2 focus:outline-accent">
           <div className="rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
             <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><AgentText value={segment.text} /></MessageGestureSurface>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="compass-message-actions flex items-center gap-0.5">
             <MessageReplyButton onReply={() => onReply(index)} disabled={replyDisabled} />
             <MessageReactionControl reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} disabled={running} />
           </div>
@@ -2299,7 +2303,7 @@ function AgentBubble({
       )}
 
       {m.done && (
-        <div className="flex flex-wrap items-center gap-1.5 text-[0.75rem] text-label-3">
+        <div className="compass-message-actions flex flex-wrap items-center gap-0.5 text-[0.75rem] text-label-3">
           {m.text.trim() && !m.segments?.length && <>
             <MessageReplyButton onReply={onReply} disabled={replyDisabled} />
             <MessageReactionControl reaction={m.reaction} onReact={onReact} disabled={running} />
@@ -2329,7 +2333,7 @@ function AgentBubble({
             </button>
           )}
           {m.elapsedMs !== undefined && (
-            <span className="ml-auto tabular-nums">{m.elapsedMs < 1000 ? `${m.elapsedMs} ms` : `${(m.elapsedMs / 1000).toFixed(1)} s`}</span>
+            <span className="ml-auto tabular-nums text-label-3">{m.elapsedMs < 1000 ? `${m.elapsedMs} ms` : `${(m.elapsedMs / 1000).toFixed(1)} s`}</span>
           )}
         </div>
       )}

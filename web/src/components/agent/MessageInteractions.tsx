@@ -1,4 +1,4 @@
-import { Reply, SmilePlus, X } from "lucide-react";
+import { Copy, Reply, SmilePlus, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { MESSAGE_REACTIONS, type MessageReaction, type ReplyReference } from "@/lib/chat-history/interactions";
 
@@ -10,8 +10,8 @@ const actionClass = "press grid h-11 w-11 shrink-0 place-items-center rounded-lg
 
 export function AgentReactionBadge({ emoji }: { emoji: MessageReaction }) {
   return <span role="status" aria-label={`Compass reacted: ${names[emoji]}`} title={`Compass reacted: ${names[emoji]}`}
-    className="relative -mt-1 mr-2 inline-flex min-h-7 min-w-8 items-center justify-center rounded-full border border-sep bg-surface px-1.5 text-base leading-none">
-    <span aria-hidden="true">{emoji}</span>
+    className="compass-reaction-chip relative -mt-1 mr-2 inline-flex min-h-7 min-w-8 items-center justify-center rounded-full border border-sep bg-surface px-1.5 text-base leading-none">
+    <span key={emoji} className="compass-reaction-pop" aria-hidden="true">{emoji}</span>
   </span>;
 }
 
@@ -45,23 +45,46 @@ export function MessageReactionControl({ reaction, onReact, disabled }: { reacti
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
   const close = () => { setOpen(false); setExpanded(false); };
   const visible = open && !disabled;
   const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = picker.current;
+    const button = trigger.current;
+    if (!visible || !panel || !button) return;
+    panel.showPopover();
+    const anchor = button.getBoundingClientRect();
+    const rect = panel.getBoundingClientRect();
+    panel.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - rect.width - 8))}px`;
+    const above = anchor.top - rect.height - 6;
+    panel.style.top = `${Math.max(8, Math.min(above >= 8 ? above : anchor.bottom + 6, window.innerHeight - rect.height - 8))}px`;
+    return () => { if (panel.matches(":popover-open")) panel.hidePopover(); };
+  }, [visible, expanded]);
   useEffect(() => {
     if (!visible) return;
     const outside = (event: PointerEvent) => { if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setExpanded(false); } };
+    const reposition = (event: Event) => {
+      if (event.target instanceof Node && picker.current?.contains(event.target)) return;
+      setOpen(false); setExpanded(false);
+    };
     document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("resize", reposition);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("resize", reposition);
+    };
   }, [visible]);
   return <div ref={root} className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) close(); }} onKeyDown={e => {
     if (e.key === "Escape" && visible) { e.preventDefault(); e.stopPropagation(); close(); trigger.current?.focus(); }
   }}>
-    <button ref={trigger} type="button" onClick={() => { if (visible) close(); else setOpen(true); }} className={reaction ? "press flex h-11 min-w-11 items-center justify-center rounded-xl px-2 text-lg hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40" : actionClass} disabled={disabled}
+    <button ref={trigger} type="button" onClick={() => { if (visible) close(); else setOpen(true); }} data-has-reaction={reaction ? "true" : "false"} className={reaction ? "press flex h-11 min-w-11 items-center justify-center rounded-xl px-2 text-lg hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40" : actionClass} disabled={disabled}
       aria-label={reaction ? `Change reaction: ${names[reaction]}` : "React to response"} aria-expanded={visible} aria-controls={visible ? panelId : undefined} title={reaction ? names[reaction] : "React"}>
-      {reaction ?? <SmilePlus size={16} aria-hidden="true" />}
+      {reaction ? <span key={reaction} className="compass-reaction-chip compass-reaction-pop inline-flex min-h-7 min-w-8 items-center justify-center rounded-full border border-sep bg-surface-2 px-1.5">{reaction}</span> : <SmilePlus size={16} aria-hidden="true" />}
     </button>
-    {visible && <div id={panelId} role="group" aria-label="Choose reaction" className="absolute bottom-full left-0 z-20 mb-1 flex w-max max-w-[min(16rem,calc(100vw-5rem))] flex-wrap gap-0.5 rounded-2xl border border-sep bg-surface p-1 shadow-lg" data-no-history-swipe>
+    {visible && <div ref={picker} id={panelId} popover="manual" role="group" aria-label="Choose reaction" style={{ inset: "auto", margin: 0 }} className="compass-message-popover fixed z-[100] flex w-max max-w-[min(19rem,calc(100vw-16px))] flex-wrap gap-0.5 rounded-2xl border border-sep bg-surface p-1.5 shadow-xl text-label" data-no-history-swipe>
       {MESSAGE_REACTIONS.slice(0, expanded ? undefined : 6).map(emoji => <button key={emoji} type="button" aria-label={reaction === emoji ? `Remove ${names[emoji]} reaction` : `React: ${names[emoji]}`} aria-pressed={reaction === emoji} title={names[emoji]} onClick={() => { onReact(emoji); close(); trigger.current?.focus(); }} className={`press grid h-10 w-10 place-items-center rounded-xl text-xl hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent ${reaction === emoji ? "bg-accent-soft ring-1 ring-accent" : ""}`}>{emoji}</button>)}
       {!expanded && <button type="button" onClick={() => setExpanded(true)} className="press grid h-10 w-10 place-items-center rounded-xl text-label-2 hover:bg-surface-2" aria-label="More reactions" title="More reactions">+</button>}
     </div>}
@@ -74,6 +97,7 @@ export function MessageGestureSurface({ children, onReply, disabled, reaction, o
   reaction?: MessageReaction; onReact?: (emoji: MessageReaction) => void; onCopy?: () => void;
 }) {
   const surface = useRef<HTMLDivElement>(null);
+  const swipeHint = useRef<HTMLSpanElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ id: number; x: number; y: number; drag: boolean; long: boolean; cancelled: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -83,8 +107,11 @@ export function MessageGestureSurface({ children, onReply, disabled, reaction, o
   const reset = () => {
     clearTimer();
     gesture.current = null;
-    surface.current?.style.removeProperty("transform");
-    surface.current?.style.removeProperty("transition");
+    if (surface.current) {
+      surface.current.style.transition = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "none" : "transform var(--motion-disclosure) cubic-bezier(.2,.8,.25,1)";
+      surface.current.style.removeProperty("transform");
+    }
+    if (swipeHint.current) swipeHint.current.style.opacity = "0";
   };
   const openMenu = (x: number, y: number) => setMenu({
     x: Math.max(12, Math.min(x, window.innerWidth - Math.min(272, window.innerWidth - 24) - 12)),
@@ -95,6 +122,9 @@ export function MessageGestureSurface({ children, onReply, disabled, reaction, o
     const panel = menuRef.current;
     if (!menu || disabled || !panel) return;
     panel.showPopover();
+    const rect = panel.getBoundingClientRect();
+    panel.style.left = `${Math.max(8, Math.min(menu.x, window.innerWidth - rect.width - 8))}px`;
+    panel.style.top = `${Math.max(8, Math.min(menu.y, window.innerHeight - rect.height - 8))}px`;
     return () => { if (panel.matches(":popover-open")) panel.hidePopover(); };
   }, [menu, disabled]);
   useEffect(() => {
@@ -122,6 +152,7 @@ export function MessageGestureSurface({ children, onReply, disabled, reaction, o
   }, [menu]);
 
   return <>
+    <div className="relative min-w-0"><span ref={swipeHint} aria-hidden="true" className="pointer-events-none absolute left-0 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-surface-2 text-accent opacity-0"><Reply size={16} /></span>
     <div ref={surface} data-message-gesture data-no-history-swipe className="min-w-0" style={{ touchAction: "pan-y pinch-zoom" }}
       onContextMenu={event => {
         if (disabled || (event.target instanceof Element && event.target.closest("button,a,input,textarea,select,pre,code")) || window.getSelection()?.isCollapsed === false) return;
@@ -155,11 +186,13 @@ export function MessageGestureSurface({ children, onReply, disabled, reaction, o
         }
         if (!active.drag && dx > 12 && dx > Math.abs(dy) * 1.5) {
           active.drag = true;
+          if (surface.current) surface.current.style.transition = "none";
           // Touch input already has implicit pointer capture. Moving capture from a
           // descendant to this wrapper emits lostpointercapture and can cancel the swipe.
         }
         if (active.drag && surface.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          surface.current.style.transform = `translateX(${Math.max(0, Math.min(64, dx * .75))}px)`;
+          surface.current.style.transform = `translateX(${Math.max(0, Math.min(48, dx * .65))}px)`;
+          if (swipeHint.current) swipeHint.current.style.opacity = String(Math.min(1, Math.max(0, (dx - 12) / 36)));
         }
       }}
       onPointerUp={event => {
@@ -171,15 +204,15 @@ export function MessageGestureSurface({ children, onReply, disabled, reaction, o
       }}
       onPointerCancel={reset}
       onLostPointerCapture={event => { if (event.target === event.currentTarget) reset(); }}
-    >{children}</div>
+    >{children}</div></div>
     {menu && !disabled && <div ref={menuRef} popover="manual" role="group" aria-label="Message actions" data-no-history-swipe
-      className="fixed z-[100] w-max max-w-[calc(100vw-24px)] rounded-2xl border border-sep bg-surface p-1.5 shadow-xl text-label"
+      className="compass-message-popover fixed z-[100] w-max max-w-[calc(100vw-24px)] rounded-2xl border border-sep bg-surface p-1.5 shadow-xl text-label"
       style={{ inset: "auto", margin: 0, left: menu.x, top: menu.y }}>
-      {onReact && <div className="grid grid-cols-5 gap-0.5" role="group" aria-label="Quick reactions">
+      {onReact && <div className="grid grid-cols-5 gap-0.5 pb-1" role="group" aria-label="Quick reactions">
         {MESSAGE_REACTIONS.map(emoji => <button key={emoji} type="button" aria-label={reaction === emoji ? `Remove ${names[emoji]} reaction` : `React: ${names[emoji]}`} aria-pressed={reaction === emoji} onClick={() => { onReact(emoji); setMenu(null); }} className={`press grid h-10 w-10 place-items-center rounded-xl text-xl hover:bg-surface-2 ${reaction === emoji ? "bg-accent-soft" : ""}`}>{emoji}</button>)}
       </div>}
       <button type="button" onClick={() => { setMenu(null); onReply(); }} className="press flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-surface-2"><Reply size={16} aria-hidden="true" /> Reply</button>
-      {onCopy && <button type="button" onClick={() => { setMenu(null); onCopy(); }} className="press flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-surface-2">Copy text</button>}
+      {onCopy && <button type="button" onClick={() => { setMenu(null); onCopy(); }} className="press flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-surface-2"><Copy size={15} aria-hidden="true" /> Copy text</button>}
     </div>}
   </>;
 }
