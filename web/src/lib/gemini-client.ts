@@ -1,3 +1,4 @@
+import { sanitizeMessageReaction, sanitizeMessageSegments, sanitizeReplyReference, resolveDirectedReply, type ReplyReference, type ConversationInteractionContext } from "./chat-history/interactions";
 import type { AgentContext, AgentEvent, AgentCard } from "./agent";
 import { presentGeminiAnswer } from "./agent-presentation";
 import { campusRequest } from "./agent-tools/request";
@@ -14,13 +15,13 @@ function isSupportedCard(card: unknown): card is AgentCard {
 }
 
 /** The client never talks directly to Google. Only this same-origin route is called. */
-export async function* runGeminiAgent(prompt: string, context: AgentContext, signal?: AbortSignal, model?: SelectableGeminiModel, originalPrompt?: string): AsyncGenerator<AgentEvent> {
+export async function* runGeminiAgent(prompt: string, context: AgentContext, signal?: AbortSignal, model?: SelectableGeminiModel, originalPrompt?: string, interactions?: ConversationInteractionContext, allowSocialReaction = false): AsyncGenerator<AgentEvent> {
   yield { type: "plan", steps: ["Ask Gemini to choose safe demo-data tools", "Run read-only tools and verify deterministic scheduling", "Present an answer and request approval before saving"] };
   yield { type: "step", index: 0 };
   const response = await fetch("/api/agent", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ prompt, originalPrompt, model, stream: true, context: campusRequest(context) }),
+    body: JSON.stringify({ prompt, originalPrompt, model, stream: true, context: campusRequest(context), interactions, allowSocialReaction }),
     signal, cache: "no-store",
   });
 
@@ -34,6 +35,9 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
     let fallbackFrom: string | undefined;
     let sawToolOrText = false;
     let sawDone = false;
+    let finalReaction: ReturnType<typeof sanitizeMessageReaction>;
+    let finalSegments: string[] | undefined;
+    let finalDirected: ReplyReference | undefined;
 
     const handleLine = function* (rawLine: string): Generator<AgentEvent> {
       const line = rawLine.trim();
@@ -49,6 +53,9 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
       }
       if (ev.type === "reset") {
         streamedCards.length = 0;
+        finalReaction = undefined;
+        finalSegments = undefined;
+        finalDirected = undefined;
         return;
       }
       if (ev.type === "tool" && typeof ev.id === "string" && typeof ev.tool === "string") {
@@ -69,6 +76,12 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
         if (!sawToolOrText) { sawToolOrText = true; yield { type: "step", index: 1 }; }
         yield { type: "text", text: presentGeminiAnswer(ev.text, streamedCards, activeModel, fallbackFrom) };
       } else if (ev.type === "final") {
+        finalReaction = allowSocialReaction && !streamedCards.length && Array.isArray(ev.tools) && !ev.tools.length && Array.isArray(ev.cards) && !ev.cards.length ? sanitizeMessageReaction(ev.agentReaction) : undefined;
+        const segments = sanitizeMessageSegments(ev.messageSegments);
+        finalSegments = !ev.fallbackFrom && !streamedCards.length && Array.isArray(ev.cards) && !ev.cards.length && !finalReaction && segments?.join("\n\n") === ev.text ? segments : undefined;
+        const supplied = sanitizeReplyReference(ev.directedReply, 400);
+        const candidate = resolveDirectedReply(interactions?.replyCandidates, supplied?.messageId);
+        finalDirected = !interactions?.reply && !ev.fallbackFrom && !finalReaction && !finalSegments && !streamedCards.length && Array.isArray(ev.cards) && !ev.cards.length && supplied?.text === candidate?.text ? candidate : undefined;
         if (typeof ev.model === "string") activeModel = ev.model;
         if (typeof ev.fallbackFrom === "string") fallbackFrom = ev.fallbackFrom;
         if (typeof ev.text === "string") {
@@ -76,7 +89,11 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
         }
         yield { type: "step", index: 2 };
       } else if (ev.type === "done") {
+        if (sawDone) return;
         sawDone = true;
+        if (finalReaction) yield { type: "social-reaction", emoji: finalReaction };
+        if (finalSegments) yield { type: "message-segments", segments: finalSegments };
+        if (finalDirected) yield { type: "directed-reply", reference: finalDirected };
         yield { type: "done" };
       }
     };
@@ -94,7 +111,10 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
     }
     buffer += decoder.decode();
     if (buffer.trim()) yield* handleLine(buffer);
-    if (!sawDone) yield { type: "done" };
+    if (!sawDone) {
+      if (finalReaction || finalSegments || finalDirected) throw new Error("Incomplete AI response. Please retry.");
+      yield { type: "done" };
+    }
     return;
   }
 
@@ -120,6 +140,13 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
   for (const card of cards) {
     if (isSupportedCard(card)) yield { type: "card", card };
   }
+  const reaction = allowSocialReaction && !cards.length && !rows.length ? sanitizeMessageReaction(result.agentReaction) : undefined;
+  if (reaction) yield { type: "social-reaction", emoji: reaction };
+  const segments = sanitizeMessageSegments(result.messageSegments);
+  if (!reaction && !result.fallbackFrom && !cards.length && segments && segments.join("\n\n") === result.text) yield { type: "message-segments", segments };
+  const supplied = sanitizeReplyReference(result.directedReply, 400);
+  const candidate = resolveDirectedReply(interactions?.replyCandidates, supplied?.messageId);
+  if (!interactions?.reply && !reaction && !segments && !result.fallbackFrom && !cards.length && candidate && supplied?.text === candidate.text) yield { type: "directed-reply", reference: candidate };
   yield { type: "step", index: 2 };
   yield { type: "done" };
 }

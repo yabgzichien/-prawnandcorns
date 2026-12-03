@@ -1410,3 +1410,48 @@ button:disabled,
 @keyframes onb-shine { to { transform: translateX(120%); } }
 @keyframes onb-ray { from { opacity: 0; transform: scale(.4); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.25); } }
 @media (prefers-reduced-transparency: reduce) { .onb-card::before { display: none; } .onb-bubble { background: var(--surface); backdrop-filter: none; } }
+
+/* Message controls remain keyboard- and touch-accessible. Only de-emphasize
+   idle fine-pointer action icons; an applied reaction is always visible. */
+.compass-message-actions { min-height: 44px; }
+.compass-message-actions button { transition: opacity var(--motion-press) ease-out, background-color var(--motion-press) ease-out; }
+@media (hover: hover) and (pointer: fine) {
+  .compass-message-actions button:not([data-has-reaction="true"]) { opacity: .65; }
+  .compass-message-group:hover > .compass-message-actions button,
+  .compass-message-group:focus-within > .compass-message-actions button,
+  .compass-message-actions button:focus-visible,
+  .compass-message-actions button[aria-expanded="true"] { opacity: 1; }
+}
+.compass-message-popover { max-height: calc(100dvh - 16px); overflow: auto; }
+.compass-message-popover:not(:popover-open) { display: none; }
+.compass-feedback-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .compass-segment[data-fresh="true"] { animation: compass-segment-enter var(--motion-disclosure) cubic-bezier(.2,.8,.25,1) both; }
+  .compass-segment:nth-child(2) { animation-delay: 35ms; }
+  .compass-segment:nth-child(3) { animation-delay: 70ms; }
+  .compass-reaction-pop { animation: compass-reaction-enter 220ms cubic-bezier(.2,1.25,.4,1) both; }
+  .compass-message-popover:popover-open { animation: compass-segment-enter 150ms ease-out both; }
+  .compass-feedback-dot { animation: compass-feedback-pulse 1.5s ease-in-out infinite; }
+}
+@keyframes compass-segment-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes compass-reaction-enter { from { opacity: .4; transform: scale(.78); } to { opacity: 1; transform: scale(1); } }
+@keyframes compass-feedback-pulse { 50% { opacity: .45; } }
+
+/* Quotes are typographic context, not a second card inside the bubble. */
+.compass-reply-quote {
+  color: var(--label-2);
+  border-color: color-mix(in srgb, var(--label-2) 52%, transparent);
+  background: transparent;
+}
+.compass-reply-quote[data-quote-tone="outgoing"] {
+  color: var(--accent-fg);
+  border-color: color-mix(in srgb, var(--accent-fg) 56%, transparent);
+}
+.compass-reply-link { cursor: pointer; }
+.compass-reply-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .compass-reply-link:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+}
