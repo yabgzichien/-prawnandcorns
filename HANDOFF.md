@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, prevent campus tool scrolling from clipping the chat header
+
+- AgentPanel now scrolls only its message scrollport when opening a campus tool. The former scrollIntoView also scrolled the overflow-hidden chat main by 43 px in production Chromium, hiding the restore control. Added a regression case in chat-autoscroll.spec.ts.
+- Verified the scoped scrolling logic by temporary browser injection on production Chromium at 1568 and 390 px with Timetable and Assignments; the outer scroll remained zero, controls were hit-testable, and desktop restore worked. Copy check passed; npm test: 526 passed, 3 skipped; lint: zero errors, six warnings. Shared matching dependencies were reused without installing packages.
+- Local production build and source-based E2E are not run because available disk is below 10 GiB; the temporary browser injection is not a deployed-build test.
+
+
 ### 3 Dec 2026, conversational interaction merge review
 
 - Owner approved the inline quote-line design and merge. Simplified nested quote cards into transparent, two-line excerpts with a 2px rule, semantic foreground colors and consistent action sizes. Verified dark/light quote navigation using the private production preview. Recorded the five requested presentation clips (acceptance scenarios 4-8) in docs/AGENT_DEMO_SCRIPT.md; recording itself remains post-release work.

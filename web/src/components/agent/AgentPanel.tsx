@@ -1413,8 +1413,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       messages: [...conv.messages, userMsg, agentMsg],
     }, true);
     window.setTimeout(() => {
-      const cards = document.querySelectorAll<HTMLElement>("[data-tool-card]");
-      cards[cards.length - 1]?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      const el = scroller.current;
+      if (!el) return;
+      const cards = el.querySelectorAll<HTMLElement>("[data-tool-card]");
+      const card = cards[cards.length - 1];
+      if (!card) return;
+      // scrollIntoView can also scroll the overflow-hidden chat shell and clip its header.
+      el.scrollTo({
+        top: el.scrollTop + card.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientTop,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
     }, 350);
   }, [commitConversation, inline, todayFullscreen, desktop, layoutMode, switchLayoutMode, running, liveConversationId, cancelReactionFeedback]);
 
