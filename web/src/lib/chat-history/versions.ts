@@ -6,7 +6,7 @@ import {
 
 /** IDs never collide with a message on a hidden continuation. */
 export function maxConversationMessageId(conv: ConversationRecord): number {
-  return Math.max(0, ...conv.messages.map(m => m.id), ...(conv.promptVersions ?? []).flatMap(g =>
+  return Math.max(0, conv.memoryClearedThroughId ?? 0, ...conv.messages.map(m => m.id), ...(conv.promptVersions ?? []).flatMap(g =>
     g.versions.flatMap(v => [v.userId, ...(v.tail ?? []).map(m => m.id)])));
 }
 
