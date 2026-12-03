@@ -52,6 +52,17 @@ export type PersistedAgentMessage = {
 
 export type PersistedChatMessage = PersistedUserMessage | PersistedAgentMessage;
 
+/** Alternate suffixes share the visible prefix. The current suffix is in messages. */
+export type PromptVersion = {
+  userId: number;
+  tail?: PersistedChatMessage[];
+  memory?: AgentSessionMemory;
+};
+export type PromptVersionGroup = { versions: PromptVersion[] };
+export const MAX_PROMPT_VERSION_GROUPS = 8;
+export const MAX_PROMPT_VERSIONS = 5;
+export const MAX_ARCHIVED_VERSION_MESSAGES = 180;
+
 export type ConversationRecord = {
   version: 1;
   id: string;
@@ -64,6 +75,7 @@ export type ConversationRecord = {
   archived: boolean;
   temporary?: boolean;
   branchedFromId?: string;
+  promptVersions?: PromptVersionGroup[];
   messages: PersistedChatMessage[];
   memory: AgentSessionMemory;
 };

@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
-  AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown,
+  AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown, ChevronLeft, ChevronRight,
   Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Shield, Square, X,
 } from "lucide-react";
@@ -19,6 +19,7 @@ import {
   createConversation, deriveFollowUpSuggestions, generateConversationTitle,
   pruneConversations, rebuildMemoryForMessages,
 } from "@/lib/chat-history/helpers";
+import { maxConversationMessageId, preparePromptVersion, promptVersionPosition, switchPromptVersion } from "@/lib/chat-history/versions";
 import { chatHistoryStore, type AssistantLayoutMode } from "@/lib/chat-history/storage";
 import {
   MAX_CONVERSATIONS_PER_PROFILE,
@@ -371,7 +372,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         activeConvRef.current = selected;
         memoryRef.current = selected.memory;
         setMemoryView(selected.memory);
-        idRef.current = selected.messages.reduce((max, m) => Math.max(max, m.id), 0);
+        idRef.current = maxConversationMessageId(selected);
       }
     });
     return () => { active = false; };
@@ -942,7 +943,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     setActiveConv(target);
     memoryRef.current = target.memory;
     setMemoryView(target.memory);
-    idRef.current = target.messages.reduce((max, m) => Math.max(max, m.id), 0);
+    idRef.current = maxConversationMessageId(target);
     chatHistoryStore.setActiveId(STUDENT.id, target.id);
     nearBottomRef.current = true;
     setShowJumpLatest(false);
@@ -1002,6 +1003,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       ...curr,
       updatedAt: new Date().toISOString(),
       memory: clearedMem,
+      promptVersions: curr.promptVersions?.map(g => ({ versions: g.versions.map(v => v.tail ? { ...v, memory: clearedMem } : v) })),
     };
     commitConversation(updated, !curr.temporary);
     setSessionNotice("Session memory cleared. Previous messages stay visible.");
@@ -1067,55 +1069,41 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     );
 
     const cleanPrompt = userMsg.text.replace(/\n\nPicture:\s*.*$/i, "").trim();
-    const prefix = curr.messages.slice(0, idx - 1);
-    const rebuiltMem = rebuildMemoryForMessages(prefix, STUDENT.id, currentScheduleStamp, ctxRef.current.assignments);
-    const baseConv: ConversationRecord = {
-      ...curr,
-      messages: prefix,
-      memory: rebuiltMem,
-    };
-    void executePromptOnConv(baseConv, cleanPrompt, undefined, forcedMode);
+    idRef.current = Math.max(idRef.current, maxConversationMessageId(curr));
+    const alternate = preparePromptVersion(curr, userMsg.id, idRef.current + 1);
+    if (!alternate) { setSessionNotice("Version limit reached. Start a new chat to generate another response."); return; }
+    const rebuiltMem = rebuildMemoryForMessages(alternate.messages, STUDENT.id, currentScheduleStamp, ctxRef.current.assignments);
+    void executePromptOnConv({ ...alternate, memory: rebuiltMem }, cleanPrompt, undefined, forcedMode);
   }, [currentScheduleStamp, executePromptOnConv, running]);
 
-  const branchFromEdit = useCallback((userMsgId: number, editedText: string) => {
+  const editPromptVersion = useCallback((userMsgId: number, editedText: string) => {
     const clean = editedText.trim();
     if (!clean || running) return;
     const curr = activeConvRef.current;
-    const idx = curr.messages.findIndex((m) => m.id === userMsgId && m.role === "user");
-    if (idx < 0) return;
-
-    const prefix = curr.messages.slice(0, idx);
-    const tail = curr.messages.slice(idx);
-    const tailHadSaved = tail.some(
-      (m) => m.role === "agent" && Object.values(m.cardStates ?? {}).some((s) => s.status === "saved" || s.status === "applied"),
-    );
-
-    const rebuiltMem = rebuildMemoryForMessages(prefix, STUDENT.id, currentScheduleStamp, ctxRef.current.assignments);
-    const branchTitle = `Branch: ${generateConversationTitle(clean)}`.slice(0, 64);
-    const branchConv: ConversationRecord = {
-      ...createConversation(STUDENT.id, {
-        temporary: curr.temporary,
-        title: branchTitle,
-        titleSource: "auto",
-        branchedFromId: curr.temporary ? undefined : curr.id,
-        scheduleStamp: currentScheduleStamp,
-      }),
-      messages: prefix,
-      memory: rebuiltMem,
-    };
-
-    const nextRestored = new Set<string>();
-    for (const m of prefix) nextRestored.add(`${branchConv.id}:${m.id}`);
-    setRestoredIds((prev) => new Set([...prev, ...nextRestored]));
-    idRef.current = prefix.reduce((max, m) => Math.max(max, m.id), 0);
+    const original = curr.messages.find(m => m.id === userMsgId && m.role === "user");
+    if (!original || clean === original.text.trim()) { setEditingMsgId(null); return; }
+    idRef.current = Math.max(idRef.current, maxConversationMessageId(curr));
+    const alternate = preparePromptVersion(curr, userMsgId, idRef.current + 1);
+    if (!alternate) { setSessionNotice("Version limit reached. Start a new chat to try another prompt."); return; }
+    const rebuiltMem = rebuildMemoryForMessages(alternate.messages, STUDENT.id, currentScheduleStamp, ctxRef.current.assignments);
     setEditingMsgId(null);
-    setSessionNotice(
-      tailHadSaved
-        ? "Original chat and saved actions were kept. Continuing in a new branch."
-        : "Created a branched chat from your edited message.",
-    );
-    void executePromptOnConv(branchConv, clean);
+    setSessionNotice(null);
+    void executePromptOnConv({ ...alternate, memory: rebuiltMem }, clean);
   }, [currentScheduleStamp, executePromptOnConv, running]);
+
+  const selectPromptVersion = useCallback((userId: number, delta: -1 | 1) => {
+    if (running || abort.current) return;
+    const curr = activeConvRef.current;
+    const next = switchPromptVersion(curr, userId, delta);
+    if (!next) { setSessionNotice("Unable to switch versions. Your current response is unchanged."); return; }
+    setEditingMsgId(null);
+    setSessionNotice(null);
+    // Restoring a version is navigation, never an action or a new provider call.
+    setRestoredIds(prev => new Set([...prev, ...next.messages.map(m => `${next.id}:${m.id}`)]));
+    idRef.current = Math.max(idRef.current, maxConversationMessageId(next));
+    nearBottomRef.current = false;
+    commitConversation({ ...next, updatedAt: new Date().toISOString() }, !next.temporary);
+  }, [commitConversation, running]);
 
   const syncSimulationParams = useCallback((nextParams: SimulationParams) => {
     const updatedMem: AgentSessionMemory = {
@@ -1642,7 +1630,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   {msgs.map((m, msgIdx) => m.role === "user" ? (
                     <div key={`${activeConv.id}-${m.id}`} className="flex flex-col items-end gap-0">
                       {editingMsgId === m.id ? (
-                        <div className="w-full max-w-md space-y-2 rounded-2xl bg-surface-2 p-3">
+                        <div role="group" aria-label="Edit message" className="w-full max-w-md space-y-2 rounded-2xl bg-surface-2 p-3">
                           <textarea
                             value={editDraft}
                             onChange={(e) => setEditDraft(e.target.value)}
@@ -1658,17 +1646,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                             autoFocus
                             className="w-full resize-none rounded-xl border border-sep bg-surface-2 px-3 py-2 text-[0.9rem] text-label outline-none focus-visible:ring-2 focus-visible:ring-accent"
                           />
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[0.72rem] text-label-2">Keeps the original chat.</span>
+                          <div className="flex flex-wrap items-center justify-end gap-2">
                             <div className="flex gap-1.5">
                               <button type="button" onClick={() => setEditingMsgId(null)} className="press btn btn-sm btn-plain">Cancel</button>
                               <button
                                 type="button"
                                 disabled={!editDraft.trim() || running}
-                                onClick={() => branchFromEdit(m.id, editDraft)}
+                                onClick={() => editPromptVersion(m.id, editDraft)}
                                 className="press btn btn-sm btn-primary disabled:opacity-40"
                               >
-                                Save & branch
+                                Send
                               </button>
                             </div>
                           </div>
@@ -1683,6 +1670,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                           >
                             {m.text}
                           </motion.div>
+                          <div className="flex items-center gap-1">
+                            <PromptVersionPager conversation={activeConv} userId={m.id} disabled={running} onSwitch={selectPromptVersion} />
                           {!running && (
                             <button
                               type="button"
@@ -1697,6 +1686,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                               <Pencil size={14} aria-hidden="true" />
                             </button>
                           )}
+                          </div>
                         </>
                       )}
                     </div>
@@ -1901,6 +1891,18 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} onClose={finishLiveConversation}/>}
     </>
   );
+}
+
+function PromptVersionPager({ conversation, userId, disabled, onSwitch }: {
+  conversation: ConversationRecord; userId: number; disabled: boolean; onSwitch: (id: number, direction: -1 | 1) => void;
+}) {
+  const position = promptVersionPosition(conversation, userId);
+  if (!position) return null;
+  return <div role="group" aria-label="Prompt versions" className="flex items-center text-xs tabular-nums text-label-2">
+    <button type="button" aria-label="Previous version" disabled={disabled || position.index === 0} onClick={() => onSwitch(userId, -1)} className="press grid h-10 w-10 place-items-center rounded-lg hover:bg-surface-2 disabled:opacity-30"><ChevronLeft size={16}/></button>
+    <span aria-live="polite" className="min-w-9 text-center">{position.index + 1}/{position.count}</span>
+    <button type="button" aria-label="Next version" disabled={disabled || position.index === position.count - 1} onClick={() => onSwitch(userId, 1)} className="press grid h-10 w-10 place-items-center rounded-lg hover:bg-surface-2 disabled:opacity-30"><ChevronRight size={16}/></button>
+  </div>;
 }
 
 function AgentBubble({
