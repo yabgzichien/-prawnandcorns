@@ -1855,7 +1855,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               ) : (
                 <div className={`mx-auto flex w-full flex-col gap-4 pt-2 ${isFullscreenDesktop ? "max-w-4xl" : "max-w-3xl"}`}>
                   {msgs.map((m, msgIdx) => m.role === "user" ? (
-                    <div key={`${activeConv.id}-${m.id}`} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex flex-col items-end gap-0 rounded-xl focus:outline-2 focus:outline-accent">
+                    <div key={`${activeConv.id}-${m.id}`} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex flex-col items-end gap-0 rounded-xl">
                       {editingMsgId === m.id ? (
                         <div role="group" aria-label="Edit message" className="w-full max-w-md space-y-2 rounded-2xl bg-surface-2 p-3">
                           <textarea
@@ -2244,7 +2244,7 @@ function AgentBubble({
   ) : null;
 
   return (
-    <div data-agent-response={m.id} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex min-w-0 flex-col gap-2 rounded-xl focus:outline-2 focus:outline-accent">
+    <div data-agent-response={m.id} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex min-w-0 flex-col gap-2 rounded-xl">
       {!m.done && (
         <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
           {traceDisclosure ?? (
@@ -2261,7 +2261,7 @@ function AgentBubble({
       {m.reactionFollowUp && <div className="max-w-[92%]"><div className="mb-1 text-xs text-label-2">Following up on your {m.reactionFollowUp.emoji} reaction</div><ReplyQuote reference={m.reactionFollowUp.target} onJump={onJumpFeedback} /></div>}
 
       {m.segments?.length ? <div className="flex flex-col items-start gap-1">
-        {m.segments.map((segment, index) => <div key={index} data-chat-segment-id={`${m.id}:${index}`} data-fresh={historical ? undefined : "true"} tabIndex={-1} className="compass-segment compass-message-group max-w-[96%] min-w-0 rounded-2xl focus:outline-2 focus:outline-accent">
+        {m.segments.map((segment, index) => <div key={index} data-chat-segment-id={`${m.id}:${index}`} data-fresh={historical ? undefined : "true"} tabIndex={-1} className="compass-segment compass-message-group max-w-[96%] min-w-0 rounded-2xl">
           <div className="rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
             <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><AgentText value={segment.text} /></MessageGestureSurface>
           </div>

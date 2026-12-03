@@ -17,6 +17,14 @@ test("Today chat composer remains anchored during rapid scrolling and resize", a
       document.querySelector(selector)!.append(filler);
     }
   });
+  for (const selector of [".today-dashboard", "[data-chat-scroll]"]) {
+    const scrollport = page.locator(selector);
+    await expect(scrollport).toHaveCSS("scrollbar-width", "none");
+    expect(await scrollport.evaluate(el => {
+      el.scrollTop = 200;
+      return el.scrollTop;
+    })).toBeGreaterThan(0);
+  }
   const samples = await page.evaluate(async () => {
     const footer = document.querySelector("[data-chat-composer]")!;
     const chat = document.querySelector("#today-chat")!;

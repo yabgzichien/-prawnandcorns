@@ -47,6 +47,7 @@ test("reply to an older answer, react without a request, preserve the quote and 
   await expect(quote).toBeVisible();
   await quote.click();
   await expect(first).toBeFocused();
+  await expect(first).toHaveCSS("outline-style", "none");
   await page.reload({ waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
   await expect(first.getByRole("button", { name: "Change reaction: Thinking" })).toBeVisible();

@@ -641,6 +641,10 @@ body {
   .today-divider:is(:hover,:focus-visible,:active)::before { background: var(--accent); }
 }
 .today-dashboard { min-width: 0; }
+/* Keep scrolling available without drawing persistent scrollbar chrome. */
+[data-chat-scroll], .today-dashboard { scrollbar-width: none; }
+[data-chat-scroll]::-webkit-scrollbar, .today-dashboard::-webkit-scrollbar { display: none; }
+
 @media (min-width: 1024px) {
   .today-workspace > .today-agent { grid-area: 1 / 1; }
   .today-workspace > .today-divider { grid-area: 1 / 2; }
@@ -1418,6 +1422,9 @@ button:disabled,
 
 /* Message controls remain keyboard- and touch-accessible. Only de-emphasize
    idle fine-pointer action icons; an applied reaction is always visible. */
+/* Message containers are focus targets for quote navigation, not controls. */
+.compass-message-group[tabindex="-1"]:focus { outline: none; }
+.compass-message-group[tabindex="-1"]:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .compass-message-actions { min-height: 44px; }
 .compass-message-actions button { transition: opacity var(--motion-press) ease-out, background-color var(--motion-press) ease-out; }
 @media (hover: hover) and (pointer: fine) {

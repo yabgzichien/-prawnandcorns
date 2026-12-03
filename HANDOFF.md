@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, remove persistent chat scrollbar and message outline
+
+- Hide scrollbar chrome on chat history and Today dashboard without disabling scrolling. Remove the large message-container focus outline for incoming, outgoing and segmented messages; retain a subtle keyboard-visible background and existing interactive control focus indicators. Keep the resize divider and quote navigation.
+- Copy check and targeted ESLint passed. Two targeted Chromium tests passed: scrolling and composer anchoring, and quote focus without an outline with message reply/reaction recovery. Existing XR CSS warning remains; full suite, production build, Safari and physical mobile devices not retested.
+- Based on ce61aa9 using an exported snapshot and isolated Git index; existing dirty checkout and linked worktrees untouched.
+
+
 ### 4 Dec 2026, simplify chat controls and anchor Today composer
 
 - Desktop Today uses a viewport-height flex shell and independent dashboard and message scrollports. Removed scroll-driven chat-height calculation from TodayDivider; width resizing is unchanged. Quoted-message navigation scrolls only the message container. Full-screen title and Demo data disclosure share a wrapping row. Removed normal Copy response, Regenerate response and Regenerate reaction controls while retaining context-menu Copy text, error/stopped Retry, smart-gap Recheck, reactions, replies and prompt editing.
