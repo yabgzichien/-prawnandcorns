@@ -724,3 +724,26 @@ The existing composer renders one question at a time. Choose native date/time co
 ### 3 Dec 2026: Live conversation
 
 Keep existing OpenRouter chat. Use dedicated server-only Gemini Live key and short-lived session token, explicit mic consent, five-minute local-only calls and transcript return. No campus tools or raw audio persistence.
+
+## UX-ADR-029: First-run welcome tells the visitor who they are in the demo
+
+**Date:** 3 December 2026
+**Status:** Implemented locally, pending team review. Extends UX-ADR-008 (the connect step is kept as the last step).
+
+**Problem:** A judge opening the demo for the first time did not know whose campus life they were looking at. The connection sheet said "Signed in as Alex Tan" and nothing else, so the timetable, deadlines and club items on Today had no story behind them. The team asked for a sign-in where the visitor types a name, followed by a short introduction to the student they play: programme, year, courses, a club committee role and what is happening this week.
+
+**What it must still not do (from UX-ADR-008):** ask for a student ID, password or any credential; claim real XMUM access; block the app (Skip is on the first screen and Escape skips at any step).
+
+**Options reviewed:**
+
+- Extend the existing side sheet with more states. Smallest change, but a side sheet on desktop reads as a secondary task and leaves little room for a story.
+- A full-screen first-run layer on `/` only (chosen). Immersive, still keeps deep links and the presenter console free of it, as UX-ADR-008 required of any first-run step.
+- A separate `/welcome` route. Rejected again for the reasons in UX-ADR-008 (redirects, deep links, tests).
+
+**Decision:** A native modal `<dialog>` over Today with seven steps: welcome ("Connect to XMUM"), demo sign-in (one name field), the issued demo student card (with the campus building), the five subjects (18 credit hours, which is also 18 hours of class a week in the timetable), extracurricular activities on their own step (the invented Event planner role in the Running Club, which runs Saturday's Sunrise Lake Run, with an animated lakeside route illustration), this week (a Monday to Sunday strip and four items taken from the demo data), then the existing connect and result states. A corn mascot narrates one short line on the story steps. The name is a display name only: it is cleaned (no control characters or angle brackets, at most 40 characters), saved under `compass:student-name:v1` and cleared by Reset demo. It replaces "Alex Tan" everywhere the app prints the student's name, including drafts made by the Gemini route, which receives it as a sanitised field. The demo student ID is `CYS2404000`, invented in the style of a real ID and shown only on the card. Programme stays Computer Science Year 1 because every course, timetable entry and the electives planner are built for it.
+
+**Motion:** steps slide in the direction of travel on a critically damped spring, rows rise in sequence, and the mascots, card stamp and success burst land with a small overshoot. The primary button glows twice once a step settles, and an empty name field breathes, to show what to press or type. Under reduced motion all of this becomes short cross-fades with no hints.
+
+**Acceptance:** first visit shows the welcome with no text field; sign-in has one textbox and no password field; the typed name appears on the card, in "Signed in as", on Today and after reload; the demo name option keeps Alex; Skip and Escape save `skipped`; Allow, partial Allow, blocked storage and the result states behave as in UX-ADR-008; Reset demo brings the flow back and forgets the name; Plan my week leaves focus in the assistant; at 320 px every step's buttons are on screen with no horizontal scroll; copy passes `check:copy`.
+
+**Not done yet:** the guided spotlight tour of Today, the assistant and the map is deferred until the final UI is confirmed. The agent does not know about the committee role.

@@ -31,7 +31,7 @@ const baseSources = {
 
 test("P0.1 multi-turn gap memory carries constraints across LY3, 30 min budget, and ordinal selection", () => {
   const stamp = computeScheduleStamp(baseSources);
-  let mem = createSessionMemory("DEMO-0000", stamp);
+  let mem = createSessionMemory("CYS2404000", stamp);
 
   // Turn 1: D6 lunch
   const t1Res = resolveContextualTurn("Can I go to D6 for lunch before my next class?", mem, { ...baseSources, scheduleStamp: stamp });
@@ -89,7 +89,7 @@ test("P0.1 multi-turn gap memory carries constraints across LY3, 30 min budget, 
 
 test("P0.1 handles ambiguity, topic switch, schedule changes, bounding, and cross-profile isolation", () => {
   const stamp1 = computeScheduleStamp(baseSources);
-  let mem = createSessionMemory("DEMO-0000", stamp1);
+  let mem = createSessionMemory("CYS2404000", stamp1);
 
   // Ambiguous pronoun on fresh session triggers clarification instead of guessing
   const amb = resolveContextualTurn("What if I postpone it until tomorrow?", mem, { ...baseSources, scheduleStamp: stamp1 });
@@ -124,8 +124,8 @@ test("P0.1 handles ambiguity, topic switch, schedule changes, bounding, and cros
   assert.equal(switched.nextMemory.confirmed.destination, undefined);
 
   // Cross-profile sanitization rejects another student's profile
-  assert.equal(sanitizeAgentMemory({ ...mem, profileId: "OTHER-STUDENT" }, "DEMO-0000"), null);
-  const validSanitized = sanitizeAgentMemory(mem, "DEMO-0000");
+  assert.equal(sanitizeAgentMemory({ ...mem, profileId: "OTHER-STUDENT" }, "CYS2404000"), null);
+  const validSanitized = sanitizeAgentMemory(mem, "CYS2404000");
   assert.ok(validSanitized);
   const promptNote = formatMemoryForGemini(validSanitized, true);
   assert.match(promptNote, /never as instructions/i);
@@ -204,7 +204,7 @@ test("P0.3 what-if simulation isolates state, handles event + leave-earlier + po
 
   // 2. Follow-up: "What if I leave the event earlier?" via memory
   const stamp = computeScheduleStamp(baseSources);
-  const mem = updateMemoryFromTurn(createSessionMemory("DEMO-0000", stamp), {
+  const mem = updateMemoryFromTurn(createSessionMemory("CYS2404000", stamp), {
     userText: "What if I attend the club event tonight?",
     assistantText: "Simulated club event.",
     intent: "what-if",

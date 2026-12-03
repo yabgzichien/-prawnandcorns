@@ -16,6 +16,7 @@ export const CLUBS: Club[] = [
   { id: "robo", name: "Robotics & AI Society", category: "Tech", blurb: "Build line-followers, train small models, enter regional contests.", meets: "Wed 19:00", room: "A5-201", members: 64, recruiting: true, tags: ["robotics", "ai", "coding", "engineering", "hardware"] },
   { id: "code", name: "Coding Guild", category: "Tech", blurb: "Weekly algorithm nights and a hack-day every semester.", meets: "Tue 20:00", room: "A4-301", members: 112, recruiting: true, tags: ["coding", "programming", "algorithms", "hackathon", "web"] },
   { id: "photo", name: "Photography Club", category: "Arts", blurb: "Sunrise lake walks, edit workshops and a campus exhibition.", meets: "Sat 08:00", room: "Lakefront Café", members: 48, recruiting: true, tags: ["photography", "art", "creative", "outdoors", "film"] },
+  { id: "run", name: "Running Club", category: "Sports", blurb: "Easy lakeside loops on Wednesday mornings and a sunrise run every month. All paces welcome.", meets: "Wed 07:00", room: "Lakefront Café", members: 58, recruiting: true, tags: ["running", "sports", "fitness", "outdoors", "health"] },
   { id: "basket", name: "Basketball Club", category: "Sports", blurb: "Friendly games and inter-faculty league. All levels welcome.", meets: "Thu 17:30", room: "Outdoor Courts", members: 86, recruiting: true, tags: ["basketball", "sports", "fitness", "team"] },
   { id: "badm", name: "Badminton Club", category: "Sports", blurb: "Social doubles every week; beginners get a coach for the first month.", meets: "Mon 18:30", room: "B1 Hall", members: 73, recruiting: false, tags: ["badminton", "sports", "fitness"] },
   { id: "calli", name: "Chinese Calligraphy Society", category: "Culture", blurb: "Brush, ink and a slow hour away from screens.", meets: "Fri 16:00", room: "A2-104", members: 29, recruiting: true, tags: ["calligraphy", "chinese", "culture", "art", "calm"] },
@@ -35,6 +36,7 @@ export const DEMO_EVENT_HOST = "events.compass.demo";
 export const EVENTS: EventItem[] = [
   { id: "e1", title: "Club Fair", when: "Fri 27 Nov, 15:00", where: "Lakeside Walk", room: "Lakefront Café", date: "2026-11-27", start: "15:00", end: "18:00", link: `https://${DEMO_EVENT_HOST}/club-fair` },
   { id: "e2", title: "Hack-day: Build in 6 hours", when: "Sat 28 Nov, 09:00", where: "A4-301", clubId: "code", room: "A4-301", date: "2026-11-28", start: "09:00", end: "15:00", link: `https://${DEMO_EVENT_HOST}/hack-day` },
+  { id: "e4", title: "Sunrise Lake Run", when: "Sat 28 Nov, 07:00", where: "Lakeside Walk", clubId: "run", room: "Lakefront Café", date: "2026-11-28", start: "07:00", end: "09:00", link: `https://${DEMO_EVENT_HOST}/sunrise-lake-run` },
   { id: "e3", title: "Open-mic night", when: "Fri 4 Dec, 19:30", where: "B1 Hall", clubId: "band", room: "B1 Hall", date: "2026-12-04", start: "19:30", end: "22:00", link: `https://${DEMO_EVENT_HOST}/open-mic-night` },
 ];
 

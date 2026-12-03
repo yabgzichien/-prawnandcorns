@@ -36,7 +36,8 @@ test("an hours a week answer replaces the assumption", () => {
 });
 
 test("all three verdicts can be reached on the demo data, with the numbers behind them", () => {
-  const light = judge("Should I join the hackathon committee? About 1 hour a week");
+  // With 18 credits, Week 10 has under 6 spare hours until Lab 6 and Quiz 3 are in, so "fits" needs them submitted.
+  const light = assessCommitment({ request: ask("Should I join the hackathon committee? About 1 hour a week"), sources, submitted: ["a1", "a2"] });
   assert.equal(light.verdict, "fits", light.reasons.join(" | "));
   assert.ok(light.weeks.every((w) => w.slackAfter >= 6));
 

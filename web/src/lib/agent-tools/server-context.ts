@@ -92,6 +92,8 @@ export type DemoAgentContext = {
   reminders: Reminder[];
   personalEvents: PersonalEvent[];
   joined?: string[];
+  /** The display name typed on the demo sign-in step, cleaned. Absent means the demo name. */
+  studentName?: string;
   campus: CampusRequest;
   /** The student's own goals and routine, sanitised and capped like the rest of the plan. */
   goals: Goal[];

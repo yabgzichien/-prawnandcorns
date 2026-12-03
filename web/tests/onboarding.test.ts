@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { connectSystems, getConnections } from "../src/lib/connectors/connections.ts";
-import { ONBOARDING_KEY, clearOnboarding, readOnboarding, writeOnboarding } from "../src/lib/onboarding.ts";
+import { ONBOARDING_KEY, STUDENT_NAME_KEY, cleanStudentName, clearOnboarding, readOnboarding, readStudentName, writeOnboarding, writeStudentName } from "../src/lib/onboarding.ts";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -58,4 +58,31 @@ test("connectSystems reports failure instead of success when storage is blocked 
   assert.equal(connectSystems(["moodle"], "2026-11-27T09:00:00.000Z", blocked()), null);
   assert.equal(connectSystems([], "2026-11-27T09:00:00.000Z", memoryStorage()), null);
   assert.equal(connectSystems(["moodle"], "2026-11-27T09:00:00.000Z", null), null);
+});
+
+test("the demo name is cleaned, saved, cleared by an empty name and by Reset demo", () => {
+  assert.equal(cleanStudentName("  Sam\u0000  Lee\n "), "Sam Lee");
+  assert.equal(cleanStudentName("<b>Sam</b>"), "b Sam /b");
+  assert.equal(cleanStudentName("x".repeat(60)).length, 40);
+  assert.equal(cleanStudentName(42), "");
+
+  const s = memoryStorage();
+  assert.equal(readStudentName(s), null);
+  assert.equal(writeStudentName("  Sam Lee ", s), true);
+  assert.equal(readStudentName(s), "Sam Lee");
+  assert.equal(writeStudentName("", s), true);
+  assert.equal(readStudentName(s), null);
+
+  writeStudentName("Sam", s);
+  writeOnboarding("done", s);
+  clearOnboarding(s);
+  assert.equal(s.data.has(STUDENT_NAME_KEY), false);
+  assert.equal(readStudentName(s), null);
+});
+
+test("blocked storage keeps the name for this page session only", () => {
+  assert.equal(writeStudentName("Sam", blocked()), false);
+  assert.equal(readStudentName(blocked()), "Sam");
+  clearOnboarding(blocked());
+  assert.equal(readStudentName(blocked()), null);
 });

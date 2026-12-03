@@ -1,4 +1,5 @@
 import { atDay } from "../time.ts";
+import { readStudentName } from "../onboarding.ts";
 
 // ──────────────────────────────────────────────────────────
 // ALL DATA IN THIS FILE IS INVENTED FOR THE DEMO.
@@ -7,12 +8,21 @@ import { atDay } from "../time.ts";
 
 export type Tone = "blue" | "orange" | "purple" | "green" | "teal" | "red";
 
+export const DEMO_NAME = "Alex Tan";
+
+/**
+ * The demo student. The name is whatever the visitor typed on the sign-in step (Alex Tan until then, and always on the server).
+ * React components render it through `useStudentName` so the first client render matches the server.
+ */
 export const STUDENT = {
-  name: "Alex Tan",
-  first: "Alex",
+  get name() { return readStudentName() ?? DEMO_NAME; },
+  get first() { return this.name.split(" ")[0]; },
   programme: "BSc Computer Science (Year 1)",
-  id: "DEMO-0000",
+  year: "Year 1",
+  id: "CYS2404000",
   semester: "Semester 1, Week 10",
+  /** Invented committee role, told in the welcome story. The club itself is real demo data in `life.ts`. */
+  committee: { clubId: "run", role: "Event planner" },
 };
 
 export type Course = {
@@ -28,10 +38,10 @@ export type Course = {
 };
 
 export const COURSES: Course[] = [
-  { id: "cst1101", code: "CST1101", title: "Programming Fundamentals", kind: "Core", credits: 4, lecturer: "Dr. Lim (demo)", tone: "blue", blurb: "Variables, control flow, arrays and functions in Python.", assessment: "Labs 30%, Project 30%, Final 40%" },
-  { id: "mat1101", code: "MAT1101", title: "Calculus I", kind: "Core", credits: 3, lecturer: "Prof. Chen (demo)", tone: "orange", blurb: "Limits, derivatives and integrals of one variable.", assessment: "Problem sets 20%, Midterm 30%, Final 50%" },
-  { id: "cst1103", code: "CST1103", title: "Digital Logic Design", kind: "Core", credits: 3, lecturer: "Dr. Ooi (demo)", tone: "purple", blurb: "Boolean algebra, combinational and sequential circuits.", assessment: "Quizzes 20%, Labs 20%, Final 60%" },
-  { id: "eng1101", code: "ENG1101", title: "Academic English", kind: "Core", credits: 2, lecturer: "Ms. Rao (demo)", tone: "green", blurb: "Reading, essay writing and presentation skills.", assessment: "Essays 50%, Presentation 20%, Quizzes 30%" },
+  { id: "cst1101", code: "CST1101", title: "Programming Fundamentals", kind: "Core", credits: 5, lecturer: "Dr. Lim (demo)", tone: "blue", blurb: "Variables, control flow, arrays and functions in Python.", assessment: "Labs 30%, Project 30%, Final 40%" },
+  { id: "mat1101", code: "MAT1101", title: "Calculus I", kind: "Core", credits: 4, lecturer: "Prof. Chen (demo)", tone: "orange", blurb: "Limits, derivatives and integrals of one variable.", assessment: "Problem sets 20%, Midterm 30%, Final 50%" },
+  { id: "cst1103", code: "CST1103", title: "Digital Logic Design", kind: "Core", credits: 4, lecturer: "Dr. Ooi (demo)", tone: "purple", blurb: "Boolean algebra, combinational and sequential circuits.", assessment: "Quizzes 20%, Labs 20%, Final 60%" },
+  { id: "eng1101", code: "ENG1101", title: "Academic English", kind: "Core", credits: 3, lecturer: "Ms. Rao (demo)", tone: "green", blurb: "Reading, essay writing and presentation skills.", assessment: "Essays 50%, Presentation 20%, Quizzes 30%" },
   { id: "gen1201", code: "GEN1201", title: "Malaysian Studies", kind: "GE", credits: 2, lecturer: "Dr. Siti (demo)", tone: "teal", blurb: "History, society and governance of Malaysia.", assessment: "Presentation 40%, Final 60%" },
 ];
 
@@ -71,7 +81,7 @@ export const CLASSES: ClassSession[] = [
   { id: "c7", courseId: "gen1201", day: 2, start: "14:00", end: "16:00", kind: "Lecture", room: "A3-601", status: "normal" },
   { id: "c8", courseId: "mat1101", day: 3, start: "10:00", end: "12:00", kind: "Tutorial", room: "A2-104", status: "makeup", noticeId: "n1" },
   { id: "c9", courseId: "cst1103", day: 3, start: "14:00", end: "16:00", kind: "Lab", room: "A5-201", status: "normal" },
-  { id: "c10", courseId: "eng1101", day: 4, start: "09:00", end: "11:00", kind: "Lecture", room: "A3-501", status: "normal" },
+  { id: "c10", courseId: "eng1101", day: 4, start: "09:00", end: "10:00", kind: "Lecture", room: "A3-501", status: "normal" },
   { id: "c11", courseId: "cst1101", day: 4, start: "14:00", end: "15:00", kind: "Tutorial", room: "A4-105", status: "normal" },
 ];
 

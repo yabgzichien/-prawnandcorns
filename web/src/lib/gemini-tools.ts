@@ -14,6 +14,7 @@ import { searchCampus } from "./data/campus.ts";
 import { emailQuestions, needsOnset, needsSymptom } from "./communication.ts";
 import { makeModelGuidedRequest } from "./model-guided-questions.ts";
 import { composeEmail } from "./email.ts";
+import { cleanStudentName } from "./onboarding.ts";
 import { draftTicket } from "./aska.ts";
 import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, leaveWarnings, rangeLabel } from "./leave.ts";
 import { findRooms, parseRoomRequest } from "./library/search.ts";
@@ -80,6 +81,7 @@ export function sanitizeDemoContext(raw: unknown): SanitizedDemoRequest {
   return {
     submitted,
     joined: sanitizeJoinedClubs(value.joined),
+    ...(cleanStudentName(value.studentName) ? { studentName: cleanStudentName(value.studentName) } : {}),
     studySessions: sanitizeDemoStudySessions(value.studySessions),
     ...sanitizePlanExtras(value),
     goals: sanitizeGoals(value.goals),
@@ -240,7 +242,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const dept = DEPARTMENTS.find((d) => d.id === args.department);
         const need = typeof args.need === "string" ? args.need.slice(0, 300) : "";
         if (!dept || !need.trim()) return { value: { error: "Choose an office from the list and say what the student needs." }, summary: "Draft not created" };
-        const draft = composeEmail(dept, need);
+        const draft = composeEmail(dept, need, "formal", context.studentName);
         const questions = emailQuestions(need);
         return {
           value: { draft: { to: `${dept.name} <${dept.email}>`, subject: draft.subject, body: draft.body }, sent: false, questions, ready: !questions.some(q => !q.optional), note: "Compass never sends email. If questions remain, the student answers them in the review form before sending." },
@@ -534,7 +536,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "prepare_aska_ticket": {
         const problem = typeof args.problem === "string" ? args.problem.slice(0, 400) : "";
-        const draft = draftTicket(problem);
+        const draft = draftTicket(problem, {}, context.studentName);
         if (!draft) return { value: { error: "That does not look like a hostel fault. Do not prepare a help desk ticket." }, summary: "Not a hostel fault" };
         return {
           value: { ticket: { path: draft.path, location: draft.block && draft.room ? `${draft.block}-${draft.room}` : "missing, ask the student to add it", urgent: draft.urgent, title: draft.title }, submitted: false, questions: [!draft.block || !draft.room ? "Which block and room?" : null, needsSymptom(problem) ? "What exactly happens?" : null, needsOnset(problem) ? "When did it start?" : null].filter(Boolean), note: "The student can provide these details in the review form, then review and submit. Nothing is sent." },
