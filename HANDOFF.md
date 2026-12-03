@@ -399,6 +399,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, sticky Chat viewport preview
+
+- Scope: TodayDivider, two sticky height CSS rules, and a focused browser regression. Measure the intersection of the visible viewport and ancestor scrollports, listen to captured ancestor scroll and visual viewport events, and coalesce geometry updates. Preserve resize controls and the existing desktop/mobile layout.
+- Local integration checkout passed two Chromium viewport tests (document scrolling and nested scroll container at 1568x930 with dark mode, resizing, return to top and inner dialog alignment), targeted ESLint and copy check. Actual user's browser has not been reproduced. Exact isolated snapshot browser tests, full build and full regression pending. No credentials or unrelated changes included. Draft preview only; no merge to main.
+
+
 ### 3 Dec 2026, campus tools stay in a bar above the chat
 
 - Once a conversation has started, the nine campus tools show as one scrolling row of chips above the messages (CampusTools.tsx bar variant, AgentPanel.tsx), so opening one tool no longer hides the others. The tool in the latest answer is marked with aria-current.
