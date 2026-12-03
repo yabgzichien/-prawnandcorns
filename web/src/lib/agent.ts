@@ -6,6 +6,9 @@ import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus, type Place, type Room } from "
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
 import { WIDGET_META, type WidgetId, type WidgetPref } from "./state";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
+import { emailQuestions } from "./communication";
+import type { GuidedCommunication } from "./guided-communication";
+import type { ModelGuidedRequest } from "./model-guided-questions";
 import { composeEmail, extractNeed, routeDepartment, type Draft } from "./email";
 import { classBlocksFrom, demoStudyProposal, tasksFrom } from "./planning-demo";
 import { asMalaysiaIso, validateStudySessions, type StudyProposal, type StudySession } from "./planning";
@@ -84,7 +87,9 @@ export type AgentCard =
   | { kind: "class"; session: ClassSession; notice?: Notice; makeup?: ClassSession; next?: ClassSession }
   | { kind: "schedule"; label: string; items: ClassSession[] }
   | { kind: "room"; room: Room; place: Place }
-  | { kind: "email"; draft: Draft; need: string }
+  | { kind: "email"; draft: Draft; need: string; clarified?: boolean }
+  | { kind: "guided-questions"; request: GuidedCommunication }
+  | { kind: "model-questions"; request: ModelGuidedRequest }
   | { kind: "layout"; summary: string[]; before: WidgetPref[]; after: WidgetPref[] }
   | { kind: "clubs"; items: Club[] }
   | { kind: "fees"; due: number; label: string; dueIso: string; paid: number; total: number }
@@ -1008,9 +1013,16 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           return { output: best ? `${best.dept.name}, ${Math.round(Math.min(0.97, 0.55 + best.confidence * 0.45) * 100)}% match` : "No clear match", value: best };
         }, signal);
         yield { type: "step", index: 2 };
-        const dept = routed?.dept ?? routeDepartment("student affairs welfare")[0].dept;
+        if (!routed) {
+          yield* say("Which campus office should receive your email? Open Mail assistant to choose the recipient and describe what you need.", signal);
+          break;
+        }
+        const dept = routed.dept;
         const draft = yield* tool("email.compose", `${dept.email}, formal`, () => ({ output: "Draft ready, not sent", value: composeEmail(dept, need, "formal") }), signal);
-        yield* say(`The draft is addressed to the **${dept.name}** (${dept.email}). They handle ${dept.handles.toLowerCase()}. I've drafted it below. **Nothing is sent automatically**: edit it, copy it, or open it in your mail app when you're happy.`, signal);
+        const questions = emailQuestions(need);
+        if (questions.some(q => !q.optional)) {
+          yield* say("I have prepared a draft preview. Before sending, answer the questions below so the office knows exactly what you need.", signal);
+        } else yield* say(`The draft is addressed to the **${dept.name}** (${dept.email}). They handle ${dept.handles.toLowerCase()}. I've drafted it below. **Nothing is sent automatically**: edit it, copy it, or open it in your mail app when you're happy.`, signal);
         yield { type: "card", card: { kind: "email", draft, need } };
         break;
       }

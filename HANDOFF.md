@@ -399,11 +399,25 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, resolve adaptive questions PR #15 against voice PR #14
+
+- Preserved both question-card filtering and the newly merged card fade, plus the full API-only voice dictation and stream coalescing implementation. Retained both handoff entries. Rebuilt the isolated release snapshot against main at 66f27d6; full ESLint (zero errors, six warnings), TypeScript and production build passed again.
+- Earlier 455 unit and five production-browser tests were run before this two-file conflict resolution. The full post-merge E2E suite, live provider and physical device checks remain outstanding. Local integration checkout is untouched.
+
+
+### 3 Dec 2026, release adaptive guided questions in the real assistant
+
+- Integrates the approved progressive question card into the actual Chat composer, including deterministic Email and AskA preflight and the Gemini/OpenRouter ask_guided_questions tool. The model can choose one to four relevant questions with date, time, number, choice, yes/no preference confirmation, or free text. All answers return in one continuation; no approval to send or save is inferred from a question answer. Native date/time inputs and strict custom date validation are included.
+- Release snapshot reconstructed from main at ab3980e plus only related implementation, necessary communication/draft validation dependencies, tests and design decision. Original voice and layout code retained; unrelated in-progress voice, notification, dashboard, sync and communication screen work excluded. No dependency installation, secrets or real university connection included.
+- Snapshot verification: 455 unit tests passed, one skipped, zero failed; complete ESLint zero errors and six existing warnings; TypeScript and production build passed (27 static pages); all five focused Chromium E2E cases passed on the production build. Model API responses were mocked, date picker activation was instrumented, and physical Safari/live upstream model behavior and the entire browser suite are not verified. Initial Turbopack build with a symlinked node_modules failed resolution; a temporary APFS clone of existing dependencies resolved it without changing repository configuration.
+- This release PR is for review before merging; no production deployment is claimed. Existing dirty local checkout and linked worktrees are preserved.
+
 ### 3 Dec 2026, API-only voice and stable streamed responses
 
 - Permanent requirement: use MediaRecorder plus /api/transcribe exclusively, never browser SpeechRecognition, on-device speech or language packs. Removed obsolete browser adapter. Restored the mic-anchored status pill, disabled unavailable mic and kept manual typing, draft retention, API error handling and review-before-send. Updated voice specification and regression tests.
 - Coalesced desktop cumulative text snapshots over 36ms with immediate first text and flush on non-text events, completion and stop. Removed reply layout motion and use a short fade for cards. Original animated background and agent status indicators remain unchanged.
 - Shared local preview passed eight voice/keyboard Chromium tests and two earlier desktop status animation tests. Earlier TypeScript, targeted ESLint and copy check passed. The additional cancellation test initially failed; New Chat and conversation switching now cancel active recording and clear status, with the rerun passing all eight cases. Existing desktop auto-scroll test still failed before release. Real provider audio, physical Safari and full release regression remain unverified. PR deliberately excludes concurrent guided communication and campus sync work.
+
 
 ### 3 Dec 2026, desktop history animation and restore original chat background
 

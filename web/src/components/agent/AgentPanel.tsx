@@ -35,6 +35,10 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SPRING, SPRING_FAST, useMediaQuery } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
+import { GuidedQuestionCard } from "./GuidedQuestionCard";
+import { prepareGuidedCommunication, finishGuidedCommunication, type GuidedCommunication } from "@/lib/guided-communication";
+import type { GuidedAnswer } from "@/lib/guided-questions";
+import { makeModelGuidedRequest, formatModelContinuation } from "@/lib/model-guided-questions";
 import { ActiveProcessingRegion, AgentOrb } from "./AgentStatusIndicator";
 import { deriveAgentActivity } from "@/lib/agent-status";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
@@ -531,6 +535,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     rawPrompt: string,
     attachFile?: File,
     forcedMode?: "gemini" | "demo",
+    guidedCompletion?: { request: GuidedCommunication; answers: GuidedAnswer[] },
+    modelContinuation?: string,
   ) => {
     const text = rawPrompt.trim();
     if (!text) return;
@@ -554,7 +560,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const uid = ++idRef.current;
     const aid = ++idRef.current;
     const nowIso = new Date().toISOString();
-    const effectiveMode = forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
+    const guidedRequest = !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
+    const localGuided = Boolean(guidedRequest || guidedCompletion);
+    const effectiveMode = localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
 
     let liveBookings = ctxRef.current.library?.bookings ?? [];
     let liveCancelledBookings = ctxRef.current.library?.cancelledBookings ?? [];
@@ -699,7 +707,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       }
     };
 
-    const contextualPrompt = resolution.resolvedPrompt || text;
+    const contextualPrompt = modelContinuation ?? (resolution.resolvedPrompt || text);
     const ctx: AgentContext = {
       ...baseCtx,
       memory: resolution.nextMemory,
@@ -716,7 +724,26 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
     try {
       try {
-        if (resolution.intentOverride === "clarify") {
+        if (guidedCompletion || guidedRequest) {
+          const request = guidedCompletion?.request ?? guidedRequest!;
+          const answers = guidedCompletion?.answers ?? [];
+          if (!guidedCompletion && request.flow.questions.length) {
+            streamedText = request.kind === "aska"
+              ? "I can help you prepare an AskA ticket. I need a few details first."
+              : "I can help you draft that email. I need a few details first.";
+            const card: AgentCard = { kind: "guided-questions", request };
+            streamedCards.push(card);
+            patchCurrentAgent(m => ({ ...m, text: streamedText, cards: [card], done: true }));
+          } else {
+            const card = finishGuidedCommunication(request, answers);
+            if (!card) throw new Error("Some details could not be validated. Please review your request.");
+            streamedText = card.kind === "aska"
+              ? "Here is your AskA ticket with the details you provided. Review it before submitting. Nothing has been submitted."
+              : "Here is your email draft with the details you provided. Review it before sending. Nothing has been sent.";
+            streamedCards.push(card);
+            patchCurrentAgent(m => ({ ...m, text: streamedText, cards: [card], done: true }));
+          }
+        } else if (resolution.intentOverride === "clarify" && !modelContinuation) {
           await consume(runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal));
         } else {
           const selectedModel = model === "" ? undefined : model;
@@ -1210,7 +1237,32 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   })();
 
   const lastAgentMsg = lastAgentIndex >= 0 ? (msgs[lastAgentIndex] as PersistedAgentMessage) : undefined;
-  const derivedSuggestions = deriveFollowUpSuggestions(lastAgentMsg, memoryView);
+  const pendingGuidedCard = lastAgentMsg?.done && lastAgentMsg.status === "complete"
+    ? lastAgentMsg.cards.find((card): card is Extract<AgentCard, { kind: "guided-questions" }> => card.kind === "guided-questions")
+    : undefined;
+  // Rebuild question metadata from the original text, including when restoring history.
+  const pendingGuided = pendingGuidedCard && typeof pendingGuidedCard.request?.original === "string"
+    ? prepareGuidedCommunication(pendingGuidedCard.request.original)
+    : null;
+  const pendingModelCard = lastAgentMsg?.done && lastAgentMsg.status === "complete"
+    ? lastAgentMsg.cards.find((card): card is Extract<AgentCard, { kind: "model-questions" }> => card.kind === "model-questions")
+    : undefined;
+  const pendingModel = pendingModelCard ? makeModelGuidedRequest(pendingModelCard.request?.original, pendingModelCard.request?.flow?.questions) : null;
+  const pendingFlow = pendingGuided?.flow ?? pendingModel?.flow;
+  const modelQuestionsUnavailable = Boolean(pendingModel && !pendingGuided && (mode !== "gemini" || geminiConfigured !== "ready"));
+  const derivedSuggestions = pendingFlow ? [] : deriveFollowUpSuggestions(lastAgentMsg, memoryView);
+
+  const completeGuided = (answers: GuidedAnswer[]) => {
+    const current = activeConvRef.current;
+    if (!pendingFlow || current.id !== activeConv.id || current.messages.at(-1)?.id !== lastAgentMsg?.id || running || modelQuestionsUnavailable) return;
+    const summary = answers.filter(a => a.answer).map(a => a.prompt + " " + a.answer).join("\n");
+    if (pendingGuided) {
+      void executePromptOnConv(current, summary || "Continue with the details provided", undefined, undefined, { request: pendingGuided, answers });
+    } else if (pendingModel) {
+      const continuation = formatModelContinuation(pendingModel, answers);
+      if (continuation) void executePromptOnConv(current, summary || "Continue with the details provided", undefined, "gemini", undefined, continuation);
+    }
+  };
 
   const isExpanded = inline ? todayFullscreen : layoutMode === "fullscreen";
   const isFullscreenDesktop = desktop && isExpanded;
@@ -1641,6 +1693,12 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
           <form onSubmit={(e) => { e.preventDefault(); if (!running && !dictationBusy) void run(input); }} className="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={isFullscreenDesktop ? "mx-auto w-full max-w-4xl" : "w-full"}>
+            {pendingFlow && pendingFlow.questions.length > 0 && (
+              <>
+                {modelQuestionsUnavailable && <p className="mb-2 text-xs text-label-2" role="status">Select an available AI model to continue these questions.</p>}
+                <GuidedQuestionCard key={activeConv.id + ":" + lastAgentMsg?.id} flow={pendingFlow} onComplete={completeGuided} disabled={running || dictationBusy || modelQuestionsUnavailable} />
+              </>
+            )}
             {picture && (
               <div className="mb-2 flex items-center gap-3 rounded-2xl bg-surface px-2.5 py-2 ring-1 ring-sep" aria-label="Attached picture">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, never uploaded */}
@@ -1887,7 +1945,7 @@ function AgentBubble({
         <AgentText value={m.text} />
       )}
 
-      {m.cards.map((c, i) => c.kind === "suggest" ? null : (
+      {m.cards.map((c, i) => c.kind === "suggest" || c.kind === "guided-questions" || c.kind === "model-questions" ? null : (
         <motion.div key={`${m.id}-${i}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
           <AgentCardView
             card={c}

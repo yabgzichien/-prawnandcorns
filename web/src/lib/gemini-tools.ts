@@ -11,6 +11,8 @@ import { readingFromArgs } from "./plans/parse.ts";
 import { ASSIGNMENTS } from "./data/academics.ts";
 import { DEPARTMENTS } from "./data/life.ts";
 import { searchCampus } from "./data/campus.ts";
+import { emailQuestions, needsOnset, needsSymptom } from "./communication.ts";
+import { makeModelGuidedRequest } from "./model-guided-questions.ts";
 import { composeEmail } from "./email.ts";
 import { draftTicket } from "./aska.ts";
 import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, leaveWarnings, rangeLabel } from "./leave.ts";
@@ -120,6 +122,12 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
 
   return async function executeDemoTool(name: string, args: Record<string, unknown>): Promise<GeminiToolResult> {
     switch (name) {
+      case "ask_guided_questions": {
+        const request = makeModelGuidedRequest(prompt, args.questions);
+        return request
+          ? { value: { pending: true }, summary: "Waiting for the student's answers", card: { kind: "model-questions", request } }
+          : { value: { pending: false, reason: "Invalid question group. Ask a concise question in chat instead." }, summary: "Question group rejected" };
+      }
       case "evaluate_smart_gap":
       case "simulate_what_if":
       case "propose_day_recovery": {
@@ -233,8 +241,9 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const need = typeof args.need === "string" ? args.need.slice(0, 300) : "";
         if (!dept || !need.trim()) return { value: { error: "Choose an office from the list and say what the student needs." }, summary: "Draft not created" };
         const draft = composeEmail(dept, need);
+        const questions = emailQuestions(need);
         return {
-          value: { draft: { to: `${dept.name} <${dept.email}>`, subject: draft.subject, body: draft.body }, sent: false, note: "Compass never sends email. The student reviews and sends it." },
+          value: { draft: { to: `${dept.name} <${dept.email}>`, subject: draft.subject, body: draft.body }, sent: false, questions, ready: !questions.some(q => !q.optional), note: "Compass never sends email. If questions remain, the student answers them in the review form before sending." },
           summary: `Drafted an email to ${dept.name}; not sent`,
           card: { kind: "email", draft, need },
         };
@@ -528,7 +537,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const draft = draftTicket(problem);
         if (!draft) return { value: { error: "That does not look like a hostel fault. Do not prepare a help desk ticket." }, summary: "Not a hostel fault" };
         return {
-          value: { ticket: { path: draft.path, location: draft.block && draft.room ? `${draft.block}-${draft.room}` : "missing, ask the student to add it", urgent: draft.urgent, title: draft.title }, submitted: false, note: "The student reviews and submits the ticket. Nothing is sent." },
+          value: { ticket: { path: draft.path, location: draft.block && draft.room ? `${draft.block}-${draft.room}` : "missing, ask the student to add it", urgent: draft.urgent, title: draft.title }, submitted: false, questions: [!draft.block || !draft.room ? "Which block and room?" : null, needsSymptom(problem) ? "What exactly happens?" : null, needsOnset(problem) ? "When did it start?" : null].filter(Boolean), note: "The student can provide these details in the review form, then review and submit. Nothing is sent." },
           summary: `Prepared a help desk ticket: ${draft.path}; not submitted`,
           card: { kind: "aska", draft },
         };
