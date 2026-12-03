@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, conversational interactions review preview
+
+- Dedicated branch feat/compass-conversational-interactions rebased onto 5f7492b (main including PRs #18 and #19). Preserved Gemini Live, Campus Tools, version switching and new chat layout; reconciled reaction and quote metadata, version ID allocation, Clear Memory boundaries, regenerated/edited quote targets and cancellation when switching versions. No changes to another worktree.
+- Refined message control visibility, reaction chips, viewport-clamped top-layer menus, swipe feedback and reduced-motion behavior. Added a per-process optional reaction budget (8 requests/minute, 2 concurrent; not distributed). No new dependencies.
+- Copy check and final unit suite passed: 488 passed, one skipped. Final TypeScript passed. Earlier integrated baseline 5d6690f passed full lint (0 errors, 6 existing warnings) and Webpack production build (27/27 static pages). Default Turbopack build failed to resolve linked node_modules outside the workspace; final full build/lint and full browser suite not yet rerun. Focused version switching E2E passed at 390 and 1280 px; remaining focused interaction checks were in progress at the preview handoff.
+- Private preview: actual branch dev server 127.0.0.1:3467 (no configured AI provider); standalone untracked /tmp/compass-conversation-preview-ws88.cjs proxy 127.0.0.1:3468 supplies explicitly simulated fictional AI responses and blocks external model endpoints. Local proxy home returned HTTP 200. Tailscale Serve configured on dedicated HTTPS port 8445, tailnet only, without changing existing proxies or enabling remote Gemini. Stop the preview with tailscale serve --https=8445 off and stop only the two preview sessions (580 and 593). Proxy fixture is not part of production code. User requested preview before PR; no push, PR, merge or deployment yet. Device connectivity, final E2E, actual provider behavior and physical Safari remain unverified.
+
+
 ### 3 Dec 2026, directed replies and conversational controls (Phase 4 / 5b)
 
 - Continued in the isolated ws_88afb6f6d1 worktree. Added the optional reply_to_earlier_message terminal presentation tool for Gemini and OpenRouter. At most four recent actual text-only user messages are provided as bounded untrusted quote candidates. The model selects an ID, not quote text; the server resolves it to the supplied candidate and the client validates the target against conversation history. Invalid IDs degrade to a normal answer without a quote. No extra model request or campus executor dispatch. Cards, explicit quoted requests and fallback responses retain their existing paths.
