@@ -115,6 +115,8 @@ export type Assignment = {
   type: "Submission" | "Quiz" | "Essay" | "Presentation";
   status: "todo" | "progress" | "submitted" | "overdue";
   note?: string;
+  /** Publisher recorded by the fictional source, if known. */
+  publishedBy?: string;
 };
 
 export const ASSIGNMENTS: Assignment[] = [

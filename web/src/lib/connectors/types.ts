@@ -24,6 +24,9 @@ export type DeadlineItem = Base & {
   kind: "deadline";
   courseId: string;
   courseCode: string;
+  courseTitle?: string;
+  lecturer?: string;
+  publishedBy?: string;
   title: string;
   due: string; // ISO with +08:00
   weight: number;

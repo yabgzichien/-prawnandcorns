@@ -23,7 +23,11 @@ const isoFromUnix = (seconds: number) => {
 const ACTIVITY: Record<string, DeadlineItem["activity"]> = { Submission: "Submission", Quiz: "Quiz", Essay: "Essay", Presentation: "Presentation" };
 
 export function normalizeMoodle(input: { courses: MoodleCourses; assignments: MoodleAssignments; events: MoodleEvents; news: MoodleNews }): CampusItem[] {
-  const codeOf = new Map(input.courses.map((c) => [c.id, c.shortname]));
+  const courseOf = new Map(input.courses.map((c) => [c.id, c]));
+  const courseDetails = (id: number) => {
+    const c = courseOf.get(id);
+    return { courseTitle: c?.fullname, lecturer: c?.lecturer };
+  };
   const items: CampusItem[] = [];
   const seen = new Set<string>();
 
@@ -34,7 +38,8 @@ export function normalizeMoodle(input: { courses: MoodleCourses; assignments: Mo
       seen.add(id);
       items.push({
         id: `moodle:deadline:${id}`, source: "moodle", kind: "deadline",
-        courseId: courseIdFromMoodle(a.course) ?? "", courseCode: codeOf.get(a.course) ?? course.shortname,
+        courseId: courseIdFromMoodle(a.course) ?? "", courseCode: courseOf.get(a.course)?.shortname ?? course.shortname,
+        ...courseDetails(a.course), publishedBy: a.publishedby,
         title: a.name, due: isoFromUnix(a.duedate), weight: a.grade,
         activity: ACTIVITY[a.activitytype] ?? "Submission", submission, submitted: submission === "submitted",
       } satisfies DeadlineItem);
@@ -48,6 +53,7 @@ export function normalizeMoodle(input: { courses: MoodleCourses; assignments: Mo
     items.push({
       id: `moodle:deadline:${id}`, source: "moodle", kind: "deadline",
       courseId: courseIdFromMoodle(e.course.id) ?? "", courseCode: e.course.shortname,
+      ...courseDetails(e.course.id), publishedBy: e.publishedby,
       title: e.title, due: isoFromUnix(e.timesort), weight: e.grade,
       activity: e.modulename === "quiz" ? "Quiz" : "Submission",
       submission: e.action.actionable ? (e.draft ? "draft" : "new") : "submitted", submitted: !e.action.actionable,

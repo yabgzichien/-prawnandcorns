@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAskaUpdates } from "@/components/helpdesk/useAska";
 import { useDecisions } from "@/components/events/useEventData";
 import { alertText, useReplacementAnswers } from "@/components/replacement/useReplacements";
@@ -8,31 +8,42 @@ import { useStored } from "@/components/portal/useScenario";
 import { buildNotifications, NOTIF_KEY, parseStore, type NotifStore } from "@/lib/notifications";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
+import { assignmentFollowUps } from "@/lib/sync/assignment-followup";
 
 const write = (store: NotifStore) => {
   try { localStorage.setItem(NOTIF_KEY, JSON.stringify(store)); window.dispatchEvent(new Event("compass:scenario-changed")); } catch {}
 };
 
 /** The student's notification list, built from the help desk, lecturers, ECA office and sync. Kept per browser. */
-export function useNotifications() {
-  const { pending, acknowledged, replacements } = useCampus();
-  const { tickets, eventApplications } = useApp();
+export function useNotifications(enabled = true) {
+  const { pending, acknowledged, replacements, data, failed } = useCampus();
+  const { tickets, eventApplications, studySessions, submitted, hydrated } = useApp();
+  const [observedAt, setObservedAt] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    if (!enabled) return;
+    const tick = () => setObservedAt(new Date().toISOString());
+    const timer = window.setInterval(tick, 60_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+  }, [enabled]);
   const askaUpdates = useAskaUpdates();
   const decisions = useDecisions();
   const answers = useReplacementAnswers();
   const storeText = useStored(NOTIF_KEY);
   const store = useMemo(() => parseStore(storeText), [storeText]);
+  const followUps = useMemo(() => enabled && hydrated && data.live.includes("moodle") && !failed.some(f => f.system === "moodle") ? assignmentFollowUps({ changes: pending, assignments: data.assignments, studySessions, submitted, store, observedAt }) : [], [enabled, hydrated, data, failed, pending, studySessions, submitted, store, observedAt]);
 
   const items = useMemo(() => buildNotifications({
     changes: pending, acknowledged, tickets, askaUpdates, replacements, answers, applications: eventApplications, decisions, store,
-    now: new Date().toISOString(), replacementText: alertText,
-  }), [pending, acknowledged, tickets, askaUpdates, replacements, answers, eventApplications, decisions, store]);
+    now: observedAt, replacementText: alertText, followUps,
+  }), [pending, acknowledged, tickets, askaUpdates, replacements, answers, eventApplications, decisions, store, observedAt, followUps]);
 
   // Remember when each one first appeared, because some sources carry no time of their own.
   useEffect(() => {
+    if (!enabled) return;
     const missing = items.filter((n) => !store[n.key]);
     if (missing.length) write({ ...store, ...Object.fromEntries(missing.map((n) => [n.key, { at: n.at }])) });
-  }, [items, store]);
+  }, [items, store, enabled]);
 
   const unread = items.filter((n) => !store[n.key]?.read).length;
   const markAllRead = useCallback(() => {
@@ -40,5 +51,9 @@ export function useNotifications() {
     write({ ...store, ...Object.fromEntries(items.map((n) => [n.key, { at: store[n.key]?.at ?? n.at, read: true as const }])) });
   }, [items, store]);
 
-  return { items, unread, isUnread: (key: string) => !store[key]?.read, markAllRead };
+  const markRead = useCallback((key: string) => {
+    const item = items.find(n => n.key === key);
+    if (item && !store[key]?.read) write({ ...store, [key]: { at: store[key]?.at ?? item.at, read: true } });
+  }, [items, store]);
+  return { items, unread, isUnread: (key: string) => !store[key]?.read, markAllRead, markRead };
 }

@@ -48,7 +48,7 @@ function Row({ n, unread, onGo }: { n: Notification; unread: boolean; onGo: () =
           </span>
           <span className="t-caption shrink-0">{relTime(n.at, new Date())}</span>
         </span>
-        <span className="mt-0.5 line-clamp-3 break-words text-[0.88rem] leading-snug text-label-2">{n.text}</span>
+        <span className={`mt-0.5 break-words text-[0.88rem] leading-snug text-label-2 ${n.icon === "deadline" ? "" : "line-clamp-3"}`}>{n.text}</span>
       </span>
     </>
   );

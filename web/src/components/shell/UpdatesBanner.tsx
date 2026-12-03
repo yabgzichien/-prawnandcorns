@@ -13,6 +13,16 @@ import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { SYSTEM_SHORT, type SystemId } from "@/lib/world/types";
 import { SYNC_REVIEW_PROMPT } from "@/lib/sync/review";
+import { describeChange } from "@/lib/sync/describe";
+import { deadlineImpact } from "@/lib/sync/deadline-impact";
+import { assignmentBusyBlocks } from "@/lib/sync/assignment-plan";
+import { dayShort, dateShort, timeOf } from "@/lib/time";
+import type { StudySession } from "@/lib/planning";
+import { Sheet } from "@/components/ui/Sheet";
+import type { Notification } from "@/lib/notifications";
+import type { PlanRepair } from "@/lib/sync/plan-repair";
+import { assignmentSuggestion, opportunitySuggestion, proactiveActions, parseDismissed, dismissAction, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
+import { useStored } from "@/components/portal/useScenario";
 
 const list = (systems: SystemId[]) => {
   const names = systems.map((s) => SYSTEM_SHORT[s]);
@@ -23,17 +33,45 @@ const list = (systems: SystemId[]) => {
  * A translucent layer that floats over the page. It appears when a sync finds something new,
  * and it never blocks what is underneath. It materialises (blur and scale) rather than just fading.
  */
-export function UpdatesBanner() {
-  const { changes, failed, syncNow, syncing } = useCampus();
-  const { openAgent, agentOpen, tickets, eventApplications } = useApp();
+export function UpdatesBanner({ followUps = [], onFollowUpSeen }: { followUps?: readonly Notification[]; onFollowUpSeen?: (key: string) => void }) {
+  const { changes, pending, failed, syncNow, syncing, snapshot, data } = useCampus();
+  const { openAgent, agentOpen, tickets, eventApplications, studySessions, personalEvents, bookings, preferences, submitted, confirmStudyPlan, applyUpdates, showToast } = useApp();
+  const [repairReview, setRepairReview] = useState<PlanRepair | null>(null);
+  const [repairError, setRepairError] = useState("");
+  const [review, setReview] = useState<{ changeId: string; session: StudySession; opportunity?: boolean } | null>(null);
+  const [reviewError, setReviewError] = useState("");
+  const planInput = { thisWeek: data.classes, assignments: data.assignments, studySessions, personalEvents, bookings, preferences, submitted };
+  const proactiveContext = { plan: planInput, live: data.live, failed: failed.map(f => f.system) };
+  const suggest = (change: (typeof changes)[number]) => assignmentSuggestion(change, proactiveContext);
+  const opportunityFor = (change: (typeof changes)[number]) => opportunitySuggestion(change, proactiveContext);
+  const dismissed = parseDismissed(useStored(PROACTIVE_DISMISSED_KEY));
+  const queue = proactiveActions(changes, followUps, proactiveContext, dismissed);
+  const primary = queue[0];
+  const hideSuggestion = () => {
+    if (!primary) return;
+    if (primary.kind === "followup") onFollowUpSeen?.(primary.key);
+    try {
+      const keys = parseDismissed(localStorage.getItem(PROACTIVE_DISMISSED_KEY) ?? "[]");
+      const key = primary.kind === "followup" && primary.notification.assignmentChangeId ? `assignment:${primary.notification.assignmentChangeId}` : primary.key;
+      localStorage.setItem(PROACTIVE_DISMISSED_KEY, JSON.stringify(dismissAction(keys, key)));
+      window.dispatchEvent(new Event("compass:scenario-changed"));
+    } catch { showToast("Unable to hide this suggestion in this browser."); }
+  };
+  const sessionLabel = (s: StudySession) => `${dayShort(new Date(s.start))} ${dateShort(new Date(s.start))}, ${timeOf(new Date(s.start))} to ${timeOf(new Date(s.end))}`;
   const { alerts, markSeen } = useAskaAlerts(tickets);
   const events = useEventAlerts(eventApplications);
   const eventDecisions = useDecisions();
   const classes = useReplacementAlerts();
   const [hiddenFor, setHiddenFor] = useState("");
-  const signature = changes.map((c) => c.id).join("|") + failed.map((f) => f.system).join(",") + alerts.map((a) => `${a.ticket.id}:${a.update.status}`).join(",") + events.alerts.map((a) => a.stamp).join(",") + classes.alerts.map((r) => `${r.id}:${r.stamp}`).join(",");
-  const visible = (changes.length > 0 || failed.length > 0 || alerts.length > 0 || events.alerts.length > 0 || classes.alerts.length > 0) && !agentOpen && hiddenFor !== signature;
+  const signature = JSON.stringify([changes.map(c => c.id), failed.map(f => f.system), alerts.map(a => `${a.ticket.id}:${a.update.status}`), events.alerts.map(a => a.stamp), classes.alerts.map(r => `${r.id}:${r.stamp}`), queue.map(a => a.key)]);
+  const followUp = primary?.kind === "followup" ? primary.notification : undefined;
+  const visible = ((changes.length > 0 || failed.length > 0 || alerts.length > 0 || events.alerts.length > 0 || classes.alerts.length > 0) && hiddenFor !== signature || !!followUp) && !agentOpen;
   const systems = [...new Set(changes.map((c) => c.system))];
+  const deadlines = changes.filter(c => c.item.kind === "deadline").sort((a,b) => primary?.kind === "assignment" ? Number(b.id === primary.changeId) - Number(a.id === primary.changeId) : 0);
+  const repairs = queue.flatMap(a => a.kind === "repair" ? [a.repair] : []);
+  const repair = primary?.kind === "repair" ? primary.repair : undefined;
+  const opportunity = primary?.kind === "opportunity" ? primary.opportunity : undefined;
+  const email = primary?.kind === "email" ? primary.insight : undefined;
 
   // Publish how much of the top the banner covers, so sticky things on the page can sit below it
   // instead of under it. It goes back to zero when the banner leaves.
@@ -49,7 +87,7 @@ export function UpdatesBanner() {
     return () => { ro.disconnect(); root.style.removeProperty("--banner-cover"); };
   }, [visible]);
 
-  return (
+  return (<>
     <div className="pointer-events-none fixed inset-x-3 top-3 z-[45] flex justify-center lg:left-[284px]" aria-live="polite">
       <AnimatePresence>
         {visible && (
@@ -63,12 +101,50 @@ export function UpdatesBanner() {
             className="glass-thick pointer-events-auto flex w-full max-w-[640px] flex-col gap-2 rounded-[22px] p-2 pl-4 sm:flex-row sm:items-center"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-1">
-              {changes.length > 0 && (
+              {followUp && (() => {
+                const change = pending.find(c => c.id === followUp.assignmentChangeId);
+                const session = change ? suggest(change) : null;
+                return <div className="space-y-1 text-[0.85rem] leading-snug">
+                  <p className="flex items-center gap-2 font-semibold"><Bell size={17} className="shrink-0 text-accent" /> Compass follow-up</p>
+                  <p className="text-label-2">{followUp.text}</p>
+                  {session && change ? <button type="button" className="font-medium text-accent underline-offset-4 hover:underline" onClick={() => { onFollowUpSeen?.(followUp.key); setReviewError(""); setReview({ changeId: change.id, session }); }}>Review study time: {sessionLabel(session)}</button> : <Link href="/assignments" className="font-medium text-accent" onClick={() => onFollowUpSeen?.(followUp.key)}>View assignments</Link>}
+                </div>;
+              })()}
+              {!followUp && changes.length > 0 && (
                 <p className="flex items-start gap-2 text-[0.92rem] font-semibold leading-snug tracking-[-0.01em]">
                   <Bell size={17} className="mt-0.5 shrink-0 text-accent" />
                   <span>{changes.length} update{changes.length === 1 ? "" : "s"} from {list(systems)}. Review with Compass?</span>
                 </p>
               )}
+              {!followUp && deadlines.slice(0, 2).map((change) => {
+                const impact = failed.some((f) => f.system === change.system) ? null : deadlineImpact(change, snapshot);
+                const session = primary?.kind === "assignment" && primary.changeId === change.id ? primary.session : null;
+                return <div key={change.id} className="break-words pl-[25px] text-[0.85rem] leading-snug text-label-2">
+                  <p>{describeChange(change).replace(/\s*\(source: [^)]+\)$/, "")}</p>
+                  {impact && <p className="mt-1">{impact}</p>}
+                  {session && <button type="button" className="mt-1 text-left font-medium text-accent underline-offset-4 hover:underline" onClick={() => { setReviewError(""); setReview({ changeId: change.id, session }); }}>Suggested study time: {sessionLabel(session)}. Review</button>}
+                </div>;
+              })}
+              {!followUp && deadlines.length > 2 && <p className="t-caption pl-[25px]">{deadlines.length - 2} more deadline updates in Notifications.</p>}
+              {email && <div className="space-y-1 pl-[25px] text-[0.85rem] leading-snug">
+                <p className="font-semibold">{email.kind === "confirmation" ? "Email needs confirmation" : email.kind === "security" ? "Check this email carefully" : email.kind === "event" ? "An invitation in your inbox" : "Email may need action"}</p>
+                <p>{email.sender}: {email.subject}</p>
+                <p className="text-label-2">{email.summary}</p>
+                {email.quote && <p className="text-label-2">“{email.quote}”</p>}
+                <p className="text-label-2">{email.detail}</p>
+                <Link href="/mail" className="font-medium text-accent underline-offset-4 hover:underline">View in Mail</Link>
+                {(email.kind === "confirmation" || email.kind === "event") && <button type="button" onClick={() => openAgent(SYNC_REVIEW_PROMPT)} className="ml-3 font-medium text-accent underline-offset-4 hover:underline">Review with Compass</button>}
+              </div>}
+              {repair && !followUp && <div className="space-y-1 pl-[25px] text-[0.85rem] leading-snug">
+                <p className="font-semibold">Study plan needs attention</p>
+                <p className="text-label-2">{repair.original.title}: {repair.reason}</p>
+                {repair.fix ? <button type="button" className="font-medium text-accent underline-offset-4 hover:underline" onClick={() => { setRepairError(""); setRepairReview(repair); }}>Review rescheduled study time</button> : <p className="text-label-2">No suitable replacement time found. Your existing session has not been changed.</p>}
+              </div>}
+              {opportunity && !repair && !followUp && <div className="space-y-1 pl-[25px] text-[0.85rem] leading-snug">
+                <p className="font-semibold">An opening in your timetable</p>
+                <p className="text-label-2">Your {opportunity.courseCode} class was cancelled. If you want, you could work on {opportunity.session.title} during the freed time, or keep the time for yourself.</p>
+                <button type="button" className="font-medium text-accent underline-offset-4 hover:underline" onClick={() => { setReviewError(""); setReview({ changeId: opportunity.changeId, session: opportunity.session, opportunity: true }); }}>Review freed study time: {sessionLabel(opportunity.session)}</button>
+              </div>}
               {alerts.map((a) => (
                 <p key={a.ticket.id} className="flex items-start gap-2 text-[0.88rem] font-semibold leading-snug tracking-[-0.01em]">
                   <LifeBuoy size={17} className="mt-0.5 shrink-0 text-accent" />
@@ -98,15 +174,60 @@ export function UpdatesBanner() {
               {failed.length > 0 && (
                 <button onClick={() => void syncNow()} disabled={syncing} className="press btn btn-sm btn-plain disabled:opacity-40"><RefreshCw size={14} className={syncing ? "animate-spin" : ""} /> Retry</button>
               )}
-              {changes.length > 0 && <button onClick={() => openAgent(SYNC_REVIEW_PROMPT)} className="press btn btn-sm btn-primary">Review</button>}
+              {!followUp && changes.length > 0 && <button onClick={() => openAgent(SYNC_REVIEW_PROMPT)} className="press btn btn-sm btn-primary">Review</button>}
               {alerts.length > 0 && <Link href="/hub?section=helpdesk" onClick={markSeen} className="press btn btn-sm btn-primary">View ticket</Link>}
               {classes.alerts.length > 0 && <Link href="/hub?section=timetable" onClick={classes.markSeen} className="press btn btn-sm btn-primary">{classes.alerts.some((r) => r.status === "asking") ? "Answer" : "View class"}</Link>}
               {events.alerts.length > 0 && <Link href="/hub?section=events" onClick={events.markSeen} className="press btn btn-sm btn-primary">View booking</Link>}
-              <button onClick={() => { setHiddenFor(signature); markSeen(); events.markSeen(); classes.markSeen(); }} aria-label="Dismiss for now" className="press grid h-9 w-9 place-items-center rounded-full bg-surface-3 text-label-2"><X size={16} /></button>
+              {primary && <button type="button" onClick={hideSuggestion} className="press btn btn-sm btn-plain">Hide suggestion</button>}
+              <button onClick={() => { if (followUp) onFollowUpSeen?.(followUp.key); setHiddenFor(signature); markSeen(); events.markSeen(); classes.markSeen(); }} aria-label="Dismiss for now" className="press grid h-9 w-9 place-items-center rounded-full bg-surface-3 text-label-2"><X size={16} /></button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
     </div>
+    <Sheet open={review !== null} onClose={() => setReview(null)} label="Review assignment study time" modalOnDesktop fitContent>
+      {review && <div className="space-y-3 overflow-y-auto p-5">
+        <h2 className="t-headline">{review.opportunity ? "Use your freed time" : "Suggested study time"}</h2>
+        <p className="font-semibold">{review.session.title}</p>
+        <p className="text-sm text-label-2">{sessionLabel(review.session)} (MYT)</p>
+        <p className="text-sm text-label-2">{review.opportunity ? "This time was released by a class cancellation. You can keep it free instead. " : "A starter session around your known classes, commitments and saved study preferences. "}This is not an estimate of the total work required. Nothing is saved until you confirm.</p>
+        {!data.live.includes("ac") && <p className="t-caption">Using the example timetable because AC is not connected.</p>}
+        {reviewError && <p role="alert" className="text-sm text-red">{reviewError}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="press btn btn-primary" onClick={() => {
+            const change = pending.find(c => c.id === review.changeId);
+            const current = change ? (review.opportunity ? opportunityFor(change)?.session ?? null : suggest(change)) : null;
+            if (!current || current.start !== review.session.start || current.end !== review.session.end || current.taskId !== review.session.taskId) { setReviewError("Your schedule or assignment has changed. Close and review the latest suggestion."); return; }
+            const result = confirmStudyPlan([current], assignmentBusyBlocks(planInput));
+            if (!result.ok) { setReviewError(result.error ?? "Unable to save this session."); return; }
+            setReview(null);
+            showToast("Study session saved to your plans");
+          }}>Add study session</button>
+          <button type="button" className="press btn btn-plain" onClick={() => setReview(null)}>Not now</button>
+        </div>
+      </div>}
+    </Sheet>
+    <Sheet open={repairReview !== null} onClose={() => setRepairReview(null)} label="Review study plan repair" modalOnDesktop fitContent>
+      {repairReview?.fix && <div className="space-y-3 overflow-y-auto p-5">
+        <h2 className="t-headline">Reschedule study session</h2>
+        <p className="font-semibold">{repairReview.original.title}</p>
+        <p className="text-sm text-label-2">{repairReview.reason}</p>
+        <div className="rounded-xl bg-surface-2 p-3 text-sm"><p className="t-caption">Current time</p><p>{sessionLabel(repairReview.original)} (MYT)</p><p className="t-caption mt-2">Suggested time</p><p className="font-semibold">{sessionLabel({ ...repairReview.original, start: repairReview.fix.start, end: repairReview.fix.end })} (MYT)</p></div>
+        <p className="t-caption">Same study duration. Your other commitments stay in place. Nothing changes until you approve.</p>
+        {!data.live.includes("ac") && <p className="t-caption">Using the example timetable because AC is not connected.</p>}
+        {repairError && <p role="alert" className="text-sm text-red">{repairError}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="press btn btn-primary" onClick={() => {
+            const current = repairs.find(r => r.changeId === repairReview.changeId && r.original.id === repairReview.original.id);
+            if (!current?.fix || current.original.start !== repairReview.original.start || current.original.end !== repairReview.original.end || current.fix.start !== repairReview.fix?.start || current.fix.end !== repairReview.fix?.end) { setRepairError("Your schedule or assignment has changed. Close and review the latest suggestion."); return; }
+            const result = applyUpdates([current.fix]);
+            if (!result.ok) { setRepairError(result.error); return; }
+            setRepairReview(null);
+          }}>Confirm new time</button>
+          <button type="button" className="press btn btn-plain" onClick={() => setRepairReview(null)}>Keep current plan</button>
+        </div>
+      </div>}
+    </Sheet>
+    </>
   );
 }
