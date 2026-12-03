@@ -696,3 +696,13 @@ Integrate origin/main 316a3ac by fast-forwarding this worktree's branch and repl
 ### Main briefing content inside the local notepad, 2 Dec 2026
 
 Replace the local facts list with main's next-class panel, metric tiles, deadline, updates and reviewable timeline. A second briefing would repeat the same information. Keep the local paper surface and let its available width determine when the columns stack. Check the details, updates and plan preview controls and the layout at desktop and phone widths.
+
+### Mobile conversation history over the current Today workspace, 2 Dec 2026
+
+Keep the team's current Today notepad, inline chat and desktop history layout. Below the existing 900px assistant breakpoint, use a translated history drawer over a stationary chat rather than shifting or replacing the content. Support both the inline surface and the full assistant sheet. Use a single motion value, no live blur, reduced-motion settling, an outside scrim, and nested Escape handling. Compared with shifting the chat, this keeps the draft and layout stable; previous synthetic performance measurements did not establish a frame-rate improvement.
+
+Acceptance: button and touch opening/closing, proportional swipe and reversal, vertical scrolling and system edge gesture protection, draft retention, inert background while open, keyboard focus restoration and no-microphone message submission. Test at 320, 390 and 744px and confirm desktop Today remains unchanged. Browser and physical-device verification is outstanding.
+
+### Briefing room shortcut and calendar hydration, 2 Dec 2026
+
+Keep the current Today paper layout; make its existing room label a direct map link instead of adding another card or requiring manual search. Use an initially visible calendar with a hydration-safe reduced-motion preference. Chromium verified the room deep link URL, desktop layout and resizing, plan confirmation and mobile drawer interaction. Physical device and actual map camera focus checks remain open.

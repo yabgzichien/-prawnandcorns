@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useDragControls, type PanInfo } from "motion/react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { project, useMediaQuery } from "@/lib/hooks";
 
 /**
@@ -13,6 +13,7 @@ import { project, useMediaQuery } from "@/lib/hooks";
 export function Sheet({
   open,
   onClose,
+  onEscape,
   label,
   children,
   wide = false,
@@ -25,6 +26,8 @@ export function Sheet({
 }: {
   open: boolean;
   onClose: () => void;
+  /** Return true when a nested surface consumes Escape instead of dismissing this sheet. */
+  onEscape?: () => boolean;
   label: string;
   children: ReactNode;
   wide?: boolean;
@@ -41,7 +44,8 @@ export function Sheet({
   const dialogRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  const onEscapeRef = useRef(onEscape);
+  useLayoutEffect(() => { onCloseRef.current = onClose; onEscapeRef.current = onEscape; }, [onClose, onEscape]);
 
   // Remember the invoking control, including touch interactions where the
   // browser does not necessarily focus a button before opening the sheet.
@@ -84,7 +88,7 @@ export function Sheet({
     if (!open) return;
     const root = dialogRef.current;
     const focusable = () => root ? [...root.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-      .filter((el) => el.getClientRects().length > 0) : [];
+      .filter((el) => !el.closest("[inert]") && el.getClientRects().length > 0) : [];
     const frame = requestAnimationFrame(() => {
       if (showScrim && root && !root.contains(document.activeElement)) (focusable()[0] ?? root).focus({ preventScroll: true });
     });
@@ -96,6 +100,8 @@ export function Sheet({
         } catch {}
         if (e.defaultPrevented || hasOpenPopover || document.querySelector("dialog[open]")) return;
         e.preventDefault();
+        // A held Escape must not dismiss multiple nested surfaces.
+        if (e.repeat || onEscapeRef.current?.()) return;
         onCloseRef.current();
       } else if (e.key === "Tab" && showScrim && root) {
         const items = focusable();

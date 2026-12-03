@@ -41,16 +41,23 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   await page.goto("/", { waitUntil: "networkidle" });
   await expect(page.getByRole("button", { name: "Ask Compass" })).toHaveCount(0);
   const assistant = page.getByRole("complementary", { name: "Compass assistant" });
+  const settings = assistant.getByText("Assistant settings", { exact: true });
   const models = assistant.getByRole("combobox", { name: "Gemini model" });
+  await expect(models).toBeHidden();
+  await settings.click();
+  await expect(models).toBeVisible();
   await expect(models).toHaveValue("gemini-2.5-flash");
   await models.selectOption("gemini-4-hydrogen");
-  await expect(assistant.getByText(/Hydrogen may take longer/)).toBeVisible();
+  await settings.click();
+  await expect(models).toBeHidden();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("What is due tomorrow?");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant.getByText("Fictional demo answer.")).toBeVisible();
   expect(requested).toEqual(["gemini-4-hydrogen"]);
 
+  await settings.click();
   await models.selectOption("gemini-2.5-flash");
+  await settings.click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("What about next week?");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant.getByText("What about next week?")).toBeVisible();

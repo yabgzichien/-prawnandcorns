@@ -13,8 +13,8 @@ export function MyClubsCard({ result, onNavigate, historical }: { result: MyClub
   const live = useMemo(() => (hydrated ? getMyClubs(joined) : result), [hydrated, joined, result]);
 
   return (
-    <section className="overflow-hidden rounded-2xl bg-surface" aria-label="Your saved clubs and waitlists">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sep px-3.5 py-3">
+    <section className="min-w-0" aria-label="Your saved clubs and waitlists">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sep py-2.5">
         <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-1.5 text-[0.95rem] font-semibold">
             <Users size={15} className="shrink-0 text-accent" aria-hidden="true" />
@@ -27,17 +27,17 @@ export function MyClubsCard({ result, onNavigate, historical }: { result: MyClub
             <p className="mt-0.5 text-[0.75rem] font-medium text-accent">Updated from your latest saved clubs since this message.</p>
           )}
         </div>
-        <Pill tone="teal">{historical ? "Live browser state" : "Browser state only"}</Pill>
+        <span className="t-caption">{historical ? "Live browser state" : "Browser state only"}</span>
       </div>
 
       {live.items.length === 0 ? (
-        <div className="space-y-2 px-3.5 py-3.5 text-[0.88rem] text-label-2" role="status">
+        <div className="space-y-2 py-2.5 text-[0.88rem] text-label-2" role="status">
           <p>No saved club interests or waitlists in this browser yet.</p>
         </div>
       ) : (
         <ul className="divide-y divide-sep">
           {live.items.map((club) => (
-            <li key={club.id} className="flex flex-wrap items-start gap-3 px-3.5 py-3">
+            <li key={club.id} className="flex flex-wrap items-start gap-3 py-2.5">
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[0.94rem] font-semibold text-label">{club.name}</span>
@@ -63,7 +63,7 @@ export function MyClubsCard({ result, onNavigate, historical }: { result: MyClub
         </ul>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sep px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sep py-2.5">
         <p className="t-caption min-w-0 flex-1">
           {live.disclaimer}
         </p>

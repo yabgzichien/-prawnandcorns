@@ -9,7 +9,7 @@ import { COURSE_BY_ID } from "@/lib/data/academics";
 import { dueLabel, atDay, dayShort, dateShort, timeOf } from "@/lib/time";
 import { mailtoHref } from "@/lib/email";
 import { SEND_NOTE, SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
-import { Pill, Ring } from "@/components/ui/kit";
+import { Pill } from "@/components/ui/kit";
 import { useApp } from "@/lib/state";
 import { asMalaysiaIso, validateStudySessions, type StudySession } from "@/lib/planning";
 import { DEMO_NOW } from "@/lib/time";
@@ -161,14 +161,14 @@ export function AgentCardView({
 
     case "schedule":
       return (
-        <div className="overflow-hidden rounded-2xl bg-surface">
-          <p className="t-eyebrow px-3.5 pt-3">{card.label}</p>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold pt-1">{card.label}</p>
           <ul className="divide-y divide-sep">
             {card.items.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 px-3.5 py-3" style={{ opacity: c.status === "cancelled" ? 0.6 : 1 }}>
+              <li key={c.id} className="flex items-center gap-3 py-2.5" style={{ opacity: c.status === "cancelled" ? 0.6 : 1 }}>
                 <span className="tnum w-12 text-[0.85rem] font-semibold text-label-2">{c.start}</span>
                 <div className="min-w-0 flex-1">
-                  <p className={`truncate text-[0.95rem] font-semibold ${c.status === "cancelled" ? "line-through" : ""}`}>{COURSE_BY_ID[c.courseId].code}, {c.kind}</p>
+                  <p className={`break-words text-[0.95rem] font-semibold ${c.status === "cancelled" ? "line-through" : ""}`}>{COURSE_BY_ID[c.courseId].code}, {c.kind}</p>
                   <p className="t-caption">{c.room}{c.status === "room-changed" ? ` (was ${c.originalRoom})` : ""}</p>
                 </div>
                 {c.status === "cancelled" && <Pill tone="red">Cancelled</Pill>}
@@ -181,11 +181,11 @@ export function AgentCardView({
 
     case "room":
       return (
-        <div className="flex items-center gap-3 rounded-2xl bg-surface p-3.5">
+        <div className="flex flex-wrap items-center gap-3 min-w-0 py-2">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><MapPin size={20} /></span>
           <div className="min-w-0 flex-1">
             <p className="font-semibold tracking-[-0.01em]">{card.room.code}</p>
-            <p className="t-caption truncate">{card.place.name}, {card.room.floor}</p>
+            <p className="t-caption break-words">{card.place.name}, {card.room.floor}</p>
           </div>
           <Link href={`/hub?section=map&focus=${card.room.code}`} onClick={onNavigate} className="press btn btn-sm btn-primary">Show on map</Link>
         </div>
@@ -215,27 +215,27 @@ export function AgentCardView({
 
     case "clubs":
       return (
-        <ul className="divide-y divide-sep overflow-hidden rounded-2xl bg-surface">
+        <ul className="divide-y divide-sep min-w-0">
           {card.items.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 px-3.5 py-3">
+            <li key={c.id} className="flex items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[0.95rem] font-semibold tracking-[-0.01em]">{c.name}</p>
-                <p className="t-caption truncate">{c.category}, {c.meets}{c.room ? `, ${c.room}` : ""}, {c.members} members</p>
+                <p className="break-words text-[0.95rem] font-semibold tracking-[-0.01em]">{c.name}</p>
+                <p className="t-caption break-words">{c.category}, {c.meets}{c.room ? `, ${c.room}` : ""}, {c.members} members</p>
               </div>
               <Pill tone="green">Recruiting</Pill>
             </li>
           ))}
-          <li><Link href="/hub?section=clubs" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between px-3.5 text-[0.9rem] font-semibold text-accent">Browse all clubs <ArrowRight size={16} /></Link></li>
+          <li><Link href="/hub?section=clubs" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between text-[0.9rem] font-semibold text-accent">Browse all clubs <ArrowRight size={16} /></Link></li>
         </ul>
       );
 
     case "fees":
       return (
-        <div className="flex items-center gap-4 rounded-2xl bg-surface p-3.5">
-          <Ring value={card.paid / card.total} size={56} stroke={6} tone="var(--green)"><span className="tnum text-[0.75rem] font-bold">{Math.round((card.paid / card.total) * 100)}%</span></Ring>
+        <div className="flex flex-wrap items-center gap-3 min-w-0 py-2">
+
           <div className="min-w-0 flex-1">
             <p className="font-semibold tracking-[-0.01em]">{card.label}</p>
-            <p className="t-caption">RM {card.due.toLocaleString("en-MY")} due on {dateShort(new Date(card.dueIso))}</p>
+            <p className="t-caption">{card.total > 0 ? Math.round(card.paid / card.total * 100) : 0}% paid. RM {card.due.toLocaleString("en-MY")} due on {dateShort(new Date(card.dueIso))}</p>
           </div>
           <Link href="/hub?section=finance" onClick={onNavigate} className="press btn btn-sm btn-tint">Finance</Link>
         </div>
@@ -277,14 +277,14 @@ export function AgentCardView({
 
     case "exams":
       return (
-        <div className="overflow-hidden rounded-2xl bg-surface">
-          <div className="px-3.5 py-3">
+        <div className="min-w-0">
+          <div className="py-2.5">
             <p className="flex flex-wrap items-center gap-2 text-[0.95rem] font-semibold tracking-[-0.01em]">{card.status.label} <Pill tone={card.status.phase === "teaching" ? "blue" : "orange"}>{card.status.phase === "teaching" ? "Teaching" : card.status.phase === "revision" ? "Revision" : card.status.phase === "exams" ? "Exams" : "Break"}</Pill></p>
             <p className="t-caption mt-0.5">{card.status.detail}</p>
           </div>
           <ul className="divide-y divide-sep border-t border-sep">
             {card.exams.map((e) => (
-              <li key={e.id} className="flex items-start gap-3 px-3.5 py-2.5">
+              <li key={e.id} className="flex items-start gap-3 py-2">
                 <GraduationCap size={17} className="mt-0.5 shrink-0 text-accent" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="text-[0.92rem] font-semibold [overflow-wrap:anywhere]">{examName(e)}</p>
@@ -293,7 +293,7 @@ export function AgentCardView({
               </li>
             ))}
           </ul>
-          <p className="t-caption border-t border-sep px-3.5 py-2.5">Demo exam timetable, not the exam office&rsquo;s.</p>
+          <p className="t-caption border-t border-sep py-2">Demo exam timetable, not the exam office&rsquo;s.</p>
         </div>
       );
 
@@ -313,15 +313,15 @@ function DeadlinesCard({
 }) {
   const { submitted } = useApp();
   return (
-    <ul className="divide-y divide-sep overflow-hidden rounded-2xl bg-surface">
+    <ul className="divide-y divide-sep min-w-0">
       {items.map((a) => {
         const liveStatus = submitted.includes(a.id) ? "submitted" : a.status;
         return (
-          <li key={a.id} className="flex items-center gap-3 px-3.5 py-3">
+          <li key={a.id} className="flex items-center gap-3 py-2.5">
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `var(--${liveStatus === "overdue" ? "red" : liveStatus === "todo" ? "orange" : liveStatus === "submitted" ? "green" : "accent"})` }} aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[0.95rem] font-semibold tracking-[-0.01em]">{a.title}</p>
-              <p className="t-caption truncate">
+              <p className="break-words text-[0.95rem] font-semibold tracking-[-0.01em]">{a.title}</p>
+              <p className="t-caption break-words">
                 {COURSE_BY_ID[a.courseId].code}, {liveStatus === "submitted" ? "Submitted" : liveStatus === "overdue" ? "Overdue" : dueLabel(new Date(a.due))}, {a.weight}%
                 {historical ? " (live status)" : ""}
               </p>
@@ -332,7 +332,7 @@ function DeadlinesCard({
           </li>
         );
       })}
-      <li><Link href="/hub?section=assignments" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between px-3.5 text-[0.9rem] font-semibold text-accent">Open Assignments <ArrowRight size={16} /></Link></li>
+      <li><Link href="/hub?section=assignments" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between text-[0.9rem] font-semibold text-accent">Open Assignments <ArrowRight size={16} /></Link></li>
     </ul>
   );
 }

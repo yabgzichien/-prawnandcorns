@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
@@ -12,6 +13,7 @@ import {
   ChevronDown,
   Clock,
   Footprints,
+  MapPin,
   Sparkles,
 } from "lucide-react";
 import { campusRequest } from "@/lib/agent-tools/request";
@@ -219,7 +221,11 @@ export function DailyBriefing() {
                 <p className="min-w-0 text-[0.94rem] font-semibold leading-snug [overflow-wrap:anywhere]">{briefing.nextCommitment.label}</p>
               </div>
               <div className="today-next-meta mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.78rem] text-label-2">
-                {briefing.nextCommitment.room && <span>{briefing.nextCommitment.room}</span>}
+                {briefing.nextCommitment.room && (
+                  <Link href={`/hub?section=map&focus=${encodeURIComponent(briefing.nextCommitment.room)}`} aria-label={`Find room ${briefing.nextCommitment.room} on campus map`} className="press inline-flex min-h-11 items-center gap-1 font-semibold text-accent underline-offset-2 hover:underline">
+                    <MapPin size={14} aria-hidden />{briefing.nextCommitment.room}<ArrowUpRight size={12} aria-hidden />
+                  </Link>
+                )}
                 <span>Until {briefing.nextCommitment.end}</span>
                 {briefing.nextCommitment.departure && <span className="inline-flex items-center gap-1 rounded-full bg-surface/85 px-2 py-0.5 ring-1 ring-sep/80"><Footprints size={13} aria-hidden />Leave by <strong className="text-label">{briefing.nextCommitment.departure.leaveAt}</strong></span>}
               </div>
