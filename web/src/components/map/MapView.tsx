@@ -54,8 +54,10 @@ function modeForLocalTime(date = new Date()): Mode {
   return "night";
 }
 
-export function MapView({ embedded = false }: { embedded?: boolean }) {
+export function MapView({ embedded = false, initialFocus, onDestinationChange }: { embedded?: boolean; initialFocus?: string | null; onDestinationChange?: (destination: string | null) => void }) {
   const params = useSearchParams();
+  const [openingFocus] = useState(initialFocus);
+  const manualSelection = useRef(false);
   const reduceMotion = useReducedMotion();
   const disclosureTransition = {duration:reduceMotion ? 0 : 0.24,ease:[0.2,0.8,0.25,1] as const};
   const trip = useMemo(() => campusTrip(params.get("from"), params.get("via"), params.get("to"), params.get("outbound"), params.get("onward")), [params]);
@@ -169,12 +171,12 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
 
   // a deep link (?focus= / ?q=) opened straight into 3D starts already looking at its place
   const deepView = useMemo(() => {
-    const code = params.get("focus") ?? params.get("q");
+    const code = openingFocus ?? params.get("focus") ?? params.get("q");
     if (!code) return undefined;
     const r = findRoom(code);
     const id = r?.place ?? searchCampus(code, 1)[0]?.place.id;
     return id ? viewFor(PLACE_BY_ID[id]) : undefined;
-  }, [params]);
+  }, [params, openingFocus]);
 
   const inset = useCallback(() => (desktop ? { right: 400, bottom: 0 } : { top: 12, bottom: 24 }), [desktop]);
 
@@ -199,7 +201,8 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
     canvas.current?.focus(fix.point, radius, inset());
   }, [inset, changeFollow]);
 
-  const choose = useCallback((placeId: string | null, r: Room | null = null, fly = true) => {
+  const choose = useCallback((placeId: string | null, r: Room | null = null, fly = true, initial = false) => {
+    if (!initial) { manualSelection.current = true; onDestinationChange?.(r?.code ?? placeId); }
     setDismissedTrip(tripKey);
     setSelected(placeId);
     setRoom(r);
@@ -210,22 +213,24 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       if (viewRef.current === "2d") canvas.current?.focus(placeCenter(p), Math.max(placeRadius(p), 22), inset());
       else setFlyNonce((n) => n + 1);
     }
-  }, [inset, tripKey]);
+  }, [inset, tripKey, onDestinationChange]);
 
   // deep links: /hub?section=map&focus=A3-601 or &q=library
-  const focusParam = params.get("focus");
+  const focusParam = openingFocus ?? params.get("focus");
   const qParam = params.get("q");
   useEffect(() => {
     const code = focusParam ?? qParam;
-    if (!code || trip) return;
+    if (!code || trip || (onDestinationChange && manualSelection.current)) return;
     const timer = setTimeout(() => {
+      if (onDestinationChange && manualSelection.current) return;
       const r = findRoom(code);
-      if (r) { choose(r.place, r); return; }
+      if (r) { choose(r.place, r, true, true); return; }
+      if (Object.hasOwn(PLACE_BY_ID, code)) { choose(code, null, true, true); return; }
       const hit = searchCampus(code, 1)[0];
-      if (hit) choose(hit.place.id, hit.type === "room" ? hit.room : null);
+      if (hit) choose(hit.place.id, hit.type === "room" ? hit.room : null, true, true);
     }, 450); // let the map finish its first fit so the fly-to reads as a deliberate move
     return () => clearTimeout(timer);
-  }, [focusParam, qParam, choose, trip]);
+  }, [focusParam, qParam, choose, trip, onDestinationChange]);
 
   useEffect(() => {
     if (!activeTrip || view !== "2d") return;
@@ -315,7 +320,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
   const toggleRoutePanel = () => {
     if (activeTrip) { setDismissedTrip(tripKey); setPanelOpen(true); }
     else if (panelOpen) setPanelOpen(false);
-    else { setSelected(null); setRoom(null); setPanelOpen(true); }
+    else { choose(null); setPanelOpen(true); }
   };
 
   return (
@@ -521,7 +526,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
                     <ul className="overflow-hidden rounded-2xl bg-surface">
                       {rooms.map((r) => (
                         <li key={r.code} className="border-b border-sep last:border-0">
-                          <button onClick={() => setRoom(r)} aria-pressed={room?.code === r.code} className="press-row flex w-full min-h-[52px] items-center gap-3 px-4 text-left">
+                          <button onClick={() => { setRoom(r); manualSelection.current = true; onDestinationChange?.(r.code); }} aria-pressed={room?.code === r.code} className="press-row flex w-full min-h-[52px] items-center gap-3 px-4 text-left">
                             <span className="min-w-0 flex-1"><span className="block text-[0.95rem] font-semibold tracking-[-0.01em]">{r.code}</span><span className="t-caption">{r.name}, {r.floor}</span></span>
                             {room?.code === r.code ? <Check size={17} className="text-accent" strokeWidth={3} /> : <Pill tone={r.type === "Lab" ? "purple" : r.type === "Lecture hall" ? "blue" : "teal"}>{r.type}</Pill>}
                           </button>

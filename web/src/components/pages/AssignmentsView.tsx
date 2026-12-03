@@ -16,14 +16,15 @@ import { markedHereOnly, MOODLE_NOT_SUBMITTED } from "@/lib/sync/view";
 
 type Filter = "open" | "done" | "all";
 
-export function AssignmentsView() {
+export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialFilter, onContextChange }: { initialAssignmentIds?: string[]; initialShowAll?: boolean; initialFilter?: Filter; onContextChange?: (showAll: boolean, filter: Filter) => void } = {}) {
   const { submitted, toggleSubmitted, showToast } = useApp();
   const { data, connections, disconnect, syncNow, syncing, failed, snapshot } = useCampus();
-  const ASSIGNMENTS = data.assignments;
+  const [focused, setFocused] = useState(Boolean(initialAssignmentIds?.length) && !initialShowAll);
+  const ASSIGNMENTS = useMemo(() => focused && initialAssignmentIds ? data.assignments.filter(a => initialAssignmentIds.includes(a.id)) : data.assignments, [data.assignments, focused, initialAssignmentIds]);
   const moodle = connections.moodle ? "connected" : "disconnected";
   const moodleProblem = failed.find((f) => f.system === "moodle");
   const lastRead = snapshot?.fetchedAt.moodle;
-  const [filter, setFilter] = useState<Filter>("open");
+  const [filter, setFilter] = useState<Filter>(initialFilter ?? (initialAssignmentIds?.length ? "all" : "open"));
   const [asking, setAsking] = useState(false);
 
   const isDone = (a: Assignment) => a.status === "submitted" || submitted.includes(a.id);
@@ -69,8 +70,9 @@ export function AssignmentsView() {
         )}
       </section>
 
-      <div className="mb-4"><Segmented label="Filter" value={filter} onChange={setFilter} options={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} /></div>
+      <div className="mb-4"><Segmented label="Filter" value={filter} onChange={v => { setFilter(v); onContextChange?.(!focused, v); }} options={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} /></div>
 
+      {focused && <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="t-caption">{ASSIGNMENTS.length} assignment{ASSIGNMENTS.length === 1 ? "" : "s"} from your conversation{ASSIGNMENTS.length === 0 ? ". These records are no longer available." : ""}</p><button type="button" onClick={() => { setFocused(false); onContextChange?.(true, filter); }} className="press btn btn-plain min-h-11">Show all assignments</button></div>}
       <Stagger key={filter} className="space-y-6">
         {groups.map((g) => (
           <Item key={g.title}>

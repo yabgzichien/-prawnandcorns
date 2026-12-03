@@ -11,6 +11,8 @@ import { EventsView } from "@/components/events/EventsView";
 import { ElectivesView } from "@/components/electives/ElectivesView";
 import { TimetableView } from "@/components/pages/TimetableView";
 import { MapView } from "@/components/map/MapView";
+import { updateWorkspaceContext, type WorkspaceTask } from "@/lib/workspace-task";
+import { LibraryWorkspace } from "@/components/workspace/LibraryWorkspace";
 import type { HubSection } from "./sections";
 
 export type BookingTab = "library" | "events";
@@ -25,16 +27,18 @@ export function ToolView({
   bookingTab = "library",
   onBookingTab,
   libraryKey,
+  task,
 }: {
   section: HubSection;
   bookingTab?: BookingTab;
   onBookingTab?: (tab: BookingTab) => void;
   libraryKey?: string;
+  task?: WorkspaceTask | null;
 }) {
   switch (section) {
-    case "timetable": return <TimetableView />;
-    case "assignments": return <AssignmentsView />;
-    case "map": return <MapView embedded />;
+    case "timetable": return task?.kind === "timetable" ? <TimetableView initialDay={task.day} onDayChange={day => updateWorkspaceContext(task.id, { kind: "timetable", day })} /> : <TimetableView />;
+    case "assignments": return task?.kind === "assignments" ? <AssignmentsView initialAssignmentIds={task.assignmentIds} initialShowAll={task.showAll} initialFilter={task.filter} onContextChange={(showAll, filter) => updateWorkspaceContext(task.id, { kind: "assignments", showAll, filter })} /> : <AssignmentsView />;
+    case "map": return task?.kind === "map" ? <MapView embedded initialFocus={task.destination} onDestinationChange={destination => updateWorkspaceContext(task.id, { kind: "map", destination })} /> : <MapView embedded />;
     case "courses": return <CoursesView />;
     case "clubs": return <ClubsView />;
     case "finance": return <FinanceView />;
@@ -50,7 +54,7 @@ export function ToolView({
               </button>
             ))}
           </div>
-          {bookingTab === "library" ? <LibraryView key={libraryKey} /> : <EventsView />}
+          {bookingTab === "library" ? (task?.kind === "library" ? <LibraryWorkspace task={task} /> : <LibraryView key={libraryKey} />) : <EventsView />}
         </>
       );
   }

@@ -399,6 +399,22 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+
+### 4 Dec 2026, resolve live context PR against demo disclosure changes
+
+- Merged main `9adc2f9` into the live workspace context PR in an isolated Git snapshot. The only textual conflict was this changelog; both existing entries are preserved. The automatic code merge retains main's consolidated Demo data disclosure and the PR's workspace context behavior. No feature scope was added, and the local integration checkout was not changed.
+- Verification on the merged snapshot: 10 targeted task-store and workspace unit tests, TypeScript, copy style and targeted ESLint passed. Full Chromium with the project's Turbopack CSS passed 14 disclosure, inline context, workspace and library tests, plus two existing quoted-message and walking-navigation tests. The initial Webpack development snapshot did not load Tailwind and its two disclosure checks failed; those results were invalid for UI verification and were replaced by the Turbopack run. The temporary Turbopack additional-root configuration was used only for the snapshot and is not part of the PR.
+- Full browser suite, production build, Safari and physical devices were not rerun for this conflict-only change. The existing limited context phrase coverage and library confirmation policy remain as previously documented. No PR merge or deployment was performed.
+
+
+### 4 Dec 2026, scoped live workspace context sync
+
+- Added conversation-owned task state for timetable, assignment filters, map destinations and library room selection across inline tools and focused workspaces. Contextual follow-ups use the most recently changed supported tool. The existing booking review, availability recheck and explicit confirmation remain in place. Inline cards are not repeated in Resume tasks. Existing email task types remain only as unified-store dependencies; email and AskA interfaces are unchanged.
+- Based this scoped change on main at `1fa2af8`. Preserved the newer chat interaction and walking navigation changes when adapting AgentPanel and MapView. The separate integration checkout and its other uncommitted work were not modified.
+- Verified on an exported snapshot: 595 unit tests passed and 3 skipped, TypeScript and copy check passed, ESLint reported 0 errors and 6 existing warnings, and webpack production build passed. Four inline context tests passed. Seven focused workspace and library tests passed after warming the development server, including mobile and unavailable-slot checks. Latest main onboarding and quoted-message tests passed. The walking navigation to indoor map test timed out once in Dia and passed when rerun alone in Chromium. The first cold browser run also encountered development page compilation timeouts.
+- Context replies cover limited deterministic phrases. Week view reports its scope for the tested question, not a full weekly schedule. Library locator-only selections, category filters and Club events are not synchronized. Full browser suite, Safari and physical devices were not verified. The library slot selection opens a review view with a Confirm booking button, and supported answer cards can open a focused workspace.
+
+
 ### 4 Dec 2026, consolidate demo data indicators
 
 - Kept the existing Demo data badge and made it an accessible disclosure in the desktop and mobile shell and the full-screen assistant. Removed repeated academic-data copy from cards, calendar, assignments, notifications and ordinary agent responses. Kept mock-connection, simulated-input, route-estimate, action and presenter-console disclosures. No agent decisions or data flow changed.
