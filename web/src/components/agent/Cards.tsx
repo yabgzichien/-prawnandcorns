@@ -32,6 +32,7 @@ import { PlanEntryCard } from "./PlanEntryCard";
 import { GoalPlanCard } from "./GoalPlanCard";
 import { AdviceCard } from "./AdviceCard";
 import { PreferenceCard } from "./PreferenceCard";
+import { ToolCard } from "./ToolCard";
 import { examName } from "@/lib/calendar/semester";
 import { GraduationCap } from "lucide-react";
 import { GE_BY_CODE } from "@/lib/electives/catalogue";
@@ -299,6 +300,9 @@ export function AgentCardView({
           <p className="t-caption border-t border-sep py-2">Demo exam timetable, not the exam office&rsquo;s.</p>
         </div>
       );
+
+    case "tool":
+      return <ToolCard section={card.section} />;
 
     case "model-questions":
     case "guided-questions":

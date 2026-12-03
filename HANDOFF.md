@@ -399,6 +399,37 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, resolve MVP harness PR 22 against main
+
+- Merged main at `4b6cd2b` into the PR head in a separate temporary worktree. Resolved HANDOFF by preserving both histories; resolved chat-history helpers by retaining prompt-version restoration and binding both active and archived memory to the same conversation scope. No unrelated local conversation-policy commit included.
+- Full copy check and unit suite passed (517 tests: 515 passed, two skipped, zero failed). TypeScript noEmit and targeted ESLint of the merged helper and AgentPanel passed. No live model calls, production build or browser E2E. No new features, dependencies or production deployment. Keep the PR draft until review.
+
+
+### 3 Dec 2026, sticky Chat viewport preview
+
+- Scope: TodayDivider, two sticky height CSS rules, and a focused browser regression. Measure the intersection of the visible viewport and ancestor scrollports, listen to captured ancestor scroll and visual viewport events, and coalesce geometry updates. Preserve resize controls and the existing desktop/mobile layout.
+- Local integration checkout passed two Chromium viewport tests (document scrolling and nested scroll container at 1568x930 with dark mode, resizing, return to top and inner dialog alignment), targeted ESLint and copy check. Actual user's browser has not been reproduced. Exact isolated snapshot browser tests, full build and full regression pending. No credentials or unrelated changes included. Draft preview only; no merge to main.
+
+
+### 3 Dec 2026, campus tools stay in a bar above the chat
+
+- Once a conversation has started, the nine campus tools show as one scrolling row of chips above the messages (CampusTools.tsx bar variant, AgentPanel.tsx), so opening one tool no longer hides the others. The tool in the latest answer is marked with aria-current.
+- design-system.spec.ts now opens all nine tools one after another from the bar. Copy check and production build passed. Installed Chrome: design-system and desktop specs, 12 passed. Merged origin/main (fcacd2d) afterwards; Cards.tsx conflict resolved by keeping both the tool card and the new question card kinds.
+
+### 3 Dec 2026, campus tools open inside the chat
+
+- At the user's request, a campus tool no longer leaves the chat. Choosing one (empty-chat chips or Explore tools) adds "Open <tool>" and an agent message with a new "tool" card (lib/agent.ts AgentCard, components/agent/ToolCard.tsx) that shows the live workspace, with no model call. The Today side chat and the side panel expand to full screen first, because a timetable or map does not fit the narrow chat, and the chat scrolls to the top of the new card.
+- New components/hub/ToolView.tsx holds the workspace for each tool; StudentHubView.tsx (still used for /hub?section=... links) and ToolCard share it. Decision in docs/ux/DECISIONS.md updated.
+- Copy check passed. npm test: 442 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Installed Chrome: design-system, desktop and interior specs, 16 passed. Not checked: a tool card left in an older conversation is cramped if the chat is later shrunk back to the side.
+
+### 3 Dec 2026, Student hub removed; campus tools live in the assistant
+
+- Updated to origin/main at ab3980e first. Removed the Student hub page and its nav item (AppShell.tsx; phone tabs are now Today, Mail assistant, More). New components/agent/CampusTools.tsx shows the nine tools as chips on the empty chat (AgentPanel.tsx) and as a list in Explore tools (ExploreToolsPopover.tsx). New components/hub/sections.ts holds the tool list.
+- Each tool still opens at /hub?section=... (kept for existing links and agent cards) in StudentHubView.tsx, now one workspace with Back to Ask Compass and Ask about this. /hub alone returns to Today. An empty chat no longer auto-scrolls to its bottom. Decision in docs/ux/DECISIONS.md.
+- Tests: design-system.spec.ts and desktop.spec.ts updated for the new flow.
+- Copy check passed. npm test: 442 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Installed Chrome: design-system, desktop, interior and the two mobile layout tests passed (18). Still failing, and also failing on unchanged main: bottom-nav-fixed.spec.ts (no .compass-bottom-nav element) and four mobile.spec.ts study plan and modal tests. interior-transition.spec.ts needs bundled Chromium, not installed. Not committed.
+
+
 ### 3 Dec 2026, campus task evaluation integration
 
 - Added `web/tests/campus-agent-evaluation.test.ts`: eight fictional campus scenarios, each replayed through the actual Gemini and OpenRouter text runtime with scripted transport and the real deterministic executor. Checks observed tool names, required cards, structured evidence, unchanged input context and top-level completion flags. Includes one negative scoring test. Does not duplicate the concurrent conversation-first evaluation.
