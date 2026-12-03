@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, Student hub removed; campus tools live in the assistant
+
+- Updated to origin/main at ab3980e first. Removed the Student hub page and its nav item (AppShell.tsx; phone tabs are now Today, Mail assistant, More). New components/agent/CampusTools.tsx shows the nine tools as chips on the empty chat (AgentPanel.tsx) and as a list in Explore tools (ExploreToolsPopover.tsx). New components/hub/sections.ts holds the tool list.
+- Each tool still opens at /hub?section=... (kept for existing links and agent cards) in StudentHubView.tsx, now one workspace with Back to Ask Compass and Ask about this. /hub alone returns to Today. An empty chat no longer auto-scrolls to its bottom. Decision in docs/ux/DECISIONS.md.
+- Tests: design-system.spec.ts and desktop.spec.ts updated for the new flow.
+- Copy check passed. npm test: 442 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Installed Chrome: design-system, desktop, interior and the two mobile layout tests passed (18). Still failing, and also failing on unchanged main: bottom-nav-fixed.spec.ts (no .compass-bottom-nav element) and four mobile.spec.ts study plan and modal tests. interior-transition.spec.ts needs bundled Chromium, not installed. Not committed.
+
 ### 3 Dec 2026, desktop history animation and restore original chat background
 
 - Restored the original teammate gradient in normal fullscreen chat, kept temporary mode quiet, and replaced the redundant Today fullscreen close control with a single restore-window icon while retaining history on the left. Added 240ms desktop history slide and width transitions, with Reduced Motion support and no changes to mobile gestures.

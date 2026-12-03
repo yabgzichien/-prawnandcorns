@@ -7,7 +7,7 @@ const services = [
   { name: "Courses", section: "courses" },
   { name: "Clubs & events", section: "clubs" },
   { name: "Finance", section: "finance" },
-  { name: "Bookings", section: "library" },
+  { name: "Bookings", section: "bookings" },
   { name: "Help desk", section: "helpdesk" },
   { name: "GE planner", section: "electives" },
 ];
@@ -23,25 +23,20 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   });
 }
 
-test("compact hub exposes every service and preserves section selection", async ({ page }) => {
+test("the assistant lists every campus tool, and each opens inside the chat with the others still in reach", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/hub", { waitUntil: "networkidle" });
-  const grid = page.locator(".hub-grid");
-  await expect(grid.locator(".hub-tile")).toHaveCount(9);
-  await expect(grid.locator(".hub-tile").first()).toHaveCSS("grid-template-columns", /40px .* 24px/);
-  for (const tile of await grid.locator(".hub-tile").all()) {
-    const bounds = (await tile.boundingBox())!;
-    const copy = (await tile.locator(".hub-tile-copy").boundingBox())!;
-    expect(bounds.height).toBeLessThanOrEqual(120);
-    expect(copy.width).toBeGreaterThan(200);
-  }
+  const home = new URL("/", page.url()).href;
+  await expect(page).toHaveURL(home);
+  const tools = page.getByRole("navigation", { name: "Campus tools" });
+  await expect(tools.getByRole("button")).toHaveCount(9);
   for (const service of services) {
-    await grid.getByRole("button", { name: new RegExp("^" + service.name.replace(/[.*+?^$()|[\]\\]/g, "\\$&")) }).click();
-    await expect(page).toHaveURL(new RegExp("section=" + service.section));
-    const selected = page.locator('.hub-nav-item[aria-pressed="true"]');
-    await expect(selected).toContainText(service.name);
-    await page.getByRole("button", { name: "Collapse selected section" }).click();
-    await expect(grid).toBeVisible();
+    await tools.getByRole("button", { name: service.name, exact: true }).click();
+    await expect(page.locator(`[data-tool-card="${service.section}"]`)).toBeVisible();
+    await expect(page).toHaveURL(home);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), service.name).toBeLessThanOrEqual(390);
+    // the tools stay in a bar above the chat, with the open one marked
+    await expect(tools.getByRole("button", { name: service.name, exact: true })).toHaveAttribute("aria-current", "true");
   }
 });

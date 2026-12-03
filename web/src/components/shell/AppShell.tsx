@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { BookOpen, GraduationCap, Home, Mail, MoreHorizontal, Plug, RotateCcw, Sparkles, Undo2 } from "lucide-react";
+import { BookOpen, Home, Mail, MoreHorizontal, Plug, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { useApp } from "@/lib/state";
 import { SPRING } from "@/lib/hooks";
 import { Sheet } from "@/components/ui/Sheet";
@@ -23,12 +23,11 @@ import { useNotifications } from "./useNotifications";
 
 const NAV = [
   { href: "/", label: "Today", icon: Home },
-  { href: "/hub", label: "Student hub", icon: GraduationCap },
   { href: "/mail", label: "Mail assistant", icon: Mail },
   { href: "/connections", label: "Connections", icon: Plug },
 ] as const;
 
-const TABS = ["/", "/hub", "/mail"];
+const TABS = ["/", "/mail"];
 
 const active = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 

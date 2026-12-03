@@ -34,6 +34,8 @@ import {
   type ActionIconId,
   type AgentAction,
 } from "@/lib/agent-actions";
+import { CampusTools } from "./CampusTools";
+import type { HubSection } from "@/components/hub/sections";
 
 export function ActionIcon({
   name,
@@ -77,10 +79,12 @@ export function ExploreToolsPopover({
   id,
   onOpenChange,
   onSelectAction,
+  onOpenTool,
 }: {
   id: string;
   onOpenChange?: (open: boolean) => void;
   onSelectAction: (action: AgentAction) => void;
+  onOpenTool: (section: HubSection) => void;
 }) {
   const popoverRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -193,6 +197,7 @@ export function ExploreToolsPopover({
           onKeyDown={handleListKeyDown}
           className="min-h-0 flex-1 space-y-3 overflow-y-auto px-2.5 py-2.5"
         >
+          {category === "all" && <CampusTools compact onOpen={(section) => { hidePopover(); onOpenTool(section); }} />}
           {visibleGroups.map((group) => (
             <section key={group.id} aria-label={group.label}>
               <h4 className="px-2 pb-1 text-[0.68rem] font-semibold uppercase tracking-wide text-label-3">

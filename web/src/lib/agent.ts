@@ -18,6 +18,7 @@ import { describeGoalPlan } from "./goals/summary";
 import { parsePreferenceRequest, type PreferenceReading } from "./goals/preferences-request";
 import { assessCommitment, parseCommitmentQuestion, type CommitmentRequest } from "./advice/commitment";
 import { POLICY_NOTE } from "./advice/policy";
+import type { HubSection } from "../components/hub/sections";
 import { assessEntry } from "./plans/assess";
 import type { FitSources } from "./eventfit/check";
 import type { UpdatesProposal } from "./updates/types";
@@ -97,6 +98,8 @@ export type AgentCard =
   | { kind: "goal-plan"; reading: GoalReading }
   | { kind: "advice"; request: CommitmentRequest }
   | { kind: "preference"; reading: PreferenceReading }
+  /** A campus tool opened inside the chat from Campus tools; it shows the live workspace. */
+  | { kind: "tool"; section: HubSection }
   | { kind: "suggest"; prompts: string[] };
 
 export type AgentEvent =

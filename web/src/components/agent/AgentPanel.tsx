@@ -40,6 +40,8 @@ import { deriveAgentActivity } from "@/lib/agent-status";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { useMobileHistorySwipe } from "./useMobileHistorySwipe";
 import { ActionIcon, ExploreToolsPopover } from "./ExploreToolsPopover";
+import { CampusTools } from "./CampusTools";
+import { SECTIONS, type HubSection } from "@/components/hub/sections";
 import { AbilityIntro, RoutineEditor } from "./AbilityCards";
 import { STUDENT } from "@/lib/data/academics";
 import { parseAgentText } from "@/lib/agent-presentation";
@@ -881,27 +883,29 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     }
   }, [inline, agentOpen, closeAgent]);
 
+  const chatEmpty = msgs.length === 0;
   // Follow new text and late card growth only while the reader follows the end.
   useEffect(() => {
     const el = scroller.current;
-    if (!el || !nearBottomRef.current) return;
+    // an empty chat starts at its greeting, not at the bottom of the campus tools
+    if (!el || !nearBottomRef.current || chatEmpty) return;
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
     lastScrollTop.current = el.scrollTop;
-  }, [msgs, isInline, isOpen]);
+  }, [msgs, isInline, isOpen, chatEmpty]);
 
   useEffect(() => {
     const el = scroller.current;
     const content = messagesContent.current;
     if (!el || !content) return;
     const observer = new ResizeObserver(() => {
-      if (!nearBottomRef.current) return;
+      if (!nearBottomRef.current || chatEmpty) return;
       el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
       lastScrollTop.current = el.scrollTop;
     });
     observer.observe(content);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [isInline, isOpen, activeConv.id]);
+  }, [isInline, isOpen, activeConv.id, chatEmpty]);
 
   const stop = useCallback(() => {
     abort.current?.abort();
@@ -1192,6 +1196,37 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       el.setSelectionRange(end, end);
     });
   }, [run]);
+
+  // Campus tools open in the chat as a card with the live workspace, instead of a separate page. No model call.
+  const openTool = useCallback((section: HubSection) => {
+    const tool = SECTIONS.find((s) => s.id === section);
+    if (!tool) return;
+    setHelpOpen(false);
+    setPrefillHint(null);
+    // show the tool from its top, not the end of a long timetable
+    nearBottomRef.current = false;
+    // the side chat is too narrow for a timetable or map, so a tool opens the chat full screen
+    if (inline ? !todayFullscreen : desktop && layoutMode !== "fullscreen") switchLayoutMode("fullscreen");
+    const conv = activeConvRef.current;
+    const nowIso = new Date().toISOString();
+    const text = `Open ${tool.title}`;
+    const userMsg: PersistedChatMessage = { id: ++idRef.current, role: "user", text, createdAt: nowIso };
+    const agentMsg: PersistedAgentMessage = {
+      id: ++idRef.current, role: "agent", plan: [], step: -1, tools: [],
+      text: `Here is ${tool.title}. Ask me anything about it below.`,
+      cards: [{ kind: "tool", section }], done: true, status: "complete", mode: "demo", model: "demo", createdAt: nowIso,
+    };
+    commitConversation({
+      ...conv,
+      title: conv.titleSource === "auto" && conv.messages.length === 0 && !conv.branchedFromId ? tool.title : conv.title,
+      updatedAt: nowIso,
+      messages: [...conv.messages, userMsg, agentMsg],
+    }, true);
+    window.setTimeout(() => {
+      const cards = document.querySelectorAll<HTMLElement>("[data-tool-card]");
+      cards[cards.length - 1]?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }, 350);
+  }, [commitConversation, inline, todayFullscreen, desktop, layoutMode, switchLayoutMode]);
 
   const urgentDeadlinesCount = useMemo(
     () =>
@@ -1491,6 +1526,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             </div>
           )}
 
+          {/* once the chat has started, the campus tools stay in reach as a bar above the conversation */}
+          {msgs.length > 0 && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
+
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
               ref={scroller}
@@ -1560,6 +1598,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                       <span>Explore tools</span>
                     </button>
                   </div>
+                  <CampusTools onOpen={openTool} />
                   </>}
                 </div>
               ) : (
@@ -1788,7 +1827,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             </div>
           </form>
         </div>
-        <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} />
+        <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} onOpenTool={openTool} />
       </div>
   );
 

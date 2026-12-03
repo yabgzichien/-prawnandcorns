@@ -706,3 +706,13 @@ Acceptance: button and touch opening/closing, proportional swipe and reversal, v
 ### Briefing room shortcut and calendar hydration, 2 Dec 2026
 
 Keep the current Today paper layout; make its existing room label a direct map link instead of adding another card or requiring manual search. Use an initially visible calendar with a hydration-safe reduced-motion preference. Chromium verified the room deep link URL, desktop layout and resizing, plan confirmation and mobile drawer interaction. Physical device and actual map camera focus checks remain open.
+
+### Campus tools live in the assistant, 3 December 2026
+
+**Problem:** the Student hub was a second front door. Students could reach every feature without the assistant, which the team wants used more.
+
+**Alternatives compared:** keep the hub and add a link from the chat (two places to look); list the tools in the assistant and open each on its own page with a way back (tried first; leaving the chat felt like the old hub); open each tool inside the chat as a card. Chosen: the third, at the user's request.
+
+**Decision:** the Student hub page and its navigation item are removed. The assistant's empty chat shows the nine campus tools, and Explore tools lists them too. Choosing one adds "Open <tool>" to the conversation and a card with the live workspace (timetable, map and so on), with no model call, so the student can ask about it straight away. `/hub?section=...` still opens a tool on its own page for existing links and agent cards; `/hub` alone returns to Today.
+
+**Acceptance checks:** no "Student hub" link anywhere; all nine tools open inside the chat at 390 px and desktop without leaving Today or overflowing sideways; old links such as `/library` and `/hub?section=events` still open their workspace.
