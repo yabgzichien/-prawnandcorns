@@ -34,7 +34,6 @@ import { buildInteractionContext, buildDirectedReplyContext, validateDirectedRep
 import { readAutomaticReactionFollowUps, subscribeAutomaticReactionFollowUps, setAutomaticReactionFollowUps, serverAutomaticReactionFollowUps } from "@/lib/chat-history/feedback-setting";
 import { AgentReactionBadge, MessageGestureSurface, MessageReplyButton, MessageReactionControl, ReplyPreview, ReplyQuote } from "./MessageInteractions";
 import type { SimulationParams } from "@/lib/simulation";
-import { DemoBadge } from "@/components/ui/kit";
 import { useApp, type WidgetPref } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { readWelcomeBriefing, subscribeOnboarding, writeWelcomeBriefing } from "@/lib/onboarding";
@@ -1119,7 +1118,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const message: PersistedAgentMessage = {
         id: ++idRef.current, role: "agent", text: proposal.text, createdAt: now, done: true, status: "complete",
         mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: [],
-        cards: proposal.proposal.fixes.length ? [{ kind: "updates", proposal: proposal.proposal }] : [],
+        cards: (proposal.proposal.fixes.length || proposal.proposal.ripple?.length) ? [{ kind: "updates", proposal: proposal.proposal }] : [],
       };
       const saved = commitConversation({
         ...current, updatedAt: now, title: current.messages.length ? current.title : "Campus updates",
@@ -1730,7 +1729,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               transition={reduceMotion ? { duration: 0 } : { duration: 24, ease: "easeInOut", repeat: Infinity, repeatType: "reverse" }}
             />
           )}
-          <header style={activeConv.temporary ? { background: "transparent" } : undefined} className={`flex shrink-0 items-center gap-1 px-2 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-3 lg:pt-3 ${isInline ? "today-agent-header" : ""}`}>
+          <header style={activeConv.temporary ? { background: "transparent" } : undefined} className={`agent-identity-header flex shrink-0 items-center gap-1 px-2 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-3 lg:pt-3 ${isInline ? "today-agent-header" : ""}`}>
             <button
               type="button"
               onClick={() => setHistoryOpen((v) => !v)}
@@ -1746,11 +1745,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             </button>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <button type="button" aria-label="Customize agent" title={"Customize " + agentProfile.name} className="press agent-identity-trigger" onClick={() => setProfileOpen(true)}>
+                <button type="button" aria-label="Customize agent" title={"Customize " + agentProfile.name} className="press agent-identity-trigger w-full min-w-0 overflow-hidden" style={{ minWidth: 0, maxWidth: "100%", whiteSpace: "nowrap" }} onClick={() => setProfileOpen(true)}>
                   <Image src={avatarSource(agentProfile)} unoptimized={agentProfile.avatar === "custom"} alt="" width={38} height={38} className="agent-identity-avatar"/>
-                  <span className="agent-identity-copy">
-                    <span className="agent-identity-name">{agentProfile.name}<ChevronDown size={13} aria-hidden="true"/></span>
-                    <span className="agent-identity-subtitle">{activeConv.temporary ? "Temporary chat" : msgs.length > 0 && !isInline ? activeConv.title : "Your campus agent"}</span>
+                  <span className="agent-identity-copy min-w-0 flex-1 overflow-hidden" style={{ flex: "1 1 0%", minWidth: 0, overflow: "hidden" }}>
+                    <span className="agent-identity-name min-w-0 overflow-hidden whitespace-nowrap" style={{ minWidth: 0, whiteSpace: "nowrap", overflow: "hidden" }}><span className="agent-identity-name-text block min-w-0 truncate" style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", overflowWrap: "normal", wordBreak: "normal", flex: "1 1 0%" }} title={agentProfile.name}>{agentProfile.name}</span><ChevronDown size={13} aria-hidden="true"/></span>
+                    <span className="agent-identity-subtitle truncate" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{activeConv.temporary ? "Temporary chat" : msgs.length > 0 && !isInline ? activeConv.title : "Your campus agent"}</span>
                   </span>
                 </button>
                 {activeConv.temporary && (
@@ -1758,7 +1757,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                     <EyeOff size={10} aria-hidden="true" /> Not saved
                   </span>
                 )}
-                {!isInline && <DemoBadge align="left" className="z-50 w-fit shrink-0 [&>summary]:min-h-8" />}
               </div>
               {activeConv.temporary && <p className="t-caption">Not saved</p>}
             </div>
@@ -1814,7 +1812,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               <button type="button" onClick={(event) => { setHelpOpen((v) => !v); event.currentTarget.closest("details")?.removeAttribute("open"); }} aria-expanded={helpOpen} className="press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
             </div>
             <label className="flex items-start gap-2 pt-3 text-label"><input type="checkbox" checked={automaticFeedback} onChange={event => { cancelReactionFeedback(); setAutomaticReactionFollowUps(event.target.checked); }} className="mt-0.5 accent-accent" /><span><span className="block font-medium">Automatic reaction follow-ups</span><span className="block pt-0.5 text-label-2">Compass may send a short clarification after a thinking or thumbs-down reaction. Turn off to keep reactions silent.</span></span></label>
-            <p className="pt-2 text-label-2">AI features may send demo data to external providers. Use fictional details only.</p>
+            <p className="pt-2 text-label-2">Campus records are fictional; real university systems are not connected. AI features may send demo data to external providers. Use fictional details only.</p>
             {geminiConfigured === "ready" && mode === "gemini" && (
               <div className="flex min-w-0 flex-wrap items-center gap-2 pt-2 text-[0.8rem]">
                 <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Model</label>

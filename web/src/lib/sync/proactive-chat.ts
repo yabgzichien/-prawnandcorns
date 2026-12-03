@@ -1,3 +1,4 @@
+import { rippleImpacts } from "../assistant-intelligence/ripple.ts";
 import { conflictsFor, type CampusToolContext } from "../agent-tools/campus.ts";
 import { planFixes } from "../agent-tools/review.ts";
 import { expectedFacts } from "../agent-tools/expected.ts";
@@ -40,11 +41,13 @@ export function buildProactiveChat(ctx: CampusToolContext, proactive: ProactiveC
   const reviewContext = { ...ctx, changes: reviewable };
   const flat = [...facts].flatMap(([noticeId, list]) => list.map(fact => ({ noticeId, fact })));
   const conflicts = reviewable.length ? conflictsFor(reviewContext, flat) : [];
-  const proposal = reviewable.length ? planFixes({ ctx: reviewContext, facts, conflicts }) : { fixes: [], rejected: [], notes: [] };
+  const proposal: UpdatesProposal = reviewable.length ? planFixes({ ctx: reviewContext, facts, conflicts }) : { fixes: [], rejected: [], notes: [] };
+  const ripple = rippleImpacts(ctx.changes, { ...proactive.plan, now: ctx.now }, proactive.plan.submitted);
+  if (ripple.length) proposal.ripple = ripple;
   const lines = ctx.changes.map(change => {
     const insight = emailInsight(change, proactive);
     const impact = change.item.kind === "deadline" ? deadlineImpact(change, snapshot) : null;
-    return "- " + describeChange(change) + (insight ? ". " + insight.summary + ". " + insight.detail : change.system === "mail" && !reviewable.includes(change) ? ". Open Mail to check the original message." : "") + (impact ? ". " + impact : "");
+    return { important: change.system === "mail" && (!reviewable.includes(change) || insight?.kind === "confirmation"), line: "- " + describeChange(change) + (insight ? ". " + insight.summary + ". " + insight.detail : change.system === "mail" && !reviewable.includes(change) ? ". Open Mail to check the original message." : "") + (impact ? ". " + impact : "") };
   });
   // Keep one concrete starter recommendation per delivery. Conflicting changes
   // take precedence; the existing approval card rechecks all fixes on save.
@@ -61,10 +64,12 @@ export function buildProactiveChat(ctx: CampusToolContext, proactive: ProactiveC
   const hasAction = proposal.fixes.some(f => f.type !== "acknowledge" && f.type !== "ask_question");
   return {
     text: [
-      ctx.changes.length ? "**I noticed a new campus update.**" : "**A quick follow-up from Compass.**",
-      lines.join("\n"),
+      ripple.some(i => i.attention) ? "**A campus update affects your plans.**" : ctx.changes.length ? "**I noticed a new campus update.**" : "**A quick follow-up from Compass.**",
+      lines.filter((entry, index) => !ripple.length || index < 2 || entry.important).map(entry => entry.line).join("\n"),
+      ripple.length && lines.filter((entry, index) => index >= 2 && !entry.important).length ? "Other campus updates are included in the review." : "",
+      ripple.length ? "I checked the related commitments. You can review the impact below." : "",
       ...followUps.map(n => n.text),
-      ...conflicts.filter(c => c.kind !== "fee-no-plan").slice(0, 2).map(c => c.message),
+      ...(!ripple.length ? conflicts.filter(c => c.kind !== "fee-no-plan").slice(0, 2).map(c => c.message) : []),
       hasAction ? "I've prepared a suggestion below. Nothing changes in your plan until you approve." : proposal.fixes.some(f => f.type === "ask_question") ? "I need your confirmation before making any changes." : "",
     ].filter(Boolean).join("\n\n"),
     proposal,

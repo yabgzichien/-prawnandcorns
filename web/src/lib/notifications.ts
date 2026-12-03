@@ -25,6 +25,7 @@ export type Notification = {
   review: boolean;
   /** Links a follow-up to the original assignment change. */
   assignmentChangeId?: string;
+  watchAssignmentId?: string;
 };
 /** When Compass first saw each notification and whether the student has opened the list since. Per browser. */
 export type NotifStore = Record<string, { at: string; read?: true }>;

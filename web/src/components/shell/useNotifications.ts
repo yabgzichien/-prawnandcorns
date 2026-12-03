@@ -8,6 +8,7 @@ import { useStored } from "@/components/portal/useScenario";
 import { buildNotifications, NOTIF_KEY, parseStore, type NotifStore } from "@/lib/notifications";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
+import { ASSIGNMENT_WATCH_KEY, parseWatches, reconcileWatches, watchNotifications } from "@/lib/assistant-intelligence/follow-through";
 import { assignmentFollowUps, DEMO_FOLLOWUP_KEY, parseDemoFollowup } from "@/lib/sync/assignment-followup";
 
 const write = (store: NotifStore) => {
@@ -32,7 +33,20 @@ export function useNotifications(enabled = true) {
   const storeText = useStored(NOTIF_KEY);
   const store = useMemo(() => parseStore(storeText), [storeText]);
   const demoElapsedChangeId = parseDemoFollowup(useStored(DEMO_FOLLOWUP_KEY));
-  const followUps = useMemo(() => enabled && hydrated && data.live.includes("moodle") && !failed.some(f => f.system === "moodle") ? assignmentFollowUps({ changes: pending, assignments: data.assignments, studySessions, submitted, store, observedAt, demoElapsedChangeId }) : [], [enabled, hydrated, data, failed, pending, studySessions, submitted, store, observedAt, demoElapsedChangeId]);
+  const watchText = useStored(ASSIGNMENT_WATCH_KEY);
+  const watches = useMemo(() => parseWatches(watchText), [watchText]);
+  const watchReady = enabled && hydrated && data.live.includes("moodle") && !failed.some(f => f.system === "moodle");
+  const updatedWatches = useMemo(() => watchReady ? reconcileWatches({ watches, assignments: data.assignments, studySessions, submitted, observedAt }) : watches, [watchReady, watches, data.assignments, studySessions, submitted, observedAt]);
+  useEffect(() => {
+    if (!watchReady || JSON.stringify(updatedWatches) === JSON.stringify(watches)) return;
+    try {
+      // A different tab may have started or stopped a watch while this render was pending.
+      if ((localStorage.getItem(ASSIGNMENT_WATCH_KEY) ?? "[]") !== watchText) return;
+      localStorage.setItem(ASSIGNMENT_WATCH_KEY, JSON.stringify(updatedWatches));
+      window.dispatchEvent(new Event("compass:scenario-changed"));
+    } catch { /* The previous persisted watch stays intact. */ }
+  }, [watchReady, updatedWatches, watches, watchText]);
+  const followUps = useMemo(() => enabled && hydrated && data.live.includes("moodle") && !failed.some(f => f.system === "moodle") ? [...assignmentFollowUps({ changes: pending, assignments: data.assignments, studySessions, submitted, store, observedAt, demoElapsedChangeId }), ...watchNotifications({ watches, assignments: data.assignments, studySessions, submitted, store, observedAt })] : [], [enabled, hydrated, data, failed, pending, studySessions, submitted, store, observedAt, demoElapsedChangeId, watches]);
 
   const items = useMemo(() => buildNotifications({
     changes: pending, acknowledged, tickets, askaUpdates, replacements, answers, applications: eventApplications, decisions, store,

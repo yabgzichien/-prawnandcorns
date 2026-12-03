@@ -29,7 +29,7 @@ export type CommitmentRequest = {
   assumptions: string[];
 };
 
-const ASK = /\b(should i|is it (?:a )?(?:good|bad|smart|wise|worth(?:while)?) (?:idea|it)|good idea|worth (?:it|joining|doing)|can i (?:handle|manage|cope with|take on|fit)|would it be (?:ok|okay|too much)|am i able to|do you think i should|thinking (?:of|about))\b/;
+const ASK = /\b(should i|is it (?:a )?(?:good|bad|smart|wise|worth(?:while)?) (?:idea|it)|good idea|worth (?:it|joining|doing)|can i (?:handle|manage|cope with|take on|fit)|would it be (?:ok|okay|too much)|am i able to|do you think i should|thinking (?:of|about)|what if i)\b/;
 const ROLE = /\b(committee|become|take on|run for|volunteer|treasurer|president|secretary|exco|organi[sz]er|part-?time|apply (?:for|to)|sign up|member of|member for)\b/;
 const TIGHT = (s: string) => s.replace(/\s+/g, " ").trim();
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);

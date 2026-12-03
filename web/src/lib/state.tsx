@@ -587,6 +587,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         localStorage.removeItem(KEY);
         localStorage.removeItem("compass:time-alerts-seen:v1");
+        localStorage.removeItem("compass:assignment-watch:v1");
         localStorage.removeItem(LS_CHATS_KEY);
         localStorage.removeItem(LS_META_KEY);
         void chatHistoryStore.clearProfile();

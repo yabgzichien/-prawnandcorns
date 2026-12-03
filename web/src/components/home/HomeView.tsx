@@ -57,6 +57,7 @@ export function HomeView() {
         <div className="home-header-copy">
           <h1 className="t-display" style={{ letterSpacing: "0.005em" }}>{greeting}, {student.first}.</h1>
           <p className="home-date"><CalendarDays size={19} /> {dayLong(DEMO_NOW)} {dateShort(DEMO_NOW)} <span className="home-date-divider" /> {STUDENT.semester}</p>
+          <p className="t-caption mt-1">Demo campus data</p>
         </div>
         <div className="home-campus-art" aria-hidden="true" />
         <button onClick={() => setCustomise(true)} className="press btn btn-plain home-customise"><SlidersHorizontal size={17} /> Customise</button>

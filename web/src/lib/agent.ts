@@ -21,7 +21,6 @@ import { planGoal } from "./goals/plan";
 import { describeGoalPlan } from "./goals/summary";
 import { parsePreferenceRequest, type PreferenceReading } from "./goals/preferences-request";
 import { assessCommitment, parseCommitmentQuestion, type CommitmentRequest } from "./advice/commitment";
-import { POLICY_NOTE } from "./advice/policy";
 import type { HubSection } from "../components/hub/sections";
 import { assessEntry } from "./plans/assess";
 import type { FitSources } from "./eventfit/check";
@@ -229,12 +228,12 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (!ctx?.attachment && isLecturerAbsenceQuery(raw)) return "lecturer-absence";
   // being away from class goes to the leave page, not to an email, unless the student asks for an email
   if (!/\b(e-?mail|mail)\b/.test(t) && isLeaveRequest(raw)) return "leave";
-  if (!ctx?.attachment && isWhatIfRequest(raw)) return "what-if";
   if (isGapRequest(raw)) return "gap";
   // a routine to keep free ("remember that I play badminton on Tuesday 5 to 7pm"), before anything that reads times
   if (parsePreferenceRequest(raw).isRequest) return "preference";
   // "should I join the committee": a question about taking something on, not about going to one event
   if (parseCommitmentQuestion(raw).isQuestion) return "advice";
+  if (!ctx?.attachment && isWhatIfRequest(raw)) return "what-if";
   // going to an event someone else runs, before organising one: a poster reads a lot like an organiser's request
   if (ctx?.attachment || isEventFitQuestion(raw)) return "eventfit";
   // club events first: "book rooms and chairs for our event" is not a library study room
@@ -731,12 +730,12 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         }, signal);
         yield { type: "step", index: 1 };
         const result = yield* tool("advice.assess_load", `${request.weeks} weeks from this Monday`, () => {
-          const a = assessCommitment({ request, sources: fitSources, prefs, goals: ctx.goals ?? [], assignments: ASSIGNMENTS, submitted: ctx.submitted, now: DEMO_NOW });
+          const a = assessCommitment({ request, sources: fitSources, prefs, goals: ctx.goals ?? [], assignments: ctx.campus?.data.assignments ?? ctx.assignments ?? ASSIGNMENTS, submitted: ctx.submitted, now: DEMO_NOW });
           return { value: a, output: `${a.verdict === "trade-offs" ? "fits with trade-offs" : a.verdict}; tightest week leaves ${Math.min(...a.weeks.map((w) => w.slackAfter))} hours` };
         }, signal);
         yield { type: "step", index: 2 };
         const headline = result.verdict === "fits" ? `**It fits.**` : result.verdict === "trade-offs" ? `**It fits with trade-offs.**` : `**It would overload you.**`;
-        yield* say(`${headline} ${result.reasons.slice(0, 2).join(" ")} ${request.assumptions[0] ?? ""} ${POLICY_NOTE} You decide. Nothing is saved or booked.`.replace(/\s+/g, " "), signal);
+        yield* say(`${headline} Compare the choices below, including keeping your current commitments. These are estimates, not saved plans.`, signal);
         yield { type: "card", card: { kind: "advice", request } };
         break;
       }

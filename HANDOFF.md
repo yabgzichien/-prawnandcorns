@@ -399,6 +399,33 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, assistant intelligence release verification
+
+- Rebased on the first-run welcome briefing commit 72ca758; both change logs and both chat behaviors retained. Default Turbopack production build passed, 608 unit tests passed with 3 skipped, lint zero errors and 6 existing warnings. All 26 focused production Chromium tests passed, including welcome onboarding, proactive chat and mail, intelligence, mobile navigation and long agent identity names. Real device and provider checks remain pending.
+
+
+### 4 Dec 2026, navigation disclosure and agent name regression
+
+- Removed the prominent demo badge from primary navigation and assistant header. Home retains a quiet demo campus data label; More, Settings and Assistant settings explain fictional data and simulated university connections.
+- Fixed agent identity shrinking and single-line truncation. The first CSS-only attempt failed all three actual computed-style tests because the running preview did not apply the new stylesheet rules. Explicit component layout/truncation styles now enforce the invariant, including long names. Full name remains editable and in the tooltip.
+- All three focused Chromium tests passed at 320, 390 and 1440 px after the correction. Four mobile navigation tests passed with the relocated disclosure. Copy/diff checks passed. No production build or real-device verification this round; no merge or deployment.
+
+
+### 4 Dec 2026, intelligence HCI and mobile navigation position
+
+- Reduced What If header density and added direct numeric hours editing, preserving step controls, decision comparison and expandable calculation details. Ripple approvals separate plan changes from notice acknowledgements; other unresolved impacts remain accessible after approval. Follow-through names the assignment before opting in.
+- Restored fixed mobile navigation positioning on the current Today, Mail, More and demo disclosure structure. Bottom clearance respects safe-area insets, Ask sits above the bar, and demo disclosure opens upward. Desktop navigation unchanged. New tests reflect the current three-entry navigation rather than the older four-link navigation contract.
+- Three focused intelligence Chromium tests and four mobile navigation geometry/interaction tests passed (320, 390, 768, 834 px). TypeScript, targeted lint and copy checks passed for the intelligence HCI refinements. Physical-device Safari, production build and full regression suite have not been rerun. Local preview only; no merge or deploy.
+
+
+### 4 Dec 2026, assistant intelligence MVP
+
+- Ripple shows causally related impacts of fictional campus changes on study, deadlines, bookings, events and estimated travel. The existing proposal approval and Undo flow is retained; bookings and routes are not automatically changed. The first impact is visible and remaining impacts expand on demand. Important mail warnings remain visible.
+- What If compares full commitment, reduced commitment and no new commitment using the same deterministic workload model, with adjustable hours and collapsed weekly details. Existing preference routing is preserved.
+- Follow-through explicitly tracks one affected assignment at a time from the Ripple card; the notification centre manages tracked assignments. Local tracking persists, distinguishes planned work, local completion and confirmed demo-source submission, and only runs while the app is open with connected demo data. No background service or new external access.
+- Verification: 605 unit tests passed, 3 skipped; the two new focused Chromium journeys passed. Earlier proactive-chat and proactive-email smoke tests passed. TypeScript output was clear. Production build, mobile visual review and live provider verification remain pending. Reused existing preview worktree to avoid extra dependency copies. No main merge or deployment.
+
+
 ### 4 Dec 2026, personalized first-run campus briefing
 
 - Replace the onboarding Plan my week CTA with Meet Compass. Completing or skipping onboarding queues one assistant-authored welcome message using the entered student name, the current demo campus data and contextual suggestions. Prioritize overdue work, upcoming deadlines and the next class; do not claim unavailable or unconnected systems were read. Plan my week remains optional. No synthetic user prompt, automatic Gemini call or plan mutation.

@@ -28,7 +28,7 @@ export default function MorePage() {
     <section className="card p-3" aria-label="Demo data">
       <button type="button" onClick={() => setConfirm(true)} className="press flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left font-medium text-red"><RotateCcw size={19} aria-hidden />Reset demo</button>
       {confirm && <div className="mt-2 space-y-3 rounded-xl bg-surface-2 p-3"><p className="text-sm">Clear saved chats, plans and demo preferences on this device?</p><div className="flex flex-wrap gap-2"><button type="button" className="btn btn-plain press" onClick={() => setConfirm(false)}>Cancel</button><button type="button" className="btn btn-primary press" onClick={() => { resetDemo(); setConfirm(false); }}>Confirm reset</button></div></div>}
-      <p className="t-caption px-2 pb-1">Uses fictional campus data. Your university records are not changed.</p>
+      <p className="t-caption px-2 pb-1">Student and academic data are fictional. University integrations are simulated. Compass is not connected to real Moodle, Academic Centre or other private university systems.</p>
     </section>
   </div>;
 }
