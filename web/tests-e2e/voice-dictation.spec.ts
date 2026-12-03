@@ -69,8 +69,7 @@ test("mic button records and transcribes via Gemini without auto-sending", async
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Ask Compass" }).click();
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByRole("complementary", { name: "Compass assistant" });
   const input = dialog.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Please");
 
@@ -80,7 +79,7 @@ test("mic button records and transcribes via Gemini without auto-sending", async
   await expect(stopMicButton.locator("canvas[aria-hidden='true']")).toBeVisible();
   await expect(input).toHaveAttribute("readonly");
   await expect(dialog.getByRole("status").last()).toContainText("Listening");
-  await expect(dialog.locator("#voice-dictation-hint")).toHaveCount(0);
+  await expect(dialog.locator("[data-mic-anchor] #voice-dictation-hint")).toHaveCount(1);
   await expect(dialog.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
@@ -108,8 +107,7 @@ test("permission denial is explained without losing the typed prompt", async ({ 
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Ask Compass" }).click();
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByRole("complementary", { name: "Compass assistant" });
   const input = dialog.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Please check");
   await dialog.getByRole("button", { name: "Start voice dictation" }).click();
@@ -118,7 +116,7 @@ test("permission denial is explained without losing the typed prompt", async ({ 
   await expect(dialog.getByRole("button", { name: "Start voice dictation" })).toBeEnabled();
 });
 
-test("dismissal stops microphone tracks and does not transcribe", async ({ page }) => {
+test("starting a new chat stops microphone tracks and does not transcribe", async ({ page }) => {
   await installAudioRecorderMock(page);
   let transcribePosts = 0;
   await page.route("**/api/agent", async (route) => {
@@ -142,12 +140,11 @@ test("dismissal stops microphone tracks and does not transcribe", async ({ page 
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Ask Compass" }).click();
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByRole("complementary", { name: "Compass assistant" });
   await dialog.getByRole("button", { name: "Start voice dictation" }).click();
   await expect(dialog.getByRole("status").last()).toContainText("Listening");
-  await dialog.getByRole("button", { name: "Close assistant" }).click();
-  await expect(dialog).toBeHidden();
+  await dialog.getByRole("button", { name: "New chat", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Start voice dictation" })).toBeEnabled();
   expect(transcribePosts).toBe(0);
   expect(await page.evaluate(() => (window as unknown as { __stoppedTracksCount: () => number }).__stoppedTracksCount())).toBeGreaterThan(0);
 });
@@ -167,8 +164,7 @@ test("unconfigured Gemini keeps mic disabled and typing available", async ({ pag
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Ask Compass" }).click();
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByRole("complementary", { name: "Compass assistant" });
   await expect(dialog.getByRole("button", { name: "Voice dictation unavailable" })).toBeDisabled();
   await expect(dialog.getByRole("status").last()).toContainText("Voice input unavailable");
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Hello from my keyboard");
