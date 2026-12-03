@@ -419,7 +419,7 @@ test("Side Panel <-> Full-screen mode switching preserves campus page, live stre
 
   // Trigger live NDJSON stream and switch to Full-screen mid-stream without duplicating requests
   await assistant.getByText("Assistant settings", { exact: true }).click();
-  await assistant.getByRole("button", { name: "Gemini API", exact: true }).click();
+  await assistant.getByRole("button", { name: "AI", exact: true }).click();
   await composer.fill("Check my streamed deadlines");
   await composer.press("Enter");
   await expect(assistant.getByRole("button", { name: "Stop", exact: true })).toBeVisible();

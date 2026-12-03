@@ -42,7 +42,7 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   await expect(page.getByRole("button", { name: "Ask Compass" })).toHaveCount(0);
   const assistant = page.getByRole("complementary", { name: "Compass assistant" });
   const settings = assistant.getByText("Assistant settings", { exact: true });
-  const models = assistant.getByRole("combobox", { name: "Gemini model" });
+  const models = assistant.getByRole("combobox", { name: "Model" });
   await expect(models).toBeHidden();
   await settings.click();
   await expect(models).toBeVisible();

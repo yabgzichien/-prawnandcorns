@@ -296,6 +296,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const messagesContent = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
   const nearBottomRef = useRef(true);
+  const followFrame = useRef<number | null>(null);
   const [showJumpLatest, setShowJumpLatest] = useState(false);
   const handled = useRef<number>(0);
 
@@ -666,7 +667,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       if (currentAgent.text !== streamedText) patchCurrentAgent(m => ({ ...m, text: streamedText }));
     };
     const queueText = () => {
-      if (!desktop || !currentAgent.text) { flushText(); return; }
+      if (!currentAgent.text) { flushText(); return; }
       if (textTimer === null && streamedText !== currentAgent.text) textTimer = setTimeout(flushText, 36);
     };
 
@@ -763,14 +764,13 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         if (ac.signal.aborted) {
           finalStatus = "stopped";
         } else if (effectiveMode === "gemini") {
-          const why = error instanceof Error ? error.message.replace(/\s+/g, " ").slice(0, 140) : "no answer";
           if (textTimer !== null) { clearTimeout(textTimer); textTimer = null; }
           streamedText = "";
           streamedCards.length = 0;
           patchCurrentAgent((m) => ({ ...m, plan: [], step: -1, tools: [], text: "", cards: [], done: false }));
           await consume(
             runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal),
-            `**Offline demo mode:** Gemini was unavailable (${why}). This answer comes from the built-in demo agent.\n\n`,
+            `**Offline demo mode:** The AI service is unavailable. This answer uses local demo data.\n\n`,
           );
         } else {
           throw error;
@@ -832,7 +832,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         commitConversation(updatedConv, true);
       }
     }
-  }, [cancelDictation, commitConversation, desktop, geminiConfigured, mode, model, serverModel, setWidgets]);
+  }, [cancelDictation, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
 
   const run = useCallback(async (prompt: string) => {
     const pic = picture;
@@ -869,27 +869,46 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     }
   }, [inline, agentOpen, closeAgent]);
 
-  // Follow new text and late card growth only while the reader follows the end.
-  useEffect(() => {
+  // Coalesce stream renders and ResizeObserver updates into one scroll per frame.
+  // Recheck the reader's preference in the frame, not only when scheduling it.
+  const followLatest = useCallback(() => {
+    if (followFrame.current !== null) return;
+    followFrame.current = requestAnimationFrame(() => {
+      followFrame.current = null;
+      const el = scroller.current;
+      if (!el) return;
+      if (nearBottomRef.current) {
+        el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
+        lastScrollTop.current = el.scrollTop;
+        setShowJumpLatest(false);
+      } else {
+        setShowJumpLatest(el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
+      }
+    });
+  }, []);
+
+  useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el || !nearBottomRef.current) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
-    lastScrollTop.current = el.scrollTop;
-  }, [msgs, isInline, isOpen]);
+    if (el && nearBottomRef.current) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
+      lastScrollTop.current = el.scrollTop;
+    }
+    followLatest();
+  }, [msgs, isInline, isOpen, followLatest]);
 
   useEffect(() => {
     const el = scroller.current;
     const content = messagesContent.current;
     if (!el || !content) return;
-    const observer = new ResizeObserver(() => {
-      if (!nearBottomRef.current) return;
-      el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
-      lastScrollTop.current = el.scrollTop;
-    });
+    const observer = new ResizeObserver(followLatest);
     observer.observe(content);
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [isInline, isOpen, activeConv.id]);
+    return () => {
+      observer.disconnect();
+      if (followFrame.current !== null) cancelAnimationFrame(followFrame.current);
+      followFrame.current = null;
+    };
+  }, [isInline, isOpen, activeConv.id, followLatest]);
 
   const stop = useCallback(() => {
     abort.current?.abort();
@@ -913,6 +932,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     memoryRef.current = fresh.memory;
     setMemoryView(fresh.memory);
     idRef.current = 0;
+    nearBottomRef.current = true;
+    setShowJumpLatest(false);
     if (!fresh.temporary) {
       chatHistoryStore.setActiveId(STUDENT.id, null);
     }
@@ -1408,9 +1429,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               <p className="t-caption flex items-center gap-1 truncate">
                 <Shield size={12} className="shrink-0" />
                 <span className="truncate">
-                  {activeConv.temporary ? "Not saved (demo data)" : mode === "gemini" && geminiConfigured === "ready"
-                    ? "Gemini (demo data)"
-                    : "Demo data"}
+                  {activeConv.temporary ? "Temporary, demo data" : "Demo data"}
                 </span>
               </p>
             </div>
@@ -1459,19 +1478,19 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           <details style={activeConv.temporary ? { background: "transparent" } : undefined} className="shrink-0 bg-surface px-4 pb-1.5 text-xs sm:px-5">
             <summary className="w-fit cursor-pointer rounded-md px-1 py-1 font-medium text-label-2 hover:bg-surface-2">Assistant settings</summary>
             <div className="flex flex-wrap items-center gap-2 pt-2 text-[0.8rem]" role="group" aria-label="Assistant model mode">
-              <button type="button" onClick={(event) => { setMode("gemini"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
+              <button type="button" onClick={(event) => { setMode("gemini"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>AI</button>
               <button type="button" onClick={(event) => { setMode("demo"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
-              {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
-              {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
+              {geminiConfigured === "missing" && <span className="t-caption">AI unavailable</span>}
+              {geminiConfigured === "checking" && <span className="t-caption">Connecting...</span>}
               <button type="button" onClick={(event) => { setHelpOpen((v) => !v); event.currentTarget.closest("details")?.removeAttribute("open"); }} aria-expanded={helpOpen} className="press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
             </div>
-            <p className="pt-2 text-label-2">Voice dictation may use the browser&apos;s online speech service. Use fictional demo data only.</p>
+            <p className="pt-2 text-label-2">AI features may send demo data to external providers. Use fictional details only.</p>
             {geminiConfigured === "ready" && mode === "gemini" && (
               <div className="flex min-w-0 flex-wrap items-center gap-2 pt-2 text-[0.8rem]">
-                <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Gemini model</label>
+                <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Model</label>
                 <select
                   id="compass-gemini-model"
-                  aria-label="Gemini model"
+                  aria-label="Model"
                   value={model}
                   disabled={running}
                   onChange={(event) => {
@@ -1530,6 +1549,13 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
               ref={scroller}
+              onWheel={event => {
+                if (event.deltaY < 0 && event.currentTarget.scrollTop > 0) {
+                  nearBottomRef.current = false;
+                  if (followFrame.current !== null) cancelAnimationFrame(followFrame.current);
+                  followFrame.current = null;
+                }
+              }}
               onScroll={() => {
                 const el = scroller.current;
                 if (!el) return;
@@ -1539,9 +1565,10 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 if (near) nearBottomRef.current = true;
                 else if (el.scrollTop < lastScrollTop.current - 1) nearBottomRef.current = false;
                 lastScrollTop.current = el.scrollTop;
-                setShowJumpLatest(!nearBottomRef.current && dist > 48);
+                setShowJumpLatest(!nearBottomRef.current && dist >= 48);
               }}
               className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-5 [overflow-anchor:none]"
+              data-chat-scroll
               aria-live="polite"
             >
               <div ref={messagesContent} className={activeConv.temporary && msgs.length === 0 && !helpOpen ? "flex min-h-full flex-col justify-center" : "flow-root"}>
@@ -1687,10 +1714,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               </div>
             </div>
 
-          </div>
-
           {showJumpLatest && (
-            <div className="flex shrink-0 justify-end px-3">
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
               <button
                 type="button"
                 onClick={() => {
@@ -1698,16 +1723,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   if (!el) return;
                   nearBottomRef.current = true;
                   setShowJumpLatest(false);
-                  el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
-                  lastScrollTop.current = el.scrollTop;
+                  followLatest();
                 }}
                 aria-label="Jump to latest message"
-                className="press inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-medium text-label-2 hover:bg-surface-2"
+                className="press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border border-sep bg-surface px-3 text-xs font-medium text-label shadow-sm hover:bg-surface-2"
               >
                 <ArrowDown size={13} /> Latest
               </button>
             </div>
           )}
+          </div>
 
           <span role="status" className="sr-only">{copyStatusText}</span>
 
@@ -1900,6 +1925,7 @@ function AgentBubble({
   onRetryDemo: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const reduced = useReducedMotion();
   const suggest = m.cards.find((c): c is Extract<AgentCard, { kind: "suggest" }> => c.kind === "suggest");
   const hasTrace = m.plan.length > 0 || m.tools.length > 0;
   const activity = deriveAgentActivity(m);
@@ -1975,7 +2001,7 @@ function AgentBubble({
       )}
 
       {m.cards.map((c, i) => c.kind === "suggest" || c.kind === "guided-questions" || c.kind === "model-questions" ? null : (
-        <motion.div key={`${m.id}-${i}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
+        <motion.div data-agent-card-reveal key={`${m.id}-${i}`} initial={historical || !isLatest || reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.16 }}>
           <AgentCardView
             card={c}
             onNavigate={onNavigate}

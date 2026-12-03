@@ -399,6 +399,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, Chat interaction polish release candidate
+
+- Consistent truthful activity states, restrained animation, streamlined provider copy, shared composer icon transition, mobile text coalescing, scroll following and floating Latest, no replay on restored cards, sticky workspace height fix.
+- New code is isolated from parallel workspace and proactive branches. See PR for candidate checks and remaining device verification.
+
+
 ### 3 Dec 2026, Live Conversation release candidate
 
 - Local-only Gemini Live, short-lived credentials, bidirectional PCM, mute, captions, interruption and transcript return. Real synthetic audio and user microphone call verified in the integration checkout. Ring uses existing measured audio level and pinned MIT library. No campus tool calls, remote access, secrets, or automatic action.
