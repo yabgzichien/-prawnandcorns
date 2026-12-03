@@ -46,7 +46,7 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
 
   return (
     <div>
-      <PageHeader eyebrow="Demo coursework" title="Assignments" sub={`${openCount} open assignments, ordered by deadline. ${moodle === "connected" ? "Read from the invented Moodle service." : "Built-in example data until Moodle is connected."}`}
+      <PageHeader eyebrow="Coursework" title="Assignments" sub={`${openCount} open assignments, ordered by deadline. ${moodle === "connected" ? "Read from the invented Moodle service." : "Built-in example data until the Moodle demo is connected."}`}
         action={<button onClick={() => { download("xmum-deadlines.ics", deadlinesICS(ASSIGNMENTS)); showToast("Deadlines exported with reminders"); }} className="press btn btn-plain"><CalendarPlus size={17} /> Export .ics</button>} />
 
       {/* Moodle connection: a mock consent screen, then real reads from the mock Moodle service */}

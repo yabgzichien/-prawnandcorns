@@ -100,7 +100,7 @@ export function EventFitCard({ card, historical }: { card: Card; historical?: bo
         </button>
         <button disabled={!ev} onClick={() => ev && download(`${id}.ics`, eventICS(ev))} className="press btn btn-sm btn-tint max-w-full py-1.5 text-left disabled:opacity-40"><Download size={15} /> Calendar file</button>
       </div>
-      <p className="t-caption px-3.5 pb-3">{historical ? "Historical snapshot recalculated against your current plans." : "Checked by Compass against your demo timetable, plans and bookings."} Nothing is booked or registered.</p>
+      <p className="t-caption px-3.5 pb-3">{historical ? "Historical snapshot recalculated against your current plans." : "Checked by Compass against your timetable, plans and bookings."} Nothing is booked or registered.</p>
     </div>
   );
 }

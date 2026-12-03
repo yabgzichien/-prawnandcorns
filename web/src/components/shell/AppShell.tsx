@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : <FloatingIconBackground />}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg">Skip to content</a>
 
-      <header className="glass-thick relative z-[1] mx-3 mt-3 hidden flex-wrap items-center gap-2 rounded-[28px] px-3 lg:flex">
+      <header className="glass-thick relative z-[1] [&:has(details[open])]:z-30 mx-3 mt-3 hidden flex-wrap items-center gap-2 rounded-[28px] px-3 lg:flex">
         <Link href="/" aria-label="XMUM Compass home" className="press flex items-center gap-3 rounded-2xl px-3 py-3">
           <Image
             src="/brand/corn-prawn-logo.png"
@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Tab bar (phone): translucent layer, content scrolls under it */}
-      <nav className="glass relative mx-3 mt-3 z-[1] flex min-w-0 items-center justify-between overflow-hidden rounded-[26px] px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 lg:hidden" style={{ width: "calc(100vw - 1.5rem)" }} aria-label="Primary">
+      <nav className="glass relative mx-3 mt-3 z-[1] [&:has(details[open])]:z-30 flex min-w-0 items-center justify-between rounded-[26px] px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 lg:hidden" style={{ width: "calc(100vw - 1.5rem)" }} aria-label="Primary">
         {NAV.filter((n) => TABS.includes(n.href)).map(({ href, label, icon: Icon }) => {
           const on = active(path, href);
           return (
@@ -111,6 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <MoreHorizontal size={22} />
           More
         </button>
+        <DemoBadge className="mr-1 shrink-0" />
       </nav>
 
       <Suspense fallback={null}><MobileAskButton /></Suspense>
@@ -128,7 +129,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button onClick={() => { resetDemo(); setMoreAt(null); }} className="press mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-surface font-semibold text-label-2"><RotateCcw size={16} /> Reset demo</button>
           <Link className="press btn btn-sm btn-plain" href="/more" onClick={() => setMoreAt(null)}>Settings</Link>
           <NotificationBell variant="sidebar" unread={notif.unread} onOpen={() => { setMoreAt(null); setNotifOpen(true); }} />
-          <div className="mt-4 flex justify-center"><DemoBadge /></div>
         </div>
       </Sheet>
 

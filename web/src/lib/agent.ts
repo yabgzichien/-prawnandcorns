@@ -425,7 +425,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         if (intent === "gap") {
           const result = yield* tool("evaluate_smart_gap", "Demo clock and approximate campus geometry", () => { const value = smartGap(prompt, sources, ctx.gapOverrides); return { value, output: `${value.minutes} free minutes; ${value.options.filter(o => o.fits).length} estimated options fit` }; }, signal);
           const contextPrefix = ctx.contextNotes?.length ? `${ctx.contextNotes.join(" ")} ` : "";
-          yield* say(`${contextPrefix}Here is what fits your available time, based on the fictional schedule and approximate walking estimates. Nothing has been saved.`, signal);
+          yield* say(`${contextPrefix}Here is what fits your available time, based on your schedule and approximate walking estimates. Nothing has been saved.`, signal);
           yield { type: "card", card: { kind: "smart-gap", result } };
         } else {
           const result = yield* tool("propose_day_recovery", "Fictional commitments, deadlines and saved plans", () => { const value = recoverDay(sources); return { value, output: `${value.conflicts.length} affected commitments; ${value.proposal.fixes.length} proposed moves, not saved` }; }, signal);
@@ -693,7 +693,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           ? `I found **${result.sessions.length} possible study sessions** around your classes and deadlines.`
           : result.assumptions.length && !result.skipped.length
             ? "I need a clearer meeting time before I can safely propose a study plan. Please specify the weekday and whether it's in the evening. Nothing was saved."
-            : "I couldn't find a feasible study slot before the deadlines in the fictional timetable. Nothing was saved.", signal);
+            : "I couldn't find a feasible study slot before the deadlines in the timetable. Nothing was saved.", signal);
         yield { type: "card", card: { kind: "study-plan", proposal: result } };
         break;
       }
