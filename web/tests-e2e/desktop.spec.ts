@@ -42,7 +42,7 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   await expect(page.getByRole("button", { name: "Ask Compass" })).toHaveCount(0);
   const assistant = page.getByRole("complementary", { name: "Compass assistant" });
   const settings = assistant.getByText("Assistant settings", { exact: true });
-  const models = assistant.getByRole("combobox", { name: "Gemini model" });
+  const models = assistant.getByRole("combobox", { name: "Model" });
   await expect(models).toBeHidden();
   await settings.click();
   await expect(models).toBeVisible();
@@ -129,6 +129,11 @@ test("calendar, chat, customization and navigation", async ({page}) => {
   await page.getByRole("switch",{name:"Show My plans"}).click();
   await page.getByRole("button",{name:"Done",exact:true}).click();
   await expect(page.locator('[data-widget="plans"]')).toHaveCount(0);
-  await page.getByRole("link",{name:"Student hub",exact:true}).click();
-  await expect(page.getByRole("link",{name:"Student hub",exact:true})).toHaveAttribute("aria-current","page");
+  await expect(page.getByRole("link",{name:"Student hub",exact:true})).toHaveCount(0);
+  // mid-conversation, the campus tools are in Explore tools
+  await page.getByRole("button",{name:"Add attachments or tools"}).click();
+  await page.getByRole("button",{name:"Explore tools",exact:true}).click();
+  await page.getByRole("region",{name:"Explore tools"}).getByRole("button",{name:/^Timetable/}).click();
+  await expect(page.locator('[data-tool-card="timetable"]')).toBeVisible();
+  await expect(page).toHaveURL(new URL("/", page.url()).href);
 });

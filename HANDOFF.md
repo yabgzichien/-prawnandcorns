@@ -399,6 +399,31 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, competition MVP scenario release candidate
+
+- Feature freeze. Integrated conversation policy, bounded memory and the shared Harness work with main 5f7492b, preserving chat variants and scoping archived variant memory to the current conversation. Added a regression test for foreign archived memory. Added docs/COMPETITION_MVP_DEMO.md and a three-scenario browser suite covering campus update approval and Undo, guided email and simulated send, and next-class room map handoff.
+- On the 5f7492b-based combined tree: npm test 527 total, 524 passed, 3 opt-in live tests skipped, zero failed. Full ESLint zero errors and six warnings. TypeScript passed. Standard production build first failed because the shared dependency symlink was outside the Turbopack root; an APFS clone of the existing dependencies resolved this, with no configuration change or installation. Production build passed (27 static pages). Ten targeted Chromium tests on that production build passed (three MVP scenarios, two chat-version tests, five guided-question tests). Temporary server stopped and dependency symlink restored.
+- All data fictional; no real provider requests or physical-device testing. New-assignment proactive enhancements are in separate PR 20; GPS walking and AR guidance are separate work. Do not present them as verified by this candidate. The scripted and browser baseline is the current competition fallback. Full browser suite remains unrun.
+
+
+### 3 Dec 2026, campus tools stay in a bar above the chat
+
+- Once a conversation has started, the nine campus tools show as one scrolling row of chips above the messages (CampusTools.tsx bar variant, AgentPanel.tsx), so opening one tool no longer hides the others. The tool in the latest answer is marked with aria-current.
+- design-system.spec.ts now opens all nine tools one after another from the bar. Copy check and production build passed. Installed Chrome: design-system and desktop specs, 12 passed. Merged origin/main (fcacd2d) afterwards; Cards.tsx conflict resolved by keeping both the tool card and the new question card kinds.
+
+### 3 Dec 2026, campus tools open inside the chat
+
+- At the user's request, a campus tool no longer leaves the chat. Choosing one (empty-chat chips or Explore tools) adds "Open <tool>" and an agent message with a new "tool" card (lib/agent.ts AgentCard, components/agent/ToolCard.tsx) that shows the live workspace, with no model call. The Today side chat and the side panel expand to full screen first, because a timetable or map does not fit the narrow chat, and the chat scrolls to the top of the new card.
+- New components/hub/ToolView.tsx holds the workspace for each tool; StudentHubView.tsx (still used for /hub?section=... links) and ToolCard share it. Decision in docs/ux/DECISIONS.md updated.
+- Copy check passed. npm test: 442 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Installed Chrome: design-system, desktop and interior specs, 16 passed. Not checked: a tool card left in an older conversation is cramped if the chat is later shrunk back to the side.
+
+### 3 Dec 2026, Student hub removed; campus tools live in the assistant
+
+- Updated to origin/main at ab3980e first. Removed the Student hub page and its nav item (AppShell.tsx; phone tabs are now Today, Mail assistant, More). New components/agent/CampusTools.tsx shows the nine tools as chips on the empty chat (AgentPanel.tsx) and as a list in Explore tools (ExploreToolsPopover.tsx). New components/hub/sections.ts holds the tool list.
+- Each tool still opens at /hub?section=... (kept for existing links and agent cards) in StudentHubView.tsx, now one workspace with Back to Ask Compass and Ask about this. /hub alone returns to Today. An empty chat no longer auto-scrolls to its bottom. Decision in docs/ux/DECISIONS.md.
+- Tests: design-system.spec.ts and desktop.spec.ts updated for the new flow.
+- Copy check passed. npm test: 442 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Installed Chrome: design-system, desktop, interior and the two mobile layout tests passed (18). Still failing, and also failing on unchanged main: bottom-nav-fixed.spec.ts (no .compass-bottom-nav element) and four mobile.spec.ts study plan and modal tests. interior-transition.spec.ts needs bundled Chromium, not installed. Not committed.
+
 ### 3 Dec 2026, conversational memory continuity across schedule changes
 
 - Increased the bounded recent dialogue window from six messages to sixteen and each retained message from 240 to 480 characters. Retain complete tool-free, card-free dialogue pairs as untrusted conversational history when the campus schedule changes; clear old derived facts, active tool intent, parameters and simulation state. The server still rejects stale tool memory and implicit overrides, and includes only eligible dialogue in historical model context. Ordinary dialogue is not verified campus evidence. Scope checks remain unchanged.

@@ -1,4 +1,5 @@
 export type AgentActivityPhase =
+  | "thinking"
   | "searching"
   | "planning"
   | "composing"
@@ -7,7 +8,7 @@ export type AgentActivityPhase =
   | "stopped"
   | "error";
 
-export type AgentOrbState = "searching" | "weaving" | "composing" | "listening" | "connecting";
+export type AgentOrbState = "working" | "searching" | "weaving" | "composing" | "listening" | "connecting";
 
 export type AgentActivityState = {
   phase: AgentActivityPhase;
@@ -98,14 +99,14 @@ export function deriveAgentActivity(message: AgentActivityInput): AgentActivityS
         phase: "planning",
         orbState: "weaving",
         borderBeam: true,
-        label: "Planning your schedule...",
+        label: "Preparing...",
       };
     }
     return {
       phase: "searching",
       orbState: "searching",
       borderBeam: true,
-      label: "Checking campus information...",
+      label: "Checking information...",
     };
   }
 
@@ -114,16 +115,16 @@ export function deriveAgentActivity(message: AgentActivityInput): AgentActivityS
       phase: "composing",
       orbState: "composing",
       borderBeam: false,
-      label: "Writing response...",
+      label: "Responding...",
     };
   }
 
   if (message.tools.length === 0) {
     return {
-      phase: "searching",
-      orbState: "searching",
-      borderBeam: true,
-      label: "Checking your plans...",
+      phase: "thinking",
+      orbState: "working",
+      borderBeam: false,
+      label: "Thinking...",
     };
   }
 
@@ -131,6 +132,6 @@ export function deriveAgentActivity(message: AgentActivityInput): AgentActivityS
     phase: "composing",
     orbState: "composing",
     borderBeam: false,
-    label: "Preparing your answer...",
+    label: "Preparing...",
   };
 }

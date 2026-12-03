@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { deriveAgentActivity } from "../src/lib/agent-status.ts";
 
-test("initial pending turn uses searching orb and active border beam", () => {
+test("initial pending turn indicates thinking without implying a tool call", () => {
   const activity = deriveAgentActivity({
     done: false,
     text: "",
@@ -10,9 +10,10 @@ test("initial pending turn uses searching orb and active border beam", () => {
     cards: [],
   });
 
-  assert.equal(activity.phase, "searching");
-  assert.equal(activity.orbState, "searching");
-  assert.equal(activity.borderBeam, true);
+  assert.equal(activity.phase, "thinking");
+  assert.equal(activity.orbState, "working");
+  assert.equal(activity.borderBeam, false);
+  assert.equal(activity.label, "Thinking...");
 });
 
 test("running lookup tool maps to searching orb and active border beam", () => {

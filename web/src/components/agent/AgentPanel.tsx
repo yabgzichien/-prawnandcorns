@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
-  AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown,
+  AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown, ChevronLeft, ChevronRight,
   Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Shield, Square, X,
 } from "lucide-react";
@@ -19,6 +19,7 @@ import {
   createConversation, deriveFollowUpSuggestions, generateConversationTitle,
   pruneConversations, rebuildMemoryForMessages,
 } from "@/lib/chat-history/helpers";
+import { maxConversationMessageId, preparePromptVersion, promptVersionPosition, switchPromptVersion } from "@/lib/chat-history/versions";
 import { chatHistoryStore, type AssistantLayoutMode } from "@/lib/chat-history/storage";
 import {
   MAX_CONVERSATIONS_PER_PROFILE,
@@ -46,6 +47,8 @@ import { deriveAgentActivity } from "@/lib/agent-status";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { useMobileHistorySwipe } from "./useMobileHistorySwipe";
 import { ActionIcon, ExploreToolsPopover } from "./ExploreToolsPopover";
+import { CampusTools } from "./CampusTools";
+import { SECTIONS, type HubSection } from "@/components/hub/sections";
 import { AbilityIntro, RoutineEditor } from "./AbilityCards";
 import { STUDENT } from "@/lib/data/academics";
 import { parseAgentText } from "@/lib/agent-presentation";
@@ -296,6 +299,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const messagesContent = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
   const nearBottomRef = useRef(true);
+  const followFrame = useRef<number | null>(null);
   const [showJumpLatest, setShowJumpLatest] = useState(false);
   const handled = useRef<number>(0);
 
@@ -370,7 +374,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         activeConvRef.current = selected;
         memoryRef.current = selected.memory;
         setMemoryView(selected.memory);
-        idRef.current = selected.messages.reduce((max, m) => Math.max(max, m.id), 0);
+        idRef.current = maxConversationMessageId(selected);
       }
     });
     return () => { active = false; };
@@ -669,7 +673,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       if (currentAgent.text !== streamedText) patchCurrentAgent(m => ({ ...m, text: streamedText }));
     };
     const queueText = () => {
-      if (!desktop || !currentAgent.text) { flushText(); return; }
+      if (!currentAgent.text) { flushText(); return; }
       if (textTimer === null && streamedText !== currentAgent.text) textTimer = setTimeout(flushText, 36);
     };
 
@@ -769,14 +773,13 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         if (ac.signal.aborted) {
           finalStatus = "stopped";
         } else if (effectiveMode === "gemini") {
-          const why = error instanceof Error ? error.message.replace(/\s+/g, " ").slice(0, 140) : "no answer";
           if (textTimer !== null) { clearTimeout(textTimer); textTimer = null; }
           streamedText = "";
           streamedCards.length = 0;
           patchCurrentAgent((m) => ({ ...m, plan: [], step: -1, tools: [], text: "", cards: [], done: false }));
           await consume(
             runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal),
-            `**Offline demo mode:** Gemini was unavailable (${why}). This answer comes from the built-in demo agent.\n\n`,
+            `**Offline demo mode:** The AI service is unavailable. This answer uses local demo data.\n\n`,
           );
         } else {
           throw error;
@@ -839,7 +842,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         commitConversation(updatedConv, true);
       }
     }
-  }, [cancelDictation, commitConversation, desktop, geminiConfigured, mode, model, serverModel, setWidgets]);
+  }, [cancelDictation, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
 
   const run = useCallback(async (prompt: string) => {
     const pic = picture;
@@ -876,27 +879,47 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     }
   }, [inline, agentOpen, closeAgent]);
 
-  // Follow new text and late card growth only while the reader follows the end.
-  useEffect(() => {
+  const chatEmpty = msgs.length === 0;
+  // Coalesce stream renders and ResizeObserver updates into one scroll per frame.
+  // Recheck the reader's preference in the frame, not only when scheduling it.
+  const followLatest = useCallback(() => {
+    if (chatEmpty || followFrame.current !== null) return;
+    followFrame.current = requestAnimationFrame(() => {
+      followFrame.current = null;
+      const el = scroller.current;
+      if (!el) return;
+      if (nearBottomRef.current) {
+        el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
+        lastScrollTop.current = el.scrollTop;
+        setShowJumpLatest(false);
+      } else {
+        setShowJumpLatest(el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
+      }
+    });
+  }, [chatEmpty]);
+
+  useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el || !nearBottomRef.current) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
-    lastScrollTop.current = el.scrollTop;
-  }, [msgs, isInline, isOpen]);
+    if (el && !chatEmpty && nearBottomRef.current) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
+      lastScrollTop.current = el.scrollTop;
+    }
+    followLatest();
+  }, [msgs, isInline, isOpen, chatEmpty, followLatest]);
 
   useEffect(() => {
     const el = scroller.current;
     const content = messagesContent.current;
     if (!el || !content) return;
-    const observer = new ResizeObserver(() => {
-      if (!nearBottomRef.current) return;
-      el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
-      lastScrollTop.current = el.scrollTop;
-    });
+    const observer = new ResizeObserver(followLatest);
     observer.observe(content);
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [isInline, isOpen, activeConv.id]);
+    return () => {
+      observer.disconnect();
+      if (followFrame.current !== null) cancelAnimationFrame(followFrame.current);
+      followFrame.current = null;
+    };
+  }, [isInline, isOpen, activeConv.id, followLatest]);
 
   const stop = useCallback(() => {
     abort.current?.abort();
@@ -920,6 +943,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     memoryRef.current = fresh.memory;
     setMemoryView(fresh.memory);
     idRef.current = 0;
+    nearBottomRef.current = true;
+    setShowJumpLatest(false);
     if (!fresh.temporary) {
       chatHistoryStore.setActiveId(STUDENT.id, null);
     }
@@ -945,7 +970,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     setActiveConv(target);
     memoryRef.current = target.memory;
     setMemoryView(target.memory);
-    idRef.current = target.messages.reduce((max, m) => Math.max(max, m.id), 0);
+    idRef.current = maxConversationMessageId(target);
     chatHistoryStore.setActiveId(STUDENT.id, target.id);
     nearBottomRef.current = true;
     setShowJumpLatest(false);
@@ -1005,6 +1030,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       ...curr,
       updatedAt: new Date().toISOString(),
       memory: clearedMem,
+      promptVersions: curr.promptVersions?.map(g => ({ versions: g.versions.map(v => v.tail ? { ...v, memory: clearedMem } : v) })),
     };
     commitConversation(updated, !curr.temporary);
     setSessionNotice("Session memory cleared. Previous messages stay visible.");
@@ -1070,55 +1096,41 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     );
 
     const cleanPrompt = userMsg.text.replace(/\n\nPicture:\s*.*$/i, "").trim();
-    const prefix = curr.messages.slice(0, idx - 1);
-    const rebuiltMem = rebuildMemoryForMessages(prefix, STUDENT.id, currentScheduleStamp, ctxRef.current.assignments);
-    const baseConv: ConversationRecord = {
-      ...curr,
-      messages: prefix,
-      memory: rebuiltMem,
-    };
-    void executePromptOnConv(baseConv, cleanPrompt, undefined, forcedMode);
+    idRef.current = Math.max(idRef.current, maxConversationMessageId(curr));
+    const alternate = preparePromptVersion(curr, userMsg.id, idRef.current + 1);
+    if (!alternate) { setSessionNotice("Version limit reached. Start a new chat to generate another response."); return; }
+    const rebuiltMem = rebuildMemoryForMessages(alternate.messages, STUDENT.id, currentScheduleStamp, ctxRef.current.assignments);
+    void executePromptOnConv({ ...alternate, memory: rebuiltMem }, cleanPrompt, undefined, forcedMode);
   }, [currentScheduleStamp, executePromptOnConv, running]);
 
-  const branchFromEdit = useCallback((userMsgId: number, editedText: string) => {
+  const editPromptVersion = useCallback((userMsgId: number, editedText: string) => {
     const clean = editedText.trim();
     if (!clean || running) return;
     const curr = activeConvRef.current;
-    const idx = curr.messages.findIndex((m) => m.id === userMsgId && m.role === "user");
-    if (idx < 0) return;
-
-    const prefix = curr.messages.slice(0, idx);
-    const tail = curr.messages.slice(idx);
-    const tailHadSaved = tail.some(
-      (m) => m.role === "agent" && Object.values(m.cardStates ?? {}).some((s) => s.status === "saved" || s.status === "applied"),
-    );
-
-    const rebuiltMem = rebuildMemoryForMessages(prefix, STUDENT.id, currentScheduleStamp, ctxRef.current.assignments);
-    const branchTitle = `Branch: ${generateConversationTitle(clean)}`.slice(0, 64);
-    const branchConv: ConversationRecord = {
-      ...createConversation(STUDENT.id, {
-        temporary: curr.temporary,
-        title: branchTitle,
-        titleSource: "auto",
-        branchedFromId: curr.temporary ? undefined : curr.id,
-        scheduleStamp: currentScheduleStamp,
-      }),
-      messages: prefix,
-      memory: rebuiltMem,
-    };
-
-    const nextRestored = new Set<string>();
-    for (const m of prefix) nextRestored.add(`${branchConv.id}:${m.id}`);
-    setRestoredIds((prev) => new Set([...prev, ...nextRestored]));
-    idRef.current = prefix.reduce((max, m) => Math.max(max, m.id), 0);
+    const original = curr.messages.find(m => m.id === userMsgId && m.role === "user");
+    if (!original || clean === original.text.trim()) { setEditingMsgId(null); return; }
+    idRef.current = Math.max(idRef.current, maxConversationMessageId(curr));
+    const alternate = preparePromptVersion(curr, userMsgId, idRef.current + 1);
+    if (!alternate) { setSessionNotice("Version limit reached. Start a new chat to try another prompt."); return; }
+    const rebuiltMem = rebuildMemoryForMessages(alternate.messages, STUDENT.id, currentScheduleStamp, ctxRef.current.assignments);
     setEditingMsgId(null);
-    setSessionNotice(
-      tailHadSaved
-        ? "Original chat and saved actions were kept. Continuing in a new branch."
-        : "Created a branched chat from your edited message.",
-    );
-    void executePromptOnConv(branchConv, clean);
+    setSessionNotice(null);
+    void executePromptOnConv({ ...alternate, memory: rebuiltMem }, clean);
   }, [currentScheduleStamp, executePromptOnConv, running]);
+
+  const selectPromptVersion = useCallback((userId: number, delta: -1 | 1) => {
+    if (running || abort.current) return;
+    const curr = activeConvRef.current;
+    const next = switchPromptVersion(curr, userId, delta);
+    if (!next) { setSessionNotice("Unable to switch versions. Your current response is unchanged."); return; }
+    setEditingMsgId(null);
+    setSessionNotice(null);
+    // Restoring a version is navigation, never an action or a new provider call.
+    setRestoredIds(prev => new Set([...prev, ...next.messages.map(m => `${next.id}:${m.id}`)]));
+    idRef.current = Math.max(idRef.current, maxConversationMessageId(next));
+    nearBottomRef.current = false;
+    commitConversation({ ...next, updatedAt: new Date().toISOString() }, !next.temporary);
+  }, [commitConversation, running]);
 
   const syncSimulationParams = useCallback((nextParams: SimulationParams) => {
     const updatedMem: AgentSessionMemory = {
@@ -1209,6 +1221,37 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       el.setSelectionRange(end, end);
     });
   }, [run]);
+
+  // Campus tools open in the chat as a card with the live workspace, instead of a separate page. No model call.
+  const openTool = useCallback((section: HubSection) => {
+    const tool = SECTIONS.find((s) => s.id === section);
+    if (!tool) return;
+    setHelpOpen(false);
+    setPrefillHint(null);
+    // show the tool from its top, not the end of a long timetable
+    nearBottomRef.current = false;
+    // the side chat is too narrow for a timetable or map, so a tool opens the chat full screen
+    if (inline ? !todayFullscreen : desktop && layoutMode !== "fullscreen") switchLayoutMode("fullscreen");
+    const conv = activeConvRef.current;
+    const nowIso = new Date().toISOString();
+    const text = `Open ${tool.title}`;
+    const userMsg: PersistedChatMessage = { id: ++idRef.current, role: "user", text, createdAt: nowIso };
+    const agentMsg: PersistedAgentMessage = {
+      id: ++idRef.current, role: "agent", plan: [], step: -1, tools: [],
+      text: `Here is ${tool.title}. Ask me anything about it below.`,
+      cards: [{ kind: "tool", section }], done: true, status: "complete", mode: "demo", model: "demo", createdAt: nowIso,
+    };
+    commitConversation({
+      ...conv,
+      title: conv.titleSource === "auto" && conv.messages.length === 0 && !conv.branchedFromId ? tool.title : conv.title,
+      updatedAt: nowIso,
+      messages: [...conv.messages, userMsg, agentMsg],
+    }, true);
+    window.setTimeout(() => {
+      const cards = document.querySelectorAll<HTMLElement>("[data-tool-card]");
+      cards[cards.length - 1]?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }, 350);
+  }, [commitConversation, inline, todayFullscreen, desktop, layoutMode, switchLayoutMode]);
 
   const urgentDeadlinesCount = useMemo(
     () =>
@@ -1415,9 +1458,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               <p className="t-caption flex items-center gap-1 truncate">
                 <Shield size={12} className="shrink-0" />
                 <span className="truncate">
-                  {activeConv.temporary ? "Not saved (demo data)" : mode === "gemini" && geminiConfigured === "ready"
-                    ? "Gemini (demo data)"
-                    : "Demo data"}
+                  {activeConv.temporary ? "Temporary, demo data" : "Demo data"}
                 </span>
               </p>
             </div>
@@ -1466,19 +1507,19 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           <details style={activeConv.temporary ? { background: "transparent" } : undefined} className="shrink-0 bg-surface px-4 pb-1.5 text-xs sm:px-5">
             <summary className="w-fit cursor-pointer rounded-md px-1 py-1 font-medium text-label-2 hover:bg-surface-2">Assistant settings</summary>
             <div className="flex flex-wrap items-center gap-2 pt-2 text-[0.8rem]" role="group" aria-label="Assistant model mode">
-              <button type="button" onClick={(event) => { setMode("gemini"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>Gemini API</button>
+              <button type="button" onClick={(event) => { setMode("gemini"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>AI</button>
               <button type="button" onClick={(event) => { setMode("demo"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
-              {geminiConfigured === "missing" && <span className="t-caption">Gemini unavailable</span>}
-              {geminiConfigured === "checking" && <span className="t-caption">Checking model...</span>}
+              {geminiConfigured === "missing" && <span className="t-caption">AI unavailable</span>}
+              {geminiConfigured === "checking" && <span className="t-caption">Connecting...</span>}
               <button type="button" onClick={(event) => { setHelpOpen((v) => !v); event.currentTarget.closest("details")?.removeAttribute("open"); }} aria-expanded={helpOpen} className="press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
             </div>
-            <p className="pt-2 text-label-2">Voice dictation may use the browser&apos;s online speech service. Use fictional demo data only.</p>
+            <p className="pt-2 text-label-2">AI features may send demo data to external providers. Use fictional details only.</p>
             {geminiConfigured === "ready" && mode === "gemini" && (
               <div className="flex min-w-0 flex-wrap items-center gap-2 pt-2 text-[0.8rem]">
-                <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Gemini model</label>
+                <label htmlFor="compass-gemini-model" className="font-medium text-label-2">Model</label>
                 <select
                   id="compass-gemini-model"
-                  aria-label="Gemini model"
+                  aria-label="Model"
                   value={model}
                   disabled={running}
                   onChange={(event) => {
@@ -1534,9 +1575,19 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             </div>
           )}
 
+          {/* once the chat has started, the campus tools stay in reach as a bar above the conversation */}
+          {msgs.length > 0 && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
+
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
               ref={scroller}
+              onWheel={event => {
+                if (event.deltaY < 0 && event.currentTarget.scrollTop > 0) {
+                  nearBottomRef.current = false;
+                  if (followFrame.current !== null) cancelAnimationFrame(followFrame.current);
+                  followFrame.current = null;
+                }
+              }}
               onScroll={() => {
                 const el = scroller.current;
                 if (!el) return;
@@ -1546,9 +1597,10 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 if (near) nearBottomRef.current = true;
                 else if (el.scrollTop < lastScrollTop.current - 1) nearBottomRef.current = false;
                 lastScrollTop.current = el.scrollTop;
-                setShowJumpLatest(!nearBottomRef.current && dist > 48);
+                setShowJumpLatest(!nearBottomRef.current && dist >= 48);
               }}
               className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-5 [overflow-anchor:none]"
+              data-chat-scroll
               aria-live="polite"
             >
               <div ref={messagesContent} className={activeConv.temporary && msgs.length === 0 && !helpOpen ? "flex min-h-full flex-col justify-center" : "flow-root"}>
@@ -1603,6 +1655,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                       <span>Explore tools</span>
                     </button>
                   </div>
+                  <CampusTools onOpen={openTool} />
                   </>}
                 </div>
               ) : (
@@ -1610,7 +1663,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   {msgs.map((m, msgIdx) => m.role === "user" ? (
                     <div key={`${activeConv.id}-${m.id}`} className="flex flex-col items-end gap-0">
                       {editingMsgId === m.id ? (
-                        <div className="w-full max-w-md space-y-2 rounded-2xl bg-surface-2 p-3">
+                        <div role="group" aria-label="Edit message" className="w-full max-w-md space-y-2 rounded-2xl bg-surface-2 p-3">
                           <textarea
                             value={editDraft}
                             onChange={(e) => setEditDraft(e.target.value)}
@@ -1626,17 +1679,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                             autoFocus
                             className="w-full resize-none rounded-xl border border-sep bg-surface-2 px-3 py-2 text-[0.9rem] text-label outline-none focus-visible:ring-2 focus-visible:ring-accent"
                           />
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[0.72rem] text-label-2">Keeps the original chat.</span>
+                          <div className="flex flex-wrap items-center justify-end gap-2">
                             <div className="flex gap-1.5">
                               <button type="button" onClick={() => setEditingMsgId(null)} className="press btn btn-sm btn-plain">Cancel</button>
                               <button
                                 type="button"
                                 disabled={!editDraft.trim() || running}
-                                onClick={() => branchFromEdit(m.id, editDraft)}
+                                onClick={() => editPromptVersion(m.id, editDraft)}
                                 className="press btn btn-sm btn-primary disabled:opacity-40"
                               >
-                                Save & branch
+                                Send
                               </button>
                             </div>
                           </div>
@@ -1651,6 +1703,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                           >
                             {m.text}
                           </motion.div>
+                          <div className="flex items-center gap-1">
+                            <PromptVersionPager conversation={activeConv} userId={m.id} disabled={running} onSwitch={selectPromptVersion} />
                           {!running && (
                             <button
                               type="button"
@@ -1665,6 +1719,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                               <Pencil size={14} aria-hidden="true" />
                             </button>
                           )}
+                          </div>
                         </>
                       )}
                     </div>
@@ -1695,10 +1750,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               </div>
             </div>
 
-          </div>
-
           {showJumpLatest && (
-            <div className="flex shrink-0 justify-end px-3">
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
               <button
                 type="button"
                 onClick={() => {
@@ -1706,16 +1759,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   if (!el) return;
                   nearBottomRef.current = true;
                   setShowJumpLatest(false);
-                  el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
-                  lastScrollTop.current = el.scrollTop;
+                  followLatest();
                 }}
                 aria-label="Jump to latest message"
-                className="press inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-medium text-label-2 hover:bg-surface-2"
+                className="press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border border-sep bg-surface px-3 text-xs font-medium text-label shadow-sm hover:bg-surface-2"
               >
                 <ArrowDown size={13} /> Latest
               </button>
             </div>
           )}
+          </div>
 
           <span role="status" className="sr-only">{copyStatusText}</span>
 
@@ -1834,7 +1887,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             </div>
           </form>
         </div>
-        <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} />
+        <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} onOpenTool={openTool} />
       </div>
   );
 
@@ -1870,6 +1923,18 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} onClose={finishLiveConversation}/>}
     </>
   );
+}
+
+function PromptVersionPager({ conversation, userId, disabled, onSwitch }: {
+  conversation: ConversationRecord; userId: number; disabled: boolean; onSwitch: (id: number, direction: -1 | 1) => void;
+}) {
+  const position = promptVersionPosition(conversation, userId);
+  if (!position) return null;
+  return <div role="group" aria-label="Prompt versions" className="flex items-center text-xs tabular-nums text-label-2">
+    <button type="button" aria-label="Previous version" disabled={disabled || position.index === 0} onClick={() => onSwitch(userId, -1)} className="press grid h-10 w-10 place-items-center rounded-lg hover:bg-surface-2 disabled:opacity-30"><ChevronLeft size={16}/></button>
+    <span aria-live="polite" className="min-w-9 text-center">{position.index + 1}/{position.count}</span>
+    <button type="button" aria-label="Next version" disabled={disabled || position.index === position.count - 1} onClick={() => onSwitch(userId, 1)} className="press grid h-10 w-10 place-items-center rounded-lg hover:bg-surface-2 disabled:opacity-30"><ChevronRight size={16}/></button>
+  </div>;
 }
 
 function AgentBubble({
@@ -1910,6 +1975,7 @@ function AgentBubble({
   onRetryDemo: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const reduced = useReducedMotion();
   const suggest = m.cards.find((c): c is Extract<AgentCard, { kind: "suggest" }> => c.kind === "suggest");
   const hasTrace = m.plan.length > 0 || m.tools.length > 0;
   const activity = deriveAgentActivity(m);
@@ -1985,7 +2051,7 @@ function AgentBubble({
       )}
 
       {m.cards.map((c, i) => c.kind === "suggest" || c.kind === "guided-questions" || c.kind === "model-questions" ? null : (
-        <motion.div key={`${m.id}-${i}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
+        <motion.div data-agent-card-reveal key={`${m.id}-${i}`} initial={historical || !isLatest || reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.16 }}>
           <AgentCardView
             card={c}
             onNavigate={onNavigate}

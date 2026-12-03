@@ -4,6 +4,8 @@ import {
   CONVERSATION_SCHEMA_VERSION,
   MAX_CONVERSATIONS_PER_PROFILE,
   MAX_MESSAGES_PER_CONVERSATION,
+  MAX_PROMPT_VERSION_GROUPS, MAX_PROMPT_VERSIONS, MAX_ARCHIVED_VERSION_MESSAGES,
+  type PromptVersionGroup,
   type CardResolutionState,
   type ChatToolRow,
   type ConversationDateBucket,
@@ -348,6 +350,31 @@ export function sanitizeConversationRecord(
   }
 
   const sanitizedMemory = bindConversationMemory(sanitizeAgentMemory(r.memory, expectedProfileId) ?? createSessionMemory(expectedProfileId), expectedProfileId, id);
+  // Optional additive field: older v1 conversations still load unchanged.
+  const promptVersions: PromptVersionGroup[] = [];
+  let archivedCount = 0;
+  const versionIds = new Set<number>();
+  if (Array.isArray(r.promptVersions)) for (const rawGroup of r.promptVersions.slice(0, MAX_PROMPT_VERSION_GROUPS)) {
+    if (!rawGroup || !Array.isArray(rawGroup.versions)) continue;
+    const versions: PromptVersionGroup["versions"] = [];
+    const groupIds = new Set<number>();
+    for (const v of rawGroup.versions.slice(0, MAX_PROMPT_VERSIONS)) {
+      if (!v || !Number.isSafeInteger(v.userId) || v.userId <= 0 || versionIds.has(v.userId) || groupIds.has(v.userId)) continue;
+      const userId: number = v.userId;
+      if (Array.isArray(v.tail)) {
+        const tail = v.tail.slice(0, MAX_MESSAGES_PER_CONVERSATION).map(sanitizeMessage).filter((m: PersistedChatMessage | null): m is PersistedChatMessage => m !== null);
+        if (tail[0]?.role !== "user" || tail[0].id !== userId || archivedCount + tail.length > MAX_ARCHIVED_VERSION_MESSAGES) continue;
+        archivedCount += tail.length;
+        versions.push({ userId, tail, memory: bindConversationMemory(sanitizeAgentMemory(v.memory, expectedProfileId) ?? createSessionMemory(expectedProfileId), expectedProfileId, id) });
+      } else versions.push({ userId });
+      groupIds.add(userId);
+    }
+    if (versions.length > 1) {
+      for (const v of versions) versionIds.add(v.userId);
+      promptVersions.push({ versions });
+    }
+  }
+
   const titleSource = r.titleSource === "user" ? "user" : "auto";
   const firstUser = messages.find((m) => m.role === "user");
   const title = cleanTitle(r.title, 80) || (firstUser ? generateConversationTitle(firstUser.text) : "New chat");
@@ -363,6 +390,7 @@ export function sanitizeConversationRecord(
     pinned: r.pinned === true,
     archived: r.archived === true,
     ...(typeof r.branchedFromId === "string" && r.branchedFromId.trim() ? { branchedFromId: cleanTitle(r.branchedFromId, 80) } : {}),
+    ...(promptVersions.length ? { promptVersions } : {}),
     messages,
     memory: sanitizedMemory,
   };
