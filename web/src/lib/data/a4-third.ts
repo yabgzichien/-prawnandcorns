@@ -9,9 +9,12 @@ import type { Level, Pt, Space } from "./interiors.ts";
 
 type Side = "top" | "right" | "bottom" | "left";
 
-/** The back row is split in two: the rooms at the back wall, and a row in front of them. */
-const BACK = [ROW.top[0], 545] as const;
-const FRONT_OF_BACK = [549, ROW.top[1]] as const;
+/**
+ * The back row is split in two: rooms at the back wall, then a short hallway as wide as the one between 301 and 302,
+ * then rooms facing back onto it. The hallway opens through the gap between 310 and 307.
+ */
+const BACK = [ROW.top[0], 540] as const;
+const FRONT_OF_BACK = [571, 628] as const;
 const SIDE = { upper: [637, 806], lower: [810, 981] } as const;
 const INNER_BOTTOM = [872, 981] as const;
 const across = (x0: number, x1: number, row: readonly [number, number]) => box(x0, row[0], x1, row[1]);
@@ -33,13 +36,12 @@ export function a4Third(base: Level): Level {
       // back row, at the back wall
       numbered(12, "Heat & Mass Transfer Lab 2", across(896, 1000, BACK), "bottom"),
       numbered(10, "CONNECT Lab", across(1004, 1090, BACK), "bottom"),
-      room("A4-3-office-back", "Office, back", "office", across(1094, 1140, BACK), "bottom", { furniture: "desk", label: "Office" }),
       numbered(7, "Unit Operations Lab 2", across(1144, 1288, ROW.top), "bottom"),
       numbered(6, "Unit Operations Lab 1", across(1292, 1433, ROW.top), "bottom"),
-      // back row, in front
-      numbered(11, "Heat & Mass Transfer Lab 1", across(896, 1000, FRONT_OF_BACK), "bottom"),
-      numbered(9, "Office", across(1004, 1070, FRONT_OF_BACK), "bottom", "office"),
-      numbered(8, "CONNECT Lab", across(1074, 1140, FRONT_OF_BACK), "bottom"),
+      // back row, in front: doors face the hallway behind them
+      numbered(11, "Heat & Mass Transfer Lab 1", across(896, 1000, FRONT_OF_BACK), "top"),
+      numbered(9, "Office", across(1004, 1045, FRONT_OF_BACK), "top", "office"),
+      numbered(8, "CONNECT Lab", across(1049, 1090, FRONT_OF_BACK), "top"),
       // sides
       numbered(13, "Engineering Drawing Lab", cell(COL.west, SIDE.upper), "right"),
       numbered(14, "Physics Laboratory", cell(COL.west, SIDE.lower), "right"),

@@ -398,6 +398,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 3 Dec 2026, A4 Floor 3 back hallway
+
+- Updated to origin/main at 2cf2d08 first. In a4-third.ts, removed the back office (the space between 310 and 307 is now an open gap), added a short hallway behind 311, 309 and 308, and turned their doors to face it. The hallway opens through the gap.
+- Type check passed. npm test: 437 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Plan view checked in the desktop app's browser. Browser tests not run. Not committed.
+
 ### 3 Dec 2026, A4 Floor 3 labs from the team's markup
 
 - Updated this checkout to origin/main at 8508615 and kept the uncommitted A1 lower ground work (conflicts in MapView.tsx, campus.ts and this file resolved by hand).
