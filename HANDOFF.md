@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, conversational interaction merge review
+
+- Owner approved the inline quote-line design and merge. Simplified nested quote cards into transparent, two-line excerpts with a 2px rule, semantic foreground colors and consistent action sizes. Verified dark/light quote navigation using the private production preview. Recorded the five requested presentation clips (acceptance scenarios 4-8) in docs/AGENT_DEMO_SCRIPT.md; recording itself remains post-release work.
+- Rebased feat/compass-conversational-interactions onto a7e9124 (main through PR #22). Preserved scoped memory, original request fallback, shared runtime/tool registry, calendar safety and run budgets. Narrowed unknown model arguments before reading presentation metadata. Fixed popovers closing during programmatic scroll/focus; deliberate wheel movement, outside click and Escape still dismiss.
+- Verification on integrated branch: copy check passed; npm test 548 passed, 3 skipped, 0 failed; TypeScript passed; full ESLint 0 errors, 6 existing warnings. Turbopack production build passed (27 static pages). Focused production Chromium E2E: 8/8 passed, including six conversation interaction scenarios and two version-switch cases. Provider replies were mocked; live model semantics, physical Safari and full browser suite remain unverified. Reaction budget remains process-local. No remote AI configuration or deployment changes.
+- Preview production server session 828 on localhost:3467, existing fixture proxy and private IP bridge remain independent of the repository. User approved merge; use PR rather than force-pushing main.
+
+
 ### 3 Dec 2026, conversational interactions review preview
 
 - Dedicated branch feat/compass-conversational-interactions rebased onto 5f7492b (main including PRs #18 and #19). Preserved Gemini Live, Campus Tools, version switching and new chat layout; reconciled reaction and quote metadata, version ID allocation, Clear Memory boundaries, regenerated/edited quote targets and cancellation when switching versions. No changes to another worktree.
