@@ -46,14 +46,18 @@ export function bar(p: THREE.Vector3, q: THREE.Vector3, t: number, color: string
   return paint(g, color);
 }
 
+export function footbridgeDeck(t: number) {
+  const [[ax, az], [bx, bz]] = BRIDGE;
+  return groundY(ax, az) * (1 - t) + groundY(bx, bz) * t + SPAN.rise * Math.sin(Math.PI * t) + 0.01;
+}
+
 function footbridgeGeometry() {
   const [[ax, az], [bx, bz]] = BRIDGE;
   const len = Math.hypot(bx - ax, bz - az);
   const [dx, dz] = [(bx - ax) / len, (bz - az) / len];
   const [sx, sz] = [-dz, dx];
-  const [ya, yb] = [groundY(ax, az), groundY(bx, bz)];
   /** The deck's top at `s` along the bridge: from bank to bank, arched. */
-  const deckY = (s: number) => ya + ((yb - ya) * s) / len + SPAN.rise * Math.sin((Math.PI * s) / len) + 0.01;
+  const deckY = (s: number) => footbridgeDeck(s / len);
   const at = (s: number, off: number, y: number) => new THREE.Vector3(ax + dx * s + sx * off, y, az + dz * s + sz * off);
   const parts: THREE.BufferGeometry[] = [];
 

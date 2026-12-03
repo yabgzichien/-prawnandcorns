@@ -3,9 +3,11 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Box, Building2, Check, ChevronDown, ChevronUp, Coffee, Compass, Dumbbell, Landmark, Layers, Maximize2, Minimize2, Minus, Plus, PanelRight, Search, Route, SlidersHorizontal, MapPin, X } from "lucide-react";
+import { BookOpen, Box, Building2, Check, ChevronDown, ChevronUp, Coffee, Compass, Dumbbell, Landmark, Layers, Maximize2, Minimize2, Minus, Plus, PanelRight, Search, Route, SlidersHorizontal, MapPin, Navigation, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { CampusCanvas, type CanvasHandle } from "./CampusCanvas";
+import { NavigationPanel } from "./NavigationPanel";
+import type { EN, Fix, MapWalk, WalkRoute } from "@/lib/navigation/route";
 import { CampusArEntry } from "./CampusArEntry";
 import { InteriorView } from "@/components/inside/InteriorView";
 import { defaultView, viewFor, type Pin3D } from "./Campus3D";
@@ -58,6 +60,18 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
   const disclosureTransition = {duration:reduceMotion ? 0 : 0.24,ease:[0.2,0.8,0.25,1] as const};
   const trip = useMemo(() => campusTrip(params.get("from"), params.get("via"), params.get("to"), params.get("outbound"), params.get("onward")), [params]);
   const [dismissedTrip, setDismissedTrip] = useState<string | null>(null);
+  const [walking, setWalking] = useState(() => params.get("walkTo") ? {
+    to: params.get("walkTo") ?? "", from: params.get("walkFrom") ?? "", startWithLocation: false,
+  } : null);
+  const [walk, setWalk] = useState<MapWalk>({ route: null, fix: null });
+  const [followLocation, setFollowLocation] = useState(true);
+  const [courseUp, setCourseUp] = useState(false);
+  const changeFollow = useCallback((following: boolean) => {
+    setFollowLocation(following);
+  }, []);
+  const exploreMap = useCallback(() => changeFollow(false), [changeFollow]);
+  const [walkFocus, setWalkFocus] = useState<{ point: EN; radius: number }>();
+  const walkEntry = useRef<HTMLElement | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const tripKey = params.toString();
 
@@ -74,7 +88,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [fullscreen]);
-  const activeTrip = dismissedTrip === tripKey ? null : trip;
+  const activeTrip = walking || dismissedTrip === tripKey ? null : trip;
   const desktop = useMediaQuery("(min-width: 1024px)");
   const canvas = useRef<CanvasHandle>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -164,6 +178,27 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
 
   const inset = useCallback(() => (desktop ? { right: 400, bottom: 0 } : { top: 12, bottom: 24 }), [desktop]);
 
+  const fitWalk = useCallback((route: WalkRoute, live = false) => {
+    const east = route.points.map(([e]) => e);
+    const north = route.points.map(([, n]) => n);
+    const point: EN = [(Math.min(...east) + Math.max(...east)) / 2, (Math.min(...north) + Math.max(...north)) / 2];
+    const radius = Math.max(22, ...route.points.map(([e, n]) => Math.hypot(e - point[0], n - point[1])));
+    setWalkFocus({ point, radius });
+    if (!live) canvas.current?.focus(point, radius, desktop ? { right: 400, top: 12, bottom: 12 } : { top: 12, bottom: 24 });
+  }, [desktop]);
+
+  const overviewWalk = useCallback((route: WalkRoute) => {
+    changeFollow(false);
+    fitWalk(route);
+  }, [changeFollow, fitWalk]);
+
+  const focusLocation = useCallback((fix: Fix) => {
+    if (viewRef.current === "2d") changeFollow(true);
+    const radius = Math.max(45, fix.accuracy * 1.5);
+    setWalkFocus({ point: fix.point, radius });
+    canvas.current?.focus(fix.point, radius, inset());
+  }, [inset, changeFollow]);
+
   const choose = useCallback((placeId: string | null, r: Room | null = null, fly = true) => {
     setDismissedTrip(tripKey);
     setSelected(placeId);
@@ -234,7 +269,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
 
   const toggleKind = (k: PlaceKind) => setKinds((s) => { const n = new Set(s); if (n.has(k)) { if (n.size > 1) n.delete(k); } else n.add(k); return n; });
 
-  const panelVisible = panelOpen && !activeTrip;
+  const panelVisible = panelOpen && !activeTrip && !walking;
   const compactPlace = panelVisible && !!place;
   const expandedPanel = panelVisible && (!place || placeDetailsExpanded);
   const showInside = (event: MouseEvent<HTMLButtonElement>) => {
@@ -249,6 +284,33 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       setVisit({ phase: "inside", destination });
     }
   };
+  function startWalk(to: string, entry: HTMLElement, startWithLocation: boolean) {
+    changeFollow(true);
+    walkEntry.current = entry;
+    setOptionsOpen(false);
+    setWalking({ to, from: "", startWithLocation });
+  }
+
+  function closeWalk(restoreFocus = true) {
+    changeFollow(true);
+    setCourseUp(false);
+    setFullscreen(false);
+    setWalking(null);
+    setWalk({ route: null, fix: null });
+    setWalkFocus(undefined);
+    if (restoreFocus) requestAnimationFrame(() => {
+      const entry = walkEntry.current;
+      if (entry?.isConnected) entry.focus({ preventScroll: true });
+      if (document.activeElement !== entry) document.getElementById("campus-map-search")?.focus({ preventScroll: true });
+    });
+  }
+
+  function openWalkInterior(place: string, code: string | null) {
+    const space = code && findSpace(code, place);
+    closeWalk(false);
+    setVisit({ phase: "inside", destination: { place, room: space ? code : null } });
+  }
+
   const closePlace = () => { choose(null); setPanelOpen(false); };
   const toggleRoutePanel = () => {
     if (activeTrip) { setDismissedTrip(tripKey); setPanelOpen(true); }
@@ -264,12 +326,13 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       onKeyDown={(event) => { if (event.key === "Escape" && entering) { event.stopPropagation(); closeInterior(); } }}
     >
       {/* Controls live outside the interactive canvas. Only map navigation overlays the scene. */}
-      <div className="relative z-30 shrink-0 space-y-2 border-b border-sep bg-surface p-2 sm:p-3" data-map-toolbar="true">
+      <div className="relative z-30 shrink-0 space-y-2 border-b border-sep bg-surface p-2 sm:p-3" data-map-toolbar="true" style={fullscreen ? { paddingTop: "max(0.5rem, env(safe-area-inset-top))" } : undefined}>
         <div className="flex items-center gap-1.5">
-        <div className="relative min-w-0 flex-1">
+        {fullscreen && walking && <div className="min-w-0 flex-1 px-2"><p className="text-sm font-semibold">Walking navigation</p><p className="text-xs text-label-2">Campus map</p></div>}
+        <div className={`relative min-w-0 flex-1 ${fullscreen && walking ? "hidden" : ""}`}>
           <label className="glass flex h-11 items-center gap-2 rounded-full pl-3 pr-1.5 focus-within:ring-2 focus-within:ring-accent">
             <Search size={18} className="text-label-2" />
-            <input value={query} onFocus={() => setFocusSearch(true)} onBlur={() => setTimeout(() => setFocusSearch(false), 150)} onChange={(e) => setQuery(e.target.value)} placeholder="Search campus" aria-label="Search campus" className="min-w-0 flex-1 bg-transparent py-2 text-[0.9rem] outline-none placeholder:text-label-2" />
+            <input id="campus-map-search" value={query} onFocus={() => setFocusSearch(true)} onBlur={() => setTimeout(() => setFocusSearch(false), 150)} onChange={(e) => setQuery(e.target.value)} placeholder="Search campus" aria-label="Search campus" className="min-w-0 flex-1 bg-transparent py-2 text-[0.9rem] outline-none placeholder:text-label-2" />
             {query && <button aria-label="Clear" onClick={() => setQuery("")} className="press grid h-9 w-9 place-items-center rounded-full bg-surface-3"><X size={16} /></button>}
           </label>
           <AnimatePresence>
@@ -305,7 +368,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       </div>
 
         </div>
-        <div className="flex items-center justify-between gap-2">
+        <div className={`flex items-center justify-between gap-2 ${fullscreen && walking ? "hidden" : ""}`}>
           <div className="flex min-w-0 items-center gap-1.5">
           <div role="tablist" aria-label="Map view" className="flex shrink-0 items-center gap-1.5">
             {(["2d", "3d"] as const).map((v) => (
@@ -319,10 +382,11 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
             <AnimatePresence initial={false}>{optionsOpen && <motion.div initial={{opacity:0,y:reduceMotion?0:-6}} animate={{opacity:1,y:0}} exit={{opacity:0,y:reduceMotion?0:-6,pointerEvents:"none"}} transition={disclosureTransition} id="map-options" className="absolute right-0 top-[50px] z-50 w-[min(270px,75vw)] max-h-[45dvh] overflow-auto rounded-2xl border border-sep bg-surface p-3 shadow-lg" aria-label="Map options">
               <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Map options</h3><button aria-label="Close map options" onClick={()=>setOptionsOpen(false)} className="press grid h-8 w-8 place-items-center rounded-full bg-surface-2"><X size={16}/></button></div>
               {view === "2d" && <><p className="mb-1 text-xs text-label-2">Show places</p>{ALL_KINDS.map(k => { const m=KIND_META[k];const Icon=m.icon;return <button key={k} type="button" aria-pressed={kinds.has(k)} onClick={()=>toggleKind(k)} className="press-row flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left text-sm"><Icon size={17} style={{color:m.color}}/><span className="flex-1">{m.label}</span>{kinds.has(k)&&<Check size={16} className="text-accent"/>}</button>;})}</>}
+              <button type="button" onClick={(event) => startWalk("", event.currentTarget, false)} className="press-row flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left text-sm"><Navigation size={17} aria-hidden /> Walking directions</button>
               <button onClick={()=>setShowRoute(v=>!v)} aria-pressed={showRoute} className="press-row flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left text-sm"><Layers size={17}/><span className="flex-1">My classes today</span>{showRoute&&<Check size={16} className="text-accent"/>}</button>
               {view === "3d" && <button onClick={()=>setNames3d(v=>!v)} aria-pressed={names3d} className="press-row flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left text-sm"><MapPin size={17}/><span className="flex-1">Building names</span>{names3d&&<Check size={16} className="text-accent"/>}</button>}
               <div className="mt-2 border-t border-sep pt-2"><p className="mb-1 text-xs text-label-2">AR / 3D scene</p><div className="grid grid-cols-2 gap-1">{([null,"day","sunset","night"] as const).map(value=><button key={value??"auto"} onClick={()=>setMode3d(value)} aria-pressed={mode3d===value} className="press min-h-10 rounded-xl bg-surface-2 px-2 text-xs font-medium capitalize" style={{background:mode3d===value?"var(--accent-soft)":undefined,color:mode3d===value?"var(--accent)":undefined}}>{value??"Auto"}</button>)}</div></div>
-              <button onClick={()=>{choose(null);canvas.current?.reset();setOptionsOpen(false);}} className="press-row mt-2 flex min-h-10 w-full items-center gap-2 rounded-xl px-2 text-left text-sm"><Compass size={17}/>Reset map</button>
+              <button onClick={()=>{exploreMap();choose(null);canvas.current?.reset();setOptionsOpen(false);}} className="press-row mt-2 flex min-h-10 w-full items-center gap-2 rounded-xl px-2 text-left text-sm"><Compass size={17}/>Reset map</button>
             </motion.div>}</AnimatePresence>
           </div>
         </div>
@@ -334,7 +398,9 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
         <div data-map-layer="3d" className={`map-layer absolute inset-0 ${shownView === "3d" ? "z-[2] opacity-100" : "z-[2] opacity-0 pointer-events-none"}`} inert={shownView !== "3d"} aria-hidden={shownView !== "3d"}>
         <Campus3D
           paused={view !== "3d" || Boolean(flightPlace && (visit?.phase === "revealing" || visit?.phase === "inside"))}
-          mode={mode} labels={names3d} selected={selected} pins={pins3d} flyNonce={flyNonce} rightInset={desktop && panelOpen ? 400 : 0}
+          mode={mode} labels={names3d} selected={selected} pins={pins3d} flyNonce={flyNonce} rightInset={desktop && (panelVisible || walking) ? 400 : 0}
+          walk={walking ? walk : undefined}
+          walkFocus={walking ? walkFocus : undefined}
           initialView={camParam ?? (selected ? viewFor(PLACE_BY_ID[selected]) : deepView) ?? defaultView(desktop, panelOpen)}
           intro={!(camParam || selected || deepView)}
           onSelect={(id) => choose(id, null)}
@@ -355,7 +421,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
         />
         </div>
       )}
-      <div data-map-layer="2d" className={`map-layer absolute inset-0 ${shownView === "2d" ? "z-[1] opacity-100" : "z-[1] opacity-100 pointer-events-none"}`} inert={shownView !== "2d"} aria-hidden={shownView !== "2d"}><CampusCanvas ref={canvas} inset={panelVisible && desktop ? { right: 400, top: 12 } : { top: 12, bottom: 34 }} selected={selected} kinds={kinds} pins={pins} onSelect={(id) => choose(id, null)} /></div>
+      <div data-map-layer="2d" className={`map-layer absolute inset-0 ${shownView === "2d" ? "z-[1] opacity-100" : "z-[1] opacity-100 pointer-events-none"}`} inert={shownView !== "2d"} aria-hidden={shownView !== "2d"}><CampusCanvas ref={canvas} inset={(panelVisible || walking) && desktop ? { right: 400, top: 12 } : { top: 12, bottom: 34 }} selected={selected} kinds={kinds} pins={pins} walk={walking ? walk : undefined} follow={!!walking && shownView === "2d" && followLocation} courseUp={courseUp} onExplore={exploreMap} onSelect={(id) => { if (id && walking) exploreMap(); choose(id, null); }} /></div>
       <AnimatePresence>{pending3d && <motion.div role="status" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={disclosureTransition} className="glass-thick pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full px-3 py-2 text-xs font-medium">Preparing 3D map</motion.div>}</AnimatePresence>
 
       {activeTrip && view === "2d" && <section aria-label="Campus trip preview" className="glass-thick absolute bottom-3 left-3 right-3 z-20 rounded-2xl p-3 sm:left-auto sm:w-[340px]">
@@ -367,18 +433,19 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       </section>}
 
       {/* Zoom + attribution */}
+      {shownView === "2d" && walking && walk.fix && <button type="button" aria-pressed={courseUp} aria-label="Travel direction up" title={courseUp && walk.fix.course === undefined ? "Waiting for reliable travel direction; north up" : "Toggle travel direction up"} onClick={() => { setCourseUp(v => !v); changeFollow(true); }} className="press glass absolute right-3 top-3 z-10 flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold lg:right-[416px]"><Navigation size={16} style={{ transform: `rotate(${courseUp && followLocation && walk.fix.course !== undefined ? -walk.fix.course : 0}deg)` }} aria-hidden />{courseUp ? walk.fix.course !== undefined && followLocation ? "Travel up" : "Waiting for direction" : "North up"}</button>}
       {shownView === "2d" && <div className="absolute bottom-3 left-3 z-10 flex flex-col gap-2 lg:bottom-5">
         <div className="glass flex flex-col overflow-hidden rounded-2xl">
-          <button aria-label="Zoom in" onClick={() => canvas.current?.zoomBy(1.6)} className="press-row grid h-11 w-11 place-items-center"><Plus size={19} /></button>
+          <button aria-label="Zoom in" onClick={() => { exploreMap(); canvas.current?.zoomBy(1.6); }} className="press-row grid h-11 w-11 place-items-center"><Plus size={19} /></button>
           <span className="mx-2 h-px bg-sep" />
-          <button aria-label="Zoom out" onClick={() => canvas.current?.zoomBy(1 / 1.6)} className="press-row grid h-11 w-11 place-items-center"><Minus size={19} /></button>
+          <button aria-label="Zoom out" onClick={() => { exploreMap(); canvas.current?.zoomBy(1 / 1.6); }} className="press-row grid h-11 w-11 place-items-center"><Minus size={19} /></button>
           <span className="mx-2 h-px bg-sep" />
-          <button aria-label="Reset view" onClick={() => { choose(null); canvas.current?.reset(); }} className="press-row grid h-11 w-11 place-items-center"><Compass size={18} /></button>
+          <button aria-label="Reset view" onClick={() => { exploreMap(); choose(null); canvas.current?.reset(); }} className="press-row grid h-11 w-11 place-items-center"><Compass size={18} /></button>
         </div>
       </div>}
       {shownView === "2d" && <p className="glass pointer-events-none absolute bottom-3 left-[64px] z-10 max-w-[calc(100%-5rem)] rounded-xl px-2 py-1 text-[0.65rem] leading-tight text-label-2 lg:bottom-5">Map © OpenStreetMap contributors. Demo building and room details.</p>}
       </div>
-      {!activeTrip && <div className="relative h-[65px] shrink-0 overflow-hidden border-t border-sep bg-surface lg:hidden"><AnimatePresence initial={false}>
+      {!activeTrip && !walking && <div className="relative h-[65px] shrink-0 overflow-hidden border-t border-sep bg-surface lg:hidden"><AnimatePresence initial={false}>
       {!compactPlace && <motion.button key="route-summary" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0,pointerEvents:"none"}} transition={disclosureTransition} type="button" onClick={toggleRoutePanel} aria-expanded={panelVisible} aria-controls="campus-details-panel" className="press-row absolute inset-0 flex items-center gap-3 bg-surface px-3 text-left" data-route-summary="true">
         <Route size={19} className="shrink-0 text-accent"/>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">Today’s route</span>
@@ -393,6 +460,8 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{room ? room.code : place.name}</span><span className="block truncate text-xs text-label-2">{room ? `${place.name}, ${room.floor}` : place.approximate ? "Approximate location" : `${rooms.length} ${rooms.length===1?"room":"rooms"}`}</span></span>
             {placeDetailsExpanded ? <ChevronDown size={15} className="shrink-0 text-label-2"/> : <ChevronUp size={15} className="shrink-0 text-label-2"/>}
           </button>
+          <button type="button" onClick={(event) => startWalk(room?.code ?? place.id, event.currentTarget, true)}
+            aria-label="Start navigation" title="Start navigation" className="press grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"><Navigation size={18} aria-hidden /></button>
           {hasInterior(place.id) && <button type="button" onClick={showInside} aria-disabled={entering || returning} aria-label={room && findSpace(room.code,place.id) ? `View ${room.code} inside` : "View inside"} className="press btn btn-primary min-h-11 shrink-0 gap-1.5 px-3 text-xs"><Box size={16}/>Inside</button>}
           <button type="button" aria-label="Close selected place" title="Close selected place" onClick={closePlace} className="press grid h-11 w-9 shrink-0 place-items-center rounded-full text-label-2"><X size={18}/></button>
         </div>
@@ -421,6 +490,11 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
                 <button aria-label="Close details" onClick={() => { choose(null); setPanelOpen(false); }} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3"><X size={16} /></button>
               </div>
 
+              <div className="mx-5 mb-3 hidden lg:block">
+                <button type="button" onClick={(event) => startWalk(room?.code ?? place.id, event.currentTarget, true)} className="press btn btn-plain w-full">
+                  <Navigation size={17} aria-hidden /> Start navigation
+                </button>
+              </div>
               {hasInterior(place.id) && (
                 <div className="mx-5 mb-3 hidden lg:block">
                   <button onClick={showInside} aria-disabled={entering || returning} className="press btn btn-primary w-full">
@@ -491,6 +565,9 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
       </motion.aside>}
       </AnimatePresence>
 
+      {walking && <NavigationPanel key={walking.to} {...walking}
+        demo={process.env.NODE_ENV !== "production" && params.get("demoLocation") === "1"}
+        following={shownView === "2d" && followLocation} fullscreen={fullscreen} onFullscreen={() => setFullscreen(v => !v)} onWalk={setWalk} onFit={fitWalk} onLocate={focusLocation} onOverview={overviewWalk} onIndoor={openWalkInterior} onClose={() => closeWalk()} />}
       </div>
       <AnimatePresence initial={false}>
         {inside && <InteriorView key={`${inside.destination.place}-${inside.destination.room ?? ""}`} place={inside.destination.place} room={inside.destination.room} dark={mode === "night"} entryDirection={inside.direction} onEntered={finishEntry} returning={returning} onClose={closeInterior} />}
