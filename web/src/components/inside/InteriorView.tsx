@@ -8,7 +8,7 @@ import { ArrowLeft, Box, ChevronDown, ChevronUp, ExternalLink, Info, Map as MapI
 import { canUseWebGL } from "@/components/map3d/webgl";
 import type { Vec3 } from "@/components/map3d/CampusScene";
 import { ROOM_BY_CODE } from "@/lib/data/campus";
-import { CORNER_LABEL, centroid, findSpace, INTERIOR_BY_PLACE, INTERIORS, TOUR_URL, type Space } from "@/lib/data/interiors";
+import { CORNER_LABEL, centroid, findSpace, groundLevel, INTERIOR_BY_PLACE, INTERIORS, TOUR_URL, type Space } from "@/lib/data/interiors";
 import { LIBRARY_ROOM_BY_ID } from "@/lib/library/rooms";
 import { useMediaQuery } from "@/lib/hooks";
 import { KIND_LABEL } from "./colors";
@@ -62,7 +62,7 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
   const opening = useMemo(() => (room ? findSpace(room, initialPlace) : null), [room, initialPlace]);
   const [place, setPlace] = useState(initialPlace);
   const interior = INTERIOR_BY_PLACE[place] ?? INTERIORS[0];
-  const [level, setLevel] = useState(opening?.level ?? 0);
+  const [level, setLevel] = useState(opening?.level ?? groundLevel(interior));
   const [selected, setSelected] = useState<string | null>(opening?.space.id ?? null);
   const [labels, setLabels] = useState(true);
   const [navigation, setNavigation] = useState<"rotate" | "pan">("rotate");
@@ -93,7 +93,7 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
       const [x, z] = centroid(opening.space.shape);
       return { x, y: opening.level * opening.interior.storey, z, dist: inspectionDistance(opening.space.shape), key: `open-${opening.space.id}` };
     }
-    return { x: 0, y: 0, z: 0, keep: true, key: `start-${initialPlace}` };
+    return { x: 0, y: groundLevel(interior) * interior.storey, z: 0, keep: true, key: `start-${initialPlace}` };
   });
 
   const goLevel = useCallback(
@@ -123,9 +123,10 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
     setEntryBuilding(null);
     setDirectoryOpen(false);
     setPlace(p);
-    setLevel(0);
+    const next = INTERIOR_BY_PLACE[p] ?? INTERIORS[0];
+    setLevel(groundLevel(next));
     setSelected(null);
-    setFocus({ x: 0, y: 0, z: 0, keep: true, key: `start-${p}` });
+    setFocus({ x: 0, y: groundLevel(next) * next.storey, z: 0, keep: true, key: `start-${p}` });
   };
 
   const sel = selected ? lv.spaces.find((s) => s.id === selected) ?? null : null;

@@ -15,11 +15,13 @@ export type Place = {
   point?: EN; // for places without a footprint
   blurb: string;
   floors?: number;
+  /** A lower ground floor, below the floors counted above. */
+  basement?: boolean;
   approximate?: boolean;
 };
 
 export const PLACES: Place[] = [
-  { id: "A1", name: "Block A1", kind: "teaching", osm: "A1", floors: 6, blurb: "Teaching block, classrooms and tutorial rooms" },
+  { id: "A1", name: "Block A1", kind: "teaching", osm: "A1", floors: 6, blurb: "Teaching block, classrooms and tutorial rooms", basement: true },
   { id: "A2", name: "Block A2", kind: "teaching", osm: "A2", floors: 6, blurb: "Teaching block, classrooms and seminar rooms" },
   { id: "A3", name: "Block A3", kind: "teaching", osm: "A3", floors: 7, blurb: "Main teaching block, lecture halls and library" },
   { id: "A4", name: "Block A4", kind: "teaching", osm: "A4", floors: 6, blurb: "Teaching block, classrooms and study rooms" },
@@ -52,8 +54,9 @@ export const ROOMS: Room[] = [
   { code: "A1-102", place: "A1", floor: "Floor 1", name: "Classroom 102", type: "Classroom", seats: 50 },
   { code: "A1-210", place: "A1", floor: "Floor 2", name: "Classroom 210", type: "Classroom", seats: 50 },
   { code: "A4-105", place: "A4", floor: "Floor 1", name: "Classroom 105", type: "Classroom", seats: 56 },
-  { code: "A4-301", place: "A4", floor: "Floor 3", name: "Classroom 301", type: "Classroom", seats: 70 },
+  { code: "A4-301", place: "A4", floor: "Floor 3", name: "Process Control Lab", type: "Lab", seats: 70 },
   { code: "A4-S12", place: "A4", floor: "Floor 2", name: "Group Study Room 12", type: "Study room", seats: 8 },
+  { code: "SIPP", place: "A1", floor: "Lower Ground", name: "Simulation Integrated Process Plant", type: "Lab" },
   { code: "A5-107", place: "A5", floor: "Floor 1", name: "Computing Lab 1", type: "Lab", seats: 40 },
   { code: "A5-108", place: "A5", floor: "Floor 1", name: "Computing Lab 2", type: "Lab", seats: 40 },
   { code: "A5-201", place: "A5", floor: "Floor 2", name: "Electronics Lab 3", type: "Lab", seats: 30 },

@@ -37,7 +37,7 @@ const KIND_META: Record<PlaceKind, { label: string; icon: typeof Building2; colo
 };
 const ALL_KINDS = Object.keys(KIND_META) as PlaceKind[];
 
-const floorOrder = (f: string) => (f === "Ground" ? 0 : f === "Outdoor" ? 0 : Number(f.replace(/\D/g, "")) || 0);
+const floorOrder = (f: string) => (f === "Lower Ground" ? -1 : f === "Ground" ? 0 : f === "Outdoor" ? 0 : Number(f.replace(/\D/g, "")) || 0);
 type InteriorDestination = { place: string; room: string | null };
 type InteriorVisit =
   | { phase: "flying"; destination: InteriorDestination }
@@ -440,7 +440,7 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
               <div className="min-h-0 flex-1 px-3 pb-3 lg:overflow-y-auto lg:px-5 lg:pb-5">
                 <p className="py-2 text-xs text-label-2 lg:hidden">{place.blurb}{place.approximate ? " Approximate. Confirm on arrival." : ""}</p>
                 {room && <p className="pb-2 text-xs text-label-2 lg:hidden">{room.name}, {room.type}{room.seats ? `, ${room.seats} seats` : ""}</p>}
-                {place.floors && place.floors > 1 && <FloorStack floors={place.floors} active={room ? floorOrder(room.floor) : null} />}
+                {place.floors && place.floors > 1 && <FloorStack floors={place.floors} basement={place.basement} active={room ? floorOrder(room.floor) : null} />}
                 {rooms.length > 0 ? (
                   <>
                     <p className="t-eyebrow mb-2 mt-4">Rooms</p>
@@ -499,8 +499,10 @@ export function MapView({ embedded = false }: { embedded?: boolean }) {
   );
 }
 
-function FloorStack({ floors, active }: { floors: number; active: number | null }) {
+function FloorStack({ floors, basement, active }: { floors: number; basement?: boolean; active: number | null }) {
   const levels = Array.from({ length: floors }, (_, i) => floors - 1 - i);
+  if (basement) levels.push(-1);
+  const total = levels.length;
   return (
     <div className="mt-1 flex items-end gap-4 rounded-2xl bg-surface p-4">
       <div className="flex flex-col gap-[3px]" aria-hidden>
@@ -510,8 +512,8 @@ function FloorStack({ floors, active }: { floors: number; active: number | null 
       </div>
       <div className="min-w-0 pb-0.5">
         <p className="t-eyebrow">Floors</p>
-        <p className="font-semibold tracking-[-0.01em]">{active === null ? `${floors} levels` : active === 0 ? "Ground floor" : `Level ${active}`}</p>
-        <p className="t-caption">{active === null ? "Pick a room to light up its floor" : `of ${floors} levels`}</p>
+        <p className="font-semibold tracking-[-0.01em]">{active === null ? `${total} levels` : active === -1 ? "Lower Ground" : active === 0 ? "Ground floor" : `Level ${active}`}</p>
+        <p className="t-caption">{active === null ? "Pick a room to light up its floor" : `of ${total} levels`}</p>
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import {
   D6_TOUR_2F,
   edgeDistance,
   findSpace,
+  groundLevel,
   hasInterior,
   INTERIOR_BY_PLACE,
   INTERIORS,
@@ -70,8 +71,8 @@ function convex(p: Pt[]): boolean {
 test("every A block floor comes from a posted plan", () => {
   for (const place of ["A1", "A2", "A4", "A5"]) {
     const levels = INTERIOR_BY_PLACE[place].levels;
-    assert.deepEqual(levels.map((l) => l.short), ["G", "1", "2", "3", "4", "5"], place);
-    for (const level of levels) {
+    assert.deepEqual(levels.map((l) => l.short), [...(place === "A1" ? ["LG"] : []), "G", "1", "2", "3", "4", "5"], place);
+    for (const level of levels.filter((l) => l.short !== "LG")) {
       assert.ok(!level.spaces.some((s) => s.kind === "courtyard"), `${place} ${level.label} has no generic courtyard`);
       assert.ok(level.note?.includes("evacuation plan"), `${place} ${level.label}`);
     }
@@ -86,18 +87,29 @@ test("A5 follows its posted plans and keeps the computing and electronics labs",
   assert.ok(INTERIOR_BY_PLACE.A5.levels.slice(2).every((l) => !l.spaces.some((s) => s.kind === "porch")));
 });
 
+test("A1 has a lower ground floor holding SIPP, and still opens on its ground floor", () => {
+  const a1 = INTERIOR_BY_PLACE.A1;
+  assert.equal(a1.levels[0].short, "LG");
+  assert.equal(findSpace("SIPP")?.level, 0);
+  assert.equal(findSpace("SIPP")?.space.name, "Simulation Integrated Process Plant");
+  assert.equal(a1.levels[groundLevel(a1)].short, "G");
+  assert.equal(groundLevel(INTERIOR_BY_PLACE.A2), 0);
+  assert.equal(ROOM_BY_CODE.SIPP.floor, "Lower Ground");
+  assert.equal(searchCampus("SIPP", 1)[0]?.type, "room");
+});
+
 test("A1's ground floor follows its posted plan, not the generic classrooms", () => {
-  const ground = INTERIOR_BY_PLACE.A1.levels[0];
+  const ground = INTERIOR_BY_PLACE.A1.levels[1];
   const names = ground.spaces.map((s) => s.name);
   for (const name of ["Central Machine Room", "Computer Centre", "Lecture Hall", "Lift lobby", "Classroom, north", "Auditorium"]) assert.ok(names.includes(name), name);
   assert.equal(ground.spaces.filter((s) => s.name.startsWith("Dressing")).length, 0, "the auditorium is one block");
   assert.ok(!ground.spaces.some((s) => s.code), "the plan shows no room numbers");
   assert.equal(findSpace("A1-G01"), null);
-  assert.equal(findSpace("A1-102")?.level, 1);
+  assert.equal(findSpace("A1-102")?.level, 2);
 });
 
 test("A1's Level 1 follows the posted plan and keeps the classroom numbers", () => {
-  const first = INTERIOR_BY_PLACE.A1.levels[1];
+  const first = INTERIOR_BY_PLACE.A1.levels[2];
   assert.deepEqual(first.spaces.filter((s) => s.kind === "classroom").map((s) => s.code).sort(), ["A1-101", "A1-102", "A1-103", "A1-104"]);
   assert.ok(first.spaces.some((s) => s.name === "Meeting Room"));
   assert.equal(first.spaces.filter((s) => s.name.startsWith("Office")).length, 8);
@@ -106,7 +118,8 @@ test("A1's Level 1 follows the posted plan and keeps the classroom numbers", () 
 });
 
 test("A1's Levels 2 to 5 follow the posted plan, without porches", () => {
-  const levels = INTERIOR_BY_PLACE.A1.levels;
+  // the floors above ground; the lower ground is tested on its own
+  const levels = INTERIOR_BY_PLACE.A1.levels.slice(1);
   assert.equal(levels.length, 6);
   for (const level of levels.slice(2)) {
     assert.ok(!level.spaces.some((s) => s.kind === "porch"), level.label);
@@ -117,7 +130,7 @@ test("A1's Levels 2 to 5 follow the posted plan, without porches", () => {
   assert.deepEqual(codes(3), ["A1-301", "A1-302", "A1-303", "A1-304"]);
   assert.deepEqual(codes(4), ["A1-401", "A1-402", "A1-403", "A1-404"]);
   assert.deepEqual(codes(5), []);
-  assert.equal(findSpace("A1-210")?.level, 2);
+  assert.equal(findSpace("A1-210")?.level, 3);
 });
 
 test("A2 follows its posted plans and keeps the demo timetable's rooms", () => {
@@ -139,6 +152,17 @@ test("A4 follows its posted plans and keeps the event venues and demo rooms", ()
   assert.equal(findSpace("A4-301")?.level, 3);
   assert.ok(levels[5].spaces.some((s) => s.name === "Cold water pump room"));
   assert.ok(levels.slice(2).every((l) => !l.spaces.some((s) => s.kind === "porch")));
+});
+
+test("A4 Floor 3 has the team's labs, numbered 301 to 316", () => {
+  const third = INTERIOR_BY_PLACE.A4.levels[3];
+  assert.equal(third.short, "3");
+  const codes = third.spaces.filter((s) => s.code).map((s) => s.code).sort();
+  assert.deepEqual(codes, Array.from({ length: 16 }, (_, i) => `A4-3${String(i + 1).padStart(2, "0")}`));
+  assert.equal(findSpace("A4-301")?.space.name, "Process Control Lab");
+  assert.equal(findSpace("A4-316")?.space.name, "Chemical Storage Room");
+  assert.ok(!third.spaces.some((s) => s.name.startsWith("Office, inner") || s.name === "Meeting Room"), "the inner offices and meeting room are gone");
+  assert.equal(third.spaces.filter((s) => s.kind === "stairs").length, 2);
 });
 
 test("A3 has no G01 to G12 classrooms; its ground floor follows the campus map", () => {

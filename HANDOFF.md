@@ -398,6 +398,16 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 3 Dec 2026, A4 Floor 3 labs from the team's markup
+
+- Updated this checkout to origin/main at 8508615 and kept the uncommitted A1 lower ground work (conflicts in MapView.tsx, campus.ts and this file resolved by hand).
+- New web/src/lib/data/a4-third.ts replaces A4 Floor 3 with the user's markup: rooms A4-301 to A4-316 (labs, CONNECT labs, an office, a chemical storage room), two remaining offices, no inner offices or meeting room. Toilets, stairs and lifts kept. A4-301 is now Process Control Lab in campus.ts; the demo timetable still holds a CST1103 lecture there. interiors.ts and interiors.test.ts updated.
+- Type check passed. npm test: 437 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Plan view of A4 Floor 3 checked in the desktop app's browser. Browser tests and 3D view not run. Not committed.
+
+### 1 Dec 2026, A1 lower ground floor with SIPP
+
+- New web/src/lib/data/a1-lower-ground.ts: A1 has a Lower Ground floor (LG) holding SIPP, Simulation Integrated Process Plant, as one plain block (size and position assumed). The viewer still opens on the ground floor (groundLevel in interiors.ts, InteriorView.tsx). SIPP is searchable (campus.ts) and the map's floor stack shows Lower Ground (MapView.tsx). interiors.test.ts updated.
+- Type check passed. npm test: 429 passed, 0 failed. Lint: 0 errors, 1 warning. Production build passed. interior.spec.ts with installed Chrome: 3 passed (full browser suite not run). Seen in 3D in the desktop app's browser. Not committed.
 
 ### 3 Dec 2026, detailed D6 cafeteria model
 

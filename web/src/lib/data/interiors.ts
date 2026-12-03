@@ -2,6 +2,8 @@ import { courtyardArcs, GABLE_PLAN } from "./a-block-plan.ts";
 import { aBlockPlannedUpper } from "./a-block-upper.ts";
 import { A1_GROUND } from "./a1-ground.ts";
 import { A5_UPPER } from "./a5-upper.ts";
+import { a1LowerGround } from "./a1-lower-ground.ts";
+import { a4Third } from "./a4-third.ts";
 import { aBlockPlannedGround } from "./a-block-ground.ts";
 import { GEO } from "./campus-geo.ts";
 import { LIBRARY_ROOMS, type LibraryRoom, type Wing } from "../library/rooms.ts";
@@ -123,6 +125,9 @@ export type Level = {
 };
 
 /** The outline drawn for one floor. */
+/** The floor a building opens on: its ground floor, which is not the first in the list where there is one below. */
+export const groundLevel = (interior: Interior): number => Math.max(0, interior.levels.findIndex((l) => l.short === "G"));
+
 export const levelOutline = (interior: Interior, level: number): Pt[] => interior.levels[level]?.footprint ?? interior.footprint;
 
 export type Interior = {
@@ -283,7 +288,12 @@ export function aBlockHalf(name: string): number {
 /** The blocks drawn from their posted plans. The demo timetable's rooms (such as A1-210, A2-203, A4-105 and A5-L1) and A4's event venues stay. */
 const PLANNED: Record<string, { summary: string; levels: () => Level[] }> = {
   A1: { summary: "Computer rooms, classrooms, offices and an auditorium.", levels: () => [A1_GROUND, ...aBlockPlannedUpper("A1", { 2: ["01", "02", "03", "10"] })] },
-  A4: { summary: "Lecture halls, classrooms and offices.", levels: () => [aBlockPlannedGround("A4"), ...aBlockPlannedUpper("A4", { 1: ["01", "02", "03", "05"] })] },
+  A4: { summary: "Lecture halls, classrooms and offices.", levels: () => {
+    const upper = aBlockPlannedUpper("A4", { 1: ["01", "02", "03", "05"] });
+    // Floor 3 was marked up by the team with its labs
+    upper[2] = a4Third(upper[2]);
+    return [aBlockPlannedGround("A4"), ...upper];
+  } },
   A5: { summary: "Lecture halls, computing and science labs, and offices.", levels: () => [aBlockPlannedGround("A5"), ...A5_UPPER] },
   A2: { summary: "Lecture halls, classrooms and offices.", levels: () => [aBlockPlannedGround("A2"), ...aBlockPlannedUpper("A2", { 3: ["01", "02", "03", "05"] })] },
 };
@@ -432,6 +442,7 @@ function aBlock(place: string, entrances: { front: string; back: string; left: s
   // A1 and A2 have a posted plan for every floor, so those replace the generic ones
   const planned = PLANNED[place];
   if (planned) levels.splice(0, levels.length, ...planned.levels());
+  if (place === "A1") levels.unshift(a1LowerGround());
 
   return {
     place,
@@ -1198,5 +1209,5 @@ export function findSpace(codeOrId: string, place?: string): SpaceHit | null {
  * (campus.ts adds them to its room list.)
  */
 export const CONFIRMED_INTERIOR_ROOMS: { code: string; place: string; floor: string; name: string }[] = INTERIORS.filter((i) => /^A[1245]$/.test(i.place)).flatMap(
-  (i) => i.levels[0].spaces.filter((s) => s.kind === "classroom" && s.code).map((s) => ({ code: s.code!, place: i.place, floor: "Ground", name: s.name })),
+  (i) => i.levels[groundLevel(i)].spaces.filter((s) => s.kind === "classroom" && s.code).map((s) => ({ code: s.code!, place: i.place, floor: "Ground", name: s.name })),
 );
