@@ -63,7 +63,7 @@ export function CoursesView() {
               <span className="tnum text-[0.8rem] font-bold">{electives ? electives.codes.reduce((n, c) => n + (GE_BY_CODE[c]?.credits ?? 0), 0) : 0}/{electives?.target ?? DEFAULT_TARGET}</span>
             </Ring>
             <div className="min-w-0 flex-1">
-              <h3 className="font-semibold tracking-[-0.01em]">Semester 2: {electives?.target ?? DEFAULT_TARGET} GE credits needed (demo)</h3>
+              <h3 className="font-semibold tracking-[-0.01em]">Semester 2: {electives?.target ?? DEFAULT_TARGET} GE credits needed</h3>
               <p className="t-caption mt-0.5">You are in the {STUDENT_STREAM} stream, so you may take {ALLOWED_STREAMS[STUDENT_STREAM].join(" and ")} electives. GEN1201 Malaysian Studies is already in this semester&rsquo;s timetable.</p>
               <p className="t-caption mt-1.5">{electives ? <>Saved shortlist: <span className="font-semibold text-label">{electives.codes.join(", ")}</span>. Not registered.</> : "No shortlist yet."}</p>
             </div>

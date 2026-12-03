@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown, ChevronLeft, ChevronRight,
   Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
-  PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Shield, Square, X,
+  PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Square, X,
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
@@ -31,6 +31,7 @@ import { buildInteractionContext, buildDirectedReplyContext, validateDirectedRep
 import { readAutomaticReactionFollowUps, subscribeAutomaticReactionFollowUps, setAutomaticReactionFollowUps, serverAutomaticReactionFollowUps } from "@/lib/chat-history/feedback-setting";
 import { AgentReactionBadge, MessageGestureSurface, MessageReplyButton, MessageReactionControl, ReplyPreview, ReplyQuote } from "./MessageInteractions";
 import type { SimulationParams } from "@/lib/simulation";
+import { DemoBadge } from "@/components/ui/kit";
 import { useApp, type WidgetPref } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { DEMO_NOW } from "@/lib/time";
@@ -1628,12 +1629,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   </span>
                 )}
               </div>
-              <p className="t-caption flex items-center gap-1 truncate">
-                <Shield size={12} className="shrink-0" />
-                <span className="truncate">
-                  {activeConv.temporary ? "Temporary, demo data" : "Demo data"}
-                </span>
-              </p>
+              {activeConv.temporary && <p className="t-caption">Not saved</p>}
+              {!isInline && <DemoBadge align="left" className="z-50 w-fit" />}
             </div>
               <button
                 type="button"

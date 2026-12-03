@@ -146,7 +146,7 @@ export function MasterCalendar() {
         <TodoPanel onEdit={openEdit} />
 
         <CardInfo label="Master calendar information">
-          Demo data in Malaysia time. Classes show this week only, because the demo timetable covers one week. Entries marked saved in this browser are yours: you can add, change and remove them, and they stay on this device. Nothing here is sent to the university.
+          Times are in Malaysia time. Classes show this week only, because the timetable covers one week. Entries marked saved in this browser are yours: you can add, change and remove them, and they stay on this device. Nothing here is sent to the university.
         </CardInfo>
       </div>
       </div>
