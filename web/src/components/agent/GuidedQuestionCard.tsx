@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ChevronLeft, ChevronRight, Check, X } from "lucide-react";
 import {
-  canAnswer, collectGuidedAnswers, nextGuidedQuestion, previousGuidedQuestion,
+  canAnswer, collectGuidedAnswers, formatGuidedDate, nextGuidedQuestion, previousGuidedQuestion,
   setGuidedAnswer, startGuidedFlow, type GuidedAnswer, type GuidedQuestionFlow,
 } from "@/lib/guided-questions";
 
@@ -28,6 +28,10 @@ export function GuidedQuestionCard({ flow, onComplete, disabled = false }: Props
   const value = state.answers[question.id] ?? "";
   const options = question.options ?? [];
   const selectedOption = options.includes(value);
+  const inputType = question.inputType === "date" || question.validation === "extension-date" ? "date"
+    : question.inputType === "time" ? "time"
+    : question.inputType === "number" ? "number" : "text";
+  const picker = inputType === "date" || inputType === "time";
   const progress = state.reviewing ? flow.questions.length : state.index + 1;
   const advance = (skip = false) => {
     setDirection(1);
@@ -66,7 +70,7 @@ export function GuidedQuestionCard({ flow, onComplete, disabled = false }: Props
               <dl className="grid gap-3 text-sm" aria-label="Review your answers">
                 {flow.questions.map((item, i) => <div key={item.id} className="min-w-0">
                   <dt className="text-xs text-label-2">{item.prompt}</dt>
-                  <dd className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{state.answers[item.id]?.trim() || "Not provided"}</span><button type="button" disabled={disabled} className="press min-h-11 shrink-0 rounded-lg px-2 text-accent" aria-label={`Edit answer ${i + 1}`} onClick={() => { setDirection(-1); setState((old) => ({ ...old, index: i, reviewing: false })); }}>Edit</button></dd>
+                  <dd className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{(item.inputType === "date" || item.validation === "extension-date" ? formatGuidedDate(state.answers[item.id] ?? "") : state.answers[item.id]?.trim()) || "Not provided"}</span><button type="button" disabled={disabled} className="press min-h-11 shrink-0 rounded-lg px-2 text-accent" aria-label={`Edit answer ${i + 1}`} onClick={() => { setDirection(-1); setState((old) => ({ ...old, index: i, reviewing: false })); }}>Edit</button></dd>
                 </div>)}
               </dl>
             ) : (
@@ -78,7 +82,10 @@ export function GuidedQuestionCard({ flow, onComplete, disabled = false }: Props
                     <span className="min-w-0 break-words">{option}</span>
                   </label>)}
                 </fieldset>}
-                {question.allowCustom !== false && <input type="text" aria-label={options.length ? "Other answer" : question.prompt} value={selectedOption ? "" : value} maxLength={500} disabled={disabled} placeholder={question.placeholder ?? (options.length ? "Other answer" : "Type your answer")} onChange={(event) => setState((old) => setGuidedAnswer(old, question, event.target.value))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (canAnswer(question, value)) advance(); } }} className="min-h-11 w-full min-w-0 rounded-xl border border-sep bg-surface px-3 text-base focus:border-accent focus:outline-none" />}
+                {question.allowCustom !== false && <input type={inputType}
+                  aria-label={inputType === "date" ? "Choose a date" : inputType === "time" ? "Choose a time" : options.length ? "Other answer" : question.prompt}
+                  min={inputType === "number" ? question.min : undefined} max={inputType === "number" ? question.max : undefined} step={inputType === "number" ? "any" : undefined}
+                  onClick={event => { if (picker) { try { event.currentTarget.showPicker?.(); } catch { /* native input remains usable */ } } }} value={selectedOption ? "" : value} maxLength={question.maxLength ?? 500} disabled={disabled} placeholder={question.placeholder ?? (options.length ? "Other answer" : "Type your answer")} onChange={(event) => setState((old) => setGuidedAnswer(old, question, event.target.value))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (canAnswer(question, value)) advance(); } }} className="min-h-11 w-full min-w-0 rounded-xl border border-sep bg-surface px-3 text-base focus:border-accent focus:outline-none" />}
               </div>
             )}
           </motion.div>

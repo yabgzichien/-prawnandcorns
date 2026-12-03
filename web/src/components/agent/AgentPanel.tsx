@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
-  AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown,
+  AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown,
   Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Shield, Square, X,
 } from "lucide-react";
@@ -35,6 +35,12 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SPRING, SPRING_FAST, useMediaQuery } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
+import { GuidedQuestionCard } from "./GuidedQuestionCard";
+import { LiveConversation } from "./LiveConversation";
+import type { LiveTurn } from "@/lib/live-protocol";
+import { prepareGuidedCommunication, finishGuidedCommunication, type GuidedCommunication } from "@/lib/guided-communication";
+import type { GuidedAnswer } from "@/lib/guided-questions";
+import { makeModelGuidedRequest, formatModelContinuation } from "@/lib/model-guided-questions";
 import { ActiveProcessingRegion, AgentOrb } from "./AgentStatusIndicator";
 import { deriveAgentActivity } from "@/lib/agent-status";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
@@ -48,19 +54,13 @@ import { parseAgentText } from "@/lib/agent-presentation";
 import { GEMINI_MODEL_CHOICES, isSelectableGeminiModel, type SelectableGeminiModel } from "@/lib/gemini-model-selection";
 import { sanitizeJoinedClubs } from "@/lib/clubs";
 import { sanitizeBookings, sanitizeCancelledBookings } from "@/lib/library/policy";
-import {
-  appendTranscript, checkOnDeviceSpeech, createDictationSession, installOnDeviceSpeech,
-  speechRecognitionConstructor, supportsOnDeviceSpeech, type DictationSession,
-} from "@/lib/browser-dictation";
+import { appendTranscript, createAudioRecorderSession, supportsAudioRecording, type DictationSession } from "@/lib/voice-dictation";
 
 type DictationState = "idle" | "starting" | "listening" | "stopping";
-type LocalSpeechStatus = "hidden" | "checking" | "downloadable" | "installing" | "ready" | "unavailable";
-const LOCAL_SPEECH_LANGUAGE = "en-US";
 
 const noSpeechSubscription = () => () => {};
-const browserHasSpeechRecognition = () => Boolean(speechRecognitionConstructor(window));
-const browserHasOnDeviceSpeech = () => supportsOnDeviceSpeech(speechRecognitionConstructor(window));
-const serverHasSpeechRecognition = () => false;
+const browserHasAudioRecording = () => supportsAudioRecording(window);
+const serverHasAudioRecording = () => false;
 const subscribeLocationSearch = (cb: () => void) => {
   window.addEventListener("popstate", cb);
   return () => window.removeEventListener("popstate", cb);
@@ -266,6 +266,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const [pictureError, setPictureError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [running, setRunning] = useState(false);
+  const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [copiedMsgId, setCopiedMsgId] = useState<number | null>(null);
@@ -274,27 +275,23 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [dictationState, setDictation] = useState<DictationState>("idle");
-  const supportsDictation = useSyncExternalStore(noSpeechSubscription, browserHasSpeechRecognition, serverHasSpeechRecognition);
-  const supportsLocalSpeech = useSyncExternalStore(noSpeechSubscription, browserHasOnDeviceSpeech, serverHasSpeechRecognition);
-  const dictation = supportsDictation ? dictationState : "unsupported";
-  const dictationBusy = dictation === "starting" || dictation === "listening" || dictation === "stopping";
-  const [speechMode, setSpeechMode] = useState<"browser" | "on-device">("browser");
-  const [localSpeechStatus, setLocalSpeechStatus] = useState<LocalSpeechStatus>("hidden");
-  const [dictationErrorCode, setDictationErrorCode] = useState<string | null>(null);
-  const [dictationInterim, setDictationInterim] = useState("");
+  const supportsRecorder = useSyncExternalStore(noSpeechSubscription, browserHasAudioRecording, serverHasAudioRecording);
   const [dictationMessage, setDictationMessage] = useState<string | null>(null);
   const [dictationError, setDictationError] = useState<string | null>(null);
   const [geminiConfigured, setGeminiConfigured] = useState<"checking" | "ready" | "missing">("checking");
   const [serverModel, setServerModel] = useState<string | null>(null);
   const [model, setModel] = useState<SelectableGeminiModel | "">("gemini-2.5-flash");
   const [mode, setMode] = useState<"gemini" | "demo">("demo");
+  // Voice transcription is API-only. Never fall back to browser speech recognition.
+  const useRecorder = supportsRecorder && geminiConfigured === "ready";
+  const dictation = (useRecorder || dictationState !== "idle") ? dictationState : "unsupported";
+  const dictationBusy = dictation === "starting" || dictation === "listening" || dictation === "stopping";
 
   const abort = useRef<AbortController | null>(null);
   const speech = useRef<DictationSession | null>(null);
   const speechHasFinal = useRef(false);
   const speechHadError = useRef(false);
   const speechStopWatchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onDeviceRequest = useRef(0);
   const messageInput = useRef<HTMLTextAreaElement>(null);
   const idRef = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
@@ -431,14 +428,12 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     speech.current = null;
     if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
     speechStopWatchdog.current = null;
-    setDictationInterim("");
     setDictation("idle");
   }, []);
 
   // Release mic when panel closes
   useEffect(() => {
     if (!isOpen) {
-      onDeviceRequest.current++;
       speech.current?.cancel();
       speech.current = null;
       if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
@@ -447,9 +442,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       queueMicrotask(() => {
         if (!active) return;
         setDictation("idle");
-        setDictationInterim("");
         setDictationError(null);
-        setDictationErrorCode(null);
         setDictationMessage(null);
       });
       return () => { active = false; };
@@ -464,41 +457,6 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
   }, [input, agentOpen, isInline]);
 
-  const tryOnDeviceSpeech = async () => {
-    const id = ++onDeviceRequest.current;
-    setLocalSpeechStatus("checking");
-    const result = await checkOnDeviceSpeech(speechRecognitionConstructor(window), LOCAL_SPEECH_LANGUAGE);
-    if (onDeviceRequest.current !== id) return;
-    if (result === "available") {
-      setSpeechMode("on-device");
-      setLocalSpeechStatus("ready");
-      setDictationError(null);
-      setDictationErrorCode(null);
-      setDictationMessage("On-device English recognition is ready. Tap the microphone again. Your audio will be processed on this device.");
-    } else if (result === "downloadable" || result === "downloading") {
-      setLocalSpeechStatus("downloadable");
-    } else {
-      setLocalSpeechStatus("unavailable");
-    }
-  };
-
-  const installLocalSpeech = async () => {
-    const id = ++onDeviceRequest.current;
-    setLocalSpeechStatus("installing");
-    const installed = await installOnDeviceSpeech(speechRecognitionConstructor(window), LOCAL_SPEECH_LANGUAGE);
-    if (onDeviceRequest.current !== id) return;
-    if (installed) {
-      setSpeechMode("on-device");
-      setLocalSpeechStatus("ready");
-      setDictationError(null);
-      setDictationErrorCode(null);
-      setDictationMessage("English language pack is ready. Tap the microphone again to dictate on this device.");
-    } else {
-      setLocalSpeechStatus("unavailable");
-      setDictationMessage("The browser could not install an on-device speech language pack. You can use your keyboard's dictation or try another browser.");
-    }
-  };
-
   const toggleDictation = () => {
     if (dictation === "starting" || dictation === "listening") {
       const session = speech.current;
@@ -507,42 +465,35 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       speechStopWatchdog.current = setTimeout(() => {
         if (speech.current !== session) return;
         cancelDictation();
-        setDictationError("Speech recognition did not finish. Try again or type your question.");
+        setDictationError("Voice transcription timed out. Try again.");
         messageInput.current?.focus();
-      }, 5_000);
+      }, 40_000);
       session.stop();
       return;
     }
     if (dictation !== "idle" || running) return;
-    const Recognition = speechRecognitionConstructor(window);
-    if (!Recognition) {
-      setDictationError("Voice recognition is unavailable in this browser. You can still type your message.");
+    if (!useRecorder) {
+      setDictationError("Voice input unavailable");
       return;
     }
 
     setDictationMessage(null);
     setDictationError(null);
-    setDictationErrorCode(null);
-    setDictationInterim("");
     speechHasFinal.current = false;
     speechHadError.current = false;
     setDictation("starting");
     let session: DictationSession;
     try {
-      session = createDictationSession(Recognition, speechMode === "on-device" ? LOCAL_SPEECH_LANGUAGE : navigator.language || "en-MY", {
+      const callbacks = {
         onStart: () => setDictation((current) => current === "stopping" ? current : "listening"),
-        onInterim: setDictationInterim,
-        onFinal: (spoken) => {
+        onFinal: (spoken: string) => {
           speechHasFinal.current = true;
           setInput((current) => appendTranscript(current, spoken));
-          setDictationMessage("Transcript added. Check the wording before sending.");
+          setDictationMessage("Transcript added");
         },
-        onError: (message, code) => {
+        onError: (message: string) => {
           speechHadError.current = true;
-          setDictationError(code === "network" && speechMode === "on-device"
-            ? "On-device recognition could not start. Try the browser service or type instead."
-            : message);
-          setDictationErrorCode(code ?? null);
+          setDictationError(message);
         },
         onEnd: () => {
           if (speech.current !== session) return;
@@ -550,16 +501,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           if (speechStopWatchdog.current) clearTimeout(speechStopWatchdog.current);
           speechStopWatchdog.current = null;
           setDictation("idle");
-          setDictationInterim("");
           if (!speechHasFinal.current && !speechHadError.current) {
-            setDictationMessage("No words were recognized. You can try again or type your message.");
+            setDictationMessage("No speech detected");
           }
           messageInput.current?.focus();
         },
-      }, { processLocally: speechMode === "on-device" });
+      };
+      session = createAudioRecorderSession(callbacks, { model: model || undefined, onAutoStop: () => setDictation("stopping") });
     } catch {
       setDictation("idle");
-      setDictationError("This browser could not open its speech recognition service. You can retry or type instead.");
+      setDictationError("Could not start voice input. Try again.");
       return;
     }
     speech.current = session;
@@ -589,6 +540,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     rawPrompt: string,
     attachFile?: File,
     forcedMode?: "gemini" | "demo",
+    guidedCompletion?: { request: GuidedCommunication; answers: GuidedAnswer[] },
+    modelContinuation?: string,
   ) => {
     const text = rawPrompt.trim();
     if (!text) return;
@@ -612,7 +565,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const uid = ++idRef.current;
     const aid = ++idRef.current;
     const nowIso = new Date().toISOString();
-    const effectiveMode = forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
+    const guidedRequest = !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
+    const localGuided = Boolean(guidedRequest || guidedCompletion);
+    const effectiveMode = localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
 
     let liveBookings = ctxRef.current.library?.bookings ?? [];
     let liveCancelledBookings = ctxRef.current.library?.cancelledBookings ?? [];
@@ -691,7 +646,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const patchCurrentAgent = (fn: (m: PersistedAgentMessage) => PersistedAgentMessage) => {
       currentAgent = fn(currentAgent);
       const snapshotAgent = currentAgent;
-      if (activeConvRef.current.id !== workingConv.id) return;
+      if (activeConvRef.current.id !== workingConv.id || (abort.current !== ac && abort.current !== null)) return;
       const next: ConversationRecord = {
         ...workingConv,
         ...activeConvRef.current,
@@ -705,10 +660,22 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const startedAt = performance.now();
     let streamedText = "";
     const streamedCards: AgentCard[] = [];
+    // Coalesce frequent cumulative text snapshots without delaying the first word,
+    // tool states, cards, completion or a stopped response.
+    let textTimer: ReturnType<typeof setTimeout> | null = null;
+    const flushText = () => {
+      if (textTimer !== null) { clearTimeout(textTimer); textTimer = null; }
+      if (currentAgent.text !== streamedText) patchCurrentAgent(m => ({ ...m, text: streamedText }));
+    };
+    const queueText = () => {
+      if (!desktop || !currentAgent.text) { flushText(); return; }
+      if (textTimer === null && streamedText !== currentAgent.text) textTimer = setTimeout(flushText, 36);
+    };
 
     const consume = async (generator: AsyncGenerator<AgentEvent>, prefix = "") => {
       for await (const ev of generator) {
         if (ac.signal.aborted) break;
+        if (ev.type !== "text") flushText();
         switch (ev.type) {
           case "plan":
             patchCurrentAgent((m) => ({ ...m, plan: ev.steps }));
@@ -731,7 +698,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           }
           case "text":
             streamedText = prefix + ev.text;
-            patchCurrentAgent((m) => ({ ...m, text: streamedText }));
+            queueText();
             break;
           case "card":
             streamedCards.push(ev.card);
@@ -745,7 +712,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       }
     };
 
-    const contextualPrompt = resolution.resolvedPrompt || text;
+    const contextualPrompt = modelContinuation ?? (resolution.resolvedPrompt || text);
     const ctx: AgentContext = {
       ...baseCtx,
       memory: resolution.nextMemory,
@@ -762,7 +729,26 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
     try {
       try {
-        if (resolution.intentOverride === "clarify") {
+        if (guidedCompletion || guidedRequest) {
+          const request = guidedCompletion?.request ?? guidedRequest!;
+          const answers = guidedCompletion?.answers ?? [];
+          if (!guidedCompletion && request.flow.questions.length) {
+            streamedText = request.kind === "aska"
+              ? "I can help you prepare an AskA ticket. I need a few details first."
+              : "I can help you draft that email. I need a few details first.";
+            const card: AgentCard = { kind: "guided-questions", request };
+            streamedCards.push(card);
+            patchCurrentAgent(m => ({ ...m, text: streamedText, cards: [card], done: true }));
+          } else {
+            const card = finishGuidedCommunication(request, answers);
+            if (!card) throw new Error("Some details could not be validated. Please review your request.");
+            streamedText = card.kind === "aska"
+              ? "Here is your AskA ticket with the details you provided. Review it before submitting. Nothing has been submitted."
+              : "Here is your email draft with the details you provided. Review it before sending. Nothing has been sent.";
+            streamedCards.push(card);
+            patchCurrentAgent(m => ({ ...m, text: streamedText, cards: [card], done: true }));
+          }
+        } else if (resolution.intentOverride === "clarify" && !modelContinuation) {
           await consume(runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal));
         } else {
           const selectedModel = model === "" ? undefined : model;
@@ -780,6 +766,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           finalStatus = "stopped";
         } else if (effectiveMode === "gemini") {
           const why = error instanceof Error ? error.message.replace(/\s+/g, " ").slice(0, 140) : "no answer";
+          if (textTimer !== null) { clearTimeout(textTimer); textTimer = null; }
           streamedText = "";
           streamedCards.length = 0;
           patchCurrentAgent((m) => ({ ...m, plan: [], step: -1, tools: [], text: "", cards: [], done: false }));
@@ -803,6 +790,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         finalError = error instanceof Error ? error.message : "Unable to complete this request.";
       }
     } finally {
+      flushText();
       if (abort.current === ac) {
         setRunning(false);
         abort.current = null;
@@ -846,7 +834,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         commitConversation(updatedConv, true);
       }
     }
-  }, [cancelDictation, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
+  }, [cancelDictation, commitConversation, desktop, geminiConfigured, mode, model, serverModel, setWidgets]);
 
   const run = useCallback(async (prompt: string) => {
     const pic = picture;
@@ -914,6 +902,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
   const newChat = useCallback((options?: { temporary?: boolean }) => {
     stop();
+    cancelDictation();
+    setDictationError(null);
+    setDictationMessage(null);
     setEditingMsgId(null);
     setPrefillHint(null);
     setSessionNotice(null);
@@ -930,12 +921,15 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       chatHistoryStore.setActiveId(STUDENT.id, null);
     }
     messageInput.current?.focus();
-  }, [currentScheduleStamp, stop]);
+  }, [cancelDictation, currentScheduleStamp, stop]);
 
   const selectConversation = useCallback((id: string) => {
     const target = conversations.find((c) => c.id === id);
     if (!target) return;
     stop();
+    cancelDictation();
+    setDictationError(null);
+    setDictationMessage(null);
     setEditingMsgId(null);
     setPrefillHint(null);
     setSessionNotice(null);
@@ -952,7 +946,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     chatHistoryStore.setActiveId(STUDENT.id, target.id);
     nearBottomRef.current = true;
     setShowJumpLatest(false);
-  }, [conversations, stop]);
+  }, [cancelDictation, conversations, stop]);
 
   const renameConversation = useCallback((id: string, title: string) => {
     const clean = title.trim().slice(0, 80);
@@ -1156,7 +1150,23 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat]);
 
+  const finishLiveConversation = (turns: LiveTurn[]) => {
+    setLiveConversationId(null);
+    const current = activeConvRef.current;
+    if (current.id !== liveConversationId || !turns.length) return;
+    const messages = [...current.messages];
+    let memory = current.memory;
+    for (const turn of turns) {
+      const createdAt = new Date().toISOString();
+      messages.push({ id: ++idRef.current, role: "user", text: turn.user, createdAt });
+      messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools: [], cards: [], done: true, status: turn.interrupted ? "stopped" : "complete", mode: "gemini", model: "Gemini Live" });
+      if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, cards: [], scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
+    }
+    commitConversation({ ...current, messages, memory, updatedAt: new Date().toISOString(), title: current.titleSource === "auto" && !current.messages.length && !current.branchedFromId ? generateConversationTitle(turns[0].user) : current.title }, true);
+  };
+
   const dismiss = () => {
+    setLiveConversationId(null);
     cancelDictation();
     setDictationError(null);
     setDictationMessage(null);
@@ -1281,13 +1291,39 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   })();
 
   const lastAgentMsg = lastAgentIndex >= 0 ? (msgs[lastAgentIndex] as PersistedAgentMessage) : undefined;
-  const derivedSuggestions = deriveFollowUpSuggestions(lastAgentMsg, memoryView);
+  const pendingGuidedCard = lastAgentMsg?.done && lastAgentMsg.status === "complete"
+    ? lastAgentMsg.cards.find((card): card is Extract<AgentCard, { kind: "guided-questions" }> => card.kind === "guided-questions")
+    : undefined;
+  // Rebuild question metadata from the original text, including when restoring history.
+  const pendingGuided = pendingGuidedCard && typeof pendingGuidedCard.request?.original === "string"
+    ? prepareGuidedCommunication(pendingGuidedCard.request.original)
+    : null;
+  const pendingModelCard = lastAgentMsg?.done && lastAgentMsg.status === "complete"
+    ? lastAgentMsg.cards.find((card): card is Extract<AgentCard, { kind: "model-questions" }> => card.kind === "model-questions")
+    : undefined;
+  const pendingModel = pendingModelCard ? makeModelGuidedRequest(pendingModelCard.request?.original, pendingModelCard.request?.flow?.questions) : null;
+  const pendingFlow = pendingGuided?.flow ?? pendingModel?.flow;
+  const modelQuestionsUnavailable = Boolean(pendingModel && !pendingGuided && (mode !== "gemini" || geminiConfigured !== "ready"));
+  const derivedSuggestions = pendingFlow ? [] : deriveFollowUpSuggestions(lastAgentMsg, memoryView);
+
+  const completeGuided = (answers: GuidedAnswer[]) => {
+    const current = activeConvRef.current;
+    if (!pendingFlow || current.id !== activeConv.id || current.messages.at(-1)?.id !== lastAgentMsg?.id || running || modelQuestionsUnavailable) return;
+    const summary = answers.filter(a => a.answer).map(a => a.prompt + " " + a.answer).join("\n");
+    if (pendingGuided) {
+      void executePromptOnConv(current, summary || "Continue with the details provided", undefined, undefined, { request: pendingGuided, answers });
+    } else if (pendingModel) {
+      const continuation = formatModelContinuation(pendingModel, answers);
+      if (continuation) void executePromptOnConv(current, summary || "Continue with the details provided", undefined, "gemini", undefined, continuation);
+    }
+  };
 
   const isExpanded = inline ? todayFullscreen : layoutMode === "fullscreen";
   const isFullscreenDesktop = desktop && isExpanded;
   const useSerifGreeting = isInline || isExpanded;
   const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
   const reduceMotion = useReducedMotion();
+  const composerAction = running ? "stop" : !input.trim() && !picture && !dictationBusy ? "live" : "send";
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -1716,6 +1752,12 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
           <form onSubmit={(e) => { e.preventDefault(); if (!running && !dictationBusy) void run(input); }} className="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={isFullscreenDesktop ? "mx-auto w-full max-w-4xl" : "w-full"}>
+            {pendingFlow && pendingFlow.questions.length > 0 && (
+              <>
+                {modelQuestionsUnavailable && <p className="mb-2 text-xs text-label-2" role="status">Select an available AI model to continue these questions.</p>}
+                <GuidedQuestionCard key={activeConv.id + ":" + lastAgentMsg?.id} flow={pendingFlow} onComplete={completeGuided} disabled={running || dictationBusy || modelQuestionsUnavailable} />
+              </>
+            )}
             {picture && (
               <div className="mb-2 flex items-center gap-3 rounded-2xl bg-surface px-2.5 py-2 ring-1 ring-sep" aria-label="Attached picture">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, never uploaded */}
@@ -1778,52 +1820,48 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   <button type="button" onClick={() => { document.getElementById(composerMenuId)?.hidePopover(); composerTriggerRef.current?.focus({ preventScroll: true }); document.getElementById(toolsPopoverId)?.showPopover(); }} aria-label="Explore tools" className="press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-surface-2"><LayoutGrid size={18} /> Explore tools</button>
                 </div>
                 <span className="flex-1" />
+              <div className="group/mic relative shrink-0" data-mic-anchor>
               <button
                 type="button"
                 onClick={toggleDictation}
                 disabled={running || dictation === "unsupported" || dictation === "stopping"}
                 aria-label={dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "Stop voice dictation" : dictation === "unsupported" ? "Voice dictation unavailable" : "Start voice dictation"}
                 aria-pressed={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
-                title={dictation === "unsupported" ? "Voice recognition isn't supported in this browser" : dictation === "listening" || dictation === "starting" ? "Stop listening" : "Dictate a message. Browser speech may process audio online."}
+                aria-describedby="voice-dictation-hint"
                 className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "bg-red-soft text-red" : "text-label-2 hover:bg-surface-2 hover:text-label"}`}
               >
                 {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <AgentOrb state="composing" /> : dictation === "starting" || dictation === "listening" ? <AgentOrb state="listening" tone="danger" /> : <Mic size={19} />}
               </button>
-              {running ? (
-                <button type="button" onClick={stop} aria-label="Stop" className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-label text-bg"><Square size={14} fill="currentColor" /></button>
-              ) : (
-                <button type="submit" aria-label="Send" disabled={(!input.trim() && !picture) || dictationBusy} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg disabled:opacity-30"><ArrowUp size={19} strokeWidth={2.6} /></button>
-              )}
+                <div
+                  id="voice-dictation-hint"
+                  role={dictationError ? "alert" : "status"}
+                  className={`pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(240px,calc(100vw-6rem))] rounded-full border border-sep bg-surface px-3 py-1 text-[0.76rem] font-medium shadow-md transition-opacity duration-150 motion-reduce:transition-none ${
+                    dictationError ? "text-red opacity-100" : dictationBusy || dictationMessage ? "text-label opacity-100" : "text-label opacity-0 group-hover/mic:opacity-100 group-focus-within/mic:opacity-100"
+                  }`}
+                >
+                  {dictationError ?? (dictation === "unsupported" ? (geminiConfigured === "checking" && supportsRecorder ? "Checking voice..." : "Voice input unavailable")
+                    : dictation === "starting" ? "Starting mic..."
+                    : dictation === "listening" ? "Listening..."
+                    : dictation === "stopping" ? "Transcribing..."
+                    : dictationMessage ?? "Record audio")}
+                  {!dictationError && !dictationBusy && !dictationMessage && <span className="sr-only"> Audio is sent to the configured AI provider for transcription.</span>}
+                </div>
+              </div>
+              <button
+                type={composerAction === "send" ? "submit" : "button"}
+                onClick={composerAction === "stop" ? stop : composerAction === "live" ? () => setLiveConversationId(activeConv.id) : undefined}
+                aria-label={composerAction === "stop" ? "Stop" : composerAction === "live" ? "Open live conversation" : "Send"}
+                title={composerAction === "live" ? "Live conversation" : undefined}
+                disabled={composerAction === "send" && ((!input.trim() && !picture) || dictationBusy)}
+                data-composer-action={composerAction}
+                className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-30 ${composerAction === "stop" ? "bg-label text-bg" : "bg-accent text-accent-fg"}`}
+              >
+                <span key={composerAction} className="compass-composer-icon grid place-items-center" aria-hidden="true">
+                  {composerAction === "stop" ? <Square size={14} fill="currentColor" /> : composerAction === "live" ? <AudioLines size={20} /> : <ArrowUp size={19} strokeWidth={2.6} />}
+                </span>
+              </button>
               </div>
             </div>
-            {dictationError && <p role="alert" className="mt-2 px-2 text-[0.77rem] text-red">{dictationError}</p>}
-            {dictationErrorCode === "network" && speechMode === "browser" && (
-              <div className="mt-2 space-y-2 rounded-xl bg-surface-2 px-3 py-2.5 text-[0.77rem] text-label-2">
-                <p>This is the browser&apos;s speech connection, not the Gemini API. You can still type or use the device&apos;s built-in keyboard dictation.</p>
-                {supportsLocalSpeech && (localSpeechStatus === "hidden" || localSpeechStatus === "checking") && (
-                  <button type="button" onClick={() => void tryOnDeviceSpeech()} disabled={localSpeechStatus === "checking"} className="press btn btn-sm btn-plain">
-                    {localSpeechStatus === "checking" ? "Checking on-device speech..." : "Try on-device speech (English)"}
-                  </button>
-                )}
-                {localSpeechStatus === "downloadable" && (
-                  <button type="button" onClick={() => void installLocalSpeech()} className="press btn btn-sm btn-plain">Install English speech pack</button>
-                )}
-                {localSpeechStatus === "installing" && <p role="status">Installing the browser&apos;s English speech pack...</p>}
-                {localSpeechStatus === "unavailable" && <p>On-device English recognition is unavailable in this browser. Try Safari or your keyboard&apos;s dictation feature.</p>}
-              </div>
-            )}
-            {speechMode === "on-device" && (
-              <p className="mt-2 px-2 text-[0.74rem] text-label-2">On-device English recognition selected. <button type="button" onClick={() => { cancelDictation(); setSpeechMode("browser"); setLocalSpeechStatus("hidden"); setDictationError(null); setDictationErrorCode(null); setDictationMessage("Browser speech service selected. Tap the microphone to try again."); }} className="press font-semibold text-accent underline">Use browser speech instead</button></p>
-            )}
-            <p id="voice-dictation-hint" role="status" className={dictationBusy || dictationMessage ? "mt-2 px-2 text-[0.74rem] leading-relaxed text-label-2" : "sr-only"}>
-              {dictation === "unsupported" ? "Voice unavailable. You can still type."
-                : dictation === "starting" ? "Requesting microphone access..."
-                : dictation === "listening" ? `Listening${dictationInterim ? `: ${dictationInterim}` : ". Speak now, then press Stop."}`
-                : dictation === "stopping" ? "Finishing your transcript..."
-                : dictationMessage ?? (speechMode === "on-device"
-                  ? "On-device English speech selected. Review the recognized text before pressing Send."
-                  : "Voice may use online processing. Demo data only.")}
-            </p>
             </div>
           </form>
         </div>
@@ -1860,6 +1898,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       >
         {content}
       </Sheet>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} onClose={finishLiveConversation}/>}
     </>
   );
 }
@@ -1956,7 +1995,7 @@ function AgentBubble({
   ) : null;
 
   return (
-    <motion.div data-agent-response={m.id} layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="flex min-w-0 flex-col gap-3">
+    <div data-agent-response={m.id} className="flex min-w-0 flex-col gap-3">
       {!m.done && (
         <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
           {traceDisclosure ?? (
@@ -1974,8 +2013,8 @@ function AgentBubble({
         <AgentText value={m.text} />
       )}
 
-      {m.cards.map((c, i) => c.kind === "suggest" ? null : (
-        <motion.div key={`${m.id}-${i}`} initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={SPRING}>
+      {m.cards.map((c, i) => c.kind === "suggest" || c.kind === "guided-questions" || c.kind === "model-questions" ? null : (
+        <motion.div key={`${m.id}-${i}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
           <AgentCardView
             card={c}
             onNavigate={onNavigate}
@@ -2066,6 +2105,6 @@ function AgentBubble({
           ))}
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

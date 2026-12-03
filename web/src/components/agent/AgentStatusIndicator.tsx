@@ -35,17 +35,19 @@ export function AgentOrb({
   state,
   inverted = false,
   tone = "default",
+  size = 20,
 }: {
   state: AgentOrbState;
   inverted?: boolean;
   tone?: "default" | "danger";
+  size?: 20 | 32 | 64;
 }) {
   const theme = useResolvedCompassTheme();
   const color = tone === "danger" ? (theme === "dark" ? "#ff7b89" : "#c4152b") : undefined;
   return (
     <ThinkingOrb
       state={state}
-      size={20}
+      size={size}
       color={color}
       theme={inverted ? (theme === "dark" ? "light" : "dark") : "auto"}
       aria-hidden="true"

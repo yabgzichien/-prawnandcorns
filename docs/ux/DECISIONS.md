@@ -716,3 +716,11 @@ Keep the current Today paper layout; make its existing room label a direct map l
 **Decision:** the Student hub page and its navigation item are removed. The assistant's empty chat shows the nine campus tools, and Explore tools lists them too. Choosing one adds "Open <tool>" to the conversation and a card with the live workspace (timetable, map and so on), with no model call, so the student can ask about it straight away. `/hub?section=...` still opens a tool on its own page for existing links and agent cards; `/hub` alone returns to Today.
 
 **Acceptance checks:** no "Student hub" link anywhere; all nine tools open inside the chat at 390 px and desktop without leaving Today or overflowing sideways; old links such as `/library` and `/hub?section=events` still open their workspace.
+
+### 3 Dec 2026: adaptive interactive questions in Compass AI
+
+The existing composer renders one question at a time. Choose native date/time controls instead of requiring typed dates, and use validated choices, quantities, yes/no preferences or text where helpful. Let the model choose one to four questions for any relevant request, not a fixed business form. Deterministic Email and AskA preflight remains available without a model. Do not ask for known facts or use question answers as action approval. The model pauses for answers and resumes with confirmed facts; existing review cards remain the execution boundary.
+
+### 3 Dec 2026: Live conversation
+
+Keep existing OpenRouter chat. Use dedicated server-only Gemini Live key and short-lived session token, explicit mic consent, five-minute local-only calls and transcript return. No campus tools or raw audio persistence.

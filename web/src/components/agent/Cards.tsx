@@ -7,6 +7,7 @@ import type { AgentCard } from "@/lib/agent";
 import type { CardResolutionState } from "@/lib/chat-history/types";
 import { COURSE_BY_ID } from "@/lib/data/academics";
 import { dueLabel, atDay, dayShort, dateShort, timeOf } from "@/lib/time";
+import { emailQuestions, reviewMessage } from "@/lib/communication";
 import { mailtoHref } from "@/lib/email";
 import { SEND_NOTE, SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
 import { Pill } from "@/components/ui/kit";
@@ -301,6 +302,8 @@ export function AgentCardView({
     case "tool":
       return <ToolCard section={card.section} />;
 
+    case "model-questions":
+    case "guided-questions":
     case "suggest":
       return null;
   }
@@ -472,6 +475,8 @@ function StudyPlanCard({
 function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "email" }>; onNavigate: () => void }) {
   const { showToast } = useApp();
   const d = card.draft;
+  const questions = emailQuestions(card.need).filter(q => !card.clarified || !q.optional);
+  const blocked = questions.some(q => !q.optional) || reviewMessage(d.subject, d.body).length > 0;
   const [copied, setCopied] = useState(false);
   const { wasSent } = useSentMail();
   const sent = Boolean(wasSent(d));
@@ -482,19 +487,21 @@ function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "ema
         <p className="t-caption"><span className="font-semibold text-label">Subject:</span> {d.subject}</p>
       </div>
       <pre className="max-h-[220px] overflow-y-auto whitespace-pre-wrap px-3.5 py-3 font-sans text-[0.88rem] leading-[1.5] text-label">{d.body}</pre>
+      {questions.length > 0 && !sent && <div className="border-t border-sep px-3.5 py-3"><p className="font-semibold text-sm">Before sending</p>{questions.map(q => <p key={q.id} className="t-caption mt-1">{q.label}{q.optional ? " (optional)" : ""}</p>)}</div>}
       <div className="flex flex-wrap items-center gap-2 border-t border-sep bg-orange-soft px-3.5 py-2">
         <span className="text-[0.78rem] font-semibold text-orange">{sent ? "Sent in the demo, not delivered anywhere" : "Not sent yet. Review it, then press Send."}</span>
       </div>
       <div className="flex flex-wrap gap-2 p-3">
-        <SendEmailButton mail={d} />
-        <Link href={`/mail?dept=${d.to.id}&need=${encodeURIComponent(card.need)}`} onClick={onNavigate} className="press btn btn-sm btn-plain"><Pencil size={14} /> Edit</Link>
+        <SendEmailButton mail={d} blocked={blocked} />
+        <Link href={`/mail?dept=${d.to.id}&need=${encodeURIComponent(card.need)}`} onClick={onNavigate} className="press btn btn-sm btn-plain"><Pencil size={14} /> {blocked ? "Answer questions and review" : "Edit"}</Link>
         <button
+          disabled={blocked}
           onClick={async () => {
             try { await navigator.clipboard.writeText(`Subject: ${d.subject}\n\n${d.body}`); setCopied(true); setTimeout(() => setCopied(false), 1600); showToast("Draft copied"); } catch { showToast("Couldn't copy. Select the text instead."); }
           }}
           className="press btn btn-sm btn-plain"
         >{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}</button>
-        <a href={mailtoHref(d)} className="press btn btn-sm btn-plain"><ExternalLink size={14} /> Open in mail app</a>
+        {!blocked && <a href={mailtoHref(d)} className="press btn btn-sm btn-plain"><ExternalLink size={14} /> Open in mail app</a>}
       </div>
       <p className="t-caption border-t border-sep px-3.5 py-2.5">{SEND_NOTE}</p>
     </div>

@@ -399,12 +399,49 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, campus tools stay in a bar above the chat
+
+- Once a conversation has started, the nine campus tools show as one scrolling row of chips above the messages (CampusTools.tsx bar variant, AgentPanel.tsx), so opening one tool no longer hides the others. The tool in the latest answer is marked with aria-current.
+- design-system.spec.ts now opens all nine tools one after another from the bar. Copy check and production build passed. Installed Chrome: design-system and desktop specs, 12 passed. Merged origin/main (fcacd2d) afterwards; Cards.tsx conflict resolved by keeping both the tool card and the new question card kinds.
+
+### 3 Dec 2026, campus tools open inside the chat
+
+- At the user's request, a campus tool no longer leaves the chat. Choosing one (empty-chat chips or Explore tools) adds "Open <tool>" and an agent message with a new "tool" card (lib/agent.ts AgentCard, components/agent/ToolCard.tsx) that shows the live workspace, with no model call. The Today side chat and the side panel expand to full screen first, because a timetable or map does not fit the narrow chat, and the chat scrolls to the top of the new card.
+- New components/hub/ToolView.tsx holds the workspace for each tool; StudentHubView.tsx (still used for /hub?section=... links) and ToolCard share it. Decision in docs/ux/DECISIONS.md updated.
+- Copy check passed. npm test: 442 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Installed Chrome: design-system, desktop and interior specs, 16 passed. Not checked: a tool card left in an older conversation is cramped if the chat is later shrunk back to the side.
+
 ### 3 Dec 2026, Student hub removed; campus tools live in the assistant
 
 - Updated to origin/main at ab3980e first. Removed the Student hub page and its nav item (AppShell.tsx; phone tabs are now Today, Mail assistant, More). New components/agent/CampusTools.tsx shows the nine tools as chips on the empty chat (AgentPanel.tsx) and as a list in Explore tools (ExploreToolsPopover.tsx). New components/hub/sections.ts holds the tool list.
 - Each tool still opens at /hub?section=... (kept for existing links and agent cards) in StudentHubView.tsx, now one workspace with Back to Ask Compass and Ask about this. /hub alone returns to Today. An empty chat no longer auto-scrolls to its bottom. Decision in docs/ux/DECISIONS.md.
 - Tests: design-system.spec.ts and desktop.spec.ts updated for the new flow.
 - Copy check passed. npm test: 442 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Installed Chrome: design-system, desktop, interior and the two mobile layout tests passed (18). Still failing, and also failing on unchanged main: bottom-nav-fixed.spec.ts (no .compass-bottom-nav element) and four mobile.spec.ts study plan and modal tests. interior-transition.spec.ts needs bundled Chromium, not installed. Not committed.
+
+### 3 Dec 2026, Live Conversation release candidate
+
+- Local-only Gemini Live, short-lived credentials, bidirectional PCM, mute, captions, interruption and transcript return. Real synthetic audio and user microphone call verified in the integration checkout. Ring uses existing measured audio level and pinned MIT library. No campus tool calls, remote access, secrets, or automatic action.
+- Isolated candidate based on main fe152bb; Both isolated snapshots passed 462 unit tests with one skipped. Combined snapshot passed TypeScript, copy check and targeted ESLint before the production-disabled token guard. Production token issuance is explicitly disabled until authentication and quotas exist. Full build and isolated browser regression remain pending; see draft PRs.
+
+
+### 3 Dec 2026, resolve adaptive questions PR #15 against voice PR #14
+
+- Preserved both question-card filtering and the newly merged card fade, plus the full API-only voice dictation and stream coalescing implementation. Retained both handoff entries. Rebuilt the isolated release snapshot against main at 66f27d6; full ESLint (zero errors, six warnings), TypeScript and production build passed again.
+- Earlier 455 unit and five production-browser tests were run before this two-file conflict resolution. The full post-merge E2E suite, live provider and physical device checks remain outstanding. Local integration checkout is untouched.
+
+
+### 3 Dec 2026, release adaptive guided questions in the real assistant
+
+- Integrates the approved progressive question card into the actual Chat composer, including deterministic Email and AskA preflight and the Gemini/OpenRouter ask_guided_questions tool. The model can choose one to four relevant questions with date, time, number, choice, yes/no preference confirmation, or free text. All answers return in one continuation; no approval to send or save is inferred from a question answer. Native date/time inputs and strict custom date validation are included.
+- Release snapshot reconstructed from main at ab3980e plus only related implementation, necessary communication/draft validation dependencies, tests and design decision. Original voice and layout code retained; unrelated in-progress voice, notification, dashboard, sync and communication screen work excluded. No dependency installation, secrets or real university connection included.
+- Snapshot verification: 455 unit tests passed, one skipped, zero failed; complete ESLint zero errors and six existing warnings; TypeScript and production build passed (27 static pages); all five focused Chromium E2E cases passed on the production build. Model API responses were mocked, date picker activation was instrumented, and physical Safari/live upstream model behavior and the entire browser suite are not verified. Initial Turbopack build with a symlinked node_modules failed resolution; a temporary APFS clone of existing dependencies resolved it without changing repository configuration.
+- This release PR is for review before merging; no production deployment is claimed. Existing dirty local checkout and linked worktrees are preserved.
+
+### 3 Dec 2026, API-only voice and stable streamed responses
+
+- Permanent requirement: use MediaRecorder plus /api/transcribe exclusively, never browser SpeechRecognition, on-device speech or language packs. Removed obsolete browser adapter. Restored the mic-anchored status pill, disabled unavailable mic and kept manual typing, draft retention, API error handling and review-before-send. Updated voice specification and regression tests.
+- Coalesced desktop cumulative text snapshots over 36ms with immediate first text and flush on non-text events, completion and stop. Removed reply layout motion and use a short fade for cards. Original animated background and agent status indicators remain unchanged.
+- Shared local preview passed eight voice/keyboard Chromium tests and two earlier desktop status animation tests. Earlier TypeScript, targeted ESLint and copy check passed. The additional cancellation test initially failed; New Chat and conversation switching now cancel active recording and clear status, with the rerun passing all eight cases. Existing desktop auto-scroll test still failed before release. Real provider audio, physical Safari and full release regression remain unverified. PR deliberately excludes concurrent guided communication and campus sync work.
+
 
 ### 3 Dec 2026, desktop history animation and restore original chat background
 

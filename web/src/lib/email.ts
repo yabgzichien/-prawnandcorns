@@ -28,31 +28,28 @@ export function extractNeed(text: string): string {
   return out.charAt(0).toLowerCase() + out.slice(1);
 }
 
-const ASKS: Record<string, string> = {
-  finance: "Could you please confirm the outstanding amount, the due date and the accepted payment methods? If an extension or a different instalment plan is possible, I would be grateful to know the process.",
-  aao: "Could you please advise on the next steps and whether any form needs to be submitted? If there is a deadline I should be aware of, please let me know.",
-  exam: "Could you please confirm the arrangements and let me know if any supporting documents are required?",
-  accom: "Could you please let me know how this can be resolved and who I should follow up with?",
-  it: `Could you please help me resolve this, or advise on the steps I should take? My student account ID is ${STUDENT.id}.`,
-  eca: "Could you please let me know the registration process and any dates I should keep in mind?",
-  counsel: "I would appreciate the chance to book a confidential appointment. Please let me know what times are available.",
-};
-const DEFAULT_ASK = "Could you please advise me on the next steps? I am happy to provide any further information you need.";
-
 const sentence = (s: string) => {
-  const t = s.trim().replace(/[.\s]+$/, "");
-  return t.charAt(0).toUpperCase() + t.slice(1) + ".";
+  const t = s.trim().replace(/[.?!\s]+$/, "");
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) + (s.trim().endsWith("?") ? "?" : ".") : "";
 };
 
 export function composeEmail(dept: Department, need: string, tone: Tone = "formal"): Draft {
-  const topic = need.replace(/^i (need|want|would like|am writing) (to )?/i, "").trim();
-  const shortTopic = topic.length > 56 ? topic.slice(0, 53).replace(/\s+\S*$/, "") + "…" : topic;
-  const ask = ASKS[dept.id] ?? DEFAULT_ASK;
-  const subject = `${dept.id === "finance" ? "Query" : "Enquiry"}: ${shortTopic.charAt(0).toUpperCase() + shortTopic.slice(1)} (${STUDENT.id})`;
+  const [topic, ...details] = need.trim().split(/\n+/);
+  const shortTopic = topic.length > 72 ? topic.slice(0, 69).replace(/\s+\S*$/, "") + "…" : topic;
+  const subject = `Enquiry: ${shortTopic.charAt(0).toUpperCase() + shortTopic.slice(1)} (${STUDENT.id})`;
   const intro = `My name is ${STUDENT.name} (${STUDENT.id}), a ${STUDENT.programme} student.`;
+  // Preserve the specific request rather than inventing department-specific questions.
+  const message = /^(i\b|could\b|can\b|would\b|please\b|what\b|when\b|how\b|is\b|are\b)/i.test(topic)
+    ? sentence(topic)
+    : /^(?:a |the )?receipt\b/i.test(topic)
+      ? "Could you please provide " + topic.replace(/[.!?]+$/, "") + "?"
+      : /^(request|ask|confirm|check|clarify|enquire|apply|report|book|cancel)\b/i.test(topic)
+      ? sentence("I would like to " + topic)
+      : sentence("I am writing regarding " + topic);
+  const content = [message, ...details.map(sentence)].join("\n");
   const body = tone === "formal"
-    ? `Dear ${dept.name} team,\n\nI hope you are well. ${intro}\n\nI am writing about ${topic}.\n\n${ask}\n\nThank you for your time and help.\n\nKind regards,\n${STUDENT.name}\n${STUDENT.id}, ${STUDENT.programme}`
-    : `Hi ${dept.name} team,\n\n${intro} ${sentence(`I'm writing about ${topic}`)}\n\n${ask}\n\nThanks,\n${STUDENT.name} (${STUDENT.id})`;
+    ? `Dear ${dept.name} team,\n\n${intro}\n\n${content}\n\nThank you for your help.\n\nKind regards,\n${STUDENT.name}\n${STUDENT.id}, ${STUDENT.programme}`
+    : `Hi ${dept.name} team,\n\n${content}\n\nThank you,\n${STUDENT.name} (${STUDENT.id})`;
   return { to: dept, subject, body, tone };
 }
 
