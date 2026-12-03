@@ -8,7 +8,7 @@ for (const width of [390, 1280]) {
     await page.goto("/");
     const chat = page.getByRole("complementary", { name: "Compass assistant" });
     const input = chat.getByRole("textbox", { name: "Message Compass" });
-    const scroller = chat.locator('[aria-live="polite"]').filter({ has: chat.locator('[data-agent-response]') });
+    const scroller = chat.locator("[data-chat-scroll]");
     await input.fill("Plan my week");
     await input.press("Enter");
     await expect(chat.getByRole("button", { name: "Confirm & save" })).toBeVisible({ timeout: 15000 });

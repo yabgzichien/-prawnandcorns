@@ -81,6 +81,11 @@ async function exerciseRealPhaseTransitions(
   const orbCanvas = processingRegion.locator("canvas[aria-hidden='true']");
   const beamWrapper = assistant.locator("[data-beam]");
 
+  const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  await expect(processingRegion).toHaveAttribute("data-agent-processing", "thinking");
+  await expect(processingRegion).toContainText("Thinking");
+  await expect(processingRegion).toHaveAttribute("data-border-beam", "off");
+
   // 1. Searching phase (lookup tool running)
   await page.evaluate(() => {
     const push = (window as unknown as { __pushAgentEvent: (p: Record<string, unknown>) => void }).__pushAgentEvent;
@@ -94,10 +99,11 @@ async function exerciseRealPhaseTransitions(
   });
 
   await expect(processingRegion).toHaveAttribute("data-agent-processing", "searching");
-  await expect(processingRegion).toHaveAttribute("data-border-beam", "on");
-  await expect(beamWrapper).toHaveAttribute("data-active", "");
+  await expect(processingRegion).toHaveAttribute("data-border-beam", reduced ? "off" : "on");
+  if (reduced) await expect(beamWrapper).not.toHaveAttribute("data-active", "");
+  else await expect(beamWrapper).toHaveAttribute("data-active", "");
   await expect(orbCanvas).toBeVisible();
-  await expect(processingRegion).toContainText("Checking campus information");
+  await expect(processingRegion).toContainText("Checking information");
 
   if (options.captureScreenshots) {
     await page.screenshot({ path: test.info().outputPath(`${label}-1-searching.png`) });
@@ -125,10 +131,11 @@ async function exerciseRealPhaseTransitions(
   });
 
   await expect(processingRegion).toHaveAttribute("data-agent-processing", "planning");
-  await expect(processingRegion).toHaveAttribute("data-border-beam", "on");
-  await expect(beamWrapper).toHaveAttribute("data-active", "");
+  await expect(processingRegion).toHaveAttribute("data-border-beam", reduced ? "off" : "on");
+  if (reduced) await expect(beamWrapper).not.toHaveAttribute("data-active", "");
+  else await expect(beamWrapper).toHaveAttribute("data-active", "");
   await expect(orbCanvas).toBeVisible();
-  await expect(processingRegion).toContainText("Planning your schedule");
+  await expect(processingRegion).toContainText("Preparing");
 
   if (options.captureScreenshots) {
     await page.screenshot({ path: test.info().outputPath(`${label}-2-weaving.png`) });
@@ -156,7 +163,7 @@ async function exerciseRealPhaseTransitions(
   await expect(processingRegion).toHaveAttribute("data-border-beam", "off");
   await expect(beamWrapper).not.toHaveAttribute("data-active", "");
   await expect(orbCanvas).toBeVisible();
-  await expect(processingRegion).toContainText("Writing response");
+  await expect(processingRegion).toContainText("Responding");
 
   if (options.captureScreenshots) {
     await page.screenshot({ path: test.info().outputPath(`${label}-3-composing.png`) });
@@ -251,4 +258,52 @@ test.describe("Agent status motion (reduced motion)", () => {
     await exerciseRealPhaseTransitions(page, "desktop-dark-reduced", { captureScreenshots: true });
     expect(errors).toEqual([]);
   });
+});
+
+test("stream stays detached while reading and composer keeps its primary button", async ({ page }) => {
+  await installControlledAgentStream(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const assistant = page.getByRole("complementary", { name: "Compass assistant" }).or(page.getByRole("dialog", { name: "Compass assistant" }));
+  const input = assistant.getByRole("textbox", { name: "Message Compass" });
+  const primary = assistant.locator("[data-composer-action]");
+  await expect(primary).toHaveAttribute("data-composer-action", "live");
+  await primary.evaluate(el => el.setAttribute("data-original-button", "yes"));
+  await input.fill("Tell me more about my classes");
+  await expect(primary).toHaveAttribute("data-composer-action", "send");
+  await primary.click();
+  await expect(primary).toHaveAttribute("data-composer-action", "stop");
+  await expect(primary).toHaveAttribute("data-original-button", "yes");
+  await expect(assistant.locator("[data-agent-processing]")).toContainText("Thinking");
+
+  const first = Array.from({ length: 28 }, (_, i) => "Section " + (i + 1) + ": Review the fictional campus timetable and plan the next session.").join("\n\n");
+  await page.evaluate(text => {
+    const push = (window as unknown as { __pushAgentEvent: (event: object) => void }).__pushAgentEvent;
+    push({ type: "text", text });
+  }, first);
+  const scroller = assistant.locator("[data-chat-scroll]");
+  await expect.poll(() => scroller.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(4);
+  await scroller.evaluate(el => { el.scrollTop = 0; });
+  const latest = assistant.getByRole("button", { name: "Jump to latest message" });
+  await expect(latest).toBeVisible();
+  const oldHeight = await scroller.evaluate(el => el.clientHeight);
+  const lastText = first + "\n\nA final update arrives while you read.";
+  await page.evaluate(text => {
+    const push = (window as unknown as { __pushAgentEvent: (event: object) => void }).__pushAgentEvent;
+    for (let n = 1; n <= 12; n++) push({ type: "text", text: text.slice(0, text.length - 12 + n) });
+  }, lastText);
+  await expect(assistant.getByText("A final update arrives while you read.", { exact: true })).toBeVisible();
+  expect(await scroller.evaluate(el => el.scrollTop)).toBeLessThanOrEqual(4);
+  expect(await scroller.evaluate(el => el.clientHeight)).toBe(oldHeight);
+  await latest.click();
+  await expect.poll(() => scroller.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(4);
+  await page.evaluate(text => {
+    const win = window as unknown as { __pushAgentEvent: (event: object) => void; __endAgentStream: () => void };
+    win.__pushAgentEvent({ type: "final", text, model: "gemini-2.5-flash" });
+    win.__pushAgentEvent({ type: "done" });
+    win.__endAgentStream();
+  }, lastText);
+  await expect(primary).toHaveAttribute("data-composer-action", "live");
+  await expect(primary).toHaveAttribute("data-original-button", "yes");
+  await expect(assistant.getByText("A final update arrives while you read.", { exact: true })).toBeVisible();
 });
