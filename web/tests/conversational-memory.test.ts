@@ -5,7 +5,9 @@ import { prepareDemoMemoryContext } from "../src/lib/gemini-tools.ts";
 import { rebuildMemoryForMessages } from "../src/lib/chat-history/helpers.ts";
 import type { PersistedChatMessage } from "../src/lib/chat-history/types.ts";
 
-const profile = "DEMO-0000";
+import { STUDENT } from "../src/lib/data/academics.ts";
+
+const profile = STUDENT.id;
 const scope = { conversationId: "learning", temporary: false };
 const stamp = prepareDemoMemoryContext({}).currentStamp;
 const fresh = () => bindConversationMemory(createSessionMemory(profile, stamp), profile, scope.conversationId);

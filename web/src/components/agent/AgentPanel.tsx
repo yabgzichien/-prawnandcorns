@@ -33,7 +33,7 @@ import { useCampus } from "@/lib/sync/CampusProvider";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
 import { Sheet } from "@/components/ui/Sheet";
-import { SPRING, SPRING_FAST, useMediaQuery } from "@/lib/hooks";
+import { SPRING, SPRING_FAST, useMediaQuery, useStudentName } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
 import { GuidedQuestionCard } from "./GuidedQuestionCard";
@@ -112,6 +112,7 @@ function AgentText({ value }: { value: string }) {
 }
 
 export function AgentPanel({ inline = false }: { inline?: boolean }) {
+  const { first: studentFirst } = useStudentName();
   const {
     agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
     personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast,
@@ -1621,7 +1622,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                       overflowWrap: isExpanded ? "anywhere" : undefined,
                     } : undefined}
                   >
-                    {activeConv.temporary ? "Temporary chat" : <>What&apos;s next, {useSerifGreeting ? <span className="italic">{STUDENT.first}</span> : STUDENT.first}?</>}
+                    {activeConv.temporary ? "Temporary chat" : <>What&apos;s next, {useSerifGreeting ? <span className="italic">{studentFirst}</span> : studentFirst}?</>}
                   </h3>
                   <p className="t-sub mt-1.5 text-[0.9rem]">
                     {activeConv.temporary

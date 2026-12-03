@@ -1,4 +1,5 @@
 import type { AgentContext } from "../agent.ts";
+import { STUDENT } from "../data/academics.ts";
 
 /**
  * What the browser sends. Only ids and the student's own plan: which scenario events each system had seen,
@@ -15,6 +16,7 @@ export function campusRequest(context: Pick<AgentContext, "submitted" | "studySe
     preferences: context.preferences,
     reminders: c?.plan.reminders ?? [],
     joined: context.joined ?? [],
+    studentName: STUDENT.name,
     library: context.library
       ? { events: context.library.events, bookings: context.library.bookings, cancelledBookings: context.library.cancelledBookings ?? [] }
       : { events: [], bookings: [], cancelledBookings: [] },

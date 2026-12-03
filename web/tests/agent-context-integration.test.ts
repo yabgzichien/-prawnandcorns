@@ -4,12 +4,12 @@ import { bindConversationMemory, computeScheduleStamp, createSessionMemory, reso
 import { createConversation, rebuildMemoryForMessages, sanitizeConversationRecord } from "../src/lib/chat-history/helpers.ts";
 import { prepareDemoMemoryContext } from "../src/lib/gemini-tools.ts";
 import { runGeminiToolLoop } from "../src/lib/gemini-agent.ts";
-import { ASSIGNMENTS, CLASSES } from "../src/lib/data/academics.ts";
+import { ASSIGNMENTS, CLASSES, STUDENT } from "../src/lib/data/academics.ts";
 import { DEMO_NOW } from "../src/lib/time.ts";
 import type { PersistedChatMessage } from "../src/lib/chat-history/types.ts";
 
 const base = { classes: CLASSES, assignments: ASSIGNMENTS, submitted: [], studySessions: [], personalEvents: [], bookings: [], now: DEMO_NOW };
-const profile = "DEMO-0000";
+const profile = STUDENT.id;
 const scope = { conversationId: "conv-a", temporary: false };
 const current = prepareDemoMemoryContext({}).currentStamp;
 const scoped = () => {

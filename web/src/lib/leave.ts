@@ -238,5 +238,5 @@ export function sanitizeSlips(raw: unknown): LeaveSlip[] {
   return out.slice(0, MAX_SAVED_SLIPS);
 }
 
-/** "Alex Tan (DEMO-0000)" for the slip header. */
+/** "Alex Tan (CYS2404000)" for the slip header. */
 export const slipOwner = () => `${STUDENT.name} (${STUDENT.id})`;

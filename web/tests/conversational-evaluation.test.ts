@@ -1,3 +1,4 @@
+import { STUDENT } from "../src/lib/data/academics.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveAiProviderConfig } from "../src/lib/ai-provider.ts";
@@ -44,7 +45,7 @@ test("live provider conversation evaluation", {
   assert.ok(config.configured, "Configure a provider key in the environment");
   const scope = { conversationId: "eval-conversation", temporary: true };
   const initial = prepareDemoMemoryContext({});
-  let memory = bindConversationMemory(createSessionMemory("DEMO-0000", initial.currentStamp), "DEMO-0000", scope.conversationId, scope.temporary);
+  let memory = bindConversationMemory(createSessionMemory(STUDENT.id, initial.currentStamp), STUDENT.id, scope.conversationId, scope.temporary);
   const failures: string[] = [];
   for (const turn of scenario) {
     const { context, memoryContext, currentStamp } = prepareDemoMemoryContext({ memory, memoryScope: scope });

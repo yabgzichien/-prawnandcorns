@@ -29,7 +29,7 @@ Team (from the root `README.md`): David and Jinquan (technical), fyy and JianXua
 
 Handbook rule 7: projects must not access, collect, disclose or include any Personal, Non-Public or Confidential (PNC) information without prior permission. Moodle, the Academic Centre (AC), the Finance Office and student email are all non-public. Therefore:
 
-- **Every record in the app is invented.** The demo student is "Alex Tan" (`DEMO-0000`). Lecturers are "(demo)" names. Email addresses end in `@demo.invalid`.
+- **Every record in the app is invented.** The demo student is "Alex Tan" (`CYS2404000`) unless the visitor types another name in the first-run welcome. Lecturers are "(demo)" names. Email addresses end in `@demo.invalid`.
 - **No real system is contacted.** There is no scraping, no real login, no password field anywhere. Do not add one.
 - The pitch line is: *real architecture, fake data. Swap one adapter per system once XMUM approves.*
 - Public facts may be used (room numbers, building names, public contact emails). Who booked what, fees, grades and emails are invented.
@@ -89,7 +89,7 @@ Student app (shell: `web/src/components/shell/AppShell.tsx`, providers in `Provi
 | `/` | Today opens with the full-width Master calendar. Choose Today, Week (default) or Month. Customise adds Upcoming, Class changes, Fees, Degree progress, Clubs & events, Find a room and My plans below it. Desktop cards pack into available space and offer size presets while Customise is open. On mobile they stack at full width. |
 | `/hub` | Student hub: tiles for Timetable, Assignments, Campus map (2D and 3D), Courses, Clubs, Finance, **Library rooms**, **Help desk**. Sections open under the tiles (`?section=...`) |
 | `/mail` | Mail assistant: drafts emails to the right university office. Shows an AskA pointer for hostel faults |
-| `/connections` | Connect or disconnect the four mock systems through a mock consent screen. Shows last read time and failures. On a first visit to `/`, a sheet (`components/onboarding/OnboardingSheet.tsx`) offers to connect all four at once, see 15 |
+| `/connections` | Connect or disconnect the four mock systems through a mock consent screen. Shows last read time and failures. On a first visit to `/`, a full-screen welcome (`components/onboarding/OnboardingSheet.tsx`, UX-ADR-029) asks for a display name, introduces the demo student, then offers to connect all four at once, see 15 |
 | `/timetable`, `/assignments`, `/map`, `/courses`, `/clubs`, `/finance` | Redirect into the hub |
 | `/library`, `/helpdesk` | Redirect into the hub sections |
 | Assistant | Slide-over panel (Ctrl or Cmd + K, or the Ask button). This is the agent |
@@ -207,7 +207,7 @@ Why: a club committee that needs rooms and items files separate applications, an
 | --- | --- | --- |
 | `xmum-compass:v1` (settings, study sessions, reminders, calendar entries, library bookings, AskA tickets, club event applications, `preferences` routine blocks and `goals`) | Compass window (`lib/state.tsx`, single `persistedOf` helper so no save path forgets a field) | Compass "Reset demo" |
 | `compass:scenario-events:v1`, `compass:custom-mail:v1`, `compass:aska-updates:v1`, `compass:eca-decisions:v1` | Console window | Console "Reset scenario" and Compass "Reset demo" |
-| `compass:connections:v1`, `compass:sync:v1`, `compass:acknowledged:v1`, `compass:aska-seen:v1`, `compass:eca-seen:v1`, `compass:onboarding:v1` (`done` or `skipped`, written by the first-run sheet) | Compass window | Compass "Reset demo" |
+| `compass:connections:v1`, `compass:sync:v1`, `compass:acknowledged:v1`, `compass:aska-seen:v1`, `compass:eca-seen:v1`, `compass:onboarding:v1` (`done` or `skipped`, written by the first-run welcome), `compass:student-name:v1` (display name typed on the demo sign-in) | Compass window | Compass "Reset demo" |
 
 The console only reads the Compass keys. Console Reset deliberately leaves what the student saved.
 
@@ -398,6 +398,54 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 3 Dec 2026, final MVP harness conflict resolution
+
+- Integrated main at bf8e111 into current PR 22 head 1ea4585, including the already consolidated conversation and competition scenarios. Preserved both handoff histories. Source files merged automatically.
+- The upstream fictional student ID changed. Eight memory tests initially failed because fixtures used the obsolete ID. Updated three evaluation/context test files to reference STUDENT.id, preserving scope validation. Full npm test and copy check passed: 529 total, 526 passed, three opt-in skips, zero failed. TypeScript and targeted ESLint passed.
+- User approved the earlier local preview and authorized merging after conflict resolution. No new features or live provider requests. Full build and browser E2E not rerun on this last snapshot.
+
+
+### 3 Dec 2026, first-run welcome rebased onto the latest main and pushed
+
+- Rebased the welcome work onto 18 newer commits on `origin/main`. Conflicts resolved by keeping main's logic and adding the typed name on top: `email.ts` (main's new `composeEmail` body, now with an optional `name`), `gemini-tools.ts` (passes `context.studentName`), `HomeView.tsx`, `AgentPanel.tsx` (main's greeting, with the typed first name), `globals.css` (both blocks kept), and both docs (entries from both sides kept).
+- `tests-e2e/onboarding.spec.ts`: the assistant is now inline on desktop (role `complementary`), so the Plan my week tests find it by its label.
+- Ran `npm install` (main added `voice-ring`). In `web/`: `tsc` clean; `check:copy` passed; `npm test` 468 pass, 0 fail; lint 0 errors, 6 warnings; build passed; Playwright onboarding 14/14 (Chromium, dev server on port 3000). Other e2e specs not rerun after the rebase.
+
+### 3 Dec 2026, first-run welcome: running dot removed
+
+- `OnboardingSheet.tsx` `RunScene`: removed the dot that ran round the lake route, at the user's request (distracting). The route still draws once and the flag pops in.
+- Ran: `tsc --noEmit` clean; `check:copy` passed; Playwright onboarding spec (Chromium, dev server on port 3000) 14/14 passed. Checked by eye in the in-app browser at pane width. Unit tests, lint and build were not rerun for this deletion.
+
+### 3 Dec 2026, first-run welcome: subjects, a separate extracurricular step and the Running Club
+
+- Student card shows the campus building; demo student ID is now `CYS2404000` (`web/src/lib/data/academics.ts`). The committee role is now "Event planner" in the new Running Club (`clubId: "run"`).
+- Courses are now called subjects in the welcome. Credits are CST1101 5, MAT1101 4, CST1103 4, ENG1101 3, GEN1201 2 (18 in total), and the Friday ENG1101 class `c10` now ends at 10:00 so the weekly timetable (without the make-up class) is 18 hours, matching the credits.
+- `web/src/lib/data/life.ts`: added the Running Club and its event `e4` "Sunrise Lake Run" (Sat 28 Nov, 07:00 to 09:00). Coding Guild and Hack-day are unchanged.
+- `OnboardingSheet.tsx`: seven steps. "What you are studying" (subjects only) is followed by a new "Outside class" step with an SVG lakeside route that draws itself, a rising sun, and trees and flag kept off the path. The week step shows the run on Saturday.
+- Tests changed: `tests/advice.test.ts` light case now marks a1 and a2 submitted, because with 18 credits Week 10 has under 6 spare hours and "fits" is otherwise unreachable (policy unchanged). `tests/p0-intelligence.test.ts` uses `CYS2404000`. `tests-e2e/onboarding.spec.ts` follows the new step labels.
+- Ran: `check:copy` passed; `npm test` 435 pass, 2 fail (`extract_notice` and P0.2 briefing, both failing before this change); lint 0 errors, 5 warnings in untouched files; build passed; Playwright (Chromium, against the dev server on port 3000) onboarding 15/15, timewatch and calendar passed. `calendar-editor-layout` at 320x540 fails: the Next.js dev "1 Issue" badge covers Cancel. The issue is a hydration mismatch in `MasterCalendar` `Group` under reduced motion, a file this change did not touch. Not checked against HEAD.
+- Checked by eye in the in-app browser: 375 px light, 320 px dark. Not checked: 1280 px desktop for the new steps, real phones.
+
+### 3 Dec 2026, first-run welcome: demo sign-in with a name and the student's story
+
+- Why: Yang asked for an immersive first-run so a judge knows who they are in the demo: click Connect, sign in with a name, then learn their programme, year, courses, club committee role and this week. Decisions taken with Yang: order is welcome, name, story, then the existing systems step; the typed name replaces Alex Tan everywhere; programme stays Computer Science Year 1. Recorded as UX-ADR-029 in `docs/ux/DECISIONS.md`. PipSavings' onboarding was used as the pattern (step frame with a pinned primary button, direction-aware spring between steps, mascot narrator).
+- `web/src/components/onboarding/OnboardingSheet.tsx` rewritten as a native modal `<dialog>` with six steps: welcome scene (3D campus building, icons flying out of it, mascots), sign-in with a live student card, the issued card, the semester (courses and the invented Events lead role in Coding Guild), the week (Mon to Sun strip plus four items from demo data) and the existing connect and result states with a success burst. The outgoing step is made inert during its exit. Closing calls `dialog.close()` first so the assistant can take focus. Styles at the end of `web/src/app/globals.css` (`.onb*`).
+- Name: `web/src/lib/onboarding.ts` adds `compass:student-name:v1` with `cleanStudentName`, `readStudentName`, `writeStudentName`; `clearOnboarding` (Reset demo) clears it. `STUDENT.name` and `STUDENT.first` in `web/src/lib/data/academics.ts` are now getters (fallback `DEMO_NAME`, always the demo name on the server); `STUDENT` also gains `year` and `committee`. Rendered names use the new `useStudentName` hook in `web/src/lib/hooks.ts` (Today greeting, assistant heading, student portal, and the portal webmail "to" line, which was hardcoded as Alex Tan) so hydration matches. `grep -rn Alex src` now finds only the default and comments. Server drafts: `campusRequest` sends `studentName`, `sanitizeDemoContext` cleans it, and `composeEmail` and `draftTicket` take an optional name (`email.ts`, `aska.ts`, `gemini-tools.ts`, `agent-tools/request.ts`, `agent-tools/server-context.ts`).
+- Tests: `web/tests-e2e/onboarding.spec.ts` rewritten for the new flow (14 tests); 2 new unit tests in `web/tests/onboarding.test.ts`.
+- Details worth knowing: the flow is wrapped in `MotionConfig reducedMotion="user"`, so every transform becomes a fade under reduced motion. The welcome heading uses the full typed name (first-word greetings are wrong for many Malaysian names); Today still greets with the first word, as before. The dialog uses `grid grid-cols-1`: without `grid-cols-1` the column grew to 403 px on a 320 px screen and the dialog clipped it, which the old document-level overflow check could not see; the 320 px test now checks the step's own scroller too. The building image animates only after it loads.
+- Ran in `web/`: `tsc --noEmit` clean; `npm run check:copy` passed; `npm test` 438 tests, 435 pass, 2 fail, 1 skipped: the same two failures recorded below on 3 Dec (`extract_notice` in gemini-campus, P0.2 briefing in p0-intelligence), not touched. `npm run lint` 0 errors, 5 warnings in `layout.tsx` and `gemini-agent.ts` (not touched). `npm run build` passed. Playwright Chromium against the dev server on port 3000 (`COMPASS_TEST_BASE_URL`): `onboarding.spec.ts` 14 passed; `chat-experience.spec.ts` 7 of 8 passed, "Full-screen mode restores across reload and mobile renders edge-to-edge in dark mode" failed twice, timing out on the assistant's mobile Explore tools button (no welcome dialog in the snapshot; that spec starts with onboarding done). I could not confirm whether it also fails on HEAD (a clean worktree's dev server would not start). Looked at in the built-in browser at 1280 px light, 375 px dark and 320 px light; no hydration warnings in the console. After the final edits: onboarding spec 14 passed, webmail spec passed, `npm test` same 435 of 438, copy check and build passed.
+- Not done or unverified: full e2e suite not run. Live Gemini drafts with the typed name not run. No Safari, Firefox or real phone. The assistant does not know the committee role. The spotlight walkthrough (dim the page, highlight the agent, map and widgets) is deferred until the final UI is confirmed.
+
+### 3 Dec 2026, use cases and scenarios document (docs only)
+
+- Why: Yang asked for a Word document listing what the agent can be used for, with scenarios and examples, tied to the competition handbook and its Functionality and Technical Implementation criteria. The structure was proposed and approved before writing.
+- Added `docs/USE_CASES.docx` (A4, about 9,500 words): overview, 26 use case cards in six groups (each with an example prompt, how the agent works, human oversight and the theme and criteria it maps to), six scenario walkthroughs, handbook theme and criteria mapping, a section on the five Functionality and Technical Implementation sub-criteria, limits and roadmap, and appendices (prompt cheat sheet, the 13 console events, traceability matrix, glossary, sources). Every use case is tagged Built, Partly built or Not built. No images, by request. The file was generated by a script kept outside the repo, so editing the docx directly in Word is the way to change it.
+- Ran: `npm test` in `web/` on 3 Dec 2026: 436 tests, 433 pass, 2 fail, 1 skipped. The failures are `tests/gemini-campus.test.ts` ("extract_notice sends a strict JSON request", expected high confidence, got low) and `tests/p0-intelligence.test.ts` (daily briefing test expects `A3-G01`, gets `A3-601`, probably a test missed by the 1 Dec room rename). Neither was investigated or fixed, and no source file was changed. The document says this.
+- Follow-up the same day: added Appendix F to the docx, a short table of 11 app features outside the agent (Today dashboard, notification centre, onboarding, mail assistant and demo Send email, .ics export, chat history, hub pages, club interests, Connections, appearance and install, Reset demo). Built from reading `components/` and this file, not by running each feature. Re-validated the docx (passed).
+- Added `docs/USE_CASES.md`, a Markdown copy converted from the docx (headings, lists and tables, so the two match). Regenerate it from the docx if the docx changes, because editing one does not update the other. Also fixed Appendix C, where the theme column split "Education, Teaching and Research Support" into "Education, Teaching"; it now uses short theme names. `npm run check:copy` passed on the md.
+- Checked the docx with the skill's schema validator (passed) and a first-page preview. Not checked: a full page by page render in Word or LibreOffice (neither is installed here), lint, build and Playwright (not rerun). The status of each use case comes from reading code, docs and this file, not from rerunning every feature. Feature claims that are not confirmed in the repo are hedged in the text (voice dictation, AR).
+
 
 ### 3 Dec 2026, consolidate competition MVP work into PR 22
 
