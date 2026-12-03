@@ -5,7 +5,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import { usePathname } from "next/navigation";
 import {
   AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown,
-  Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Mic, MicOff,
+  Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Shield, Square, X,
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
@@ -1251,7 +1251,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const isExpanded = inline ? todayFullscreen : layoutMode === "fullscreen";
   const isFullscreenDesktop = desktop && isExpanded;
   const useSerifGreeting = isInline || isExpanded;
-  const showFullscreenBackground = !inline && (!desktop || isFullscreenDesktop);
+  const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -1295,25 +1295,40 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             onClose={() => setHistoryOpen(false)}
           />
           </motion.div>
-        </> : historyOpen && (
-          <ConversationHistoryPanel
-            conversations={conversations}
-            activeId={activeConv.id}
-            isTemporary={Boolean(activeConv.temporary)}
-            mobileOverlay={isInline || !desktop}
-            wide={isFullscreenDesktop}
-            onSelect={selectConversation}
-            onRename={renameConversation}
-            onTogglePin={togglePinConversation}
-            onToggleArchive={toggleArchiveConversation}
-            onDelete={deleteConversationById}
-            onClose={() => setHistoryOpen(false)}
-          />
+        </> : (
+          <AnimatePresence initial={false}>
+            {historyOpen && (
+              <motion.div
+                key="desktop-history"
+                data-desktop-history
+                className={isInline ? "absolute inset-0 z-30 overflow-hidden bg-surface" : "flex min-h-0 shrink-0 overflow-hidden"}
+                initial={isInline ? { x: "-100%" } : { width: 0, opacity: 0 }}
+                animate={isInline ? { x: 0 } : { width: isFullscreenDesktop ? 284 : 256, opacity: 1 }}
+                exit={isInline ? { x: "-100%" } : { width: 0, opacity: 0 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+              >
+                <ConversationHistoryPanel
+                  conversations={conversations}
+                  activeId={activeConv.id}
+                  isTemporary={Boolean(activeConv.temporary)}
+                  mobileOverlay={isInline}
+                  wide={isFullscreenDesktop}
+                  onSelect={selectConversation}
+                  onRename={renameConversation}
+                  onTogglePin={togglePinConversation}
+                  onToggleArchive={toggleArchiveConversation}
+                  onDelete={deleteConversationById}
+                  onClose={() => setHistoryOpen(false)}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
         )}
 
         <div data-chat-main data-temporary-chat={activeConv.temporary ? "true" : undefined} style={activeConv.temporary ? { backgroundColor: "var(--surface)" } : undefined} inert={mobileHistory && historyOpen} className={`flex min-w-0 flex-1 flex-col overflow-hidden ${showFullscreenBackground ? "relative isolate bg-surface" : ""}`}>
           {showFullscreenBackground && !activeConv.temporary && (
             <motion.div
+              data-assistant-background
               aria-hidden="true"
               className="pointer-events-none absolute -inset-[7%] -z-10"
               style={{
@@ -1382,10 +1397,10 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   onClick={() => switchLayoutMode("side")}
                   aria-label="Return to side panel"
                   aria-pressed={true}
-                  title="Return to side panel mode"
+                  title="Restore window"
                   className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
                 >
-                  <PanelRight size={14} aria-hidden="true" />
+                  {inline ? <Minimize2 size={17} aria-hidden="true" /> : <PanelRight size={14} aria-hidden="true" />}
                 </button>
               ) : (
                 <button
@@ -1400,7 +1415,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 </button>
               )
             )}
-            {!isInline && <button onClick={dismiss} aria-label="Close assistant" className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2">
+            {!isInline && !inline && <button type="button" onClick={dismiss} aria-label="Close assistant" title="Close assistant" className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2">
               <X size={17} />
             </button>}
           </header>

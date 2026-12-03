@@ -398,6 +398,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 3 Dec 2026, desktop history animation and restore original chat background
+
+- Restored the original teammate gradient in normal fullscreen chat, kept temporary mode quiet, and replaced the redundant Today fullscreen close control with a single restore-window icon while retaining history on the left. Added 240ms desktop history slide and width transitions, with Reduced Motion support and no changes to mobile gestures.
+- Seven focused Chromium tests passed against the shared local preview, including history geometry, draft retention, restore control, original gradient and fullscreen backdrop. Targeted ESLint and copy check passed. The PR is based on current main; unrelated working-tree changes were excluded. Full regression, production build and Safari visual acceptance remain unverified.
 ### 3 Dec 2026, A4 Floor 3 back hallway
 
 - Updated to origin/main at 2cf2d08 first. In a4-third.ts, removed the back office (the space between 310 and 307 is now an open gap), added a short hallway behind 311, 309 and 308, and turned their doors to face it. The hallway opens through the gap.
