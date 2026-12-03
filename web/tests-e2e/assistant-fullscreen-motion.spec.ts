@@ -47,3 +47,44 @@ test("Today backdrop fades before the modal closes", async ({ page }) => {
   expect(samples.some(s => s.open && s.color === "rgba(0, 0, 0, 0)")).toBe(true);
   await expect(window).not.toHaveAttribute("open", "");
 });
+
+
+test("Today fullscreen keeps history on the left and a dedicated restore control on the right", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await chat.getByRole("button", { name: "Full screen" }).click();
+  const expanded = page.getByRole("dialog", { name: "Compass assistant" });
+  const toggle = expanded.getByRole("button", { name: "Toggle conversation history" });
+  const history = expanded.getByRole("complementary", { name: "Conversation history" });
+  await expect(toggle).toHaveCount(1);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(expanded.getByRole("button", { name: "Return to side panel" })).toHaveCount(1);
+  const labels = await expanded.locator("[data-chat-main] > header > button").evaluateAll(buttons => buttons.map(b => b.getAttribute("aria-label")));
+  expect(labels).toEqual(["Toggle conversation history", "New chat", "Temporary chat", "Return to side panel"]);
+  await expect(expanded.getByRole("button", { name: "Return to side panel" })).toHaveAttribute("title", "Restore window");
+  await expect(expanded.getByRole("button", { name: "Close assistant" })).toHaveCount(0);
+  await toggle.click();
+  await expect(history).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(history).toHaveCount(0);
+  await expanded.getByRole("button", { name: "Return to side panel" }).click();
+  await expect(chat.getByRole("button", { name: "Full screen" })).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Toggle conversation history" })).toHaveCount(1);
+});
+
+
+test("normal fullscreen restores the original animated campus gradient", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("complementary", { name: "Compass assistant" }).getByRole("button", { name: "Full screen" }).click();
+  const chat = page.getByRole("dialog", { name: "Compass assistant" });
+  const bg = chat.locator("[data-assistant-background]");
+  await expect(bg).toHaveCount(1);
+  expect(await bg.evaluate(el => getComputedStyle(el).backgroundImage)).toContain("radial-gradient");
+  await chat.getByRole("button", { name: "Temporary chat", exact: true }).click();
+  await expect(bg).toHaveCount(0);
+  await chat.getByRole("button", { name: "Temporary chat", exact: true }).click();
+  await expect(bg).toHaveCount(1);
+});
