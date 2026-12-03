@@ -399,6 +399,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, consolidate demo data indicators
+
+- Kept the existing Demo data badge and made it an accessible disclosure in the desktop and mobile shell and the full-screen assistant. Removed repeated academic-data copy from cards, calendar, assignments, notifications and ordinary agent responses. Kept mock-connection, simulated-input, route-estimate, action and presenter-console disclosures. No agent decisions or data flow changed.
+- Competition handbook rule 7 and docs/COMPETITION_MVP_DEMO.md were reviewed. `npm test` passed 585 tests with 3 skipped. Chromium disclosure and desktop customization regression passed 4 tests; the 320px eight-page check passed with a 120-second timeout after the initial 45-second map load timed out. Competition smoke passed 3 tests before the broader run was interrupted. Full 286-test browser suite was not completed. Safari and physical devices remain unverified. The normal Turbopack build failed twice because a local compiler worker could not bind a port, including outside the sandbox. An earlier full lint run had 0 errors and 6 existing warnings; the final repeat was interrupted. An earlier Webpack build completed but did not produce the required Tailwind styles, so it is not valid build evidence.
+
 ### 4 Dec 2026, navigation MVP main integration
 
 - User explicitly approved integrating the navigation MVP into main. Prepared the staged 31-file change on GitHub main 3277569 in an isolated worktree, preserving other agents’ committed changes and leaving their dirty checkouts untouched. Includes walking guidance, camera overlay, experimental spatial lab, and local opt-in GPS/compass/video recorder and replay. No actual sensor captures, credentials, temporary browser configs, or real campus records are included.

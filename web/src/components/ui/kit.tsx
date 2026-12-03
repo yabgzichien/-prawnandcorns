@@ -36,11 +36,23 @@ export function PageHeader({ eyebrow, title, sub, action, titleStyle }: { eyebro
   );
 }
 
-export function DemoBadge({ className = "" }: { className?: string }) {
+export function DemoBadge({ className = "", align = "right" }: { className?: string; align?: "left" | "right" }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full bg-orange-soft px-2.5 py-1 text-[0.72rem] font-semibold tracking-wide text-orange ${className}`} title="All student, course and finance information in this prototype is invented. No real records are used.">
-      <span className="h-1.5 w-1.5 rounded-full bg-orange" aria-hidden /> Demo data
-    </span>
+    <details className={`relative ${className}`} onKeyDown={(event) => {
+      if (event.key === "Escape" && event.currentTarget.open) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }
+    }}>
+      <summary className="press inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full bg-orange-soft px-2.5 py-1 text-[0.72rem] font-semibold tracking-wide text-orange [&::-webkit-details-marker]:hidden">
+        <span className="h-1.5 w-1.5 rounded-full bg-orange" aria-hidden /> Demo data
+      </summary>
+      <div className={`card absolute top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] p-3 text-sm leading-relaxed text-label shadow-lg ${align === "left" ? "left-0" : "right-0"}`}>
+        Student and academic data are fictional. University system integrations are simulated; Compass is not connected to real Moodle, Academic Centre or other private university systems.
+      </div>
+    </details>
   );
 }
 

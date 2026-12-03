@@ -391,7 +391,7 @@ function StudyPlanCard({
           <h3 className="text-[0.95rem] font-semibold">Proposed study plan</h3>
           <p className="t-caption">
             {historical ? "Historical proposal, revalidated against current plans. " : ""}
-            Demo data in Malaysia time (UTC+8)
+            Malaysia time (UTC+8)
           </p>
         </div>
       </div>

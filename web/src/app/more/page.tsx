@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useApp } from "@/lib/state";
 import { ThemeControl } from "@/components/shell/ThemeControl";
 import { PwaInstall } from "@/components/shell/PwaInstall";
-import { DemoBadge, PageHeader } from "@/components/ui/kit";
+import { PageHeader } from "@/components/ui/kit";
 
 export default function MorePage() {
   const { resetDemo } = useApp();
@@ -17,7 +17,6 @@ export default function MorePage() {
     <section className="card mb-4 flex items-center gap-3 p-4" aria-label="About Compass">
       <Image src="/brand/corn-prawn-logo.png" alt="" width={52} height={52} className="shrink-0 object-contain" />
       <div className="min-w-0 flex-1"><h2 className="text-base font-semibold">XMUM Compass</h2><p className="t-caption">Campus assistant</p></div>
-      <DemoBadge />
     </section>
     <h2 className="mb-2 px-1 text-sm font-semibold text-label-2">Settings</h2>
     <section className="card divide-y divide-sep px-3" aria-label="Settings">

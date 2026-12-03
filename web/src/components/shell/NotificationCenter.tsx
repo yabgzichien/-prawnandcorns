@@ -71,7 +71,7 @@ export function NotificationSheet({ open, onClose, state }: { open: boolean; onC
   return (
     <Sheet open={open} onClose={onClose} label="Notifications">
       <div className="flex items-start justify-between gap-2 px-4 pb-2 pt-2">
-        <div><h2 className="text-[1.1rem] font-bold tracking-[-0.01em]">Notifications</h2><p className="t-caption">Fictional demo updates, kept in this browser only.</p></div>
+        <div><h2 className="text-[1.1rem] font-bold tracking-[-0.01em]">Notifications</h2><p className="t-caption">Updates are kept in this browser only.</p></div>
         <button type="button" onClick={onClose} aria-label="Close notifications" className="press grid h-9 w-9 place-items-center rounded-full bg-surface-2"><X size={16} /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
