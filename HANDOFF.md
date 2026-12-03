@@ -399,6 +399,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, API-only voice and stable streamed responses
+
+- Permanent requirement: use MediaRecorder plus /api/transcribe exclusively, never browser SpeechRecognition, on-device speech or language packs. Removed obsolete browser adapter. Restored the mic-anchored status pill, disabled unavailable mic and kept manual typing, draft retention, API error handling and review-before-send. Updated voice specification and regression tests.
+- Coalesced desktop cumulative text snapshots over 36ms with immediate first text and flush on non-text events, completion and stop. Removed reply layout motion and use a short fade for cards. Original animated background and agent status indicators remain unchanged.
+- Shared local preview passed eight voice/keyboard Chromium tests and two earlier desktop status animation tests. Earlier TypeScript, targeted ESLint and copy check passed. The additional cancellation test initially failed; New Chat and conversation switching now cancel active recording and clear status, with the rerun passing all eight cases. Existing desktop auto-scroll test still failed before release. Real provider audio, physical Safari and full release regression remain unverified. PR deliberately excludes concurrent guided communication and campus sync work.
+
 ### 3 Dec 2026, desktop history animation and restore original chat background
 
 - Restored the original teammate gradient in normal fullscreen chat, kept temporary mode quiet, and replaced the redundant Today fullscreen close control with a single restore-window icon while retaining history on the left. Added 240ms desktop history slide and width transitions, with Reduced Motion support and no changes to mobile gestures.
