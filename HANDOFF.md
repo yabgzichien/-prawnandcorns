@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, guided questions preview approved for draft PR
+
+- Added /demo/guided-questions, an isolated preview of the real reusable component with Email and AskA examples. The user reviewed and approved the visual direction. The composer is illustrative; no live AI, email, ticket or university system is connected.
+- Fresh checks: five focused unit tests passed, targeted ESLint and copy check passed, local preview returned HTTP 200. Earlier local handoff recorded Chromium smoke success at 390px and 1280px for both scenarios. Full regression, build, and physical Safari checks remain unverified. Not ready to merge until integration and release checks are complete.
+- Included only the preview and its handoff in this checkpoint; unrelated local changes and all existing worktrees remain untouched.
+
+
 ### 3 Dec 2026, WIP checkpoint: progressive guided questions
 
 - Added a reusable GuidedQuestionCard, a pure guided-questions state module and five unit tests. One question at a time, directional transitions, custom answers, required validation, optional skipping, review, collapse/resume and reduced motion. Use a stable conversation and flow key at the composer.
