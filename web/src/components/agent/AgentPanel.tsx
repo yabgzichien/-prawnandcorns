@@ -3,6 +3,9 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { deleteConversationTasks, getTaskSnapshot, markTemporaryTaskConversation } from "@/lib/task-store";
+import { ResumeTasks } from "@/components/workspace/ResumeTasks";
+import { createWorkspaceTask, getWorkspaceTask, workspaceContextReply, clearWorkspaceTasks } from "@/lib/workspace-task";
 import {
   AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown, ChevronLeft, ChevronRight,
   Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
@@ -260,6 +263,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     };
   }, [composerMenuId, toolsPopoverId, isInline, isOpen]);
   const pathname = usePathname() ?? "/";
+  useEffect(() => { const clear = () => { clearWorkspaceTasks(); }; window.addEventListener("compass:reset", clear); return () => window.removeEventListener("compass:reset", clear); }, []);
   const searchStr = useSyncExternalStore(subscribeLocationSearch, readLocationSearch, serverLocationSearch);
   const hubSection = pathname === "/hub" ? new URLSearchParams(searchStr).get("section") : null;
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -680,8 +684,14 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const latest = targetConv.messages.at(-1);
     const hasPendingQuestions = latest?.role === "agent" && latest.cards.some(c => c.kind === "guided-questions" || c.kind === "model-questions");
     const socialEligible = !reply && !attachFile && !guidedCompletion && !modelContinuation && !hasPendingQuestions && isSocialReactionCandidate(text);
-    const guidedRequest = !reply && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
-    const localGuided = Boolean(guidedRequest || guidedCompletion);
+    const inlineTool = [...targetConv.messages].reverse().flatMap(message => message.role === "agent" ? message.cards.filter(card => card.kind === "tool") : [])[0];
+    const inlineTaskIds = targetConv.messages.flatMap(message => message.role === "agent" ? message.cards.flatMap(card => card.kind === "tool" && card.taskId ? [card.taskId] : []) : []);
+    const recentInlineTask = inlineTool?.taskId ? getTaskSnapshot().find(task => task.conversationId === targetConv.id && inlineTaskIds.includes(task.id)) : null;
+    const taskId = window.location.pathname === "/workspace" ? new URLSearchParams(window.location.search).get("task") : recentInlineTask?.id ?? null;
+    const workspace = !reply && !attachFile && !guidedCompletion && !modelContinuation ? getWorkspaceTask(taskId) : null;
+    const contextReply = workspaceContextReply(workspace, targetConv.id, text, { ...campus.data, submitted });
+    const guidedRequest = !reply && !contextReply && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
+    const localGuided = Boolean(contextReply || guidedRequest || guidedCompletion);
     const effectiveMode = localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
 
     let liveBookings = ctxRef.current.library?.bookings ?? [];
@@ -870,6 +880,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         if (reply && effectiveMode === "demo") {
           streamedText = "Demo mode cannot interpret quoted messages. Switch to an available AI model, or include the subject in your question.";
           patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
+        } else if (contextReply) {
+          streamedText = contextReply;
+          patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
         } else if (guidedCompletion || guidedRequest) {
           const request = guidedCompletion?.request ?? guidedRequest!;
           const answers = guidedCompletion?.answers ?? [];
@@ -987,7 +1000,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         commitConversation(updatedConv, true);
       }
     }
-  }, [cancelDictation, cancelReactionFeedback, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
+  }, [cancelDictation, cancelReactionFeedback, campus.data, submitted, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
 
   const run = useCallback(async (prompt: string, includeReply = false) => {
     const pic = picture;
@@ -1082,6 +1095,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
   const newChat = useCallback((options?: { temporary?: boolean }) => {
     setReplyDraft(null);
+    if (activeConvRef.current.temporary) deleteConversationTasks(activeConvRef.current.id);
     stop();
     cancelDictation();
     setDictationError(null);
@@ -1093,6 +1107,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       temporary: options?.temporary ?? false,
       scheduleStamp: currentScheduleStamp,
     });
+    if (fresh.temporary) markTemporaryTaskConversation(fresh.id);
     activeConvRef.current = fresh;
     setActiveConv(fresh);
     memoryRef.current = fresh.memory;
@@ -1110,6 +1125,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const target = conversations.find((c) => c.id === id);
     if (!target) return;
     setReplyDraft(null);
+    if (activeConvRef.current.temporary && activeConvRef.current.id !== id) deleteConversationTasks(activeConvRef.current.id);
     stop();
     cancelDictation();
     setDictationError(null);
@@ -1171,6 +1187,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   }, [conversations, newChat]);
 
   const deleteConversationById = useCallback((id: string) => {
+    deleteConversationTasks(id);
     setConversations((prev) => prev.filter((c) => c.id !== id));
     void chatHistoryStore.deleteConversation(STUDENT.id, id);
     if (activeConvRef.current.id === id) {
@@ -1400,18 +1417,22 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const conv = activeConvRef.current;
     const nowIso = new Date().toISOString();
     const text = `Open ${tool.title}`;
+    const task = section === "timetable" ? createWorkspaceTask(conv.id, { kind: "timetable", day: 0 })
+      : section === "assignments" ? createWorkspaceTask(conv.id, { kind: "assignments", assignmentIds: [] })
+      : section === "map" ? createWorkspaceTask(conv.id, { kind: "map", destination: null })
+      : section === "bookings" ? createWorkspaceTask(conv.id, { kind: "library", selection: null }) : null;
     const userMsg: PersistedChatMessage = { id: ++idRef.current, role: "user", text, createdAt: nowIso };
     const agentMsg: PersistedAgentMessage = {
       id: ++idRef.current, role: "agent", plan: [], step: -1, tools: [],
       text: `Here is ${tool.title}. Ask me anything about it below.`,
-      cards: [{ kind: "tool", section }], done: true, status: "complete", mode: "demo", model: "demo", createdAt: nowIso,
+      cards: [{ kind: "tool", section, ...(task ? { taskId: task.id } : {}) }], done: true, status: "complete", mode: "demo", model: "demo", createdAt: nowIso,
     };
     commitConversation({
       ...conv,
       title: conv.titleSource === "auto" && conv.messages.length === 0 && !conv.branchedFromId ? tool.title : conv.title,
       updatedAt: nowIso,
       messages: [...conv.messages, userMsg, agentMsg],
-    }, true);
+    }, !conv.temporary);
     window.setTimeout(() => {
       const el = scroller.current;
       if (!el) return;
@@ -1908,6 +1929,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                       key={`${activeConv.id}-${m.id}`}
                       m={m}
                       calendarActionScope={activeConv.temporary ? undefined : `${activeConv.profileId}:${activeConv.id}`}
+                      conversationId={activeConv.id}
                       isLatest={msgIdx === lastAgentIndex}
                       historical={restoredIds.has(`${activeConv.id}:${m.id}`)}
                       scheduleChanged={Boolean(m.snapshotStamp && currentScheduleStamp && m.snapshotStamp !== currentScheduleStamp)}
@@ -1961,6 +1983,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           <form onSubmit={(e) => { e.preventDefault(); if (!running && !dictationBusy) void run(input, true); }} className="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={isFullscreenDesktop ? "mx-auto w-full max-w-4xl" : "w-full"}>
             {feedbackPending && <div className="mb-1 flex items-center justify-between gap-2 px-2 text-xs text-label-2"><span role="status" className="flex items-center gap-1.5"><span className="compass-feedback-dot" aria-hidden="true" />Considering your reaction...</span><button type="button" onClick={cancelReactionFeedback} aria-label="Cancel reaction follow-up" className="press min-h-8 rounded-lg px-2 hover:bg-surface-2">Cancel</button></div>}
+            {pathname === "/" && !activeConv.temporary && !running && !pendingFlow && <ResumeTasks key={activeConv.id} conversationId={activeConv.id} onNavigate={dismiss} inlineTaskIds={activeConv.messages.flatMap(message => message.role === "agent" ? message.cards.flatMap(card => card.kind === "tool" && card.taskId ? [card.taskId] : []) : [])} />}
             {pendingFlow && pendingFlow.questions.length > 0 && (
               <>
                 {modelQuestionsUnavailable && <p className="mb-2 text-xs text-label-2" role="status">Select an available AI model to continue these questions.</p>}
@@ -2129,6 +2152,7 @@ function PromptVersionPager({ conversation, userId, disabled, onSwitch }: {
 function AgentBubble({
   m,
   calendarActionScope,
+  conversationId,
   isLatest,
   historical,
   scheduleChanged,
@@ -2153,6 +2177,7 @@ function AgentBubble({
 }: {
   m: PersistedAgentMessage;
   calendarActionScope?: string;
+  conversationId: string;
   isLatest: boolean;
   historical: boolean;
   scheduleChanged: boolean;
@@ -2273,6 +2298,7 @@ function AgentBubble({
             onUndoLayout={c.kind === "layout" ? () => onUndo(c.before) : undefined}
             onSimulationChange={c.kind === "what-if" ? onSimulationChange : undefined}
             lifecycle={{
+              conversationId,
               historical,
               calendarActionId: calendarActionScope && `${calendarActionScope}:${m.id}:${i}`,
               cardState: m.cardStates?.[i],

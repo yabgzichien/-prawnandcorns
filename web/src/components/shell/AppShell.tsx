@@ -3,8 +3,8 @@
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { BookOpen, Home, Mail, MoreHorizontal, Plug, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { useApp } from "@/lib/state";
 import { SPRING } from "@/lib/hooks";
@@ -20,6 +20,7 @@ import { FloatingIconBackground } from "@/components/shell/FloatingIconBackgroun
 
 import { NotificationBell, NotificationSheet } from "./NotificationCenter";
 import { useNotifications } from "./useNotifications";
+import { useWorkspaceTask } from "@/components/workspace/useWorkspaceTask";
 
 const NAV = [
   { href: "/", label: "Today", icon: Home },
@@ -112,14 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </nav>
 
-      {/* Ask button (phone) */}
-      <AnimatePresence>
-        {path !== "/" && !agentOpen && (
-          <motion.button initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={SPRING} onClick={() => openAgent()} aria-label="Ask Compass" className="press fixed bottom-4 right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-4 pr-5 text-accent-fg shadow-lg lg:hidden" style={{ boxShadow: "var(--shadow-md)" }}>
-            <Sparkles size={20} strokeWidth={2.4} /> <span className="font-semibold">Ask</span>
-          </motion.button>
-        )}
-      </AnimatePresence>
+      <Suspense fallback={null}><MobileAskButton /></Suspense>
 
       <Sheet open={more} onClose={() => setMore(false)} label="More">
         <div className="overflow-y-auto px-4 pb-8 pt-2">
@@ -159,6 +153,21 @@ export function AppShell({ children }: { children: ReactNode }) {
       </AnimatePresence>
     </div>
   );
+}
+
+function MobileAskButton() {
+  const path = usePathname();
+  const params = useSearchParams();
+  const { openAgent, agentOpen } = useApp();
+  const workspace = useWorkspaceTask(path === "/workspace" ? params.get("task") : null);
+  if (workspace) return null;
+  return <AnimatePresence>
+    {path !== "/" && !agentOpen && (
+      <motion.button initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={SPRING} onClick={() => openAgent()} aria-label="Ask Compass" className="press fixed bottom-4 right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-4 pr-5 text-accent-fg shadow-lg lg:hidden" style={{ boxShadow: "var(--shadow-md)" }}>
+        <Sparkles size={20} strokeWidth={2.4} /> <span className="font-semibold">Ask</span>
+      </motion.button>
+    )}
+  </AnimatePresence>;
 }
 
 export { BookOpen };

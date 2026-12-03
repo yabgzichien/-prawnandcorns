@@ -105,7 +105,7 @@ export type AgentCard =
   | { kind: "advice"; request: CommitmentRequest }
   | { kind: "preference"; reading: PreferenceReading }
   /** A campus tool opened inside the chat from Campus tools; it shows the live workspace. */
-  | { kind: "tool"; section: HubSection }
+  | { kind: "tool"; section: HubSection; taskId?: string }
   | { kind: "suggest"; prompts: string[] };
 
 export type AgentEvent =

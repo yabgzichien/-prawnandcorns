@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createWorkspaceTask } from "@/lib/workspace-task";
 import { useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import { fetchLibraryDay } from "@/lib/library/client";
@@ -14,10 +16,12 @@ import { getTriggeredEvents } from "@/lib/world/storage";
 const day = (date: string) => { const d = new Date(`${date}T12:00:00+08:00`); return `${dayShort(d)} ${dateShort(d)}`; };
 
 /** Rooms that are free and fit the rules. Tapping Book is the student's approval: the assistant never books alone. */
-export function RoomsCard({ card, onNavigate, historical }: { card: { summary: string; options: RoomOption[]; alternatives: boolean }; onNavigate: () => void; historical?: boolean }) {
+export function RoomsCard({ card, onNavigate, historical, conversationId }: { card: { summary: string; options: RoomOption[]; alternatives: boolean }; onNavigate: () => void; historical?: boolean; conversationId?: string }) {
+  const router = useRouter();
+  const open = (selection: RoomOption | null) => { if (!conversationId) return; const task = createWorkspaceTask(conversationId, { kind: "library", selection }); onNavigate(); router.push("/workspace?task=" + task.id); };
   const { bookings, bookLibraryRoom } = useApp();
   const [error, setError] = useState("");
-  if (card.options.length === 0) return <div className="rounded-2xl bg-surface p-4 text-[0.9rem] font-medium" role="status">No library room is free for that. Try another day or time, or open Library rooms to look yourself.</div>;
+  if (card.options.length === 0) return <div className="rounded-2xl bg-surface p-4 text-[0.9rem] font-medium" role="status">No library room is free for that. Try another day or time. {conversationId && <button type="button" className="press btn btn-sm btn-plain" onClick={() => open(null)}>Browse library rooms</button>}</div>;
   return (
     <section className="overflow-hidden rounded-2xl bg-surface" aria-label="Library rooms you can book">
       <div className="border-b border-sep px-3.5 py-3"><h3 className="text-[0.95rem] font-semibold">{card.alternatives ? "Closest free rooms" : "Free rooms"}</h3><p className="t-caption">Understood as: {card.summary}{historical ? " (historical check, availability rechecked before booking)" : ""}</p></div>
@@ -33,7 +37,7 @@ export function RoomsCard({ card, onNavigate, historical }: { card: { summary: s
                 <p className="t-caption">{room.name}, up to {room.capacity}. A3 Library, {whereIs(room)}</p>
               </div>
               <div className="flex gap-2">
-                <Link href={link} onClick={onNavigate} className="press btn btn-sm btn-plain"><MapPin size={14} /> Map</Link>
+                {conversationId ? <button type="button" className="press btn btn-sm btn-plain" onClick={() => open(o)}><MapPin size={14} /> Review room</button> : <Link href={link} onClick={onNavigate} className="press btn btn-sm btn-plain"><MapPin size={14} /> Map</Link>}
                 {mine ? <span className="btn btn-sm btn-tint pointer-events-none"><Check size={14} strokeWidth={3} /> Booked</span> : (
                   <button type="button" onClick={async () => {
                     // the card may be minutes old, so ask the library again before booking

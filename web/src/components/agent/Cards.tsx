@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createWorkspaceTask, validDestination, type WorkspaceInput } from "@/lib/workspace-task";
 import { useState } from "react";
 import { ArrowRight, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, MapPin, Pencil, Undo2 } from "lucide-react";
 import type { AgentCard } from "@/lib/agent";
@@ -42,6 +44,7 @@ import { parsedOf } from "@/lib/electives/plan";
 const statusTone = { overdue: "red", todo: "orange", progress: "blue", submitted: "green" } as const;
 
 export type CardLifecycleProps = {
+  conversationId?: string;
   historical?: boolean;
   calendarActionId?: string;
   cardState?: CardResolutionState;
@@ -120,15 +123,15 @@ export function AgentCardView({
     case "event-status":
       return <EventStatusCard card={card} onNavigate={onNavigate} />;
     case "rooms":
-      return <RoomsCard card={card} onNavigate={onNavigate} historical={lifecycle?.historical} />;
+      return <RoomsCard card={card} onNavigate={onNavigate} historical={lifecycle?.historical} conversationId={lifecycle?.conversationId} />;
     case "bookings":
-      return <BookingsCard result={card.result} onNavigate={onNavigate} historical={lifecycle?.historical} />;
+      return <BookingsCard result={card.result} onNavigate={onNavigate} historical={lifecycle?.historical} conversationId={lifecycle?.conversationId} />;
     case "my-clubs":
       return <MyClubsCard result={card.result} onNavigate={onNavigate} historical={lifecycle?.historical} />;
     case "documents":
       return <DocumentsCard card={card} onNavigate={onNavigate} />;
     case "deadlines":
-      return <DeadlinesCard items={card.items} historical={lifecycle?.historical} onNavigate={onNavigate} />;
+      return <DeadlinesCard items={card.items} historical={lifecycle?.historical} onNavigate={onNavigate} conversationId={lifecycle?.conversationId} />;
 
     case "class": {
       const c = card.session;
@@ -147,12 +150,13 @@ export function AgentCardView({
           {card.makeup && (
             <div className="border-t border-sep bg-green-soft px-3.5 py-2.5">
               <p className="text-[0.85rem] font-semibold text-green">{card.makeup.replacementId ? "Replacement class" : "Make-up class"} on {dayShort(atDay(card.makeup.day, card.makeup.start))} {dateShort(atDay(card.makeup.day, card.makeup.start))} at {card.makeup.start} in {card.makeup.room}</p>
-              <Link href={`/hub?section=map&focus=${card.makeup.room}`} onClick={onNavigate} className="mt-1 inline-flex items-center gap-1 text-[0.85rem] font-semibold text-green underline-offset-2 hover:underline"><MapPin size={14} /> Show {card.makeup.room} on map</Link>
+              <WorkspaceAction input={{ kind: "map", destination: card.makeup.room }} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href={`/hub?section=map&focus=${card.makeup.room}`} className="mt-1 inline-flex items-center gap-1 text-[0.85rem] font-semibold text-green underline-offset-2 hover:underline"><MapPin size={14} /> Show {card.makeup.room} on map</WorkspaceAction>
             </div>
           )}
           {cancelled && !card.makeup && c.noticeId?.startsWith("rpl-") && (
             <Link href="/hub?section=timetable" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between border-t border-sep px-3.5 text-[0.9rem] font-semibold text-accent">Tell the lecturer which times work <ArrowRight size={16} /></Link>
           )}
+          {!cancelled && <div className="flex flex-wrap gap-2 border-t border-sep p-3"><WorkspaceAction input={{ kind: "timetable", day: c.day }} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href="/hub?section=timetable" className="press btn btn-sm btn-plain">Open timetable</WorkspaceAction>{validDestination(c.room) && <WorkspaceAction input={{ kind: "map", destination: c.room }} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href={`/hub?section=map&focus=${c.room}`} className="press btn btn-sm btn-tint"><MapPin size={14} /> Show on map</WorkspaceAction>}</div>}
           {card.next && cancelled && (
             <div className="border-t border-sep px-3.5 py-2.5">
               <p className="t-caption">Next class: <span className="font-semibold text-label">{COURSE_BY_ID[card.next.courseId].code} at {card.next.start}</span> in {card.next.room}</p>
@@ -179,6 +183,7 @@ export function AgentCardView({
               </li>
             ))}
           </ul>
+          <WorkspaceAction input={{ kind: "timetable", day: card.items.length && card.items.every(c => c.day === card.items[0].day) ? card.items[0].day : null }} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href="/hub?section=timetable" className="press btn btn-sm btn-tint mt-2">Open timetable <ArrowRight size={14} /></WorkspaceAction>
         </div>
       );
 
@@ -190,7 +195,7 @@ export function AgentCardView({
             <p className="font-semibold tracking-[-0.01em]">{card.room.code}</p>
             <p className="t-caption break-words">{card.place.name}, {card.room.floor}</p>
           </div>
-          <Link href={`/hub?section=map&focus=${card.room.code}`} onClick={onNavigate} className="press btn btn-sm btn-primary">Show on map</Link>
+          <WorkspaceAction input={{ kind: "map", destination: validDestination(card.room.code) ? card.room.code : card.place.id }} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href={`/hub?section=map&focus=${card.room.code}`} className="press btn btn-sm btn-primary">Show on map</WorkspaceAction>
         </div>
       );
 
@@ -302,7 +307,7 @@ export function AgentCardView({
       );
 
     case "tool":
-      return <ToolCard section={card.section} />;
+      return <ToolCard section={card.section} taskId={card.taskId} conversationId={lifecycle?.conversationId} />;
 
     case "model-questions":
     case "guided-questions":
@@ -315,10 +320,12 @@ function DeadlinesCard({
   items,
   historical,
   onNavigate,
+  conversationId,
 }: {
   items: Extract<AgentCard, { kind: "deadlines" }>["items"];
   historical?: boolean;
   onNavigate: () => void;
+  conversationId?: string;
 }) {
   const { submitted } = useApp();
   return (
@@ -341,7 +348,7 @@ function DeadlinesCard({
           </li>
         );
       })}
-      <li><Link href="/hub?section=assignments" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between text-[0.9rem] font-semibold text-accent">Open Assignments <ArrowRight size={16} /></Link></li>
+      <li><WorkspaceAction input={{ kind: "assignments", assignmentIds: items.map(a => a.id) }} conversationId={conversationId} onNavigate={onNavigate} href="/hub?section=assignments" className="press-row flex w-full min-h-[44px] items-center justify-between text-[0.9rem] font-semibold text-accent">Open Assignments <ArrowRight size={16} /></WorkspaceAction></li>
     </ul>
   );
 }
@@ -508,4 +515,10 @@ function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "ema
       <p className="t-caption border-t border-sep px-3.5 py-2.5">{SEND_NOTE}</p>
     </div>
   );
+}
+
+function WorkspaceAction({ input, conversationId, onNavigate, href, className, children }: { input: WorkspaceInput; conversationId?: string; onNavigate: () => void; href: string; className: string; children: React.ReactNode }) {
+  const router = useRouter();
+  if (!conversationId || (input.kind === "map" && !validDestination(input.destination))) return <Link href={href} onClick={onNavigate} className={className}>{children}</Link>;
+  return <button type="button" onClick={() => { const task = createWorkspaceTask(conversationId, input); onNavigate(); router.push("/workspace?task=" + task.id); }} className={className}>{children}</button>;
 }

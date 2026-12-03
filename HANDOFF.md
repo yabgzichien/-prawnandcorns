@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+
+### 4 Dec 2026, scoped live workspace context sync
+
+- Added conversation-owned task state for timetable, assignment filters, map destinations and library room selection across inline tools and focused workspaces. Contextual follow-ups use the most recently changed supported tool. The existing booking review, availability recheck and explicit confirmation remain in place. Inline cards are not repeated in Resume tasks. Existing email task types remain only as unified-store dependencies; email and AskA interfaces are unchanged.
+- Based this scoped change on main at `1fa2af8`. Preserved the newer chat interaction and walking navigation changes when adapting AgentPanel and MapView. The separate integration checkout and its other uncommitted work were not modified.
+- Verified on an exported snapshot: 595 unit tests passed and 3 skipped, TypeScript and copy check passed, ESLint reported 0 errors and 6 existing warnings, and webpack production build passed. Four inline context tests passed. Seven focused workspace and library tests passed after warming the development server, including mobile and unavailable-slot checks. Latest main onboarding and quoted-message tests passed. The walking navigation to indoor map test timed out once in Dia and passed when rerun alone in Chromium. The first cold browser run also encountered development page compilation timeouts.
+- Context replies cover limited deterministic phrases. Week view reports its scope for the tested question, not a full weekly schedule. Library locator-only selections, category filters and Club events are not synchronized. Full browser suite, Safari and physical devices were not verified. The library slot selection opens a review view with a Confirm booking button, and supported answer cards can open a focused workspace.
+
 ### 4 Dec 2026, navigation MVP main integration
 
 - User explicitly approved integrating the navigation MVP into main. Prepared the staged 31-file change on GitHub main 3277569 in an isolated worktree, preserving other agents’ committed changes and leaving their dirty checkouts untouched. Includes walking guidance, camera overlay, experimental spatial lab, and local opt-in GPS/compass/video recorder and replay. No actual sensor captures, credentials, temporary browser configs, or real campus records are included.
