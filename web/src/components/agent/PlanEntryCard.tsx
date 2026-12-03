@@ -5,7 +5,7 @@ import { AlertTriangle, CalendarCheck, CheckCircle2, Pencil } from "lucide-react
 import type { AgentCard } from "@/lib/agent";
 import type { CardResolutionState } from "@/lib/chat-history/types";
 import { dateLabel } from "@/lib/events/checks";
-import type { EntryDraft } from "@/lib/plans/entries";
+import { draftFromEvent, type EntryDraft } from "@/lib/plans/entries";
 import { useApp } from "@/lib/state";
 import { EntryEditor } from "@/components/plans/EntryEditor";
 import { assessEntry } from "@/lib/plans/assess";
@@ -19,17 +19,19 @@ type Card = Extract<AgentCard, { kind: "plan-entry" }>;
 /** The assistant's reading of what the student said. They edit the fields and press Add; only then is it saved, in this browser. */
 export function PlanEntryCard({
   card,
+  calendarActionId,
   historical,
   cardState,
   onCardStateChange,
 }: {
   card: Card;
+  calendarActionId?: string;
   historical?: boolean;
   cardState?: CardResolutionState;
   onCardStateChange?: (state: CardResolutionState | null) => void;
 }) {
-  const { saveEntry, applyUpdates, personalEvents, reminders, todos } = useApp();
-  const [saved, setSaved] = useState<{ draft: EntryDraft; summary?: string } | null>(
+  const { saveEntry, saveAgentCalendarEntry, calendarReceipts, applyUpdates, personalEvents, reminders, todos } = useApp();
+  const [saved, setSaved] = useState<{ draft: EntryDraft; summary?: string; id?: string } | null>(
     cardState?.status === "saved" ? { draft: card.reading.draft, summary: cardState.summary } : null,
   );
   const [skipped, setSkipped] = useState(cardState?.status === "rejected");
@@ -41,23 +43,26 @@ export function PlanEntryCard({
   const assessment = useMemo(() => (draft.kind === "event" ? assessEntry(draft, sources, prefs, DEMO_NOW) : null), [draft, sources, prefs]);
   const moves = useMemo(() => (assessment && assessment.displaces.length ? movesForDisplaced(draft, assessment.displaces, sources, tasksWithGoals(assignments, goals, submitted), prefs, DEMO_NOW) : []), [assessment, draft, sources, assignments, goals, submitted, prefs]);
 
-  const resolvedSaved = saved ?? (cardState?.status === "saved" ? { draft: card.reading.draft, summary: cardState.summary } : null);
+  const receipt = calendarActionId ? calendarReceipts?.find(r => r.actionId === calendarActionId) : undefined;
+  const restored = receipt ? { draft: draftFromEvent(receipt.entry), summary: `Added calendar entry: ${receipt.entry.title}`, id: receipt.entry.id } : null;
+  const resolvedSaved = saved ?? restored ?? (cardState?.status === "saved" ? { draft: card.reading.draft, summary: cardState.summary, id: cardState.savedId } : null);
   const resolvedSkipped = skipped || cardState?.status === "rejected";
 
   if (resolvedSaved) {
     const d = resolvedSaved.draft;
-    const stillInPlans = cardState?.savedId
-      ? personalEvents.some((e) => e.id === cardState.savedId)
-        || reminders.some((r) => r.id === cardState.savedId)
-        || todos.some((t) => t.id === cardState.savedId)
+    const savedId = resolvedSaved.id ?? cardState?.savedId;
+    const stillInPlans = savedId
+      ? personalEvents.some((e) => e.id === savedId)
+        || reminders.some((r) => r.id === savedId)
+        || todos.some((t) => t.id === savedId)
       : true;
     return (
       <div role="status" className="flex items-start gap-2.5 rounded-2xl bg-surface px-3.5 py-3">
         <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-green" aria-hidden />
         <p className="min-w-0 text-[0.92rem] [overflow-wrap:anywhere]">
-          {resolvedSaved.summary ? (
+          {resolvedSaved.summary || !stillInPlans ? (
             <>
-              <span className="font-semibold">Previously saved:</span> {resolvedSaved.summary}.{" "}
+              <span className="font-semibold">Previously saved:</span> {resolvedSaved.summary ?? d.title}.{" "}
               {!stillInPlans ? "It was later removed from your plans." : "Saved in this browser."}
             </>
           ) : (
@@ -119,9 +124,11 @@ export function PlanEntryCard({
             onCardStateChange?.({ status: "rejected", summary: "Not added. Nothing was saved.", at: new Date().toISOString() });
           }}
           onSave={(d) => {
-            const r = saveEntry(d);
+            const r = d.kind === "event" && calendarActionId
+              ? saveAgentCalendarEntry(d, calendarActionId)
+              : saveEntry(d);
             if (!r.ok) return r;
-            setSaved({ draft: d });
+            setSaved({ draft: d, id: r.id });
             onCardStateChange?.({ status: "saved", summary: r.summary, savedId: r.id, at: new Date().toISOString() });
             return { ok: true };
           }}

@@ -1665,6 +1665,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                     <AgentBubble
                       key={`${activeConv.id}-${m.id}`}
                       m={m}
+                      calendarActionScope={activeConv.temporary ? undefined : `${activeConv.profileId}:${activeConv.id}`}
                       isLatest={msgIdx === lastAgentIndex}
                       historical={restoredIds.has(`${activeConv.id}:${m.id}`)}
                       scheduleChanged={Boolean(m.snapshotStamp && currentScheduleStamp && m.snapshotStamp !== currentScheduleStamp)}
@@ -1866,6 +1867,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
 function AgentBubble({
   m,
+  calendarActionScope,
   isLatest,
   historical,
   scheduleChanged,
@@ -1883,6 +1885,7 @@ function AgentBubble({
   onRetryDemo,
 }: {
   m: PersistedAgentMessage;
+  calendarActionScope?: string;
   isLatest: boolean;
   historical: boolean;
   scheduleChanged: boolean;
@@ -1983,6 +1986,7 @@ function AgentBubble({
             onSimulationChange={c.kind === "what-if" ? onSimulationChange : undefined}
             lifecycle={{
               historical,
+              calendarActionId: calendarActionScope && `${calendarActionScope}:${m.id}:${i}`,
               cardState: m.cardStates?.[i],
               onCardStateChange: (next) => onCardStateChange(i, next),
               scheduleChanged,

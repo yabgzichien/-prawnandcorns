@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, verified calendar creation integration
+
+- Added `calendar-receipts.ts` and wired normal persistent conversation calendar cards through AgentPanel, Cards, PlanEntryCard and AppProvider. Explicit Add is the approval; a stable profile/conversation/message/card action identity binds the reviewed event. Save the event and receipt together in the existing demo snapshot, then independently read back both before reporting success. A reused identity does not write again; a changed, removed or undone event is never recreated from that receipt. Manual calendar editing, to-dos, reminders and temporary-chat save paths retain their existing behavior.
+- Chose the existing synchronous snapshot instead of importing the standalone IndexedDB task journal or async cryptographic calendar adapter. This avoids a second database and preserves the existing editor contract; it is a calendar-specific receipt ledger, not the generic ten-state task engine. Added strict date round-trip validation on this path after discovering that the old helper accepted 30 February. Receipts are bounded to 512; no silent eviction. Reset Demo clears them with other demo data. No new dependencies or live provider calls.
+- Verification: copy check and full unit suite passed (483 tests: 482 passed, one skipped, zero failures), including 14 new receipt tests; TypeScript noEmit and targeted ESLint passed. First unit run failed on invalid dates, then passed after the fix. No production build or browser E2E performed. The current localStorage architecture does not offer cross-tab compare-and-swap, and unrelated state writes may still race with recovery; cross-tab concurrency and real browser interruption recovery are not certified. The earlier generic task store, Context and Evaluation patches remain unintegrated.
+- Same isolated integration branch and worktree, no push, merge or deploy. Disk free approximately 11 GiB; preserve existing worktrees and shared dependencies. Next: integrate Context boundary and Evaluation scenarios, then revisit task ownership and browser verification before proposing release.
+
+
 ### 3 Dec 2026, agent harness text runtime integration
 
 - Integration branch `integration/compass-agent-harness-20261203`, based on GitHub main `fcacd2d` (PR 16). Adapted the previously isolated run budget and tool registry into the actual Gemini and OpenRouter text runtime; shared 55-second request deadline, seven logical model turns, fourteen reserved tool calls across attempts, recursive argument validation against the thirty existing declarations, and cancellation propagation to notice extraction. Preserved user approval and the existing guided-question defaults. Live and proactive channels are not enabled by this registry. No new dependencies.
