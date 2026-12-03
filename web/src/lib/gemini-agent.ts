@@ -1,5 +1,7 @@
 /** Model tool-calling loop for Gemini and OpenRouter. Only called by server routes; no client secrets here. */
 import type { AgentCard, AgentEvent } from "./agent.ts";
+import { createRunBudget } from "./agent-harness/run-budget.ts";
+import { createToolRegistry } from "./agent-harness/tool-registry.ts";
 import {
   DEFAULT_OPENROUTER_MODEL,
   OPENROUTER_API_URL,
@@ -11,7 +13,7 @@ import {
 } from "./ai-provider.ts";
 
 export type GeminiToolResult = { value: unknown; summary: string; card?: AgentCard };
-export type GeminiToolExecution = (name: string, args: Record<string, unknown>) => Promise<GeminiToolResult>;
+export type GeminiToolExecution = (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<GeminiToolResult>;
 export type GeminiAgentOutput = {
   text: string;
   tools: { id: string; tool: string; input: string; status: "done"; output: string; elapsedMs?: number }[];
@@ -33,12 +35,12 @@ const TOOL_DECLARATIONS = [
     description: "Pause for the student's answers when an interactive control makes a clarification, preference or confirmation materially easier or less ambiguous, for any task. Ask one to four genuinely useful questions, not a fixed questionnaire. Use date for a calendar, time for a clock, number for quantities, choice for options, confirmation for yes/no about an assumption or preference, and text for free input. Prefer plain chat for a simple question when a control adds no value. Never ask for known facts, unnecessary private information, or approval to execute an action. Approval of a proposal uses its existing approval card. This tool pauses the turn; no proposal or action should accompany it.",
     parameters: { type: "OBJECT", properties: { questions: { type: "ARRAY", items: { type: "OBJECT", properties: {
       prompt: { type: "STRING", description: "One short question, at most 120 characters." },
-      inputType: { type: "STRING", enum: ["text", "choice", "date", "time", "number", "confirmation"], description: "Choose the best control. Dates return YYYY-MM-DD, times return HH:MM, and confirmation offers Yes or No." },
+      inputType: { type: "STRING", enum: ["text", "choice", "date", "time", "number", "confirmation"], description: "Choose the best control. Defaults to text if omitted. Dates return YYYY-MM-DD, times return HH:MM, and confirmation offers Yes or No." },
       min: { type: "NUMBER", description: "Optional minimum for number inputs only." },
       max: { type: "NUMBER", description: "Optional maximum for number inputs only." },
       options: { type: "ARRAY", items: { type: "STRING" }, description: "Up to five useful answer choices or shortcuts. For choice, provide options. Date and time controls allow custom selection. Confirmation uses Yes/No automatically." },
-      required: { type: "BOOLEAN", description: "False only if an answer can genuinely be skipped." },
-    }, required: ["prompt", "required", "inputType"] } } }, required: ["questions"] },
+      required: { type: "BOOLEAN", description: "Defaults to true. False only if an answer can genuinely be skipped." },
+    }, required: ["prompt"] } } }, required: ["questions"] },
   },
   {
     name: "evaluate_smart_gap",
@@ -148,13 +150,13 @@ const TOOL_DECLARATIONS = [
 export const MAX_TURNS = 7;
 export const MAX_TOOL_CALLS = 14;
 
-const ALLOWED_TOOLS = new Set<string>(TOOL_DECLARATIONS.map((tool) => tool.name));
-const OPENROUTER_TOOLS = TOOL_DECLARATIONS.map((decl) => ({
+const TOOL_REGISTRY = createToolRegistry(TOOL_DECLARATIONS);
+const OPENROUTER_TOOLS = TOOL_REGISTRY.list("chat").map((decl) => ({
   type: "function" as const,
   function: {
     name: decl.name,
     description: decl.description,
-    parameters: toJsonSchema("parameters" in decl ? decl.parameters : { type: "OBJECT", properties: {} }),
+    parameters: toJsonSchema(decl.parameters ?? { type: "OBJECT", properties: {} }),
   },
 }));
 const SYSTEM_INSTRUCTIONS = `You are XMUM Compass, a careful university student planning assistant.
@@ -172,7 +174,7 @@ If a calendar entry result includes an assessment, state the verdict, first clas
 For email and AskA drafts, preserve the student's intent and wording facts. Never invent dates, amounts, reasons, promises of availability, permissions, attachments or deadlines. Ask concise guided questions only for missing material details; use confirmed answers from the current conversation. If the draft tool reports questions or ready:false, say that the preview is incomplete and direct the student to answer the questions in the review form. Never describe an incomplete draft as ready to send. For hostel tickets, clarify exact location, symptoms and onset if unknown, and do not assume room access or availability. Do not request credentials or unnecessary personal information.
 Do not invent coursework, fees, dates, rooms or university notices. If the tools lack data, say so. Explain what changed, why it matters and what you suggest, in a concise practical answer, and mention any important assumptions. Lead with the answer. Use one or two short sentences when a tool returns a structured card; do not repeat its rows, numbers or buttons. If there is no card, use short paragraphs and a few actionable items only. Keep important warnings and assumptions visible. Keep the response compact and readable. Write naturally: avoid decorative midpoints, typographic bullets, long dashes (including em dashes and en dashes), and unnecessary separator glyphs. Use "to" in numeric ranges; use standard sentences or Markdown hyphen lists. Never claim a plan is saved: the approval card does that, after the student approves.`;
 
-type FunctionCall = { id?: string; name: string; args?: Record<string, unknown>; rawArguments?: string };
+type FunctionCall = { id?: string; name: string; args?: unknown; rawArguments?: string };
 type Part = { text?: string; thought?: boolean; functionCall?: FunctionCall; functionResponse?: unknown; thoughtSignature?: string };
 type Message = { role: "user" | "model"; parts: Part[] };
 type OpenRouterToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
@@ -181,13 +183,13 @@ type OpenRouterMessage =
   | { role: "assistant"; content: string | null; tool_calls?: OpenRouterToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
-function parseToolArgsJson(raw: string | undefined): Record<string, unknown> {
+function parseToolArgsJson(raw: string | undefined): unknown {
   if (!raw || !raw.trim()) return {};
   try {
     const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+    return parsed;
   } catch {
-    return {};
+    return null;
   }
 }
 
@@ -398,7 +400,11 @@ async function fetchWithBackoff(
   return response;
 }
 
-export async function runGeminiToolLoop(options: {
+type AgentBudget = ReturnType<typeof createRunBudget>;
+type AgentAttempt = ReturnType<AgentBudget["startAttempt"]>;
+const makeAgentBudget = (signal?: AbortSignal) => createRunBudget({ totalMs: 55_000, maxAttempts: 2, maxModelTurns: MAX_TURNS, maxToolCalls: MAX_TOOL_CALLS }, { signal });
+
+type GeminiRunOptions = {
   prompt: string;
   apiKey: string;
   provider?: AiProvider;
@@ -411,8 +417,21 @@ export async function runGeminiToolLoop(options: {
   signal?: AbortSignal;
   stream?: boolean;
   onEvent?: (event: GeminiStreamEvent) => void;
-}): Promise<GeminiAgentOutput> {
-  const { prompt, apiKey, executeTool, signal, memoryContext, onEvent } = options;
+  budget?: AgentBudget;
+};
+
+export async function runGeminiToolLoop(options: GeminiRunOptions): Promise<GeminiAgentOutput> {
+  const budget = options.budget ?? makeAgentBudget(options.signal);
+  const attempt = budget.startAttempt(options.timeoutMs ?? 55_000);
+  try {
+    return await runGeminiAttempt(options, budget, attempt);
+  } finally {
+    attempt.close();
+  }
+}
+
+async function runGeminiAttempt(options: GeminiRunOptions, budget: AgentBudget, attempt: AgentAttempt): Promise<GeminiAgentOutput> {
+  const { prompt, apiKey, executeTool, memoryContext, onEvent } = options;
   const provider: AiProvider = options.provider ?? "gemini";
   const providerLabel = provider === "openrouter" ? "OpenRouter" : "Gemini";
   const useStream = options.stream === true;
@@ -436,13 +455,13 @@ export async function runGeminiToolLoop(options: {
     : { thinkingConfig: { thinkingLevel: "MEDIUM" }, maxOutputTokens: 8192 };
   // Bound the entire model/tool loop, rather than granting a fresh long timeout
   // to every function call and making a short interaction take several minutes.
-  const deadline = AbortSignal.timeout(options.timeoutMs ?? 60_000);
-  const combinedSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  const combinedSignal = attempt.signal;
   const baseDelayMs = options.retryDelayMs ?? 500;
 
   // Strict limits prevent runaway agent loops and unpredictable billing. A full sync review is about five
   // sequential steps (changes, extract, conflicts, proposal, reply), so seven turns leaves room to recover.
   for (let turn = 0; turn < MAX_TURNS; turn++) {
+    attempt.beforeModelTurn();
     let geminiCurrent: Message | undefined;
     let functionCalls: FunctionCall[] = [];
     let directAnswer = "";
@@ -473,7 +492,7 @@ export async function runGeminiToolLoop(options: {
       const contentType = response.headers?.get?.("content-type") ?? "";
       if (useStream && contentType.includes("text/event-stream") && response.body) {
         const sse = await readOpenRouterSseTurn(response.body, (partial) => {
-          if (partial) onEvent?.({ type: "text", text: partial });
+          if (partial && !combinedSignal.aborted) onEvent?.({ type: "text", text: partial });
         });
         functionCalls = sse.functionCalls;
         streamedAnswer = sse.answerText;
@@ -514,7 +533,7 @@ export async function runGeminiToolLoop(options: {
           body: JSON.stringify({
             contents,
             systemInstruction: { parts: [{ text: systemText }] },
-            tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+            tools: [{ functionDeclarations: TOOL_REGISTRY.list("chat") }],
             // Hydrogen uses MEDIUM; Gemini 2.5 falls back without an unsupported thinkingLevel.
             generationConfig,
           }),
@@ -532,7 +551,7 @@ export async function runGeminiToolLoop(options: {
       const contentType = response.headers?.get?.("content-type") ?? "";
       if (useStream && contentType.includes("text/event-stream") && response.body) {
         const sse = await readSseTurn(response.body, (partial) => {
-          if (partial) onEvent?.({ type: "text", text: partial });
+          if (partial && !combinedSignal.aborted) onEvent?.({ type: "text", text: partial });
         });
         if (sse.parts.length === 0) throw new Error("Gemini did not return a usable answer.");
         geminiCurrent = { role: "model", parts: sse.parts };
@@ -551,6 +570,7 @@ export async function runGeminiToolLoop(options: {
       }
     }
 
+    attempt.assertActive();
     if (functionCalls.length === 0) {
       const answer = streamedAnswer || directAnswer;
       if (!answer) throw new Error(`${providerLabel} returned no text after tool execution.`);
@@ -562,9 +582,10 @@ export async function runGeminiToolLoop(options: {
       }
       return { text: finalAnswer, tools, cards, model };
     }
-    if (tools.length + functionCalls.length > MAX_TOOL_CALLS || turn === MAX_TURNS - 1) {
+    if (budget.snapshot().modelTurns >= MAX_TURNS || budget.snapshot().toolCalls + functionCalls.length > MAX_TOOL_CALLS) {
       throw new Error(`${providerLabel} exceeded the tool-call safety limit.`);
     }
+    attempt.reserveToolBatch(functionCalls.length);
 
     // A valid clarification must pause before preparing any other proposal in this turn.
     if (!cards.length && !heldUpdates) {
@@ -591,13 +612,18 @@ export async function runGeminiToolLoop(options: {
     const geminiResponses: Part[] = [];
     for (let idx = 0; idx < functionCalls.length; idx++) {
       const call = functionCalls[idx];
-      if (!ALLOWED_TOOLS.has(call.name)) throw new Error(`${providerLabel} requested unsupported tool: ${call.name}`);
-      const args = call.args && typeof call.args === "object" && !Array.isArray(call.args) ? call.args : {};
+      attempt.assertActive();
+      const checked = TOOL_REGISTRY.validate("chat", call.name, call.args === undefined ? {} : call.args);
+      if (!checked.ok) {
+        if (checked.code === "unknown_tool") throw new Error(`${providerLabel} requested unsupported tool.`);
+        throw new Error(`${providerLabel} returned invalid tool arguments.`);
+      }
       const toolId = `gemini-tool-${tools.length + 1}`;
       const input = toolInputLabel(call.name);
       onEvent?.({ type: "tool", id: toolId, tool: call.name, input, status: "running" });
       const startedAt = performance.now();
-      let executed = await executeTool(call.name, args);
+      let executed = await executeTool(checked.policy.name, checked.args, combinedSignal);
+      attempt.assertActive();
       if (executed.card?.kind === "model-questions" && (cards.length || heldUpdates)) {
         executed = { value: { pending: false, reason: "A proposal is already present; ask remaining questions in text." }, summary: "Question group deferred" };
       }
@@ -652,16 +678,17 @@ function mergeUpdatesCards(held: Extract<AgentCard, { kind: "updates" }> | undef
 export async function runGeminiWithFallback(options: Parameters<typeof runGeminiToolLoop>[0] & { fallbackModel?: string }): Promise<GeminiAgentOutput> {
   const provider: AiProvider = options.provider ?? "gemini";
   const primary = options.model || (provider === "openrouter" ? DEFAULT_OPENROUTER_MODEL : "gemini-2.5-flash");
+  const budget = options.budget ?? makeAgentBudget(options.signal);
   try {
-    return await runGeminiToolLoop({ ...options, provider, model: primary, timeoutMs: options.timeoutMs ?? 30_000 });
+    return await runGeminiToolLoop({ ...options, budget, provider, model: primary, timeoutMs: options.timeoutMs ?? 30_000 });
   } catch (error) {
     if (!options.fallbackModel || options.fallbackModel === primary ||
         !(error instanceof Error) ||
-        (!/^(?:Gemini|OpenRouter) request failed \(HTTP (?:404|503|429)\)/.test(error.message) && error.name !== "TimeoutError") || options.signal?.aborted) {
+        (!/^(?:Gemini|OpenRouter) request failed \(HTTP (?:404|503|429)\)/.test(error.message) && error.name !== "TimeoutError") || options.signal?.aborted || budget.signal.aborted || budget.snapshot().remainingMs === 0 || budget.snapshot().modelTurns >= MAX_TURNS) {
       throw error;
     }
     options.onEvent?.({ type: "reset" });
-    const result = await runGeminiToolLoop({ ...options, provider, model: options.fallbackModel, timeoutMs: 40_000 });
+    const result = await runGeminiToolLoop({ ...options, budget, provider, model: options.fallbackModel, timeoutMs: 40_000 });
     return { ...result, fallbackFrom: primary };
   }
 }

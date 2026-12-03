@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, agent harness text runtime integration
+
+- Integration branch `integration/compass-agent-harness-20261203`, based on GitHub main `fcacd2d` (PR 16). Adapted the previously isolated run budget and tool registry into the actual Gemini and OpenRouter text runtime; shared 55-second request deadline, seven logical model turns, fourteen reserved tool calls across attempts, recursive argument validation against the thirty existing declarations, and cancellation propagation to notice extraction. Preserved user approval and the existing guided-question defaults. Live and proactive channels are not enabled by this registry. No new dependencies.
+- Added six integration tests. First full suite revealed missing worktree dependencies and the legacy guided-question inputType default. Reused existing node_modules by symlink, retained defaults, and reran. Copy check and full unit suite passed (469 tests: 468 passed, one skipped, zero failures), TypeScript noEmit passed, targeted ESLint passed with four existing unused-variable warnings. No real provider calls. The shared deadline bounds cooperative asynchronous work; logical model turns do not count individual transport retries or nested extraction calls.
+- Task journal, calendar guarded-create adapter, context and evaluation integration remain open; the previous isolated patches are not all imported. No push, merge, deploy, full production build or E2E performed. Disk free approximately 11 GiB; avoid another dependency install or unnecessary worktree. Keep the isolated worktree for follow-up; original checkout and other worktree untouched.
+
+
 ### 3 Dec 2026, Live Conversation release candidate
 
 - Local-only Gemini Live, short-lived credentials, bidirectional PCM, mute, captions, interruption and transcript return. Real synthetic audio and user microphone call verified in the integration checkout. Ring uses existing measured audio level and pinned MIT library. No campus tool calls, remote access, secrets, or automatic action.

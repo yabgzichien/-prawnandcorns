@@ -120,7 +120,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
   const extracted = new Map<string, ExtractedFact[]>();
   const facts = () => [...extracted].flatMap(([noticeId, list]) => list.map((fact) => ({ noticeId, fact })));
 
-  return async function executeDemoTool(name: string, args: Record<string, unknown>): Promise<GeminiToolResult> {
+  return async function executeDemoTool(name: string, args: Record<string, unknown>, attemptSignal?: AbortSignal): Promise<GeminiToolResult> {
     switch (name) {
       case "ask_guided_questions": {
         const request = makeModelGuidedRequest(prompt, args.questions);
@@ -220,7 +220,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const id = typeof args.noticeId === "string" ? args.noticeId.slice(0, 120) : "";
         const notice = noticeItems(ctx).find((n) => n.id === id);
         if (!notice) return { value: { error: "No such notice." }, summary: "Notice not found" };
-        const result = await extractNotice({ notice, ctx, apiKey: options.apiKey, provider: options.provider, model: options.model, fetcher: options.fetcher, signal: options.signal });
+        const result = await extractNotice({ notice, ctx, apiKey: options.apiKey, provider: options.provider, model: options.model, fetcher: options.fetcher, signal: attemptSignal ?? options.signal });
         extracted.set(notice.id, result.facts);
         const acts = result.facts.filter((f) => f.type !== "no_action");
         return {
