@@ -1,6 +1,6 @@
 import { normalizePlaceLabel, placeId, smartGap, recoverDay, type GapOverrides } from "./intelligence.ts";
 import { parseWhatIfRequest, simulateScenario, type SimulationParams } from "./simulation.ts";
-import { sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
+import { computeScheduleStamp, formatMemoryForGemini, sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
 import { isTime } from "./events/checks.ts";
 import { getMyClubs, sanitizeJoinedClubs } from "./clubs.ts";
 import { analyzeReportedAbsence } from "./lecturer-absence.ts";
@@ -14,6 +14,7 @@ import { searchCampus } from "./data/campus.ts";
 import { emailQuestions, needsOnset, needsSymptom } from "./communication.ts";
 import { makeModelGuidedRequest } from "./model-guided-questions.ts";
 import { composeEmail } from "./email.ts";
+import { cleanStudentName } from "./onboarding.ts";
 import { draftTicket } from "./aska.ts";
 import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, leaveWarnings, rangeLabel } from "./leave.ts";
 import { findRooms, parseRoomRequest } from "./library/search.ts";
@@ -77,9 +78,16 @@ export function sanitizeDemoContext(raw: unknown): SanitizedDemoRequest {
           : {}),
       }
     : undefined;
+  const candidate = sanitizeAgentMemory(value.memory);
+  const scope = value.memoryScope && typeof value.memoryScope === "object" && !Array.isArray(value.memoryScope)
+    ? value.memoryScope as Record<string, unknown> : null;
+  const memory = candidate && scope && typeof scope.conversationId === "string" &&
+    typeof scope.temporary === "boolean" && candidate.conversationId === scope.conversationId &&
+    candidate.temporary === scope.temporary ? candidate : null;
   return {
     submitted,
     joined: sanitizeJoinedClubs(value.joined),
+    ...(cleanStudentName(value.studentName) ? { studentName: cleanStudentName(value.studentName) } : {}),
     studySessions: sanitizeDemoStudySessions(value.studySessions),
     ...sanitizePlanExtras(value),
     goals: sanitizeGoals(value.goals),
@@ -92,9 +100,28 @@ export function sanitizeDemoContext(raw: unknown): SanitizedDemoRequest {
           cancelledBookings: sanitizeCancelledBookings((value.library as { cancelledBookings?: unknown }).cancelledBookings),
         }
       : { events: [], bookings: [], cancelledBookings: [] },
-    memory: sanitizeAgentMemory(value.memory),
-    gapOverrides,
+    memory,
+    gapOverrides: memory ? gapOverrides : undefined,
   };
+}
+
+/** Use one server-rebuilt snapshot for prompt memory and tool defaults. */
+export function prepareDemoMemoryContext(raw: unknown) {
+  const context = sanitizeDemoContext(raw);
+  const rebuilt = buildCampusContext(context);
+  const currentStamp = computeScheduleStamp({
+    classes: rebuilt.data.classes, assignments: rebuilt.data.assignments,
+    submitted: context.submitted, studySessions: context.studySessions,
+    personalEvents: context.personalEvents, bookings: context.library.bookings,
+    cancelledBookings: context.library.cancelledBookings, asOf: context.campus.asOf,
+  });
+  const stale = Boolean(context.memory && context.memory.scheduleStamp !== currentStamp);
+  const memoryContext = formatMemoryForGemini(context.memory, stale);
+  if (stale) {
+    context.memory = null;
+    context.gapOverrides = undefined;
+  }
+  return { context, memoryContext, currentStamp, discardedMemory: !context.memory };
 }
 
 export type DemoExecutorOptions = {
@@ -120,7 +147,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
   const extracted = new Map<string, ExtractedFact[]>();
   const facts = () => [...extracted].flatMap(([noticeId, list]) => list.map((fact) => ({ noticeId, fact })));
 
-  return async function executeDemoTool(name: string, args: Record<string, unknown>): Promise<GeminiToolResult> {
+  return async function executeDemoTool(name: string, args: Record<string, unknown>, attemptSignal?: AbortSignal): Promise<GeminiToolResult> {
     switch (name) {
       case "ask_guided_questions": {
         const request = makeModelGuidedRequest(prompt, args.questions);
@@ -220,7 +247,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const id = typeof args.noticeId === "string" ? args.noticeId.slice(0, 120) : "";
         const notice = noticeItems(ctx).find((n) => n.id === id);
         if (!notice) return { value: { error: "No such notice." }, summary: "Notice not found" };
-        const result = await extractNotice({ notice, ctx, apiKey: options.apiKey, provider: options.provider, model: options.model, fetcher: options.fetcher, signal: options.signal });
+        const result = await extractNotice({ notice, ctx, apiKey: options.apiKey, provider: options.provider, model: options.model, fetcher: options.fetcher, signal: attemptSignal ?? options.signal });
         extracted.set(notice.id, result.facts);
         const acts = result.facts.filter((f) => f.type !== "no_action");
         return {
@@ -240,7 +267,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const dept = DEPARTMENTS.find((d) => d.id === args.department);
         const need = typeof args.need === "string" ? args.need.slice(0, 300) : "";
         if (!dept || !need.trim()) return { value: { error: "Choose an office from the list and say what the student needs." }, summary: "Draft not created" };
-        const draft = composeEmail(dept, need);
+        const draft = composeEmail(dept, need, "formal", context.studentName);
         const questions = emailQuestions(need);
         return {
           value: { draft: { to: `${dept.name} <${dept.email}>`, subject: draft.subject, body: draft.body }, sent: false, questions, ready: !questions.some(q => !q.optional), note: "Compass never sends email. If questions remain, the student answers them in the review form before sending." },
@@ -534,7 +561,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "prepare_aska_ticket": {
         const problem = typeof args.problem === "string" ? args.problem.slice(0, 400) : "";
-        const draft = draftTicket(problem);
+        const draft = draftTicket(problem, {}, context.studentName);
         if (!draft) return { value: { error: "That does not look like a hostel fault. Do not prepare a help desk ticket." }, summary: "Not a hostel fault" };
         return {
           value: { ticket: { path: draft.path, location: draft.block && draft.room ? `${draft.block}-${draft.room}` : "missing, ask the student to add it", urgent: draft.urgent, title: draft.title }, submitted: false, questions: [!draft.block || !draft.room ? "Which block and room?" : null, needsSymptom(problem) ? "What exactly happens?" : null, needsOnset(problem) ? "When did it start?" : null].filter(Boolean), note: "The student can provide these details in the review form, then review and submit. Nothing is sent." },

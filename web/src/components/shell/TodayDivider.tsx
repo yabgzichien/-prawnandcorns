@@ -10,23 +10,47 @@ export function TodayDivider() {
     const root = handle.current?.parentElement;
     const chat = root?.querySelector<HTMLElement>("#today-chat");
     if (!root || !chat) return;
-    let frame = 0;
-    let previousTop = -1;
+    let frame: number | null = null;
+    let previousHeight = -1;
+    const viewport = window.visualViewport;
     const updateHeight = () => {
+      frame = null;
+      // The page may scroll in an ancestor rather than the document. Intersect
+      // that scrollport with the visible viewport, including browser zoom.
+      const gap = parseFloat(getComputedStyle(chat).top) || 16;
+      const viewportTop = viewport?.offsetTop ?? 0;
+      let visibleBottom = viewportTop + (viewport?.height ?? document.documentElement.clientHeight);
+      let stickyTop = gap;
+      for (let parent = root.parentElement; parent && parent !== document.body && parent !== document.documentElement; parent = parent.parentElement) {
+        const overflow = getComputedStyle(parent).overflowY;
+        if (!/^(auto|scroll|hidden|overlay)$/.test(overflow)) continue;
+        const box = parent.getBoundingClientRect();
+        const innerTop = box.top + parent.clientTop;
+        stickyTop = Math.max(stickyTop, innerTop + gap);
+        visibleBottom = Math.min(visibleBottom, innerTop + parent.clientHeight);
+      }
       const rootTop = root.getBoundingClientRect().top + parseFloat(getComputedStyle(root).paddingTop);
-      const top = Math.max(16, Math.round(rootTop));
-      if (top !== previousTop) {
-        root.style.setProperty("--today-visible-top", top + "px");
-        previousTop = top;
+      const top = Math.max(stickyTop, viewportTop + gap, rootTop);
+      const height = Math.max(0, Math.floor(visibleBottom - top - gap));
+      if (height !== previousHeight) {
+        root.style.setProperty("--today-available-height", height + "px");
+        previousHeight = height;
       }
     };
     const schedule = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(updateHeight);
+      if (frame === null) frame = requestAnimationFrame(updateHeight);
+    };
+    const onScroll = (event: Event) => {
+      // The chat's own scrolling does not change its viewport geometry.
+      if (event.target instanceof Node && chat.contains(event.target)) return;
+      schedule();
     };
     updateHeight();
-    window.addEventListener("scroll", schedule, { passive: true });
+    // Scroll does not bubble; capture sees scrollable ancestors too.
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("resize", schedule, { passive: true });
+    viewport?.addEventListener("resize", schedule, { passive: true });
+    viewport?.addEventListener("scroll", schedule, { passive: true });
     const observer = new ResizeObserver(() => {
       schedule();
       const style = getComputedStyle(root);
@@ -35,12 +59,17 @@ export function TodayDivider() {
     });
     observer.observe(root);
     observer.observe(chat);
+    if (root.parentElement) observer.observe(root.parentElement);
+    const header = root.parentElement?.querySelector("header");
+    if (header) observer.observe(header);
     return () => {
       observer.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
+      if (frame !== null) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", schedule);
-      root.style.removeProperty("--today-visible-top");
+      viewport?.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("scroll", schedule);
+      root.style.removeProperty("--today-available-height");
       root.style.removeProperty("--chat-width");
     };
   }, []);

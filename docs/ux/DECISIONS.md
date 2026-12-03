@@ -724,3 +724,56 @@ The existing composer renders one question at a time. Choose native date/time co
 ### 3 Dec 2026: Live conversation
 
 Keep existing OpenRouter chat. Use dedicated server-only Gemini Live key and short-lived session token, explicit mic consent, five-minute local-only calls and transcript return. No campus tools or raw audio persistence.
+
+## UX-ADR-029: First-run welcome tells the visitor who they are in the demo
+
+**Date:** 3 December 2026
+**Status:** Implemented locally, pending team review. Extends UX-ADR-008 (the connect step is kept as the last step).
+
+**Problem:** A judge opening the demo for the first time did not know whose campus life they were looking at. The connection sheet said "Signed in as Alex Tan" and nothing else, so the timetable, deadlines and club items on Today had no story behind them. The team asked for a sign-in where the visitor types a name, followed by a short introduction to the student they play: programme, year, courses, a club committee role and what is happening this week.
+
+**What it must still not do (from UX-ADR-008):** ask for a student ID, password or any credential; claim real XMUM access; block the app (Skip is on the first screen and Escape skips at any step).
+
+**Options reviewed:**
+
+- Extend the existing side sheet with more states. Smallest change, but a side sheet on desktop reads as a secondary task and leaves little room for a story.
+- A full-screen first-run layer on `/` only (chosen). Immersive, still keeps deep links and the presenter console free of it, as UX-ADR-008 required of any first-run step.
+- A separate `/welcome` route. Rejected again for the reasons in UX-ADR-008 (redirects, deep links, tests).
+
+**Decision:** A native modal `<dialog>` over Today with seven steps: welcome ("Connect to XMUM"), demo sign-in (one name field), the issued demo student card (with the campus building), the five subjects (18 credit hours, which is also 18 hours of class a week in the timetable), extracurricular activities on their own step (the invented Event planner role in the Running Club, which runs Saturday's Sunrise Lake Run, with an animated lakeside route illustration), this week (a Monday to Sunday strip and four items taken from the demo data), then the existing connect and result states. A corn mascot narrates one short line on the story steps. The name is a display name only: it is cleaned (no control characters or angle brackets, at most 40 characters), saved under `compass:student-name:v1` and cleared by Reset demo. It replaces "Alex Tan" everywhere the app prints the student's name, including drafts made by the Gemini route, which receives it as a sanitised field. The demo student ID is `CYS2404000`, invented in the style of a real ID and shown only on the card. Programme stays Computer Science Year 1 because every course, timetable entry and the electives planner are built for it.
+
+**Motion:** steps slide in the direction of travel on a critically damped spring, rows rise in sequence, and the mascots, card stamp and success burst land with a small overshoot. The primary button glows twice once a step settles, and an empty name field breathes, to show what to press or type. Under reduced motion all of this becomes short cross-fades with no hints.
+
+**Acceptance:** first visit shows the welcome with no text field; sign-in has one textbox and no password field; the typed name appears on the card, in "Signed in as", on Today and after reload; the demo name option keeps Alex; Skip and Escape save `skipped`; Allow, partial Allow, blocked storage and the result states behave as in UX-ADR-008; Reset demo brings the flow back and forgets the name; Plan my week leaves focus in the assistant; at 320 px every step's buttons are on screen with no horizontal scroll; copy passes `check:copy`.
+
+**Not done yet:** the guided spotlight tour of Today, the assistant and the map is deferred until the final UI is confirmed. The agent does not know about the committee role.
+
+### 3 Dec 2026: message-level replies and reactions (Phase 1)
+
+Keep the current text, card and streaming presentation. Compared with splitting every paragraph into messages or introducing an event store now, attach optional interaction metadata to existing stable message IDs. A reply preview in the composer and a quote in the sent message make the selected target explicit; a single compact reaction picker reuses existing message actions. A user reaction is mutable feedback, not approval, and sends no network request on its own. Carry the selected quote and a small set of recent reactions as validated, bounded conversation data in the next model turn, not as system instructions or a tool prompt. Missing targets, temporary chats, branching, and regeneration must not leak another conversation's data. The initial version defers model-generated reactions and multi-bubble protocol changes until the core path is verified.
+
+Acceptance: reply to a historical message, cancel, jump to the original, toggle or replace reactions, preserve history on reload, keep quoted text out of the visible user prompt, reject invalid metadata, and keep confirmation requirements. Avoid changing the team-owned design tokens. Phase 1 may disable interaction mutations during streaming rather than risk overwriting the active turn.
+
+### 3 Dec 2026: agent-initiated social replies (Phase 2)
+
+Use a bounded terminal model tool instead of parsing emoji from streamed prose or making a second classification API call. The model selects an emoji and may include a short text response. Offer the capability only for clearly social acknowledgements or narrowly recognized celebrations, not task requests, quoted questions, attachments or guided continuations. The server must independently check eligibility and accept only a single first-turn call with no campus tools. Keep a completed agent turn in storage even when it contains no text; render its reaction on the immediately preceding user message and omit the empty response bubble. This preserves stable turn pairing for history and regeneration. No reaction is emitted before successful completion. Preserve task memory rather than treating social acknowledgement as a new task. Model-generated arbitrary message targets and independent multi-bubble answers are deferred.
+
+### 3 Dec 2026: independently addressable message bubbles (Phase 3)
+
+Keep the existing persisted turn pairing and use optional ordered segments with composite turn/segment identity, rather than allocating extra top-level message IDs that would break regeneration, social reactions and memory rebuilding. The model can choose a terminal presentation tool to return two or three semantically distinct short messages, not arbitrary paragraph splits. Preserve the normal streaming path for ordinary replies; structured messages become addressable when the final response completes. Card-bearing answers and fallback responses stay on the existing path. Segment feedback is stored separately and sent with the exact selected segment, not the whole turn. No additional model request or campus tool dispatch is needed.
+
+### 3 Dec 2026: reaction-driven clarification (Phase 5a)
+
+A reaction is a signal, not a user prompt. Only a newly applied Thinking or Thumbs down reaction to the latest completed, text-only answer is eligible for proactive clarification. Debounce for 1.2 seconds, cancel on typing, selection of a reply, chat change, another reaction, new request or close. The same originating turn can attempt one follow-up; persist that marker before dispatch and never react automatically to an automatic follow-up. Use a single bounded provider call with no tools, no campus context or saved preferences, and a strict reply-or-silent result. Display any answer as a separate Compass message quoting the source. Never invent a user message, update task memory, or infer permission. Explicit user questions always take precedence. Positive/ambiguous feedback and older messages remain passive, as do temporary chats and answers containing cards. This is a deliberately conservative local prototype; cross-device rate limiting and user controls need review before production.
+
+### 3 Dec 2026: directed replies and user control (Phase 4 and 5b)
+
+Offer the model a bounded list of recent, actual user-message IDs and excerpts as untrusted user content. A terminal presentation tool may select one older user message and provide a complete answer, with no tool dispatch. Resolve the selected ID to the supplied excerpt, not model-generated quote text; revalidate against the active conversation before display and on hydration. Explicit latest requests remain authoritative over earlier context; corrections and rejections are turn-local unless the student explicitly requests a preference change via the existing approval flow. Do not introduce a classifier API call. Keep card-bearing and fallback responses on their existing path. Add a browser-local Assistant settings toggle for automatic reaction follow-ups, with immediate cancellation and passive feedback still available.
+
+### 3 Dec 2026: conversation interaction review polish
+
+Preserve long-form answers and live tool cards, while using compact message bubbles only for model-selected segments. Keep keyboard-accessible reply and reaction actions, but reduce the contrast of inactive action rows on fine-pointer devices and leave touch targets discoverable on mobile. Selected reactions remain visible. Use a top-layer, viewport-clamped picker, an explicit swipe indicator, and short transform/opacity motion respecting reduced motion. Do not replace the team-owned typography, colors, or status indicator. Cancel passive follow-up work when opening a campus tool or live voice. Bound the optional reaction-only server workload using a per-process budget; the existing local-only guard stays in place. A private, credential-free preview uses fictional fixture responses to exercise the protocol; it is not a live-model evaluation.
+
+### 3 Dec 2026: lighter inline reply quotes
+
+Owner selected the minimal quote-line treatment over a nested filled card after reviewing the private preview. Use the outgoing bubble's existing foreground token, a thin inset quote rule, two-line excerpt, smaller type and minimal padding. Assistant quotes use the neutral foreground token. Preserve the full clickable quote area, focus indication and exact historical target; do not change message data, model behavior or brand colors. Align edit and reply action dimensions without reducing touch targets.

@@ -63,7 +63,7 @@ export type AskaDraft = {
 
 const sentence = (s: string) => { const t = s.trim().replace(/[.\s]+$/, ""); return t ? t.charAt(0).toUpperCase() + t.slice(1) + "." : ""; };
 
-export function draftTicket(problem: string, override: Partial<Pick<AskaDraft, "kind" | "urgent" | "block" | "room">> = {}): AskaDraft | null {
+export function draftTicket(problem: string, override: Partial<Pick<AskaDraft, "kind" | "urgent" | "block" | "room">> = {}, name: string = STUDENT.name): AskaDraft | null {
   const issue = detectDormIssue(problem);
   const kind = override.kind ?? issue?.kind;
   if (!kind) return null;
@@ -79,7 +79,7 @@ export function draftTicket(problem: string, override: Partial<Pick<AskaDraft, "
     path: `Operation and Maintenance Office > Hostel maintenance > ${label}`,
     title: `${label}: ${summary.charAt(0).toLowerCase() + summary.slice(1)}`.slice(0, 100),
     description: [
-      `Hello, I am ${STUDENT.name} (${STUDENT.id}), staying in ${where}.`,
+      `Hello, I am ${name} (${STUDENT.id}), staying in ${where}.`,
       sentence(problem),
       urgent ? "This is urgent because it may be unsafe." : "",
       "Could a technician please inspect the issue and advise on the next steps?",

@@ -33,11 +33,12 @@ const sentence = (s: string) => {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) + (s.trim().endsWith("?") ? "?" : ".") : "";
 };
 
-export function composeEmail(dept: Department, need: string, tone: Tone = "formal"): Draft {
+/** `name` is passed by the server, which cannot read the name saved in the browser. */
+export function composeEmail(dept: Department, need: string, tone: Tone = "formal", name: string = STUDENT.name): Draft {
   const [topic, ...details] = need.trim().split(/\n+/);
   const shortTopic = topic.length > 72 ? topic.slice(0, 69).replace(/\s+\S*$/, "") + "…" : topic;
   const subject = `Enquiry: ${shortTopic.charAt(0).toUpperCase() + shortTopic.slice(1)} (${STUDENT.id})`;
-  const intro = `My name is ${STUDENT.name} (${STUDENT.id}), a ${STUDENT.programme} student.`;
+  const intro = `My name is ${name} (${STUDENT.id}), a ${STUDENT.programme} student.`;
   // Preserve the specific request rather than inventing department-specific questions.
   const message = /^(i\b|could\b|can\b|would\b|please\b|what\b|when\b|how\b|is\b|are\b)/i.test(topic)
     ? sentence(topic)
@@ -48,8 +49,8 @@ export function composeEmail(dept: Department, need: string, tone: Tone = "forma
       : sentence("I am writing regarding " + topic);
   const content = [message, ...details.map(sentence)].join("\n");
   const body = tone === "formal"
-    ? `Dear ${dept.name} team,\n\n${intro}\n\n${content}\n\nThank you for your help.\n\nKind regards,\n${STUDENT.name}\n${STUDENT.id}, ${STUDENT.programme}`
-    : `Hi ${dept.name} team,\n\n${content}\n\nThank you,\n${STUDENT.name} (${STUDENT.id})`;
+    ? `Dear ${dept.name} team,\n\n${intro}\n\n${content}\n\nThank you for your help.\n\nKind regards,\n${name}\n${STUDENT.id}, ${STUDENT.programme}`
+    : `Hi ${dept.name} team,\n\n${content}\n\nThank you,\n${name} (${STUDENT.id})`;
   return { to: dept, subject, body, tone };
 }
 

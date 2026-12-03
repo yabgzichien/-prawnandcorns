@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useStudentName } from "@/lib/hooks";
 import { useParams } from "next/navigation";
 import { AlertTriangle, Download, FileText, Printer } from "lucide-react";
 import { STUDENT } from "@/lib/data/academics";
@@ -16,7 +17,8 @@ const crumbs = (last: string) => ["Student Portal", last];
 const docHref = (id: string) => `/demo/student-portal/documents/${id}`;
 
 function LoggedIn() {
-  return <p className="mb-5 text-[0.88rem] text-[var(--p-muted)]">You are logged in as <strong className="text-[var(--p-ink)]">{STUDENT.name} (demo)</strong></p>;
+  const { name } = useStudentName();
+  return <p className="mb-5 text-[0.88rem] text-[var(--p-muted)]">You are logged in as <strong className="text-[var(--p-ink)]">{name} (demo)</strong></p>;
 }
 
 function Problem({ error }: { error: string }) {

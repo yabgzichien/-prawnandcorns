@@ -61,3 +61,17 @@ test("restored saved action metadata is preserved", () => {
   const restored = switchPromptVersion(edited, 3, -1)!;
   assert.deepEqual(restored.messages, messages);
 });
+
+test("archived prompt memory is scoped to its conversation on restore", () => {
+  const original = { ...createConversation(profile), messages: pair(1, "Original") };
+  const edited = fork(original, 1, "Edited");
+  const other = createConversation(profile, { id: "other-conversation" });
+  other.memory.activeTopic = "FOREIGN_CONTEXT";
+  const groups = edited.promptVersions!.map(group => ({
+    versions: group.versions.map(version => version.tail ? { ...version, memory: other.memory } : version),
+  }));
+  const restored = sanitizeConversationRecord({ ...edited, promptVersions: groups }, profile)!;
+  const selected = switchPromptVersion(restored, edited.messages[0].id, -1)!;
+  assert.equal(selected.memory.conversationId, edited.id);
+  assert.equal(selected.memory.activeTopic, undefined);
+});

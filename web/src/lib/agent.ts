@@ -7,6 +7,7 @@ import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atD
 import { WIDGET_META, type WidgetId, type WidgetPref } from "./state";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
 import { emailQuestions } from "./communication";
+import type { MessageReaction, ReplyReference } from "./chat-history/interactions";
 import type { GuidedCommunication } from "./guided-communication";
 import type { ModelGuidedRequest } from "./model-guided-questions";
 import { composeEmail, extractNeed, routeDepartment, type Draft } from "./email";
@@ -113,6 +114,9 @@ export type AgentEvent =
   | { type: "tool"; id: string; tool: string; input: string; status: "running" | "done"; output?: string; elapsedMs?: number }
   | { type: "text"; text: string }
   | { type: "card"; card: AgentCard }
+  | { type: "social-reaction"; emoji: MessageReaction }
+  | { type: "message-segments"; segments: string[] }
+  | { type: "directed-reply"; reference: ReplyReference }
   | { type: "done" };
 
 export type AgentContext = {
@@ -139,6 +143,7 @@ export type AgentContext = {
   attachment?: { kind: "image"; name: string };
   /** Structured session memory for multi-turn follow-ups. */
   memory?: AgentSessionMemory;
+  memoryScope?: { conversationId: string; temporary: boolean };
   intentOverride?: "gap" | "what-if" | "clarify" | "gap-option" | "lecturer-absence";
   gapOverrides?: GapOverrides;
   simulationParams?: SimulationParams;
