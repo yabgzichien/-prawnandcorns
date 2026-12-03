@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useDragControls, type PanInfo } from "motion/react";
+import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { project, useMediaQuery } from "@/lib/hooks";
 
@@ -23,6 +23,7 @@ export function Sheet({
   panelWidthClass,
   surfaceClassName,
   fitContent = false,
+  desktopEntrance = "right",
 }: {
   open: boolean;
   onClose: () => void;
@@ -38,9 +39,12 @@ export function Sheet({
   surfaceClassName?: string;
   /** Short forms use a content-sized modal on desktop and a compact sheet on mobile. */
   fitContent?: boolean;
+  /** Keep the entrance consistent with the invoking surface. */
+  desktopEntrance?: "left" | "right";
 }) {
   const desktop = useMediaQuery("(min-width: 1024px)");
   const controls = useDragControls();
+  const reduceMotion = useReducedMotion();
   const dialogRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -68,7 +72,7 @@ export function Sheet({
   }, [open]);
 
   const showScrim = !desktop || modalOnDesktop || (desktop && expanded);
-  const off = desktop ? (fitContent ? { opacity: 0, scale: 0.98 } : { x: "108%", y: 0 }) : { x: 0, y: "104%" };
+  const off = desktop ? (fitContent ? { opacity: 0, scale: 0.98 } : { x: desktopEntrance === "left" ? "-108%" : "108%", y: 0 }) : { x: 0, y: "104%" };
 
   const restoreFocus = () => {
     // Another dialog opened while this one closed (for example the assistant after the first-run sheet): leave focus there.
@@ -152,10 +156,10 @@ export function Sheet({
                   ? "inset-0 h-[100dvh] w-full rounded-none"
                   : `inset-x-0 bottom-0 max-h-[92dvh] ${fitContent ? "" : "min-h-[50dvh]"} rounded-t-[28px]`
             }${surfaceClassName ? ` ${surfaceClassName}` : ""}`}
-            initial={off}
+            initial={reduceMotion ? false : off}
             animate={{ x: 0, y: 0, opacity: 1, scale: 1 }}
-            exit={off}
-            transition={{ type: "spring", bounce: 0, duration: 0.5 }}
+            exit={reduceMotion ? { opacity: 0, x: 0, y: 0 } : off}
+            transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.5 }}
             drag={desktop || edgeToEdgeOnMobile ? false : "y"}
             dragControls={controls}
             dragListener={false}

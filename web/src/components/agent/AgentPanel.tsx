@@ -1740,6 +1740,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         label="Compass assistant"
         wide
         expanded={isFullscreenDesktop}
+        desktopEntrance={inline ? "left" : "right"}
         edgeToEdgeOnMobile
         panelWidthClass={panelWidthClass}
         surfaceClassName="compass-assistant-surface"
