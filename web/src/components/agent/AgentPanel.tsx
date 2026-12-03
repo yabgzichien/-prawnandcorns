@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
-  AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown,
+  AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown,
   Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Shield, Square, X,
 } from "lucide-react";
@@ -36,6 +36,8 @@ import { SPRING, SPRING_FAST, useMediaQuery } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
 import { GuidedQuestionCard } from "./GuidedQuestionCard";
+import { LiveConversation } from "./LiveConversation";
+import type { LiveTurn } from "@/lib/live-protocol";
 import { prepareGuidedCommunication, finishGuidedCommunication, type GuidedCommunication } from "@/lib/guided-communication";
 import type { GuidedAnswer } from "@/lib/guided-questions";
 import { makeModelGuidedRequest, formatModelContinuation } from "@/lib/model-guided-questions";
@@ -262,6 +264,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const [pictureError, setPictureError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [running, setRunning] = useState(false);
+  const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [copiedMsgId, setCopiedMsgId] = useState<number | null>(null);
@@ -1143,7 +1146,23 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat]);
 
+  const finishLiveConversation = (turns: LiveTurn[]) => {
+    setLiveConversationId(null);
+    const current = activeConvRef.current;
+    if (current.id !== liveConversationId || !turns.length) return;
+    const messages = [...current.messages];
+    let memory = current.memory;
+    for (const turn of turns) {
+      const createdAt = new Date().toISOString();
+      messages.push({ id: ++idRef.current, role: "user", text: turn.user, createdAt });
+      messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools: [], cards: [], done: true, status: turn.interrupted ? "stopped" : "complete", mode: "gemini", model: "Gemini Live" });
+      if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, cards: [], scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
+    }
+    commitConversation({ ...current, messages, memory, updatedAt: new Date().toISOString(), title: current.titleSource === "auto" && !current.messages.length && !current.branchedFromId ? generateConversationTitle(turns[0].user) : current.title }, true);
+  };
+
   const dismiss = () => {
+    setLiveConversationId(null);
     cancelDictation();
     setDictationError(null);
     setDictationMessage(null);
@@ -1269,6 +1288,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const useSerifGreeting = isInline || isExpanded;
   const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
   const reduceMotion = useReducedMotion();
+  const composerAction = running ? "stop" : !input.trim() && !picture && !dictationBusy ? "live" : "send";
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -1788,11 +1808,19 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                   {!dictationError && !dictationBusy && !dictationMessage && <span className="sr-only"> Audio is sent to the configured AI provider for transcription.</span>}
                 </div>
               </div>
-              {running ? (
-                <button type="button" onClick={stop} aria-label="Stop" className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-label text-bg"><Square size={14} fill="currentColor" /></button>
-              ) : (
-                <button type="submit" aria-label="Send" disabled={(!input.trim() && !picture) || dictationBusy} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg disabled:opacity-30"><ArrowUp size={19} strokeWidth={2.6} /></button>
-              )}
+              <button
+                type={composerAction === "send" ? "submit" : "button"}
+                onClick={composerAction === "stop" ? stop : composerAction === "live" ? () => setLiveConversationId(activeConv.id) : undefined}
+                aria-label={composerAction === "stop" ? "Stop" : composerAction === "live" ? "Open live conversation" : "Send"}
+                title={composerAction === "live" ? "Live conversation" : undefined}
+                disabled={composerAction === "send" && ((!input.trim() && !picture) || dictationBusy)}
+                data-composer-action={composerAction}
+                className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-30 ${composerAction === "stop" ? "bg-label text-bg" : "bg-accent text-accent-fg"}`}
+              >
+                <span key={composerAction} className="compass-composer-icon grid place-items-center" aria-hidden="true">
+                  {composerAction === "stop" ? <Square size={14} fill="currentColor" /> : composerAction === "live" ? <AudioLines size={20} /> : <ArrowUp size={19} strokeWidth={2.6} />}
+                </span>
+              </button>
               </div>
             </div>
             </div>
@@ -1831,6 +1859,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       >
         {content}
       </Sheet>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} onClose={finishLiveConversation}/>}
     </>
   );
 }

@@ -399,6 +399,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, Live Conversation release candidate
+
+- Local-only Gemini Live, short-lived credentials, bidirectional PCM, mute, captions, interruption and transcript return. Real synthetic audio and user microphone call verified in the integration checkout. Ring uses existing measured audio level and pinned MIT library. No campus tool calls, remote access, secrets, or automatic action.
+- Isolated candidate based on main fe152bb; Both isolated snapshots passed 462 unit tests with one skipped. Combined snapshot passed TypeScript, copy check and targeted ESLint before the production-disabled token guard. Production token issuance is explicitly disabled until authentication and quotas exist. Full build and isolated browser regression remain pending; see draft PRs.
+
+
 ### 3 Dec 2026, resolve adaptive questions PR #15 against voice PR #14
 
 - Preserved both question-card filtering and the newly merged card fade, plus the full API-only voice dictation and stream coalescing implementation. Retained both handoff entries. Rebuilt the isolated release snapshot against main at 66f27d6; full ESLint (zero errors, six warnings), TypeScript and production build passed again.

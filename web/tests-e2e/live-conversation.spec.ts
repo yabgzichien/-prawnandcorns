@@ -1,0 +1,170 @@
+import { expect, test } from "@playwright/test";
+
+test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] }, permissions: ["microphone"] });
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/agent", route => route.fulfill({ json: { configured: false, data: "fictional_demo" } }));
+  await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
+});
+
+test("unconfigured Live shows setup guidance and does not start a call", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: { configured: false, localOnly: true } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  if (!(await page.getByRole("button", { name: "Open live conversation" }).isVisible())) await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Voice is unavailable/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Start call" })).toBeDisabled();
+  await expect(dialog.getByText(/Google Gemini/)).not.toBeVisible();
+  await dialog.getByText("Voice & privacy", { exact: true }).click();
+  await expect(dialog.getByText(/Audio is sent to Google Gemini/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Close live conversation" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("mocked audio pipeline streams, mutes, interrupts and returns transcript to Chat", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
+  let audioCount = 0;
+  let socketClosed = false;
+  let streamEnded = false;
+  // Headless macOS can leave AudioContext.resume pending. Exercise the actual
+  // WebSocket client and UI with deterministic WebAudio and microphone adapters.
+  await page.addInitScript(() => {
+    const track = { enabled: true, readyState: "live", stop() { this.readyState = "ended"; } };
+    Object.defineProperty(window, "__liveTracks", { value: [track] });
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => ({
+      getTracks: () => [track], getAudioTracks: () => [track],
+    }) });
+    class FakeContext {
+      destination = {};
+      currentTime = 0;
+      audioWorklet = { addModule: async () => {} };
+      resume = async () => {};
+      close = async () => {};
+      createAnalyser() { return { fftSize: 256, connect() {}, disconnect() {}, getFloatTimeDomainData(samples: Float32Array) { samples.fill(.18); } }; }
+      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+      createBuffer(_channels: number, length: number, rate: number) {
+        return { duration: length / rate, getChannelData: () => new Float32Array(length) };
+      }
+      createBufferSource() { return { buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() { Object.defineProperty(window, "__playbackStopped", { value: true, configurable: true }); } }; }
+    }
+    class FakeWorklet {
+      private tick: ReturnType<typeof setInterval>;
+      port = { onmessage: null as ((ev: { data: Float32Array }) => void) | null, close: () => clearInterval(this.tick) };
+      constructor() { this.tick = setInterval(() => this.port.onmessage?.({ data: new Float32Array(320) }), 20); }
+      connect() {}
+      disconnect() { clearInterval(this.tick); }
+    }
+    Object.defineProperty(window, "AudioContext", { value: FakeContext, configurable: true });
+    Object.defineProperty(window, "AudioWorkletNode", { value: FakeWorklet, configurable: true });
+  });
+  await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
+    ws.onClose(() => { socketClosed = true; });
+    ws.onMessage(raw => {
+      const msg = JSON.parse(String(raw));
+      if (msg.setup) ws.send(JSON.stringify({ setupComplete: {} }));
+      if (msg.realtimeInput?.audio) {
+        audioCount++;
+        if (audioCount === 2) {
+          ws.send(JSON.stringify({ serverContent: { inputTranscription: { text: "Hello Compass" }, outputTranscription: { text: "Hello, how can I help?" }, modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.alloc(48000).toString("base64") } }] } } }));
+        }
+      }
+      if (msg.realtimeInput?.audioStreamEnd) {
+        streamEnded = true;
+        ws.send(JSON.stringify({ serverContent: { interrupted: true, turnComplete: true } }));
+      }
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await chat.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  await dialog.getByRole("button", { name: "Start call" }).click();
+  await expect(dialog.getByText("Hello, how can I help?")).toBeVisible({ timeout: 20000 });
+  await expect(dialog.locator("[data-live-orb]")).toHaveAttribute("data-phase", "speaking");
+  await expect.poll(async () => Number(await dialog.locator("[data-live-orb]").evaluate(el => (el as HTMLElement).style.getPropertyValue("--live-level")))).toBeGreaterThan(.2);
+  await expect(dialog).toHaveCSS("position", "fixed");
+  await expect(dialog.locator(".live-call-shell")).toHaveCSS("display", "grid");
+  const beforeCaptions = await dialog.getByRole("button", { name: "End call" }).boundingBox();
+  await dialog.getByRole("button", { name: "Toggle captions" }).click();
+  await expect(dialog.getByLabel("Live transcript")).toHaveCount(0);
+  const afterCaptions = await dialog.getByRole("button", { name: "End call" }).boundingBox();
+  expect(Math.abs(beforeCaptions!.y - afterCaptions!.y)).toBeLessThan(2);
+  await dialog.getByRole("button", { name: "Toggle captions" }).click();
+  await expect(dialog.getByText("Hello, how can I help?")).toBeVisible();
+  await expect.poll(() => audioCount).toBeGreaterThan(2);
+  await dialog.getByRole("button", { name: "Mute microphone" }).click();
+  await expect.poll(() => streamEnded).toBe(true);
+  await expect(dialog.getByText("Microphone muted", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __playbackStopped: boolean }).__playbackStopped)).toBe(true);
+  const before = audioCount;
+  await page.waitForTimeout(300);
+  expect(audioCount - before).toBeLessThan(3);
+  await dialog.getByRole("button", { name: "End call" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(chat.getByText("Hello Compass", { exact: true })).toBeVisible();
+  await expect(chat.getByText("Hello, how can I help?", { exact: true })).toBeVisible();
+  await expect.poll(() => socketClosed).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __liveTracks: MediaStreamTrack[] }).__liveTracks.every(t => t.readyState === "ended"))).toBe(true);
+});
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1280, height: 800 }]) {
+  test("live call surface fits " + viewport.width + "x" + viewport.height, async ({ page }) => {
+    await page.route("**/api/live-token", route => route.fulfill({ json: { configured: true, localOnly: true } }));
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    if (!(await page.getByRole("button", { name: "Open live conversation" }).isVisible())) await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+    const composer = page.getByRole("textbox", { name: "Message Compass" });
+    await composer.fill("A message");
+    await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open live conversation" })).toHaveCount(0);
+    await composer.clear();
+    await page.getByRole("button", { name: "Open live conversation" }).click();
+    const dialog = page.getByRole("dialog", { name: "Compass Live" });
+    const rect = await dialog.boundingBox();
+    expect(rect!.height).toBeGreaterThan(viewport.height * .75);
+    expect(rect!.width).toBeGreaterThanOrEqual(Math.min(viewport.width, 480) - 1);
+    expect(rect!.x).toBeGreaterThanOrEqual(0);
+    expect(rect!.y).toBeGreaterThanOrEqual(0);
+    expect(rect!.x + rect!.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(rect!.y + rect!.height).toBeLessThanOrEqual(viewport.height + 1);
+    await expect(dialog.getByRole("button", { name: "Start call" })).toBeInViewport();
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(await dialog.evaluate(el => getComputedStyle(el).animationName)).toBe("none");
+    await dialog.getByRole("button", { name: "Close live conversation" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
+test("animated ring pixels remain centered and undistorted on dark and light surfaces", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "dark" });
+  await page.route("**/api/live-token", route => route.fulfill({ json: { configured: true, localOnly: true } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  const canvas = dialog.locator("[data-live-orb] canvas");
+  await expect(canvas).toBeVisible();
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    if (width === 320) await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+    await expect.poll(async () => canvas.evaluate(el => {
+      const c = el as HTMLCanvasElement;
+      const ctx = c.getContext("2d");
+      if (!ctx || c.width !== c.height) return false;
+      const box = c.getBoundingClientRect();
+      if (Math.abs(box.width - box.height) > 1 || Math.abs(box.x + box.width / 2 - innerWidth / 2) > 2) return false;
+      const { width: w, height: h } = c;
+      const pixels = ctx.getImageData(0, 0, w, h).data;
+      let alpha = 0, sx = 0, sy = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const a = pixels[(y * w + x) * 4 + 3];
+        if (a > 24) { alpha += a; sx += x * a; sy += y * a; }
+      }
+      return alpha > 0 && Math.abs(sx / alpha / w - .5) < .08 && Math.abs(sy / alpha / h - .5) < .08;
+    })).toBe(true);
+  }
+  await expect(dialog.locator(".live-call-ringFallback")).toHaveCount(0);
+});
