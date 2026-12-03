@@ -1867,7 +1867,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                             transition={SPRING_FAST}
                             className="ml-6 max-w-[90%] min-w-0 break-words whitespace-pre-wrap rounded-[20px] rounded-br-md bg-accent px-4 py-2.5 text-[0.95rem] text-accent-fg"
                           >
-                            {m.replyTo && <ReplyQuote reference={m.replyTo} onJump={makeReplyReference(msgs, m.replyTo.messageId, m.replyTo.segment) ? () => jumpToMessage(m.replyTo!.messageId, m.replyTo!.segment) : undefined} />}
+                            {m.replyTo && <ReplyQuote tone="outgoing" reference={m.replyTo} onJump={makeReplyReference(msgs, m.replyTo.messageId, m.replyTo.segment) ? () => jumpToMessage(m.replyTo!.messageId, m.replyTo!.segment) : undefined} />}
                             <MessageGestureSurface disabled={running || Boolean(picture)} onReply={() => selectReply(m.id)} onCopy={() => void copyResponse(m.id, m.text)}>{m.text}</MessageGestureSurface>
                           </motion.div>
                           {msgs[msgIdx + 1]?.role === "agent" && msgs[msgIdx + 1]?.id === m.id + 1 && msgs[msgIdx + 1]?.agentReaction && <AgentReactionBadge emoji={msgs[msgIdx + 1].agentReaction!} />}
@@ -1876,7 +1876,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                           {!running && (
                             <div className="compass-message-actions flex items-center gap-0.5">
                             <MessageReplyButton onReply={() => selectReply(m.id)} disabled={Boolean(picture)} />
-                            {msgIdx + 1 === lastAgentIndex && isReactionOnlyMessage(msgs[msgIdx + 1]) && <button type="button" onClick={() => regenerateAgentMsg(msgs[msgIdx + 1].id)} aria-label="Regenerate reaction" title="Regenerate reaction" className="press grid h-9 w-11 place-items-center rounded-lg text-label-3 hover:bg-surface-2 hover:text-label"><RotateCcw size={14} aria-hidden="true" /></button>}
+                            {msgIdx + 1 === lastAgentIndex && isReactionOnlyMessage(msgs[msgIdx + 1]) && <button type="button" onClick={() => regenerateAgentMsg(msgs[msgIdx + 1].id)} aria-label="Regenerate reaction" title="Regenerate reaction" className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:text-label focus-visible:ring-2 focus-visible:ring-accent"><RotateCcw size={14} aria-hidden="true" /></button>}
                             <button
                               type="button"
                               onClick={() => {
@@ -1885,9 +1885,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                               }}
                               aria-label="Edit prompt"
                               title="Edit prompt"
-                              className="press grid h-9 w-11 place-items-center rounded-lg text-label-3 hover:bg-surface-2 hover:text-label"
+                              className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:text-label focus-visible:ring-2 focus-visible:ring-accent"
                             >
-                              <Pencil size={14} aria-hidden="true" />
+                              <Pencil size={16} aria-hidden="true" />
                             </button>
                             </div>
                           )}

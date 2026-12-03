@@ -19,14 +19,15 @@ export function MessageReplyButton({ onReply, disabled }: { onReply: () => void;
   return <button type="button" className={actionClass} onClick={() => onReply()} disabled={disabled} aria-label="Reply to message" title="Reply"><Reply size={16} aria-hidden="true" /></button>;
 }
 
-export function ReplyQuote({ reference, onJump }: { reference: ReplyReference; onJump?: () => void }) {
+export function ReplyQuote({ reference, onJump, tone = "neutral" }: { reference: ReplyReference; onJump?: () => void; tone?: "neutral" | "outgoing" }) {
   const content = <>
-    <span className="block text-xs font-semibold">{reference.role === "agent" ? "Compass" : "You"}</span>
-    <span className="line-clamp-2 break-words text-xs leading-relaxed opacity-85">{reference.text}</span>
+    <span className="block text-xs font-semibold leading-4">{reference.role === "agent" ? "Compass" : "You"}</span>
+    <span className="line-clamp-2 break-words text-xs leading-[1.35]">{reference.text}</span>
   </>;
+  const className = "compass-reply-quote mb-1.5 block w-full min-w-0 rounded-sm border-s-2 py-0.5 ps-2.5 text-left whitespace-normal";
   return onJump
-    ? <button type="button" onClick={onJump} aria-label="Jump to quoted message" className="mb-1 block w-full min-w-0 rounded-lg bg-surface-2 px-3 py-2 text-left text-label hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent">{content}</button>
-    : <div className="mb-1 min-w-0 rounded-lg bg-surface-2 px-3 py-2 text-label">{content}</div>;
+    ? <button type="button" onClick={onJump} aria-label="Jump to quoted message" data-quote-tone={tone} className={className + " compass-reply-link"}>{content}</button>
+    : <div data-quote-tone={tone} className={className}>{content}</div>;
 }
 
 export function ReplyPreview({ reference, onCancel }: { reference: ReplyReference; onCancel: () => void }) {
@@ -69,15 +70,15 @@ export function MessageReactionControl({ reaction, onReact, disabled }: { reacti
       setOpen(false); setExpanded(false);
     };
     document.addEventListener("pointerdown", outside);
-    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("wheel", reposition, { passive: true, capture: true });
     window.addEventListener("resize", reposition);
     return () => {
       document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("wheel", reposition, true);
       window.removeEventListener("resize", reposition);
     };
   }, [visible]);
-  return <div ref={root} className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) close(); }} onKeyDown={e => {
+  return <div ref={root} className="relative" onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); }} onKeyDown={e => {
     if (e.key === "Escape" && visible) { e.preventDefault(); e.stopPropagation(); close(); trigger.current?.focus(); }
   }}>
     <button ref={trigger} type="button" onClick={() => { if (visible) close(); else setOpen(true); }} data-has-reaction={reaction ? "true" : "false"} className={reaction ? "press flex h-11 min-w-11 items-center justify-center rounded-xl px-2 text-lg hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40" : actionClass} disabled={disabled}
@@ -141,12 +142,12 @@ export function MessageGestureSurface({ children, onReply, disabled, reaction, o
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("wheel", onScroll, { passive: true, capture: true });
     window.addEventListener("resize", onScroll);
     return () => {
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("wheel", onScroll, true);
       window.removeEventListener("resize", onScroll);
     };
   }, [menu]);

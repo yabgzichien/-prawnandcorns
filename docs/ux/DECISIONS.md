@@ -773,3 +773,7 @@ Offer the model a bounded list of recent, actual user-message IDs and excerpts a
 ### 3 Dec 2026: conversation interaction review polish
 
 Preserve long-form answers and live tool cards, while using compact message bubbles only for model-selected segments. Keep keyboard-accessible reply and reaction actions, but reduce the contrast of inactive action rows on fine-pointer devices and leave touch targets discoverable on mobile. Selected reactions remain visible. Use a top-layer, viewport-clamped picker, an explicit swipe indicator, and short transform/opacity motion respecting reduced motion. Do not replace the team-owned typography, colors, or status indicator. Cancel passive follow-up work when opening a campus tool or live voice. Bound the optional reaction-only server workload using a per-process budget; the existing local-only guard stays in place. A private, credential-free preview uses fictional fixture responses to exercise the protocol; it is not a live-model evaluation.
+
+### 3 Dec 2026: lighter inline reply quotes
+
+Owner selected the minimal quote-line treatment over a nested filled card after reviewing the private preview. Use the outgoing bubble's existing foreground token, a thin inset quote rule, two-line excerpt, smaller type and minimal padding. Assistant quotes use the neutral foreground token. Preserve the full clickable quote area, focus indication and exact historical target; do not change message data, model behavior or brand colors. Align edit and reply action dimensions without reducing touch targets.

@@ -1436,3 +1436,22 @@ button:disabled,
 @keyframes compass-segment-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes compass-reaction-enter { from { opacity: .4; transform: scale(.78); } to { opacity: 1; transform: scale(1); } }
 @keyframes compass-feedback-pulse { 50% { opacity: .45; } }
+
+/* Quotes are typographic context, not a second card inside the bubble. */
+.compass-reply-quote {
+  color: var(--label-2);
+  border-color: color-mix(in srgb, var(--label-2) 52%, transparent);
+  background: transparent;
+}
+.compass-reply-quote[data-quote-tone="outgoing"] {
+  color: var(--accent-fg);
+  border-color: color-mix(in srgb, var(--accent-fg) 56%, transparent);
+}
+.compass-reply-link { cursor: pointer; }
+.compass-reply-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .compass-reply-link:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+}
