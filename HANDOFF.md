@@ -480,6 +480,21 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Ported the existing history gesture hook, translated overlay, scrim, reduced-motion settling, inert background and focus restoration to both narrow inline Today chat and the assistant sheet. Kept the desktop history behavior and the team's latest navigation, Today notepad, browser dictation and briefing. Added nested Escape handling to Sheet and fixed keyboard submission when browser speech is unsupported. Deferred the old Today layout changes, server transcription fallback and other branches to independent review.
 - TypeScript, targeted ESLint, copy check and diff check passed. Unit suite: 436 tests, 435 passed, 1 skipped, 0 failed. Playwright discovered seven targeted browser tests, including the new inline-chat and no-microphone checks, but the required Chromium executable is missing; none was executed. Full lint, build, browser visual checks and real device performance remain unverified. No claim of improved physical frame rate or merge readiness. Local preview retained for review at http://localhost:3494/ (loopback only, DevSpace session 684, listener PID 45425). Today and Hub returned HTTP 200; Courses redirects to Hub. The agent status reported configured=false with AI keys disabled for this preview. HTTP checks are not browser validation.
 
+### 3 Dec 2026, guided questions preview approved for draft PR
+
+- Added /demo/guided-questions, an isolated preview of the real reusable component with Email and AskA examples. The user reviewed and approved the visual direction. The composer is illustrative; no live AI, email, ticket or university system is connected.
+- Fresh checks: five focused unit tests passed, targeted ESLint and copy check passed, local preview returned HTTP 200. Earlier local handoff recorded Chromium smoke success at 390px and 1280px for both scenarios. Full regression, build, and physical Safari checks remain unverified. Not ready to merge until integration and release checks are complete.
+- Included only the preview and its handoff in this checkpoint; unrelated local changes and all existing worktrees remain untouched.
+
+
+### 3 Dec 2026, WIP checkpoint: progressive guided questions
+
+- Added a reusable GuidedQuestionCard, a pure guided-questions state module and five unit tests. One question at a time, directional transitions, custom answers, required validation, optional skipping, review, collapse/resume and reduced motion. Use a stable conversation and flow key at the composer.
+- The five focused Node tests pass. No browser, integration, full lint, typecheck or build verification yet. This is a foundation checkpoint, not a finished feature or merge-ready release.
+- Next: connect the card above the AgentPanel composer, define a validated question payload for demo and Gemini flows, integrate AskA and Email using the existing communication validation, and verify conversation lifecycle, accessibility and mobile behavior. Do not bypass explicit send or submission confirmation.
+- The independent branch contains only this feature checkpoint and its handoff. The active integration checkout and other sessions' uncommitted work are deliberately excluded. No main merge or deployment.
+
+
 ### 2 Dec 2026, final local briefing for main
 
 - Included the local Today layout and remaining briefing edits for publication. Excluded the untracked runtime debug log.
