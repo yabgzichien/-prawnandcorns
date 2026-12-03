@@ -10,7 +10,8 @@ for (const width of [390, 1280]) {
     const composer = assistant.getByRole("textbox", { name: "Message Compass" });
     await composer.fill("What are my upcoming deadlines?");
     await composer.press("Enter");
-    await expect(assistant.getByRole("button", { name: "Regenerate response" })).toBeVisible({ timeout: 15000 });
+    await expect(assistant.locator("[data-agent-response]").first()).toBeVisible({ timeout: 15000 });
+    await expect(assistant.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
     await composer.fill("What rooms have I booked?");
     await composer.press("Enter");
     await expect(assistant.getByRole("region", { name: "Your library room bookings" })).toBeVisible({ timeout: 15000 });

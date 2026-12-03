@@ -8,7 +8,7 @@ import { ResumeTasks } from "@/components/workspace/ResumeTasks";
 import { createWorkspaceTask, getWorkspaceTask, workspaceContextReply, clearWorkspaceTasks } from "@/lib/workspace-task";
 import {
   AlertCircle, ArrowDown, ArrowUp, AudioLines, Check, ChevronDown, ChevronLeft, ChevronRight,
-  Copy, Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
+  Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Square, X,
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
@@ -283,7 +283,6 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const automaticFeedback = useSyncExternalStore(subscribeAutomaticReactionFollowUps, readAutomaticReactionFollowUps, serverAutomaticReactionFollowUps);
   const [editingMsgId, setEditingMsgId] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState("");
-  const [copiedMsgId, setCopiedMsgId] = useState<number | null>(null);
   const [copyStatusText, setCopyStatusText] = useState("");
   const lastCopyAnnounce = useRef("");
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -497,11 +496,16 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   }, [running, cancelReactionFeedback, commitConversation, isOpen, mode, geminiConfigured, input, picture, replyDraft, dictationBusy, editingMsgId, historyOpen, model, automaticFeedback, liveConversationId]);
 
   const jumpToMessage = useCallback((id: number, segment?: number) => {
-    const target = scroller.current?.querySelector<HTMLElement>(segment === undefined ? `[data-chat-message-id="${id}"]` : `[data-chat-segment-id="${id}:${segment}"]`);
-    if (!target) return;
+    const el = scroller.current;
+    const target = el?.querySelector<HTMLElement>(segment === undefined ? `[data-chat-message-id="${id}"]` : `[data-chat-segment-id="${id}:${segment}"]`);
+    if (!el || !target) return;
     nearBottomRef.current = false;
     target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    const box = target.getBoundingClientRect();
+    el.scrollTo({
+      top: el.scrollTop + box.top - el.getBoundingClientRect().top - el.clientTop - (el.clientHeight - box.height) / 2,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   }, []);
 
   useEffect(() => {
@@ -1228,7 +1232,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     commitConversation(nextConv, !curr.temporary);
   }, [commitConversation]);
 
-  const copyResponse = useCallback(async (msgId: number, text: string) => {
+  const copyResponse = useCallback(async (text: string) => {
     const clean = text.trim();
     if (!clean) return;
     let ok = false;
@@ -1247,10 +1251,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     if (msg === lastCopyAnnounce.current) msg += "\u00A0";
     lastCopyAnnounce.current = msg;
     setCopyStatusText(msg);
-    setCopiedMsgId(ok ? msgId : null);
     if (copyTimer.current) clearTimeout(copyTimer.current);
     copyTimer.current = setTimeout(() => {
-      setCopiedMsgId(null);
       setCopyStatusText("");
     }, 2000);
   }, []);
@@ -1606,7 +1608,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           </AnimatePresence>
         )}
 
-        <div data-chat-main data-temporary-chat={activeConv.temporary ? "true" : undefined} style={activeConv.temporary ? { backgroundColor: "var(--surface)" } : undefined} inert={mobileHistory && historyOpen} className={`flex min-w-0 flex-1 flex-col overflow-hidden ${showFullscreenBackground ? "relative isolate bg-surface" : ""}`}>
+        <div data-chat-main data-temporary-chat={activeConv.temporary ? "true" : undefined} style={activeConv.temporary ? { backgroundColor: "var(--surface)" } : undefined} inert={mobileHistory && historyOpen} className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${showFullscreenBackground ? "relative isolate bg-surface" : ""}`}>
           {showFullscreenBackground && !activeConv.temporary && (
             <motion.div
               data-assistant-background
@@ -1640,8 +1642,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
               )}
             </button>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <h2 className="t-headline truncate !text-base" title={activeConv.temporary ? "Temporary chat" : "Compass"}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <h2 className="t-headline min-w-0 max-w-full truncate !text-base" title={activeConv.temporary ? "Temporary chat" : "Compass"}>
                   {activeConv.temporary ? "Temporary chat" : isInline ? "Ask Compass" : msgs.length > 0 ? activeConv.title : "Compass"}
                 </h2>
                 {activeConv.temporary && (
@@ -1649,9 +1651,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                     <EyeOff size={10} aria-hidden="true" /> Not saved
                   </span>
                 )}
+                {!isInline && <DemoBadge align="left" className="z-50 w-fit shrink-0 [&>summary]:min-h-8" />}
               </div>
               {activeConv.temporary && <p className="t-caption">Not saved</p>}
-              {!isInline && <DemoBadge align="left" className="z-50 w-fit" />}
             </div>
               <button
                 type="button"
@@ -1791,7 +1793,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 lastScrollTop.current = el.scrollTop;
                 setShowJumpLatest(!nearBottomRef.current && dist >= 48);
               }}
-              className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-5 [overflow-anchor:none]"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pb-4 sm:px-5 [overflow-anchor:none]"
               data-chat-scroll
               aria-live="polite"
             >
@@ -1894,7 +1896,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                             className="ml-6 max-w-[90%] min-w-0 break-words whitespace-pre-wrap rounded-[20px] rounded-br-md bg-accent px-4 py-2.5 text-[0.95rem] text-accent-fg"
                           >
                             {m.replyTo && <ReplyQuote tone="outgoing" reference={m.replyTo} onJump={makeReplyReference(msgs, m.replyTo.messageId, m.replyTo.segment) ? () => jumpToMessage(m.replyTo!.messageId, m.replyTo!.segment) : undefined} />}
-                            <MessageGestureSurface disabled={running || Boolean(picture)} onReply={() => selectReply(m.id)} onCopy={() => void copyResponse(m.id, m.text)}>{m.text}</MessageGestureSurface>
+                            <MessageGestureSurface disabled={running || Boolean(picture)} onReply={() => selectReply(m.id)} onCopy={() => void copyResponse(m.text)}>{m.text}</MessageGestureSurface>
                           </motion.div>
                           {msgs[msgIdx + 1]?.role === "agent" && msgs[msgIdx + 1]?.id === m.id + 1 && msgs[msgIdx + 1]?.agentReaction && <AgentReactionBadge emoji={msgs[msgIdx + 1].agentReaction!} />}
                           <div className="flex items-center gap-1">
@@ -1902,7 +1904,6 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                           {!running && (
                             <div className="compass-message-actions flex items-center gap-0.5">
                             <MessageReplyButton onReply={() => selectReply(m.id)} disabled={Boolean(picture)} />
-                            {msgIdx + 1 === lastAgentIndex && isReactionOnlyMessage(msgs[msgIdx + 1]) && <button type="button" onClick={() => regenerateAgentMsg(msgs[msgIdx + 1].id)} aria-label="Regenerate reaction" title="Regenerate reaction" className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:text-label focus-visible:ring-2 focus-visible:ring-accent"><RotateCcw size={14} aria-hidden="true" /></button>}
                             <button
                               type="button"
                               onClick={() => {
@@ -1930,7 +1931,6 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                       isLatest={msgIdx === lastAgentIndex}
                       historical={restoredIds.has(`${activeConv.id}:${m.id}`)}
                       scheduleChanged={Boolean(m.snapshotStamp && currentScheduleStamp && m.snapshotStamp !== currentScheduleStamp)}
-                      copied={copiedMsgId === m.id}
                       extraSuggestions={msgIdx === lastAgentIndex ? derivedSuggestions : []}
                       running={running}
                       geminiReady={geminiConfigured === "ready"}
@@ -1939,11 +1939,11 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                       onSuggest={(p) => handleSelectAction(formatFollowUpAction(p))}
                       onSimulationChange={syncSimulationParams}
                       onCardStateChange={(cardIdx, nextState) => handleCardStateChange(m.id, cardIdx, nextState)}
-                      onCopy={() => void copyResponse(m.id, m.text)}
+                      onCopy={() => void copyResponse(m.text)}
                       onReply={(segment) => selectReply(m.id, segment)}
                       replyDisabled={Boolean(picture) || running}
                       onReact={(emoji, segment) => reactToMessage(m.id, emoji, segment)}
-                      onCopySegment={(text) => void copyResponse(m.id, text)}
+                      onCopySegment={(text) => void copyResponse(text)}
                       onJumpFeedback={m.reactionFollowUp && buildInteractionContext(msgs, m.reactionFollowUp.target)?.reply ? () => jumpToMessage(m.reactionFollowUp!.target.messageId, m.reactionFollowUp!.target.segment) : undefined}
                       onJumpDirected={m.directedReply && validateDirectedReply(msgs, m.directedReply) ? () => jumpToMessage(m.directedReply!.messageId) : undefined}
                       onRegenerate={() => regenerateAgentMsg(m.id)}
@@ -1977,7 +1977,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
           <span role="status" className="sr-only">{copyStatusText}</span>
 
-          <form onSubmit={(e) => { e.preventDefault(); if (!running && !dictationBusy) void run(input, true); }} className="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <form onSubmit={(e) => { e.preventDefault(); if (!running && !dictationBusy) void run(input, true); }} data-chat-composer className="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={isFullscreenDesktop ? "mx-auto w-full max-w-4xl" : "w-full"}>
             {feedbackPending && <div className="mb-1 flex items-center justify-between gap-2 px-2 text-xs text-label-2"><span role="status" className="flex items-center gap-1.5"><span className="compass-feedback-dot" aria-hidden="true" />Considering your reaction...</span><button type="button" onClick={cancelReactionFeedback} aria-label="Cancel reaction follow-up" className="press min-h-8 rounded-lg px-2 hover:bg-surface-2">Cancel</button></div>}
             {pathname === "/" && !activeConv.temporary && !running && !pendingFlow && <ResumeTasks key={activeConv.id} conversationId={activeConv.id} onNavigate={dismiss} inlineTaskIds={activeConv.messages.flatMap(message => message.role === "agent" ? message.cards.flatMap(card => card.kind === "tool" && card.taskId ? [card.taskId] : []) : [])} />}
@@ -2153,7 +2153,6 @@ function AgentBubble({
   isLatest,
   historical,
   scheduleChanged,
-  copied,
   extraSuggestions,
   running,
   geminiReady,
@@ -2178,7 +2177,6 @@ function AgentBubble({
   isLatest: boolean;
   historical: boolean;
   scheduleChanged: boolean;
-  copied: boolean;
   extraSuggestions: string[];
   running: boolean;
   geminiReady: boolean;
@@ -2203,15 +2201,6 @@ function AgentBubble({
   const hasTrace = m.plan.length > 0 || m.tools.length > 0;
   const activity = deriveAgentActivity(m);
   const doneToolCount = m.tools.filter((t) => t.status === "done").length;
-
-  const copyPayload = [
-    m.text.trim(),
-    ...m.cards
-      .filter((c) => c.kind !== "suggest")
-      .map((c) => `[${c.kind}]`),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
 
   const rawSuggestions = isLatest && !running && m.done && m.status !== "error" ? (suggest?.prompts ?? extraSuggestions) : [];
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
@@ -2334,35 +2323,11 @@ function AgentBubble({
       )}
 
       {m.done && (
-        <div className="compass-message-actions flex flex-wrap items-center gap-0.5 text-[0.75rem] text-label-3">
+        <div className={`flex flex-wrap items-center gap-0.5 text-[0.75rem] text-label-3 ${m.text.trim() && !m.segments?.length ? "compass-message-actions" : ""}`}>
           {m.text.trim() && !m.segments?.length && <>
             <MessageReplyButton onReply={onReply} disabled={replyDisabled} />
             <MessageReactionControl reaction={m.reaction} onReact={onReact} disabled={running} />
           </>}
-          {copyPayload && (
-            <button
-              type="button"
-              onClick={onCopy}
-              aria-label="Copy response"
-              title={copied ? "Copied" : "Copy response"}
-              className="press grid h-11 w-11 place-items-center rounded-lg text-label-2 hover:bg-surface-2 hover:text-label"
-            >
-              {copied ? <Check size={13} className="text-green" /> : <Copy size={13} />}
-
-            </button>
-          )}
-          {isLatest && !running && !m.reactionFollowUp && (
-            <button
-              type="button"
-              onClick={onRegenerate}
-              aria-label="Regenerate response"
-              title="Regenerate response"
-              className="press grid h-11 w-11 place-items-center rounded-lg text-label-2 hover:bg-surface-2 hover:text-label"
-            >
-              <RotateCcw size={13} />
-
-            </button>
-          )}
           {m.elapsedMs !== undefined && (
             <span className="ml-auto tabular-nums text-label-3">{m.elapsedMs < 1000 ? `${m.elapsedMs} ms` : `${(m.elapsedMs / 1000).toFixed(1)} s`}</span>
           )}

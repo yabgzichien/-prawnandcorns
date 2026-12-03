@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, simplify chat controls and anchor Today composer
+
+- Desktop Today uses a viewport-height flex shell and independent dashboard and message scrollports. Removed scroll-driven chat-height calculation from TodayDivider; width resizing is unchanged. Quoted-message navigation scrolls only the message container. Full-screen title and Demo data disclosure share a wrapping row. Removed normal Copy response, Regenerate response and Regenerate reaction controls while retaining context-menu Copy text, error/stopped Retry, smart-gap Recheck, reactions, replies and prompt editing.
+- Updated four browser specs for the intended behavior. 595 unit tests passed and three skipped; TypeScript and targeted ESLint passed; full ESLint completed with zero errors and six existing warnings. Full Chromium development smoke measured zero composer-bottom movement over seven scroll positions at 1440 by 900, with a 16px panel bottom gap; right-click clipboard copy, absence of the ordinary response buttons and full-screen disclosure passed. The initial shared-dependency browser configuration failed to resolve modules; the subsequent temporary additional-root configuration loaded the application with an existing XR CSS warning. Seven of eight focused Chromium browser cases passed on the first run. The remaining legacy side-sheet case timed out on Today because its assistant is now inline; changed its entry to Mail and reran successfully. All eight targeted cases passed across the two runs. Full browser suite, production build, Safari and physical device checks remain unverified. Desktop top navigation now remains visible while the dashboard scrolls. No agent logic, data integration or model changes.
+- Based on main c77b645 in an exported snapshot, with shared installed dependencies and an isolated Git index. The dirty integration checkout was not modified, and no linked worktree was created for this implementation.
+
+
 
 ### 4 Dec 2026, resolve live context PR against demo disclosure changes
 

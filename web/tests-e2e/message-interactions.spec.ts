@@ -58,6 +58,7 @@ test("reply to an older answer, react without a request, preserve the quote and 
   await first.locator("[data-message-gesture]").click({ button: "right" });
   const menu = first.getByRole("group", { name: "Message actions", exact: true });
   await expect(menu).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Copy text" })).toBeVisible();
   await menu.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(assistant.getByText("Replying to Compass", { exact: true })).toBeVisible();
 });
@@ -111,9 +112,8 @@ test.describe("touch message actions", () => {
   });
 });
 
-test("AI reaction-only replies attach to user messages, restore, regenerate and do not suppress a real question", async ({ page }) => {
+test("AI reaction-only replies attach to user messages, restore and do not suppress a real question", async ({ page }) => {
   const requests: { prompt: string; allowSocialReaction?: boolean }[] = [];
-  let acknowledgements = 0;
   await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
   await page.route("**/api/agent", async route => {
     if (route.request().method() === "GET") {
@@ -124,9 +124,8 @@ test("AI reaction-only replies attach to user messages, restore, regenerate and 
     requests.push(request);
     const thanks = request.prompt === "Thanks for helping me";
     const celebration = request.prompt === "I finally finished all my assignments";
-    if (thanks) acknowledgements++;
     const text = thanks ? "" : celebration ? "Enjoy your weekend." : "The library opens at 9 AM.";
-    const agentReaction = thanks ? (acknowledgements === 1 ? "❤️" : "👍") : celebration ? "🎉" : undefined;
+    const agentReaction = thanks ? "❤️" : celebration ? "🎉" : undefined;
     await route.fulfill({ contentType: "application/x-ndjson", body: [
       ...(text ? [{ type: "text", text }] : []),
       { type: "final", text, model: "gemini-2.5-flash", tools: [], cards: [], agentReaction }, { type: "done" },
@@ -148,16 +147,15 @@ test("AI reaction-only replies attach to user messages, restore, regenerate and 
   await page.reload({ waitUntil: "networkidle" });
   await expect(assistant.getByRole("status", { name: "Compass reacted: Heart" })).toBeVisible();
   await expect(assistant.locator("[data-agent-response]")).toHaveCount(0);
-  await assistant.getByRole("button", { name: "Regenerate reaction" }).click();
-  await expect(assistant.getByRole("status", { name: "Compass reacted: Thumbs up" })).toBeVisible();
-  await expect(assistant.getByRole("status", { name: "Compass reacted: Heart" })).toHaveCount(0);
+  await expect(assistant.getByRole("button", { name: "Regenerate reaction" })).toHaveCount(0);
+  expect(requests).toHaveLength(1);
   await send("I finally finished all my assignments");
   await expect(assistant.getByRole("status", { name: "Compass reacted: Celebrate" })).toBeVisible();
   await expect(assistant.getByText("Enjoy your weekend.", { exact: true })).toBeVisible();
-  expect(requests[2].allowSocialReaction).toBe(true);
+  expect(requests[1].allowSocialReaction).toBe(true);
   await send("Thanks, when does the library open?");
   await expect(assistant.getByText("The library opens at 9 AM.", { exact: true })).toBeVisible();
-  expect(requests[3].allowSocialReaction).toBe(false);
+  expect(requests[2].allowSocialReaction).toBe(false);
   await assistant.getByRole("button", { name: "New chat" }).click();
   await expect(assistant.getByRole("status", { name: /^Compass reacted:/ })).toHaveCount(0);
 });
