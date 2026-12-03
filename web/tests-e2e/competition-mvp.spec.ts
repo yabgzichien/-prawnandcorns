@@ -31,9 +31,8 @@ test("A: a fictional campus update leads to an approval-gated repair", async ({ 
   const presenter = await context.newPage();
   await presenter.goto("/demo");
   await presenter.getByRole("listitem").filter({ hasText: /Extend the Lab 6 report deadline/ }).getByRole("button", { name: "Trigger" }).click();
-  const notice = page.getByRole("status").filter({ hasText: /2 updates from Moodle and Email/ });
-  await expect(notice).toBeVisible({ timeout: 15000 });
-  await notice.getByRole("button", { name: "Review" }).click();
+  await expect(chat(page).getByText("I noticed a new campus update.", { exact: false })).toBeVisible({ timeout: 15000 });
+  await expect(chat(page).getByText("Review my latest campus updates", { exact: true })).toHaveCount(0);
   await expect(chat(page).getByRole("heading", { name: "Proposed updates" })).toBeVisible({ timeout: 15000 });
   expect((await snapshot(page)).studySessions).toEqual(before.studySessions);
   await chat(page).getByRole("button", { name: /Approve selected/ }).click();

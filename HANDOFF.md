@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, proactive campus updates in chat
+
+- Added a browser-local delivery ledger, separate from reviewed or approved updates, to prevent repeated automatic messages after sync or reload. Visible saved chats receive new campus changes and unread assignment follow-ups without fabricating a user prompt. Temporary chats, active requests, editing and voice interactions are not interrupted.
+- Reuse the deterministic reviewer, planner and approval card. Known demo email facts are validated; uncertain claims require confirmation and unknown emails remain read-only. No plan is saved merely because a message is delivered. The notification banner remains available when the assistant is closed and stops repeating delivered changes. Mail assistant desktop sheet now opens on the left, using the existing Sheet position option.
+- Copy check, TypeScript and targeted ESLint passed; existing unit suite had 595 pass and 3 skip before the final email-review refinement. Final focused Chromium tests passed for proactive delivery, reload deduplication, new changes, left-side placement and actual presenter-console repair with approval and Undo. Existing XR CSS warning remains. Full suite, production build, mobile Safari, follow-up timing and all legacy banner assertions remain unverified. The deterministic monitor only delivers when a saved chat is visible, not while the browser is closed.
+- Prepared against main 15983b2 in an exported snapshot and isolated Git index; no existing checkout, linked worktree, production data or deployment changed.
+
+
 ### 4 Dec 2026, remove persistent chat scrollbar and message outline
 
 - Hide scrollbar chrome on chat history and Today dashboard without disabling scrolling. Remove the large message-container focus outline for incoming, outgoing and segmented messages; retain a subtle keyboard-visible background and existing interactive control focus indicators. Keep the resize divider and quote navigation.

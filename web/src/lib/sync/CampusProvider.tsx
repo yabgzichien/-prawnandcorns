@@ -7,6 +7,7 @@ import { connectSystem, connectSystems, disconnectSystem, getConnections, CONNEC
 import { SYSTEM_IDS, type SystemId } from "../world/types.ts";
 import { NOTIF_KEY } from "../notifications.ts";
 import { PROACTIVE_DISMISSED_KEY } from "./proactive-engine.ts";
+import { PROACTIVE_CHAT_KEY } from "./proactive-chat.ts";
 import { SENT_MAIL_KEY } from "../sent-mail.ts";
 import { ASKA_SEEN_KEY } from "../aska.ts";
 import { clearOnboarding } from "../onboarding.ts";
@@ -213,7 +214,7 @@ export function CampusProvider({ children }: { children: ReactNode }) {
   const unacknowledge = useCallback((ids: string[]) => setAck(ackRef.current.filter((id) => !ids.includes(id))), [setAck]);
 
   const resetAll = useCallback(() => {
-    try { localStorage.removeItem(PROACTIVE_DISMISSED_KEY); } catch {}
+    try { localStorage.removeItem(PROACTIVE_DISMISSED_KEY); localStorage.removeItem(PROACTIVE_CHAT_KEY); } catch {}
     try { localStorage.removeItem(CONNECTIONS_KEY); localStorage.removeItem(ACK_KEY); localStorage.removeItem(ASKA_SEEN_KEY); localStorage.removeItem(EVENTS_SEEN_KEY); localStorage.removeItem(REPLACEMENT_ANSWERS_KEY); localStorage.removeItem(REPLACEMENT_SEEN_KEY); localStorage.removeItem(NOTIF_KEY); localStorage.removeItem(SENT_MAIL_KEY); } catch {}
     clearOnboarding();
     clearSyncState();

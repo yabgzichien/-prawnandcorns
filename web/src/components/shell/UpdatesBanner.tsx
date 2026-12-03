@@ -12,7 +12,7 @@ import { SPRING } from "@/lib/hooks";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { SYSTEM_SHORT, type SystemId } from "@/lib/world/types";
-import { SYNC_REVIEW_PROMPT } from "@/lib/sync/review";
+import { PROACTIVE_CHAT_KEY, parseDelivered } from "@/lib/sync/proactive-chat";
 import { describeChange } from "@/lib/sync/describe";
 import { deadlineImpact } from "@/lib/sync/deadline-impact";
 import { assignmentBusyBlocks } from "@/lib/sync/assignment-plan";
@@ -34,7 +34,10 @@ const list = (systems: SystemId[]) => {
  * and it never blocks what is underneath. It materialises (blur and scale) rather than just fading.
  */
 export function UpdatesBanner({ followUps = [], onFollowUpSeen }: { followUps?: readonly Notification[]; onFollowUpSeen?: (key: string) => void }) {
-  const { changes, pending, failed, syncNow, syncing, snapshot, data } = useCampus();
+  const { changes: unreviewed, pending, failed, syncNow, syncing, snapshot, data } = useCampus();
+  const delivered = parseDelivered(useStored(PROACTIVE_CHAT_KEY));
+  const changes = unreviewed.filter(c => !delivered.includes("chg:" + c.id));
+  const undeliveredFollowUps = followUps.filter(n => !delivered.includes(n.key));
   const { openAgent, agentOpen, tickets, eventApplications, studySessions, personalEvents, bookings, preferences, submitted, confirmStudyPlan, applyUpdates, showToast } = useApp();
   const [repairReview, setRepairReview] = useState<PlanRepair | null>(null);
   const [repairError, setRepairError] = useState("");
@@ -45,7 +48,7 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen }: { followUps?: 
   const suggest = (change: (typeof changes)[number]) => assignmentSuggestion(change, proactiveContext);
   const opportunityFor = (change: (typeof changes)[number]) => opportunitySuggestion(change, proactiveContext);
   const dismissed = parseDismissed(useStored(PROACTIVE_DISMISSED_KEY));
-  const queue = proactiveActions(changes, followUps, proactiveContext, dismissed);
+  const queue = proactiveActions(changes, undeliveredFollowUps, proactiveContext, dismissed);
   const primary = queue[0];
   const hideSuggestion = () => {
     if (!primary) return;
@@ -113,7 +116,7 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen }: { followUps?: 
               {!followUp && changes.length > 0 && (
                 <p className="flex items-start gap-2 text-[0.92rem] font-semibold leading-snug tracking-[-0.01em]">
                   <Bell size={17} className="mt-0.5 shrink-0 text-accent" />
-                  <span>{changes.length} update{changes.length === 1 ? "" : "s"} from {list(systems)}. Review with Compass?</span>
+                  <span>{changes.length} update{changes.length === 1 ? "" : "s"} from {list(systems)}. Compass can review these in chat.</span>
                 </p>
               )}
               {!followUp && deadlines.slice(0, 2).map((change) => {
@@ -133,7 +136,7 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen }: { followUps?: 
                 {email.quote && <p className="text-label-2">“{email.quote}”</p>}
                 <p className="text-label-2">{email.detail}</p>
                 <Link href="/mail" className="font-medium text-accent underline-offset-4 hover:underline">View in Mail</Link>
-                {(email.kind === "confirmation" || email.kind === "event") && <button type="button" onClick={() => openAgent(SYNC_REVIEW_PROMPT)} className="ml-3 font-medium text-accent underline-offset-4 hover:underline">Review with Compass</button>}
+                {(email.kind === "confirmation" || email.kind === "event") && <button type="button" onClick={() => openAgent()} className="ml-3 font-medium text-accent underline-offset-4 hover:underline">Review with Compass</button>}
               </div>}
               {repair && !followUp && <div className="space-y-1 pl-[25px] text-[0.85rem] leading-snug">
                 <p className="font-semibold">Study plan needs attention</p>
@@ -174,7 +177,7 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen }: { followUps?: 
               {failed.length > 0 && (
                 <button onClick={() => void syncNow()} disabled={syncing} className="press btn btn-sm btn-plain disabled:opacity-40"><RefreshCw size={14} className={syncing ? "animate-spin" : ""} /> Retry</button>
               )}
-              {!followUp && changes.length > 0 && <button onClick={() => openAgent(SYNC_REVIEW_PROMPT)} className="press btn btn-sm btn-primary">Review</button>}
+              {!followUp && changes.length > 0 && <button onClick={() => openAgent()} className="press btn btn-sm btn-primary">Open Compass</button>}
               {alerts.length > 0 && <Link href="/hub?section=helpdesk" onClick={markSeen} className="press btn btn-sm btn-primary">View ticket</Link>}
               {classes.alerts.length > 0 && <Link href="/hub?section=timetable" onClick={classes.markSeen} className="press btn btn-sm btn-primary">{classes.alerts.some((r) => r.status === "asking") ? "Answer" : "View class"}</Link>}
               {events.alerts.length > 0 && <Link href="/hub?section=events" onClick={events.markSeen} className="press btn btn-sm btn-primary">View booking</Link>}

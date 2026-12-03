@@ -135,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <NotificationSheet open={notifOpen} onClose={() => { setNotifOpen(false); notif.markAllRead(); }} state={notif} />
       <UpdatesBanner followUps={notif.items.filter(n => n.assignmentChangeId && notif.isUnread(n.key))} onFollowUpSeen={notif.markRead} />
       <main id="main" className={`app-main relative z-10 mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${path === "/" ? "home-main today-workspace" : ""}`}>
-        <AgentPanel inline={path === "/"} />
+        <AgentPanel inline={path === "/"} followUps={notif.items.filter(n => n.assignmentChangeId && notif.isUnread(n.key))} />
         {path === "/" && <TodayDivider />}
         {path === "/" ? <div className="today-dashboard">{children}</div> : children}
       </main>

@@ -37,6 +37,10 @@ import type { SimulationParams } from "@/lib/simulation";
 import { DemoBadge } from "@/components/ui/kit";
 import { useApp, type WidgetPref } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
+import { useStored } from "@/components/portal/useScenario";
+import { buildProactiveChat, parseDelivered, PROACTIVE_CHAT_KEY } from "@/lib/sync/proactive-chat";
+import { parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
+import type { Notification } from "@/lib/notifications";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
 import { Sheet } from "@/components/ui/Sheet";
@@ -118,10 +122,10 @@ function AgentText({ value }: { value: string }) {
   </div>;
 }
 
-export function AgentPanel({ inline = false }: { inline?: boolean }) {
+export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolean; followUps?: readonly Notification[] }) {
   const { first: studentFirst } = useStudentName();
   const {
-    agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
+    hydrated, agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
     personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast,
   } = useApp();
   const eventDecisions = useDecisions();
@@ -129,6 +133,10 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
   const desktop = useMediaQuery("(min-width: 900px)");
 
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
+  const [historyReady, setHistoryReady] = useState(false);
+  const deliveryAttempts = useRef(new Set<string>());
+  const deliveredText = useStored(PROACTIVE_CHAT_KEY);
+  const dismissedText = useStored(PROACTIVE_DISMISSED_KEY);
   const [activeConv, setActiveConv] = useState<ConversationRecord>(() => createConversation(STUDENT.id));
   const [restoredIds, setRestoredIds] = useState<Set<string>>(() => new Set());
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -359,6 +367,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     let active = true;
     chatHistoryStore.loadAll(STUDENT.id).then((res) => {
       if (!active) return;
+      setHistoryReady(true);
       const savedMode = chatHistoryStore.getLayoutMode(STUDENT.id);
       if (savedMode === "fullscreen") {
         setLayoutMode("fullscreen");
@@ -403,8 +412,9 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       setConversations((prev) => pruneConversations([conv, ...prev.filter((c) => c.id !== conv.id)], MAX_CONVERSATIONS_PER_PROFILE));
       if (persistToStorage) {
         chatHistoryStore.setActiveId(STUDENT.id, conv.id);
-        void chatHistoryStore.saveConversation(conv).then((res) => {
+        return chatHistoryStore.saveConversation(conv).then((res) => {
           if (!res.ok && res.warning) setStorageNotice(res.warning);
+          return res.ok;
         });
       }
     }
@@ -510,6 +520,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
   useEffect(() => {
     const onReset = () => {
+      deliveryAttempts.current.clear();
       cancelReactionFeedback();
       setReplyDraft(null);
       abort.current?.abort();
@@ -1034,6 +1045,51 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     setPicture((old) => { if (old) URL.revokeObjectURL(old.url); return { file, url: URL.createObjectURL(file) }; });
     messageInput.current?.focus();
   }, [replyReference]);
+
+  // Deliver changes into the visible saved chat without submitting a user prompt.
+  // Delivery is separate from approving a proposed fix.
+  useEffect(() => {
+    if (!hydrated || !historyReady || !campus.hydrated || !campus.snapshot || !isOpen || running || abort.current ||
+        activeConv.temporary || editingMsgId !== null || liveConversationId || dictationBusy || feedbackPending ||
+        (agentOpen && agentSeed && agentSeed.nonce !== handled.current)) return;
+    const delivered = new Set(parseDelivered(deliveredText));
+    const unseen = (key: string) => !delivered.has(key) && !deliveryAttempts.current.has(key);
+    const fresh = campus.changes.filter(c => unseen("chg:" + c.id) && !campus.failed.some(f => f.system === c.system));
+    const follow = followUps.filter(n => unseen(n.key));
+    const keys = [...fresh.map(c => "chg:" + c.id), ...follow.map(n => n.key)];
+    if (!keys.length) return;
+    const c = ctxRef.current.campus;
+    if (!c) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || abort.current || activeConvRef.current.id !== activeConv.id) return;
+      const current = activeConvRef.current;
+      const proposal = buildProactiveChat({ ...c, changes: fresh }, {
+        live: campus.data.live, failed: campus.failed.map(f => f.system),
+        plan: { thisWeek: campus.data.classes, assignments: campus.data.assignments, studySessions, personalEvents, bookings, preferences, submitted },
+      }, campus.snapshot!, follow, campus.pending, parseDismissed(dismissedText));
+      keys.forEach(key => deliveryAttempts.current.add(key));
+      const now = new Date().toISOString();
+      const message: PersistedAgentMessage = {
+        id: ++idRef.current, role: "agent", text: proposal.text, createdAt: now, done: true, status: "complete",
+        mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: [],
+        cards: proposal.proposal.fixes.length ? [{ kind: "updates", proposal: proposal.proposal }] : [],
+      };
+      const saved = commitConversation({
+        ...current, updatedAt: now, title: current.messages.length ? current.title : "Campus updates",
+        messages: [...current.messages, message],
+      }, true);
+      void saved?.then(ok => {
+        if (!ok || !keys.every(key => deliveryAttempts.current.has(key))) return;
+        try {
+          const prior = parseDelivered(localStorage.getItem(PROACTIVE_CHAT_KEY) ?? "[]");
+          localStorage.setItem(PROACTIVE_CHAT_KEY, JSON.stringify([...new Set([...prior, ...keys])].slice(-500)));
+          window.dispatchEvent(new Event("compass:scenario-changed"));
+        } catch { setStorageNotice("Campus updates could not be marked as delivered in this browser."); }
+      });
+    });
+    return () => { cancelled = true; };
+  }, [hydrated, historyReady, campus, isOpen, running, activeConv.id, activeConv.temporary, editingMsgId, liveConversationId, dictationBusy, feedbackPending, agentOpen, agentSeed, deliveredText, dismissedText, followUps, studySessions, personalEvents, bookings, preferences, submitted, commitConversation]);
 
   // Prompts handed over from elsewhere (Home ask bar, chips, Cmd/Ctrl+K)
   useEffect(() => {
@@ -2122,7 +2178,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         label="Compass assistant"
         wide
         expanded={isFullscreenDesktop}
-        desktopEntrance={inline ? "left" : "right"}
+        desktopEntrance="left"
         edgeToEdgeOnMobile
         panelWidthClass={panelWidthClass}
         surfaceClassName="compass-assistant-surface"
