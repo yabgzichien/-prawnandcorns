@@ -12,7 +12,7 @@ const examples: Record<string, { request: string; intro: string; flow: GuidedQue
     flow: { id: "email", questions: [
       { id: "course", prompt: "Which assignment do you need an extension for?", options: ["SWE204 Assignment 1", "SWE306 Assignment 1"], placeholder: "Other assignment" },
       { id: "reason", prompt: "Why do you need an extension?", options: ["Overlapping deadlines", "Personal circumstances", "Health reasons"], required: false },
-      { id: "date", prompt: "When would you like the new deadline to be?", options: ["Tomorrow", "In 3 days", "In 1 week"], placeholder: "Enter a specific date" },
+      { id: "date", prompt: "When would you like the new deadline to be?", options: ["Tomorrow", "In 3 days", "In 1 week"], inputType: "date", placeholder: "Choose a date" },
     ] },
   },
   aska: {

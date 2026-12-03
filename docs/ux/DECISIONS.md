@@ -706,3 +706,7 @@ Acceptance: button and touch opening/closing, proportional swipe and reversal, v
 ### Briefing room shortcut and calendar hydration, 2 Dec 2026
 
 Keep the current Today paper layout; make its existing room label a direct map link instead of adding another card or requiring manual search. Use an initially visible calendar with a hydration-safe reduced-motion preference. Chromium verified the room deep link URL, desktop layout and resizing, plan confirmation and mobile drawer interaction. Physical device and actual map camera focus checks remain open.
+
+### 3 Dec 2026: adaptive interactive questions in Compass AI
+
+The existing composer renders one question at a time. Choose native date/time controls instead of requiring typed dates, and use validated choices, quantities, yes/no preferences or text where helpful. Let the model choose one to four questions for any relevant request, not a fixed business form. Deterministic Email and AskA preflight remains available without a model. Do not ask for known facts or use question answers as action approval. The model pauses for answers and resumes with confirmed facts; existing review cards remain the execution boundary.

@@ -82,7 +82,7 @@ export function draftTicket(problem: string, override: Partial<Pick<AskaDraft, "
       `Hello, I am ${STUDENT.name} (${STUDENT.id}), staying in ${where}.`,
       sentence(problem),
       urgent ? "This is urgent because it may be unsafe." : "",
-      "Could a technician please look at it? I can let them in during the day, and I am happy to share my class timetable so the visit does not clash.",
+      "Could a technician please inspect the issue and advise on the next steps?",
       "Thank you.",
     ].filter(Boolean).join(" "),
   };

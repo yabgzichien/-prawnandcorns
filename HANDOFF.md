@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, release adaptive guided questions in the real assistant
+
+- Integrates the approved progressive question card into the actual Chat composer, including deterministic Email and AskA preflight and the Gemini/OpenRouter ask_guided_questions tool. The model can choose one to four relevant questions with date, time, number, choice, yes/no preference confirmation, or free text. All answers return in one continuation; no approval to send or save is inferred from a question answer. Native date/time inputs and strict custom date validation are included.
+- Release snapshot reconstructed from main at ab3980e plus only related implementation, necessary communication/draft validation dependencies, tests and design decision. Original voice and layout code retained; unrelated in-progress voice, notification, dashboard, sync and communication screen work excluded. No dependency installation, secrets or real university connection included.
+- Snapshot verification: 455 unit tests passed, one skipped, zero failed; complete ESLint zero errors and six existing warnings; TypeScript and production build passed (27 static pages); all five focused Chromium E2E cases passed on the production build. Model API responses were mocked, date picker activation was instrumented, and physical Safari/live upstream model behavior and the entire browser suite are not verified. Initial Turbopack build with a symlinked node_modules failed resolution; a temporary APFS clone of existing dependencies resolved it without changing repository configuration.
+- This release PR is for review before merging; no production deployment is claimed. Existing dirty local checkout and linked worktrees are preserved.
+
+
 ### 3 Dec 2026, desktop history animation and restore original chat background
 
 - Restored the original teammate gradient in normal fullscreen chat, kept temporary mode quiet, and replaced the redundant Today fullscreen close control with a single restore-window icon while retaining history on the left. Added 240ms desktop history slide and width transitions, with Reduced Motion support and no changes to mobile gestures.
