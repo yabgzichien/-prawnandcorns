@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, WIP checkpoint: progressive guided questions
+
+- Added a reusable GuidedQuestionCard, a pure guided-questions state module and five unit tests. One question at a time, directional transitions, custom answers, required validation, optional skipping, review, collapse/resume and reduced motion. Use a stable conversation and flow key at the composer.
+- The five focused Node tests pass. No browser, integration, full lint, typecheck or build verification yet. This is a foundation checkpoint, not a finished feature or merge-ready release.
+- Next: connect the card above the AgentPanel composer, define a validated question payload for demo and Gemini flows, integrate AskA and Email using the existing communication validation, and verify conversation lifecycle, accessibility and mobile behavior. Do not bypass explicit send or submission confirmation.
+- The independent branch contains only this feature checkpoint and its handoff. The active integration checkout and other sessions' uncommitted work are deliberately excluded. No main merge or deployment.
+
+
 ### 2 Dec 2026, final local briefing for main
 
 - Included the local Today layout and remaining briefing edits for publication. Excluded the untracked runtime debug log.
