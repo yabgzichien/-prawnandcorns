@@ -404,6 +404,7 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Added a Detailed 3D link to the D6 interior header and same-origin viewer assets under `web/public/d6/`. The viewer includes the three floors, both stair routes, the narrow UNIQ Arabura entrance, lift access and the covered front terrace. The room directory and floor picker remain available in Campus map.
 - Added a Chromium check covering the new map link, model loading, second-floor landmarks, terrace and left stairs. Updated the A4 test selector to match the existing Floor 1 label.
 - Copy check passed. Unit tests reported 435 passes and one skipped live test. Lint reported six warnings and zero errors. The production build passed with Webpack and the existing Tailwind loader. The default Turbopack build hit a local worker port restriction. All four interior tests passed in Chromium, and the hosted viewer rendered at 1280 and 390 pixels.
+- The broader Chromium run was stopped after 10 passes, 22 failures and 2 interrupted tests, with 158 tests not run. Unchanged main reproduced nine sampled failures covering the assistant, bottom navigation and calendar. The other failures were not individually compared. Safari and physical devices were not tested.
 
 ### 2 Dec 2026, final local briefing for main
 
