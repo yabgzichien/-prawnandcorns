@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { connectSystems, getConnections } from "../src/lib/connectors/connections.ts";
-import { ONBOARDING_KEY, STUDENT_NAME_KEY, cleanStudentName, clearOnboarding, readOnboarding, readStudentName, writeOnboarding, writeStudentName } from "../src/lib/onboarding.ts";
+import { ONBOARDING_KEY, STUDENT_NAME_KEY, WELCOME_BRIEFING_KEY, readWelcomeBriefing, writeWelcomeBriefing, cleanStudentName, clearOnboarding, readOnboarding, readStudentName, writeOnboarding, writeStudentName } from "../src/lib/onboarding.ts";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -85,4 +85,16 @@ test("blocked storage keeps the name for this page session only", () => {
   assert.equal(readStudentName(blocked()), "Sam");
   clearOnboarding(blocked());
   assert.equal(readStudentName(blocked()), null);
+});
+
+test("welcome delivery is opt-in to the completed flow and cleared by Reset demo", () => {
+  const s = memoryStorage({ [ONBOARDING_KEY]: "done" });
+  assert.equal(readWelcomeBriefing(s), "none");
+  writeWelcomeBriefing("pending", s);
+  assert.equal(readWelcomeBriefing(s), "pending");
+  writeWelcomeBriefing("delivered", s);
+  assert.equal(readWelcomeBriefing(s), "delivered");
+  clearOnboarding(s);
+  assert.equal(s.data.has(WELCOME_BRIEFING_KEY), false);
+  assert.equal(readWelcomeBriefing(s), "none");
 });

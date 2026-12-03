@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, personalized first-run campus briefing
+
+- Replace the onboarding Plan my week CTA with Meet Compass. Completing or skipping onboarding queues one assistant-authored welcome message using the entered student name, the current demo campus data and contextual suggestions. Prioritize overdue work, upcoming deadlines and the next class; do not claim unavailable or unconnected systems were read. Plan my week remains optional. No synthetic user prompt, automatic Gemini call or plan mutation.
+- Persist welcome delivery separately from the onboarding flag; existing users with only the previous done flag are unaffected. Reset demo clears the delivery state. Reuse the existing chat store, suggestion cards and approval flow.
+- Final unit suite: 604 pass, 3 skip; TypeScript and targeted ESLint passed. Six focused Chromium onboarding cases passed, and the personalized-first-message test passed again after strengthening the no-user-message assertion. Existing image aspect ratio and XR CSS warnings remain. Full E2E, production build, physical mobile devices and cross-tab simultaneous onboarding remain unverified.
+- Prepared against main 696728e in an exported snapshot with isolated Git index; existing dirty checkout, remote main and deployment untouched.
+
+
 ### 4 Dec 2026, personalization release gate
 
 - Production build passed with the project default Turbopack configuration. All 26 focused Chromium browser tests passed, covering onboarding, personalization, mobile call layouts, mocked audio and campus tools, and unavailable deployed voice. 601 unit tests passed with 3 skipped; TypeScript and targeted lint passed with existing warnings. An earlier webpack-only run omitted Tailwind utilities and is superseded by the proper production build.

@@ -37,6 +37,8 @@ import type { SimulationParams } from "@/lib/simulation";
 import { DemoBadge } from "@/components/ui/kit";
 import { useApp, type WidgetPref } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
+import { readWelcomeBriefing, subscribeOnboarding, writeWelcomeBriefing } from "@/lib/onboarding";
+import { buildWelcomeBriefing } from "@/lib/sync/welcome-briefing";
 import { useStored } from "@/components/portal/useScenario";
 import { buildProactiveChat, parseDelivered, PROACTIVE_CHAT_KEY } from "@/lib/sync/proactive-chat";
 import { parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
@@ -138,6 +140,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
+  const welcomeState = useSyncExternalStore(subscribeOnboarding, () => readWelcomeBriefing(), () => "none" as const);
+  const welcomeAttempt = useRef(false);
   const deliveryAttempts = useRef(new Set<string>());
   const deliveredText = useStored(PROACTIVE_CHAT_KEY);
   const profileText = useStored(AGENT_PROFILE_KEY);
@@ -527,6 +531,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
   useEffect(() => {
     const onReset = () => {
+      welcomeAttempt.current = false;
       deliveryAttempts.current.clear();
       cancelReactionFeedback();
       setReplyDraft(null);
@@ -1053,9 +1058,43 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     messageInput.current?.focus();
   }, [replyReference]);
 
+  // The first-run handoff inserts an assistant message, never a synthetic user prompt.
+  useEffect(() => {
+    if (welcomeState !== "pending" || welcomeAttempt.current || !hydrated || !historyReady ||
+        !campus.hydrated || campus.syncing || !isOpen || running || abort.current ||
+        activeConv.temporary || editingMsgId !== null || liveConversationId || dictationBusy || feedbackPending) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || welcomeAttempt.current || abort.current || readWelcomeBriefing() !== "pending") return;
+      const current = activeConvRef.current;
+      if (current.temporary || current.id !== activeConv.id) return;
+      welcomeAttempt.current = true;
+      const briefing = buildWelcomeBriefing({
+        first: studentFirst, assistantName: agentProfile.name, data: campus.data,
+        failed: campus.failed.map(f => f.system),
+      });
+      const now = new Date().toISOString();
+      const message: PersistedAgentMessage = {
+        id: ++idRef.current, role: "agent", text: briefing.text, createdAt: now,
+        done: true, status: "complete", mode: "demo", model: "Campus briefing",
+        plan: [], step: -1, tools: [], cards: [{ kind: "suggest", prompts: briefing.suggestions }],
+      };
+      const saved = commitConversation({
+        ...current, updatedAt: now, title: current.messages.length ? current.title : "Welcome to Compass",
+        messages: [...current.messages, message],
+      }, true);
+      void saved?.then(ok => {
+        if (ok && welcomeAttempt.current && readWelcomeBriefing() === "pending") writeWelcomeBriefing("delivered");
+      });
+    });
+    return () => { cancelled = true; };
+  }, [welcomeState, hydrated, historyReady, campus, isOpen, running, activeConv.id, activeConv.temporary,
+    editingMsgId, liveConversationId, dictationBusy, feedbackPending, studentFirst, agentProfile.name, commitConversation]);
+
   // Deliver changes into the visible saved chat without submitting a user prompt.
   // Delivery is separate from approving a proposed fix.
   useEffect(() => {
+    if (welcomeState === "pending" && !welcomeAttempt.current) return;
     if (!hydrated || !historyReady || !campus.hydrated || !campus.snapshot || !isOpen || running || abort.current ||
         activeConv.temporary || editingMsgId !== null || liveConversationId || dictationBusy || feedbackPending ||
         (agentOpen && agentSeed && agentSeed.nonce !== handled.current)) return;
@@ -1096,7 +1135,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       });
     });
     return () => { cancelled = true; };
-  }, [hydrated, historyReady, campus, isOpen, running, activeConv.id, activeConv.temporary, editingMsgId, liveConversationId, dictationBusy, feedbackPending, agentOpen, agentSeed, deliveredText, dismissedText, followUps, studySessions, personalEvents, bookings, preferences, submitted, commitConversation]);
+  }, [welcomeState, hydrated, historyReady, campus, isOpen, running, activeConv.id, activeConv.temporary, editingMsgId, liveConversationId, dictationBusy, feedbackPending, agentOpen, agentSeed, deliveredText, dismissedText, followUps, studySessions, personalEvents, bookings, preferences, submitted, commitConversation]);
 
   // Prompts handed over from elsewhere (Home ask bar, chips, Cmd/Ctrl+K)
   useEffect(() => {
