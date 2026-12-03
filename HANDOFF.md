@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, final MVP harness conflict resolution
+
+- Integrated main at bf8e111 into current PR 22 head 1ea4585, including the already consolidated conversation and competition scenarios. Preserved both handoff histories. Source files merged automatically.
+- The upstream fictional student ID changed. Eight memory tests initially failed because fixtures used the obsolete ID. Updated three evaluation/context test files to reference STUDENT.id, preserving scope validation. Full npm test and copy check passed: 529 total, 526 passed, three opt-in skips, zero failed. TypeScript and targeted ESLint passed.
+- User approved the earlier local preview and authorized merging after conflict resolution. No new features or live provider requests. Full build and browser E2E not rerun on this last snapshot.
+
+
 ### 3 Dec 2026, first-run welcome rebased onto the latest main and pushed
 
 - Rebased the welcome work onto 18 newer commits on `origin/main`. Conflicts resolved by keeping main's logic and adding the typed name on top: `email.ts` (main's new `composeEmail` body, now with an optional `name`), `gemini-tools.ts` (passes `context.studentName`), `HomeView.tsx`, `AgentPanel.tsx` (main's greeting, with the typed first name), `globals.css` (both blocks kept), and both docs (entries from both sides kept).
@@ -439,10 +446,31 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Added `docs/USE_CASES.md`, a Markdown copy converted from the docx (headings, lists and tables, so the two match). Regenerate it from the docx if the docx changes, because editing one does not update the other. Also fixed Appendix C, where the theme column split "Education, Teaching and Research Support" into "Education, Teaching"; it now uses short theme names. `npm run check:copy` passed on the md.
 - Checked the docx with the skill's schema validator (passed) and a first-page preview. Not checked: a full page by page render in Word or LibreOffice (neither is installed here), lint, build and Playwright (not rerun). The status of each use case comes from reading code, docs and this file, not from rerunning every feature. Feature claims that are not confirmed in the repo are hedged in the text (voice dictation, AR).
 
+
+### 3 Dec 2026, consolidate competition MVP work into PR 22
+
+- Consolidated the scenario-tested candidate with existing draft PR 22 head 9435558 and current main 4b6cd2b. Preserved both histories and archived conversation scope. Compared with the production-tested candidate, the only additional runtime changes are main's sticky chat viewport CSS and TodayDivider fix.
+- On the final combined source, full npm test and copy check passed: 527 total, 524 passed, three opt-in live tests skipped, zero failed. TypeScript noEmit and full ESLint passed (zero errors, six warnings). Production build and ten focused Chromium tests passed on the immediately preceding 5f7492b-based candidate, not rerun after the final upstream sticky viewport changes because available disk space is approximately 10 GiB. Real-provider and device tests remain pending. Do not merge until the final snapshot's browser/build check is reviewed.
+- Scope is the existing MVP Harness, conversation policy and memory, three demo stories and their tests. No new dependencies, real campus integration or deployment. Keep separate proactive and GPS/AR work out of this PR.
+
+
+### 3 Dec 2026, competition MVP scenario release candidate
+
+- Feature freeze. Integrated conversation policy, bounded memory and the shared Harness work with main 5f7492b, preserving chat variants and scoping archived variant memory to the current conversation. Added a regression test for foreign archived memory. Added docs/COMPETITION_MVP_DEMO.md and a three-scenario browser suite covering campus update approval and Undo, guided email and simulated send, and next-class room map handoff.
+- On the 5f7492b-based combined tree: npm test 527 total, 524 passed, 3 opt-in live tests skipped, zero failed. Full ESLint zero errors and six warnings. TypeScript passed. Standard production build first failed because the shared dependency symlink was outside the Turbopack root; an APFS clone of the existing dependencies resolved this, with no configuration change or installation. Production build passed (27 static pages). Ten targeted Chromium tests on that production build passed (three MVP scenarios, two chat-version tests, five guided-question tests). Temporary server stopped and dependency symlink restored.
+- All data fictional; no real provider requests or physical-device testing. New-assignment proactive enhancements are in separate PR 20; GPS walking and AR guidance are separate work. Do not present them as verified by this candidate. The scripted and browser baseline is the current competition fallback. Full browser suite remains unrun.
+
+### 3 Dec 2026, resolve MVP harness PR 22 against main
+
+- Merged main at `4b6cd2b` into the PR head in a separate temporary worktree. Resolved HANDOFF by preserving both histories; resolved chat-history helpers by retaining prompt-version restoration and binding both active and archived memory to the same conversation scope. No unrelated local conversation-policy commit included.
+- Full copy check and unit suite passed (517 tests: 515 passed, two skipped, zero failed). TypeScript noEmit and targeted ESLint of the merged helper and AgentPanel passed. No live model calls, production build or browser E2E. No new features, dependencies or production deployment. Keep the PR draft until review.
+
+
 ### 3 Dec 2026, sticky Chat viewport preview
 
 - Scope: TodayDivider, two sticky height CSS rules, and a focused browser regression. Measure the intersection of the visible viewport and ancestor scrollports, listen to captured ancestor scroll and visual viewport events, and coalesce geometry updates. Preserve resize controls and the existing desktop/mobile layout.
 - Local integration checkout passed two Chromium viewport tests (document scrolling and nested scroll container at 1568x930 with dark mode, resizing, return to top and inner dialog alignment), targeted ESLint and copy check. Actual user's browser has not been reproduced. Exact isolated snapshot browser tests, full build and full regression pending. No credentials or unrelated changes included. Draft preview only; no merge to main.
+
 
 
 ### 3 Dec 2026, campus tools stay in a bar above the chat
@@ -462,6 +490,56 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Each tool still opens at /hub?section=... (kept for existing links and agent cards) in StudentHubView.tsx, now one workspace with Back to Ask Compass and Ask about this. /hub alone returns to Today. An empty chat no longer auto-scrolls to its bottom. Decision in docs/ux/DECISIONS.md.
 - Tests: design-system.spec.ts and desktop.spec.ts updated for the new flow.
 - Copy check passed. npm test: 442 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Installed Chrome: design-system, desktop, interior and the two mobile layout tests passed (18). Still failing, and also failing on unchanged main: bottom-nav-fixed.spec.ts (no .compass-bottom-nav element) and four mobile.spec.ts study plan and modal tests. interior-transition.spec.ts needs bundled Chromium, not installed. Not committed.
+
+### 3 Dec 2026, conversational memory continuity across schedule changes
+
+- Increased the bounded recent dialogue window from six messages to sixteen and each retained message from 240 to 480 characters. Retain complete tool-free, card-free dialogue pairs as untrusted conversational history when the campus schedule changes; clear old derived facts, active tool intent, parameters and simulation state. The server still rejects stale tool memory and implicit overrides, and includes only eligible dialogue in historical model context. Ordinary dialogue is not verified campus evidence. Scope checks remain unchanged.
+- Wired successful text-model completions and completed Live turns to the memory marker. Excluded attachment, tool, card, interrupted and offline-fallback paths from eligible retention. History rebuild retains eligible completed dialogue from its own prefix without replaying stale campus cards or reading future branch messages. Legacy unmarked session turns are conservatively discarded when stale.
+- Added five regression tests; four reproduced the missing behavior before implementation. First combined run exposed a removed safety-instruction phrase; restored it. Final targeted run 31 passed, full npm test including copy check 522 total, 519 passed, 3 skipped, zero failed. TypeScript noEmit and targeted ESLint passed. No real model calls, full build or browser E2E. The larger bounded window is not permanent memory, and tool-free dialogue is not a guarantee of factual correctness.
+- Reused the integration worktree on top of campus evaluation commit e1d0a5e. Preserved concurrent conversational policy/evaluation edits. No new dependencies, commit, push, merge or deployment.
+
+
+
+
+### 3 Dec 2026, campus task evaluation integration
+
+- Added `web/tests/campus-agent-evaluation.test.ts`: eight fictional campus scenarios, each replayed through the actual Gemini and OpenRouter text runtime with scripted transport and the real deterministic executor. Checks observed tool names, required cards, structured evidence, unchanged input context and top-level completion flags. Includes one negative scoring test. Does not duplicate the concurrent conversation-first evaluation.
+- Verification: targeted evaluation 17 passed, one live test skipped. Full npm test and copy check passed in the shared integration worktree (517 tests: 514 passed, zero failed, three skipped), including the concurrent uncommitted conversation policy tests. TypeScript noEmit and ESLint of the added file passed. No real-provider requests, build or browser E2E. Scripted calls are not a model-selection accuracy measurement or proof of hallucination resistance.
+- Optional live replay: from web with provider configuration and explicit cost approval, run `COMPASS_RUN_LIVE_CAMPUS_EVAL=1 node --experimental-strip-types --test tests/campus-agent-evaluation.test.ts`. Reports per-scenario observed tools, cards, requested/actual model, elapsed time and answer for manual rubric review. Strict scenario expectations are regression targets, not a complete semantic grader. Token usage and cost instrumentation not yet integrated.
+- Same isolated integration branch; preserved other session's working changes to gemini-agent.ts, HANDOFF.md and conversation tests. No push, merge or deploy.
+
+
+### 3 Dec 2026, conversation-first policy and evaluation
+
+- Integrated the shared Gemini/OpenRouter conversation policy on top of scoped Context commit 88f69e1. Ordinary greetings, learning requests and feelings no longer instruct the model to enter planning or guided-question flows; scheduling remains explicit and campus facts remain tool-grounded. No tools, approvals, privacy boundaries or budgets removed.
+- Added two provider request-contract regression tests (red before the policy change, green after) and an opt-in eight-turn live evaluation matching the reported conversation. The offline evaluation checks tool selection rules; real-provider replay checks observed calls and emits the transcript with manual semantic criteria. No real-provider calls made. Run from web with a configured environment and COMPASS_RUN_LIVE_CONVERSATION=1 node --experimental-strip-types --test tests/conversational-evaluation.test.ts. Real response quality still requires human review.
+- Verification: 42 targeted tests passed; full npm test (including copy check) passed, 499 tests total, 497 passed, 2 skipped, 0 failed. TypeScript noEmit passed, targeted ESLint passed with four existing unused-variable warnings in gemini-agent.ts. Full production build and browser E2E not run. No new dependencies.
+- Remains open: evaluate real model behavior, preserve ordinary learning context across a schedule revision without trusting stale derived campus facts, and review the six-message history bound. No changes to other worktrees, no push, merge or deploy.
+
+
+
+### 3 Dec 2026, scoped context and memory integration
+
+- Reused the existing session memory and conversation store. Bound memory to the demo profile, conversation identity and temporary-chat flag at creation, restore and execution. The text API rejects unscoped or mismatched memory and its implicit gap overrides. This guards accidental cross-conversation mixing in the demo, not authenticated multi-user access. Temporary chats retain their own in-session memory; the existing persistence exclusion remains.
+- Fixed the previous schedule string being truncated on restore by using a compact deterministic v2 fingerprint over classes (including end time and day), assignments, study sessions, events, bookings, submissions and connector versions. On schedule change discard stale derived facts and history from active memory, preserve the session scope, and ask for a fresh check rather than reuse stale option ordinals. The server independently recomputes its snapshot before accepting memory and drops stale tool defaults. The browser sends the original request so the text API can fall back to it if memory is discarded. Rebuild skips explicitly outdated, incomplete or stopped responses; legacy unstamped history is still supported. Preferences and goals are not included in the fingerprint yet.
+- Historical model context is now bounded data in the user message (Gemini and OpenRouter), not injected into system instructions. This is defense in depth, not proof of prompt-injection resistance. Voice transcripts can still contribute to text memory; Live tool execution, reply/reaction references, page context and proactive task context remain unintegrated.
+- Verification: full copy check and unit suite passed (495 tests, 494 passed, zero failed, one skipped), including 12 new integration tests. TypeScript noEmit passed; targeted ESLint exited zero with four existing unused-variable warnings in gemini-agent.ts. No external model calls. Browser E2E, production build and real model behavior not verified. Same isolated integration branch and worktree; no push, merge or deploy.
+
+
+### 3 Dec 2026, verified calendar creation integration
+
+- Added `calendar-receipts.ts` and wired normal persistent conversation calendar cards through AgentPanel, Cards, PlanEntryCard and AppProvider. Explicit Add is the approval; a stable profile/conversation/message/card action identity binds the reviewed event. Save the event and receipt together in the existing demo snapshot, then independently read back both before reporting success. A reused identity does not write again; a changed, removed or undone event is never recreated from that receipt. Manual calendar editing, to-dos, reminders and temporary-chat save paths retain their existing behavior.
+- Chose the existing synchronous snapshot instead of importing the standalone IndexedDB task journal or async cryptographic calendar adapter. This avoids a second database and preserves the existing editor contract; it is a calendar-specific receipt ledger, not the generic ten-state task engine. Added strict date round-trip validation on this path after discovering that the old helper accepted 30 February. Receipts are bounded to 512; no silent eviction. Reset Demo clears them with other demo data. No new dependencies or live provider calls.
+- Verification: copy check and full unit suite passed (483 tests: 482 passed, one skipped, zero failures), including 14 new receipt tests; TypeScript noEmit and targeted ESLint passed. First unit run failed on invalid dates, then passed after the fix. No production build or browser E2E performed. The current localStorage architecture does not offer cross-tab compare-and-swap, and unrelated state writes may still race with recovery; cross-tab concurrency and real browser interruption recovery are not certified. The earlier generic task store, Context and Evaluation patches remain unintegrated.
+- Same isolated integration branch and worktree, no push, merge or deploy. Disk free approximately 11 GiB; preserve existing worktrees and shared dependencies. Next: integrate Context boundary and Evaluation scenarios, then revisit task ownership and browser verification before proposing release.
+
+
+### 3 Dec 2026, agent harness text runtime integration
+
+- Integration branch `integration/compass-agent-harness-20261203`, based on GitHub main `fcacd2d` (PR 16). Adapted the previously isolated run budget and tool registry into the actual Gemini and OpenRouter text runtime; shared 55-second request deadline, seven logical model turns, fourteen reserved tool calls across attempts, recursive argument validation against the thirty existing declarations, and cancellation propagation to notice extraction. Preserved user approval and the existing guided-question defaults. Live and proactive channels are not enabled by this registry. No new dependencies.
+- Added six integration tests. First full suite revealed missing worktree dependencies and the legacy guided-question inputType default. Reused existing node_modules by symlink, retained defaults, and reran. Copy check and full unit suite passed (469 tests: 468 passed, one skipped, zero failures), TypeScript noEmit passed, targeted ESLint passed with four existing unused-variable warnings. No real provider calls. The shared deadline bounds cooperative asynchronous work; logical model turns do not count individual transport retries or nested extraction calls.
+- Task journal, calendar guarded-create adapter, context and evaluation integration remain open; the previous isolated patches are not all imported. No push, merge, deploy, full production build or E2E performed. Disk free approximately 11 GiB; avoid another dependency install or unnecessary worktree. Keep the isolated worktree for follow-up; original checkout and other worktree untouched.
+
 
 ### 3 Dec 2026, Live Conversation release candidate
 

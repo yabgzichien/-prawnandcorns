@@ -14,7 +14,7 @@ import {
   formatFollowUpAction, getEmptyStateSubtitle, selectQuickActions,
   type QuickActionContext,
 } from "@/lib/agent-actions";
-import { computeScheduleStamp, createSessionMemory, resolveContextualTurn, updateMemoryFromTurn, type AgentSessionMemory } from "@/lib/agent-memory";
+import { bindConversationMemory, computeScheduleStamp, createSessionMemory, resolveContextualTurn, updateMemoryFromTurn, type AgentSessionMemory } from "@/lib/agent-memory";
 import {
   createConversation, deriveFollowUpSuggestions, generateConversationTitle,
   pruneConversations, rebuildMemoryForMessages,
@@ -330,6 +330,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     () =>
       computeScheduleStamp({
         classes: campus.data.classes,
+        assignments: campus.data.assignments,
         submitted,
         studySessions,
         personalEvents,
@@ -337,7 +338,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
         cancelledBookings,
         asOf: campus.snapshot?.asOf,
       }),
-    [campus.data.classes, campus.snapshot?.asOf, submitted, studySessions, personalEvents, bookings, cancelledBookings],
+    [campus.data.classes, campus.data.assignments, campus.snapshot?.asOf, submitted, studySessions, personalEvents, bookings, cancelledBookings],
   );
 
   // Hydrate persisted conversation history and layout mode once on mount
@@ -588,6 +589,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const baseCtx: AgentContext = { ...ctxRef.current, joined: liveJoined, library: { bookings: liveBookings, cancelledBookings: liveCancelledBookings, events: getTriggeredEvents() } };
     const currentStamp = computeScheduleStamp({
       classes: baseCtx.timetable?.classes ?? [],
+      assignments: baseCtx.assignments ?? [],
       submitted: baseCtx.submitted,
       studySessions: baseCtx.studySessions,
       personalEvents: baseCtx.personalEvents ?? [],
@@ -596,7 +598,8 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       asOf: baseCtx.campus?.asOf,
     });
 
-    const resolution = resolveContextualTurn(text, targetConv.memory, {
+    const scopedMemory = bindConversationMemory(targetConv.memory, STUDENT.id, targetConv.id, Boolean(targetConv.temporary));
+    const resolution = resolveContextualTurn(text, scopedMemory, {
       classes: baseCtx.timetable?.classes ?? [],
       assignments: baseCtx.assignments ?? [],
       studySessions: baseCtx.studySessions,
@@ -719,6 +722,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const ctx: AgentContext = {
       ...baseCtx,
       memory: resolution.nextMemory,
+      memoryScope: { conversationId: targetConv.id, temporary: Boolean(targetConv.temporary) },
       intentOverride: resolution.intentOverride,
       gapOverrides: resolution.gapOverrides,
       simulationParams: resolution.simulationParams,
@@ -727,6 +731,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       contextNotes: resolution.contextNotes,
     };
 
+    let completedTextModel = false;
     let finalStatus: "complete" | "stopped" | "error" = "complete";
     let finalError: string | undefined;
 
@@ -760,9 +765,10 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
             attachFile && useGem
               ? runPictureCheck(attachFile, ctx, ac.signal, selectedModel)
               : useGem
-                ? runGeminiAgent(contextualPrompt, ctx, ac.signal, selectedModel)
+                ? runGeminiAgent(contextualPrompt, ctx, ac.signal, selectedModel, modelContinuation ?? text)
                 : runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal),
           );
+          completedTextModel = useGem && !attachFile;
         }
       } catch (error) {
         if (ac.signal.aborted) {
@@ -805,6 +811,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           nextMemory = updateMemoryFromTurn(resolution.nextMemory, {
             userText: text,
             assistantText: streamedText,
+            toolFree: completedTextModel && currentAgent.tools.length === 0 && streamedCards.length === 0 && !attachmentMeta,
             intent: resolution.intentOverride,
             cards: streamedCards,
             scheduleStamp: currentStamp,
@@ -1019,7 +1026,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
 
   const clearMemoryOnly = useCallback(() => {
     const curr = activeConvRef.current;
-    const clearedMem = createSessionMemory(STUDENT.id, currentScheduleStamp);
+    const clearedMem = bindConversationMemory(createSessionMemory(STUDENT.id, currentScheduleStamp), STUDENT.id, curr.id, Boolean(curr.temporary));
     const updated: ConversationRecord = {
       ...curr,
       updatedAt: new Date().toISOString(),
@@ -1164,12 +1171,12 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
     const current = activeConvRef.current;
     if (current.id !== liveConversationId || !turns.length) return;
     const messages = [...current.messages];
-    let memory = current.memory;
+    let memory = bindConversationMemory(current.memory, STUDENT.id, current.id, Boolean(current.temporary));
     for (const turn of turns) {
       const createdAt = new Date().toISOString();
       messages.push({ id: ++idRef.current, role: "user", text: turn.user, createdAt });
       messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools: [], cards: [], done: true, status: turn.interrupted ? "stopped" : "complete", mode: "gemini", model: "Gemini Live" });
-      if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, cards: [], scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
+      if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, toolFree: true, cards: [], scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
     }
     commitConversation({ ...current, messages, memory, updatedAt: new Date().toISOString(), title: current.titleSource === "auto" && !current.messages.length && !current.branchedFromId ? generateConversationTitle(turns[0].user) : current.title }, true);
   };
@@ -1721,6 +1728,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                     <AgentBubble
                       key={`${activeConv.id}-${m.id}`}
                       m={m}
+                      calendarActionScope={activeConv.temporary ? undefined : `${activeConv.profileId}:${activeConv.id}`}
                       isLatest={msgIdx === lastAgentIndex}
                       historical={restoredIds.has(`${activeConv.id}:${m.id}`)}
                       scheduleChanged={Boolean(m.snapshotStamp && currentScheduleStamp && m.snapshotStamp !== currentScheduleStamp)}
@@ -1932,6 +1940,7 @@ function PromptVersionPager({ conversation, userId, disabled, onSwitch }: {
 
 function AgentBubble({
   m,
+  calendarActionScope,
   isLatest,
   historical,
   scheduleChanged,
@@ -1949,6 +1958,7 @@ function AgentBubble({
   onRetryDemo,
 }: {
   m: PersistedAgentMessage;
+  calendarActionScope?: string;
   isLatest: boolean;
   historical: boolean;
   scheduleChanged: boolean;
@@ -2050,6 +2060,7 @@ function AgentBubble({
             onSimulationChange={c.kind === "what-if" ? onSimulationChange : undefined}
             lifecycle={{
               historical,
+              calendarActionId: calendarActionScope && `${calendarActionScope}:${m.id}:${i}`,
               cardState: m.cardStates?.[i],
               onCardStateChange: (next) => onCardStateChange(i, next),
               scheduleChanged,

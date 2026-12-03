@@ -43,6 +43,7 @@ const statusTone = { overdue: "red", todo: "orange", progress: "blue", submitted
 
 export type CardLifecycleProps = {
   historical?: boolean;
+  calendarActionId?: string;
   cardState?: CardResolutionState;
   onCardStateChange?: (state: CardResolutionState | null) => void;
   scheduleChanged?: boolean;
@@ -271,6 +272,7 @@ export function AgentCardView({
       return (
         <PlanEntryCard
           card={card}
+          calendarActionId={lifecycle?.calendarActionId}
           historical={lifecycle?.historical}
           cardState={lifecycle?.cardState}
           onCardStateChange={lifecycle?.onCardStateChange}

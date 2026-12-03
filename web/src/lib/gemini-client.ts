@@ -14,13 +14,13 @@ function isSupportedCard(card: unknown): card is AgentCard {
 }
 
 /** The client never talks directly to Google. Only this same-origin route is called. */
-export async function* runGeminiAgent(prompt: string, context: AgentContext, signal?: AbortSignal, model?: SelectableGeminiModel): AsyncGenerator<AgentEvent> {
+export async function* runGeminiAgent(prompt: string, context: AgentContext, signal?: AbortSignal, model?: SelectableGeminiModel, originalPrompt?: string): AsyncGenerator<AgentEvent> {
   yield { type: "plan", steps: ["Ask Gemini to choose safe demo-data tools", "Run read-only tools and verify deterministic scheduling", "Present an answer and request approval before saving"] };
   yield { type: "step", index: 0 };
   const response = await fetch("/api/agent", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ prompt, model, stream: true, context: campusRequest(context) }),
+    body: JSON.stringify({ prompt, originalPrompt, model, stream: true, context: campusRequest(context) }),
     signal, cache: "no-store",
   });
 
