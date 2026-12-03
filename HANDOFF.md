@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, campus task evaluation integration
+
+- Added `web/tests/campus-agent-evaluation.test.ts`: eight fictional campus scenarios, each replayed through the actual Gemini and OpenRouter text runtime with scripted transport and the real deterministic executor. Checks observed tool names, required cards, structured evidence, unchanged input context and top-level completion flags. Includes one negative scoring test. Does not duplicate the concurrent conversation-first evaluation.
+- Verification: targeted evaluation 17 passed, one live test skipped. Full npm test and copy check passed in the shared integration worktree (517 tests: 514 passed, zero failed, three skipped), including the concurrent uncommitted conversation policy tests. TypeScript noEmit and ESLint of the added file passed. No real-provider requests, build or browser E2E. Scripted calls are not a model-selection accuracy measurement or proof of hallucination resistance.
+- Optional live replay: from web with provider configuration and explicit cost approval, run `COMPASS_RUN_LIVE_CAMPUS_EVAL=1 node --experimental-strip-types --test tests/campus-agent-evaluation.test.ts`. Reports per-scenario observed tools, cards, requested/actual model, elapsed time and answer for manual rubric review. Strict scenario expectations are regression targets, not a complete semantic grader. Token usage and cost instrumentation not yet integrated.
+- Same isolated integration branch; preserved other session's working changes to gemini-agent.ts, HANDOFF.md and conversation tests. No push, merge or deploy.
+
+
 ### 3 Dec 2026, scoped context and memory integration
 
 - Reused the existing session memory and conversation store. Bound memory to the demo profile, conversation identity and temporary-chat flag at creation, restore and execution. The text API rejects unscoped or mismatched memory and its implicit gap overrides. This guards accidental cross-conversation mixing in the demo, not authenticated multi-user access. Temporary chats retain their own in-session memory; the existing persistence exclusion remains.
