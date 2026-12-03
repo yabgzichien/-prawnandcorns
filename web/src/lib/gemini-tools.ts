@@ -114,11 +114,12 @@ export function prepareDemoMemoryContext(raw: unknown) {
     cancelledBookings: context.library.cancelledBookings, asOf: context.campus.asOf,
   });
   const stale = Boolean(context.memory && context.memory.scheduleStamp !== currentStamp);
+  const memoryContext = formatMemoryForGemini(context.memory, stale);
   if (stale) {
     context.memory = null;
     context.gapOverrides = undefined;
   }
-  return { context, memoryContext: formatMemoryForGemini(context.memory, stale), currentStamp, discardedMemory: !context.memory };
+  return { context, memoryContext, currentStamp, discardedMemory: !context.memory };
 }
 
 export type DemoExecutorOptions = {

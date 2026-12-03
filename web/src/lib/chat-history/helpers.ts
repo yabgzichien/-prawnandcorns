@@ -419,14 +419,17 @@ export function rebuildMemoryForMessages(
     if (cur.role !== "user") continue;
     const next = messages[i + 1];
     if (!next || next.role !== "agent" || !next.done || next.status === "error" || next.status === "stopped") continue;
-    if (next.snapshotStamp && next.snapshotStamp !== scheduleStamp) continue;
+    const toolFree = next.status === "complete" && next.mode === "gemini" && next.tools.length === 0 && next.cards.length === 0 && !cur.attachmentMeta && !/^\*\*Offline demo mode:/i.test(next.text);
+    const stale = Boolean(next.snapshotStamp && next.snapshotStamp !== scheduleStamp);
+    if (stale && !toolFree) continue;
     if (!next.text && next.cards.length === 0) continue;
     mem = updateMemoryFromTurn(mem, {
       userText: cur.text,
       assistantText: next.text,
+      toolFree,
       cards: next.cards as Array<{ kind: string; [key: string]: unknown }>,
       scheduleStamp,
-      assignments,
+      assignments: stale ? undefined : assignments,
     });
   }
   return mem;

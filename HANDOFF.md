@@ -399,12 +399,30 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 3 Dec 2026, conversational memory continuity across schedule changes
+
+- Increased the bounded recent dialogue window from six messages to sixteen and each retained message from 240 to 480 characters. Retain complete tool-free, card-free dialogue pairs as untrusted conversational history when the campus schedule changes; clear old derived facts, active tool intent, parameters and simulation state. The server still rejects stale tool memory and implicit overrides, and includes only eligible dialogue in historical model context. Ordinary dialogue is not verified campus evidence. Scope checks remain unchanged.
+- Wired successful text-model completions and completed Live turns to the memory marker. Excluded attachment, tool, card, interrupted and offline-fallback paths from eligible retention. History rebuild retains eligible completed dialogue from its own prefix without replaying stale campus cards or reading future branch messages. Legacy unmarked session turns are conservatively discarded when stale.
+- Added five regression tests; four reproduced the missing behavior before implementation. First combined run exposed a removed safety-instruction phrase; restored it. Final targeted run 31 passed, full npm test including copy check 522 total, 519 passed, 3 skipped, zero failed. TypeScript noEmit and targeted ESLint passed. No real model calls, full build or browser E2E. The larger bounded window is not permanent memory, and tool-free dialogue is not a guarantee of factual correctness.
+- Reused the integration worktree on top of campus evaluation commit e1d0a5e. Preserved concurrent conversational policy/evaluation edits. No new dependencies, commit, push, merge or deployment.
+
+
+
 ### 3 Dec 2026, campus task evaluation integration
 
 - Added `web/tests/campus-agent-evaluation.test.ts`: eight fictional campus scenarios, each replayed through the actual Gemini and OpenRouter text runtime with scripted transport and the real deterministic executor. Checks observed tool names, required cards, structured evidence, unchanged input context and top-level completion flags. Includes one negative scoring test. Does not duplicate the concurrent conversation-first evaluation.
 - Verification: targeted evaluation 17 passed, one live test skipped. Full npm test and copy check passed in the shared integration worktree (517 tests: 514 passed, zero failed, three skipped), including the concurrent uncommitted conversation policy tests. TypeScript noEmit and ESLint of the added file passed. No real-provider requests, build or browser E2E. Scripted calls are not a model-selection accuracy measurement or proof of hallucination resistance.
 - Optional live replay: from web with provider configuration and explicit cost approval, run `COMPASS_RUN_LIVE_CAMPUS_EVAL=1 node --experimental-strip-types --test tests/campus-agent-evaluation.test.ts`. Reports per-scenario observed tools, cards, requested/actual model, elapsed time and answer for manual rubric review. Strict scenario expectations are regression targets, not a complete semantic grader. Token usage and cost instrumentation not yet integrated.
 - Same isolated integration branch; preserved other session's working changes to gemini-agent.ts, HANDOFF.md and conversation tests. No push, merge or deploy.
+
+
+### 3 Dec 2026, conversation-first policy and evaluation
+
+- Integrated the shared Gemini/OpenRouter conversation policy on top of scoped Context commit 88f69e1. Ordinary greetings, learning requests and feelings no longer instruct the model to enter planning or guided-question flows; scheduling remains explicit and campus facts remain tool-grounded. No tools, approvals, privacy boundaries or budgets removed.
+- Added two provider request-contract regression tests (red before the policy change, green after) and an opt-in eight-turn live evaluation matching the reported conversation. The offline evaluation checks tool selection rules; real-provider replay checks observed calls and emits the transcript with manual semantic criteria. No real-provider calls made. Run from web with a configured environment and COMPASS_RUN_LIVE_CONVERSATION=1 node --experimental-strip-types --test tests/conversational-evaluation.test.ts. Real response quality still requires human review.
+- Verification: 42 targeted tests passed; full npm test (including copy check) passed, 499 tests total, 497 passed, 2 skipped, 0 failed. TypeScript noEmit passed, targeted ESLint passed with four existing unused-variable warnings in gemini-agent.ts. Full production build and browser E2E not run. No new dependencies.
+- Remains open: evaluate real model behavior, preserve ordinary learning context across a schedule revision without trusting stale derived campus facts, and review the six-message history bound. No changes to other worktrees, no push, merge or deploy.
+
 
 
 ### 3 Dec 2026, scoped context and memory integration

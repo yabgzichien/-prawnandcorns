@@ -726,6 +726,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       contextNotes: resolution.contextNotes,
     };
 
+    let completedTextModel = false;
     let finalStatus: "complete" | "stopped" | "error" = "complete";
     let finalError: string | undefined;
 
@@ -762,6 +763,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
                 ? runGeminiAgent(contextualPrompt, ctx, ac.signal, selectedModel, modelContinuation ?? text)
                 : runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal),
           );
+          completedTextModel = useGem && !attachFile;
         }
       } catch (error) {
         if (ac.signal.aborted) {
@@ -805,6 +807,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
           nextMemory = updateMemoryFromTurn(resolution.nextMemory, {
             userText: text,
             assistantText: streamedText,
+            toolFree: completedTextModel && currentAgent.tools.length === 0 && streamedCards.length === 0 && !attachmentMeta,
             intent: resolution.intentOverride,
             cards: streamedCards,
             scheduleStamp: currentStamp,
@@ -1160,7 +1163,7 @@ export function AgentPanel({ inline = false }: { inline?: boolean }) {
       const createdAt = new Date().toISOString();
       messages.push({ id: ++idRef.current, role: "user", text: turn.user, createdAt });
       messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools: [], cards: [], done: true, status: turn.interrupted ? "stopped" : "complete", mode: "gemini", model: "Gemini Live" });
-      if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, cards: [], scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
+      if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, toolFree: true, cards: [], scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
     }
     commitConversation({ ...current, messages, memory, updatedAt: new Date().toISOString(), title: current.titleSource === "auto" && !current.messages.length && !current.branchedFromId ? generateConversationTitle(turns[0].user) : current.title }, true);
   };
