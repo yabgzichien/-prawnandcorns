@@ -20,7 +20,7 @@ test.beforeEach(async ({ page, context }) => {
     : route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Gemini API key not configured." }) }));
 });
 
-const assistant = (page: Page) => page.getByRole("dialog", { name: "Compass assistant" });
+const assistant = (page: Page) => page.getByLabel("Compass assistant", { exact: true });
 async function ask(page: Page, text: string) {
   const dialog = assistant(page);
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill(text);

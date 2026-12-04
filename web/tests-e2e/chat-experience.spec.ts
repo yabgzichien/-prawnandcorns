@@ -31,7 +31,7 @@ test("Phase 1: multi-conversation history, search, date grouping, reload recover
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   // Conversation A: D6 + 30 min gap context
@@ -78,7 +78,7 @@ test("Card safety: restored saved actions do not duplicate and live booking card
 
   // Book a study room via the assistant card
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   await composer.fill("Book a study room for 2 tomorrow at 3pm");
@@ -131,7 +131,7 @@ test("Phase 2: rename, pin, archive, delete confirmation, copy, regenerate, prom
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   await composer.fill("Help me plan my week");
@@ -242,7 +242,7 @@ test("Phase 3: streaming Stop and Retry recovery, Shift+Enter newlines, attachme
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   // Shift+Enter inserts newline without sending
@@ -296,7 +296,7 @@ test("Phase 4 & resilience: Clear memory, Temporary chat, corrupted storage reco
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   // Corrupted storage recovery notice appeared cleanly without blocking usage
@@ -386,7 +386,7 @@ test("Side Panel <-> Full-screen mode switching preserves campus page, live stre
 
   // Open in Side Panel Mode (non-modal beside Map page) and interact in offline Demo mode first
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const workspace = assistant.locator("[data-assistant-mode]");
   await expect(workspace).toHaveAttribute("data-assistant-mode", "side");
   await assistant.getByText("Assistant settings", { exact: true }).click();
@@ -447,7 +447,7 @@ test("Full-screen mode restores across reload and mobile renders edge-to-edge in
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByRole("button", { name: "Full screen" }).click();
 
   // Empty state starts with 4 quick tasks and opens Explore tools popover without growing height
@@ -514,7 +514,7 @@ test("Empty state adapts to current page, prefills complex prompts safely, and s
   // Library page recommends room actions first
   await page.goto("/library", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const quickTasks = assistant.getByRole("group", { name: "Quick tasks" });
   await expect(quickTasks.getByRole("button", { name: "Book study room" })).toBeVisible();
   await expect(quickTasks.getByRole("button", { name: "My room bookings" })).toBeVisible();

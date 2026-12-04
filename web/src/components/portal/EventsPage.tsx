@@ -7,6 +7,7 @@ import { resetScenario, triggerEvent } from "@/lib/world/storage";
 import type { EventGroup, ScenarioEvent } from "@/lib/world/types";
 import { Badge, PButton, PCard, PageTitle, type PTone } from "./ui";
 import { useTriggered } from "./useScenario";
+import { PhoneControl } from "./PhoneControl";
 
 const GROUP_TONE: Record<EventGroup, PTone> = { Lecturer: "blue", "Academic Centre": "purple", "Finance Office": "green", Clubs: "orange", Library: "teal", "Inbox and systems": "gray" };
 const SHOWS_IN: Record<ScenarioEvent["system"], string> = { moodle: "Moodle", ac: "Academic Centre", finance: "Finance Office", mail: "University email", library: "Library rooms" };
@@ -74,6 +75,7 @@ export function EventsPage() {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-[76px]" aria-label="Run guide">
+          <PhoneControl />
           <PCard title={<span className="inline-flex items-center gap-2"><History size={17} className="text-[var(--p-primary)]" aria-hidden />Triggered so far</span>} subtitle="In the order they happened" action={<PButton small variant="light" onClick={() => resetScenario()} disabled={triggered.length === 0}>Reset</PButton>} bodyClass="p-4">
             {triggered.length === 0 ? <p className="text-[0.85rem] text-[var(--p-muted)]">Nothing yet. The invented campus is in its starting state.</p> : (
               <ol className="list-decimal space-y-1.5 pl-5 text-[0.85rem]">{triggered.map((id) => <li key={id}>{EVENT_BY_ID[id]?.title ?? id}</li>)}</ol>

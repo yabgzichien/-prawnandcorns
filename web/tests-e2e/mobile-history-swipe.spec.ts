@@ -6,7 +6,7 @@ test("history follows touch, cancels, opens and closes without replacing the dra
   test.skip(browserName !== "chromium", "CDP touch input requires Chromium");
   await page.goto("/courses", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const toggle = assistant.getByRole("button", { name: "Toggle conversation history" });
   const history = assistant.getByRole("complementary", { name: "Conversation history" });
   const drawer = assistant.locator("[data-history-drawer]");
@@ -70,7 +70,7 @@ for (const width of [320, 744]) {
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: width === 320 ? "light" : "dark" });
     await page.goto("/courses", { waitUntil: "networkidle" });
     await page.keyboard.press("ControlOrMeta+k");
-    const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+    const assistant = page.getByLabel("Compass assistant", { exact: true });
     const toggle = assistant.getByRole("button", { name: "Toggle conversation history" });
     const drawer = assistant.locator("[data-history-drawer]");
     await toggle.click();
@@ -92,7 +92,7 @@ for (const width of [320, 744]) {
 test("Escape dismisses one layer even while the drawer has no focused control", async ({ page }) => {
   await page.goto("/courses", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const toggle = assistant.getByRole("button", { name: "Toggle conversation history" });
   const drawer = assistant.locator("[data-history-drawer]");
   for (let i = 0; i < 5; i++) {
@@ -113,7 +113,7 @@ test("drawer tracks distance continuously and can reverse before settling", asyn
   test.skip(browserName !== "chromium", "CDP touch input requires Chromium");
   await page.goto("/courses", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const toggle = assistant.getByRole("button", { name: "Toggle conversation history" });
   const drawer = assistant.locator("[data-history-drawer]");
   await expect(toggle).toBeVisible();

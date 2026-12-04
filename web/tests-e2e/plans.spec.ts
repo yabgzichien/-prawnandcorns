@@ -13,7 +13,7 @@ test.beforeEach(async ({ page, context }) => {
 });
 
 const calendar = (page: Page) => page.getByRole("region", { name: "Master calendar" });
-const assistant = (page: Page) => page.getByRole("dialog", { name: "Compass assistant" });
+const assistant = (page: Page) => page.getByLabel("Compass assistant", { exact: true });
 const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}")[k] ?? [], key);
 
 async function openCalendar(page: Page) {

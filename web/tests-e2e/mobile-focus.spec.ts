@@ -15,7 +15,7 @@ for (const width of [320, 390]) {
     await page.getByRole("button", { name: "Quick actions" }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
-    const chat = page.getByRole("dialog", { name: "Compass assistant" });
+    const chat = page.getByLabel("Compass assistant", { exact: true });
     await expect(chat).toBeVisible();
     const input = chat.getByRole("textbox", { name: "Message Compass" });
     await expect(input).toBeVisible();

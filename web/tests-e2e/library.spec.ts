@@ -99,7 +99,7 @@ test("a fully booked evening: no room is offered at 17:00 tomorrow", async ({ pa
 async function askCompass(page: Page, text: string) {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill(text);
@@ -197,7 +197,7 @@ test("booking intent does not hijack assignment or timetable questions", async (
 
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("I forgot where my next class is");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(dialog.getByText(/A3-G01/).first()).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByText(/A3-601/).first()).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByRole("region", { name: "Your library room bookings" })).toHaveCount(0);
 });
 

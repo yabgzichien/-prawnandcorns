@@ -747,3 +747,16 @@ Keep existing OpenRouter chat. Use dedicated server-only Gemini Live key and sho
 **Acceptance:** first visit shows the welcome with no text field; sign-in has one textbox and no password field; the typed name appears on the card, in "Signed in as", on Today and after reload; the demo name option keeps Alex; Skip and Escape save `skipped`; Allow, partial Allow, blocked storage and the result states behave as in UX-ADR-008; Reset demo brings the flow back and forgets the name; Plan my week leaves focus in the assistant; at 320 px every step's buttons are on screen with no horizontal scroll; copy passes `check:copy`.
 
 **Not done yet:** the guided spotlight tour of Today, the assistant and the map is deferred until the final UI is confirmed. The agent does not know about the committee role.
+
+## UX-ADR-030: Trigger the demo from a phone through a shared room
+
+**Date:** 3 December 2026
+**Status:** Proposed, design only, pending team review
+
+**Problem:** The console and Compass only stay in step inside one browser on one computer, so the presenter has to switch tabs on stage to trigger each event. That breaks the moment where Compass notices a change by itself.
+
+**Options reviewed:** a Supabase table with Realtime, Supabase Broadcast without storage, Neon or Upstash with polling through a Vercel route, a Vercel route in front of Supabase with a server-side key, and a LAN-only link. The full comparison is in `docs/superpowers/specs/2026-12-03-remote-demo-control-design.md`.
+
+**Decision:** Use a Supabase table with Realtime. Each device mirrors only the keys its role owns into the room and copies the other role's keys into local storage, so existing readers do not change. There is a phone cue list at `/demo/remote`. With no room, the app runs locally exactly as today, and the two-tab flow remains the pitch fallback.
+
+**Acceptance:** see section 7 of the spec, in particular a two-context Playwright test, reset from either device, no overwrite of the laptop's student state by the phone, the typed student name never leaving the device, and a status label that never claims a link it does not have.

@@ -51,7 +51,7 @@ test("P0.2 daily briefing prioritises today's commitments, explains why, and upd
 test("P0.1 multi-turn contextual memory preserves constraints and clears on New chat", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
 
   // Turn 1: D6 lunch
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("Can I go to D6 for lunch before my next class?");
@@ -94,7 +94,7 @@ test("P0.3 + cross-feature integration: briefing -> club event what-if -> leave 
   await briefing.locator(".briefing-more-actions summary").click();
   await briefing.getByRole("button", { name: "Open assistant" }).click();
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
 
   // 2. Ask about attending club event tonight
@@ -176,7 +176,7 @@ test("Gemini failure falls back gracefully and P0 UI fits narrow 375px mobile vi
   expect(await briefing.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
   await page.getByRole("button", { name: "Ask Compass" }).click();
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("What if I spend one hour at D6?");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
 

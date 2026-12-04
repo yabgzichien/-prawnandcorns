@@ -20,7 +20,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect.poll(() => composer.evaluate(el => getComputedStyle(el).borderTopStyle)).toBe("dashed");
     expect(await composer.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(normalComposer);
     await chat.getByRole("button", { name: "Full screen" }).click();
-    const expanded = page.getByRole("dialog", { name: "Compass assistant" });
+    const expanded = page.getByLabel("Compass assistant", { exact: true });
     await expect(expanded.locator('[data-temporary-chat="true"]')).toBeVisible();
     expect(await expanded.locator('[data-chat-main]').evaluate(el => getComputedStyle(el).backgroundColor)).toBe(await page.locator('[data-temporary-chat="true"]').evaluate(el => getComputedStyle(el).backgroundColor));
     await expanded.getByRole("button", { name: "Return to side panel" }).click();
