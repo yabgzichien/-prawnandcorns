@@ -399,6 +399,21 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, phone control now carries the Proactive Agent walkthrough state
+- Reported: on production, with the console open in one browser and Compass in another, the triggers did nothing. Two causes. (1) The browsers were never in one room (the Supabase table held no rows from the user's attempt), so the laptop must press "Link a phone" on /demo and then go to Compass, and the phone must open the link. (2) After main added the Proactive Agent walkthrough, the console reads `compass:connections:v1`, `compass:sync:v1` and `compass:notifications:v1` and writes `compass:demo-followup:v1`. None of them were mirrored, so the phone showed "Connect and sync first" and kept every button disabled.
+- Changed `web/src/lib/room/mirror.ts`: the first three are now laptop-owned, `demo-followup` is phone-owned. Measured with all three systems connected: sync state about 6 KB, under the 64 KB limit. The console never runs sync (`CampusProvider` skips `/demo`), so the phone cannot overwrite them.
+- Added a unit test (`tests/room.test.ts`) and `web/tests-e2e/phone-room.spec.ts` (laptop connects Moodle, phone sees "Moodle: Ready" and triggers a new assignment, the laptop gets the event). The e2e fails without the fix at "Moodle: Ready" and passes with it, against the real Supabase project. It skips where the Supabase values are absent.
+- Not verified: a real phone, the later follow-up and notification steps of the walkthrough after the trigger, and the room test rows left in the table (`4ku3wfec`, `testroom*`, `xpcrcamd` are test data and can be deleted).
+
+### 4 Dec 2026, OpenRouter and Gemini Live key set on Vercel Production (user authorized)
+
+- No files changed. At the user's request, set four env vars on the Vercel project `xmum-compass`, Production environment only, via `vercel env rm`/`vercel env add`: overwrote the existing `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_FALLBACK_MODEL` with values the user pasted in chat, and added `GEMINI_LIVE_API_KEY` as a new variable (the project already had a separate `GEMINI_API_KEY`, left untouched).
+- Not done: `GEMINI_LIVE_ENABLE_REMOTE`, `GEMINI_LIVE_ALLOWED_ORIGIN` and the Upstash Redis vars that the "production voice call access fix" entry below says are also required to actually activate production voice. Setting only `GEMINI_LIVE_API_KEY` does not enable remote Gemini Live access by itself.
+- Preview and Development environments were not touched (user chose Production only).
+- Redeployed Production immediately after (user authorized) via `vercel redeploy <latest-deployment-url> --target production`, promoting deployment AdeTgKKQCFj8fYJ14pQvJNq97fNf, aliased to https://xmum-compass.vercel.app. Build succeeded ("Ready in 2m"); a plain `curl` to the alias returned HTTP 200 afterward.
+- Verified with `curl` against the live production alias: `GET /api/agent` reports `configured:true, provider:"openrouter"`; `POST /api/agent` with a real prompt returned a genuine model reply (`"text":"pong"`, model `google/gemini-3.1-flash-lite`, HTTP 200), confirming the new `OPENROUTER_API_KEY` works end to end in production.
+- `GET /api/live-token` on production returns `configured:false, localOnly:true, reason:"deployment_disabled"` as expected, since `GEMINI_LIVE_ENABLE_REMOTE`/`GEMINI_LIVE_ALLOWED_ORIGIN` were intentionally not set. `GEMINI_LIVE_API_KEY` is present on Vercel but not exercised by any live call; its correctness is unverified.
+
 ### 4 Dec 2026, e2e specs brought in line with main's redesign (branch feat/phone-demo-room)
 - Changed only test files in `web/tests-e2e/`:
   - In 22 specs, `getByRole("dialog", { name: "Compass assistant" })` became `getByLabel("Compass assistant", { exact: true })`. The desktop Today assistant is now an inline `complementary` panel (AgentPanel.tsx), so the old locator found nothing. `assistant-fullscreen-motion.spec.ts` was left alone because it checks dialog against complementary on purpose.

@@ -1,7 +1,11 @@
 import { ASKA_UPDATES_KEY } from "../aska.ts";
+import { CONNECTIONS_KEY } from "../connectors/connections.ts";
 import { DEMO_NAME } from "../data/academics.ts";
 import { DECISIONS_KEY } from "../events/types.ts";
+import { NOTIF_KEY } from "../notifications.ts";
 import { REPLACEMENTS_KEY, REPLACEMENT_ANSWERS_KEY } from "../replacement/types.ts";
+import { DEMO_FOLLOWUP_KEY } from "../sync/assignment-followup.ts";
+import { SYNC_KEY } from "../sync/store.ts";
 import { CUSTOM_MAIL_KEY, MAIL_READ_KEY, SCENARIO_KEY } from "../world/storage.ts";
 
 /**
@@ -20,8 +24,10 @@ export const ROOM_STUDENT_KEY = "compass:room-student:v1";
 export const STUDENT_STATE_KEY = "xmum-compass:v1";
 export const MAX_VALUE = 65536;
 
-const STUDENT_OWNED = [STUDENT_STATE_KEY, REPLACEMENT_ANSWERS_KEY];
-export const SYNCED_KEYS = [SCENARIO_KEY, CUSTOM_MAIL_KEY, ASKA_UPDATES_KEY, MAIL_READ_KEY, DECISIONS_KEY, REPLACEMENTS_KEY, ...STUDENT_OWNED];
+// Connections, sync results and notifications are written by Compass and read by the console's Proactive Agent walkthrough,
+// which stays disabled ("Connect and sync first") unless the phone can see them. The follow-up trigger goes the other way.
+const STUDENT_OWNED = [STUDENT_STATE_KEY, REPLACEMENT_ANSWERS_KEY, CONNECTIONS_KEY, SYNC_KEY, NOTIF_KEY];
+export const SYNCED_KEYS = [SCENARIO_KEY, CUSTOM_MAIL_KEY, ASKA_UPDATES_KEY, MAIL_READ_KEY, DECISIONS_KEY, REPLACEMENTS_KEY, DEMO_FOLLOWUP_KEY, ...STUDENT_OWNED];
 export const ownerOf = (key: string): Role => (STUDENT_OWNED.includes(key) ? "student" : "console");
 const localKey = (key: string, role: Role) => (role === "console" && key === STUDENT_STATE_KEY ? ROOM_STUDENT_KEY : key);
 

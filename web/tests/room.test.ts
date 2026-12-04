@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createMirror, isRoomCode, newRoomCode, readRoom, redactName, ROOM_KEY, ROOM_STUDENT_KEY, STUDENT_STATE_KEY, studentStateKey, type Role } from "../src/lib/room/mirror.ts";
+import { CONNECTIONS_KEY } from "../src/lib/connectors/connections.ts";
+import { DEMO_FOLLOWUP_KEY } from "../src/lib/sync/assignment-followup.ts";
+import { SYNC_KEY } from "../src/lib/sync/store.ts";
 import { SCENARIO_KEY } from "../src/lib/world/storage.ts";
 
 const memory = () => {
@@ -95,4 +98,21 @@ test("console pages read the mirrored student state only while this device is th
   assert.equal(studentStateKey(s), ROOM_STUDENT_KEY);
   s.setItem(ROOM_KEY, JSON.stringify({ room: "bad", role: "console" }));
   assert.equal(readRoom(s), null);
+});
+
+test("the phone sees what Compass connected and synced, and the follow-up trigger goes back to the laptop", () => {
+  const { rows, student, console: phone } = pair();
+  student.mirror.start({});
+  phone.mirror.start({ ...rows });
+  student.storage.setItem(CONNECTIONS_KEY, '{"moodle":true}');
+  student.storage.setItem(SYNC_KEY, '{"snapshot":{"asOf":{"moodle":"x"}}}');
+  student.mirror.scan();
+  assert.equal(phone.storage.getItem(CONNECTIONS_KEY), '{"moodle":true}');
+  assert.equal(phone.storage.getItem(SYNC_KEY), '{"snapshot":{"asOf":{"moodle":"x"}}}');
+  phone.storage.setItem(DEMO_FOLLOWUP_KEY, '"moodle:a7"');
+  phone.mirror.scan();
+  assert.equal(student.storage.getItem(DEMO_FOLLOWUP_KEY), '"moodle:a7"');
+  phone.storage.setItem(CONNECTIONS_KEY, "{}"); // the phone cannot overwrite what Compass owns
+  phone.mirror.scan();
+  assert.equal(student.storage.getItem(CONNECTIONS_KEY), '{"moodle":true}');
 });
