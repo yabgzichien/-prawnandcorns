@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { VoiceRing } from "voice-ring";
 import { useReducedMotion } from "motion/react";
-import { Captions, Mic, MicOff, Phone, PhoneOff, Settings2, X } from "lucide-react";
+import { Captions, CaptionsOff, Mic, MicOff, Phone, PhoneOff, Settings2, X } from "lucide-react";
 import { LiveClient, type LiveStatus } from "@/lib/live-client";
+import { playCallTone } from "@/lib/call-tones";
 import type { LiveTurn } from "@/lib/live-protocol";
 import Image from "next/image";
 import { avatarSource, sanitizeAddressName, livePreferences, sanitizeAgentProfile, saveAgentProfile, type AgentProfile } from "@/lib/agent-profile";
@@ -22,6 +23,7 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
   const client = useRef<LiveClient | null>(null);
   const turns = useRef<LiveTurn[]>([]);
   const connectedAt = useRef<number | null>(null);
+  const hangupTonePlayed = useRef(false);
   const [status, setStatus] = useState<LiveStatus | "idle">("idle");
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [deploymentDisabled, setDeploymentDisabled] = useState(false);
@@ -72,11 +74,17 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
     setMuted(false);
     setElapsed(0);
     connectedAt.current = null;
+    hangupTonePlayed.current = false;
     followCaption.current = true;
     setTranscript({ user: "", assistant: "" });
+    playCallTone("start");
     const call = new LiveClient({
       onStatus: (next, message) => {
         if (next === "listening" && connectedAt.current === null) connectedAt.current = performance.now();
+        if (next === "ended" && !hangupTonePlayed.current) {
+          hangupTonePlayed.current = true;
+          playCallTone("end");
+        }
         setStatus(next);
         if (message) setNotice(message);
       },
@@ -92,6 +100,10 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
     void call.start();
   };
   const close = () => {
+    if (busy && !hangupTonePlayed.current) {
+      hangupTonePlayed.current = true;
+      playCallTone("end");
+    }
     client.current?.dispose();
     client.current = null;
     onClose(turns.current.slice());
@@ -111,11 +123,14 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
   return <dialog ref={dialog} aria-label="Compass Live" onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }} className="live-call-dialog">
     <div className="live-call-shell">
       <header className="live-call-header">
-        <div>
-          <h2 className="live-call-headerTitle">Voice call</h2>
-          <p className="live-call-timer">{connected ? clockLabel(elapsed) : ""}</p>
+        <div className="live-call-headerIdentity">
+          <span className={`live-call-dot ${connected ? "is-live" : status === "connecting" ? "is-connecting" : ""}`} aria-hidden="true" />
+          <div>
+            <h2 className="live-call-headerTitle">Voice call</h2>
+            <p className="live-call-timer">{connected ? clockLabel(elapsed) : status === "connecting" ? "Calling..." : ""}</p>
+          </div>
         </div>
-        <div className="live-call-headerActions">{!busy && <button type="button" aria-label="Customize agent" aria-expanded={editing} onClick={() => setEditing(v => !v)} className="press live-call-iconButton"><Settings2 size={20}/></button>}<button type="button" aria-label="Close live conversation" onClick={close} className="press live-call-iconButton"><X size={20}/></button></div>
+        <div className="live-call-headerActions">{!busy && <button type="button" aria-label="Customize agent" aria-expanded={editing} onClick={() => setEditing(v => !v)} className="press live-call-iconButton"><Settings2 size={20} strokeWidth={1.75} aria-hidden="true"/></button>}<button type="button" aria-label="Close live conversation" onClick={close} className="press live-call-iconButton"><X size={20} strokeWidth={1.75} aria-hidden="true"/></button></div>
       </header>
 
       {editing && !busy ? <div className="live-call-profilePanel"><h3>Make it yours</h3><AgentProfileEditor profile={profile} onChange={updateProfile} onUploadBusy={setUploadingAvatar}/>{profileNotice && <p role="alert">{profileNotice}</p>}<button type="button" className="btn btn-primary" disabled={uploadingAvatar} onClick={() => { setProfile(sanitizeAgentProfile(profile)); setEditing(false); }}>Done</button></div> : <div className="live-call-stage" data-captions={captions}>
@@ -159,15 +174,10 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
         {configured === false && <p className="live-call-notice" role="alert">{deploymentDisabled ? "Voice calling is not enabled on this deployment. You can still use text chat." : "Voice is unavailable. Check your setup."}</p>}
         {notice && <p className="live-call-notice" role="alert">{notice}</p>}
         {busy ? <div className="live-call-controls">
-          <button type="button" aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={muted} onClick={toggleMute} className="press live-call-control"><span className="live-call-controlCircle">{muted ? <MicOff size={22}/> : <Mic size={22}/>}</span><span>{muted ? "Unmute" : "Mute"}</span></button>
-          <button type="button" aria-label="Toggle captions" aria-pressed={captions} onClick={() => { followCaption.current = true; setCaptions(!captions); updateProfile({ ...profile, captions: !captions }); }} className="press live-call-control"><span className="live-call-controlCircle"><Captions size={22}/></span><span>Captions</span></button>
-          <button type="button" aria-label="End call" onClick={close} className="press live-call-control live-call-controlEnd"><span className="live-call-controlCircle"><PhoneOff size={23}/></span><span>End call</span></button>
-        </div> : <button type="button" disabled={!configured || editing} onClick={start} className="press btn btn-primary w-full disabled:opacity-40"><Phone size={20}/>{status === "idle" ? "Start call" : "Start another call"}</button>}
-        {!busy && <details className="live-call-privacy">
-          <summary>Voice &amp; privacy</summary>
-          <p>Audio is sent to Google Gemini. Compass does not save raw audio. {temporary ? "Temporary chat is not saved locally." : "Completed transcripts return to chat."} Calls last up to five minutes. Use fictional details only. Campus tools read the fictional timetable and assignments. Hiding captions does not disable transcription. Use text chat to review and confirm actions.</p>
-        </details>}
-        {status === "idle" && <p className="live-call-footnote">Audio and your display first name are sent to an AI service. Use fictional details only.</p>}
+          <button type="button" aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={muted} onClick={toggleMute} className="press live-call-control"><span className="live-call-controlCircle">{muted ? <MicOff size={22} strokeWidth={1.75} aria-hidden="true"/> : <Mic size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{muted ? "Unmute" : "Mute"}</span></button>
+          <button type="button" aria-label="Toggle captions" aria-pressed={captions} data-captions-state={captions ? "on" : "off"} onClick={() => { followCaption.current = true; setCaptions(!captions); updateProfile({ ...profile, captions: !captions }); }} className="press live-call-control"><span className="live-call-controlCircle">{captions ? <Captions size={22} strokeWidth={1.75} aria-hidden="true"/> : <CaptionsOff size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{captions ? "Captions on" : "Captions off"}</span></button>
+          <button type="button" aria-label="End call" onClick={close} className="press live-call-control live-call-controlEnd"><span className="live-call-controlCircle"><PhoneOff size={23} strokeWidth={1.75} aria-hidden="true"/></span><span>End call</span></button>
+        </div> : <button type="button" disabled={!configured || editing} onClick={start} className="press btn btn-primary live-call-startBtn w-full disabled:opacity-40"><Phone size={20} strokeWidth={1.75} aria-hidden="true"/>{status === "idle" ? "Start call" : "Start another call"}</button>}
         {busy && temporary && <p className="live-call-footnote">Temporary chat</p>}
       </footer>
     </div>

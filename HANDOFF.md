@@ -399,6 +399,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, Live call icons, call tones, mobile call UI, and PR #27 conflict resolution
+
+- **PR #27 conflict resolution:** Merged `origin/main` (`3299a93`, `a2467c9`) into `fix/compass-chat-experience-polish`, preserving `origin/main`'s viewport-locked Today layout, live voice route hardening, and automatic reaction follow-ups alongside PR #27's `.compass-composer-icon` transition and detached-stream scroll polish.
+- **Live call polish (`LiveConversation.tsx`, `call-tones.ts`, `globals.css`):** Differentiated Captions enabled (`Captions`, `Captions on`) vs disabled (`CaptionsOff`, `Captions off`) icons and states; added synthesized Web Audio `playCallTone("start" | "end")` chimes on call start and hangup; styled `<= 600px` mobile viewports as a full-screen dark phone call surface with pulsing status dot, circular 3-button dock, and green `Start call` button; removed `Voice & privacy` disclosure and idle privacy footnote from `LiveConversation.tsx` and `live-conversation.spec.ts`.
+- **Verification:** `npm run check:copy`, `npm test` (`620` passed, `3` skipped, `0` failed), `npm run lint` (`0` errors, `6` pre-existing warnings), `npx tsc --noEmit`, `npm run build` (31 routes), and Playwright `live-conversation.spec.ts` (`12/12` passed, `32.2s`) all passed against the rebuilt bundle. Physical phone speaker audio was not hardware-tested.
+
 ### 4 Dec 2026, QR code for the phone link
 - `web/src/components/portal/PhoneControl.tsx` now shows a QR code of the phone link above the text link (new dependency `qrcode.react`, SVG, no network). `phone-room.spec.ts` checks the code is on the page. The code was decoded from a screenshot with jsQR and matched the shown link exactly. Looked at the card in Chromium at 1280px.
 - Ran in `web/`: `check:copy`, `npm test`, `lint` (0 errors) and `build`: all passed (623 tests, 0 failed; 6 lint warnings in files this change does not touch).
@@ -939,6 +945,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Integration branch `integration/compass-agent-harness-20261203`, based on GitHub main `fcacd2d` (PR 16). Adapted the previously isolated run budget and tool registry into the actual Gemini and OpenRouter text runtime; shared 55-second request deadline, seven logical model turns, fourteen reserved tool calls across attempts, recursive argument validation against the thirty existing declarations, and cancellation propagation to notice extraction. Preserved user approval and the existing guided-question defaults. Live and proactive channels are not enabled by this registry. No new dependencies.
 - Added six integration tests. First full suite revealed missing worktree dependencies and the legacy guided-question inputType default. Reused existing node_modules by symlink, retained defaults, and reran. Copy check and full unit suite passed (469 tests: 468 passed, one skipped, zero failures), TypeScript noEmit passed, targeted ESLint passed with four existing unused-variable warnings. No real provider calls. The shared deadline bounds cooperative asynchronous work; logical model turns do not count individual transport retries or nested extraction calls.
 - Task journal, calendar guarded-create adapter, context and evaluation integration remain open; the previous isolated patches are not all imported. No push, merge, deploy, full production build or E2E performed. Disk free approximately 11 GiB; avoid another dependency install or unnecessary worktree. Keep the isolated worktree for follow-up; original checkout and other worktree untouched.
+
+### 3 Dec 2026, Chat interaction polish release candidate
+
+- Consistent truthful activity states, restrained animation, streamlined provider copy, shared composer icon transition, mobile text coalescing, scroll following and floating Latest, no replay on restored cards, sticky workspace height fix.
+- New code is isolated from parallel workspace and proactive branches. See PR for candidate checks and remaining device verification.
 
 
 ### 3 Dec 2026, Live Conversation release candidate

@@ -725,6 +725,10 @@ The existing composer renders one question at a time. Choose native date/time co
 
 Keep existing OpenRouter chat. Use dedicated server-only Gemini Live key and short-lived session token, explicit mic consent, five-minute local-only calls and transcript return. No campus tools or raw audio persistence.
 
+### 3 Dec 2026: Chat interaction polish
+
+Use shared motion states, only genuine tool feedback, minimal provider labels, no new dependency. Preserve reader scroll position and keyboard controls, and avoid layout changes for Latest.
+
 ## UX-ADR-029: First-run welcome tells the visitor who they are in the demo
 
 **Date:** 3 December 2026
