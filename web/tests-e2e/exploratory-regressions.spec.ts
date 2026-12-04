@@ -28,7 +28,7 @@ test("P0.1 and P2: reading joined clubs vs waitlists and singular tool call gram
   await expect(badmintonCard.getByRole("button", { name: "Waitlisted" })).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
   await assistant.getByLabel("Message").fill("what are the clubs that I join");
   await assistant.getByRole("button", { name: "Send" }).click();
@@ -50,7 +50,7 @@ test("P0.1 and P2: reading joined clubs vs waitlists and singular tool call gram
 test("P0.2: relative date 'later' uses demo date 2026-11-23 and requires missing time before saving", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
 
   await assistant.getByLabel("Message").fill("I need to go to swimming later");
@@ -72,7 +72,7 @@ test("P0.2: relative date 'later' uses demo date 2026-11-23 and requires missing
 test("P0.3: user-reported lecturer absence asks for clarification, keeps official timetable untouched, and offers hypothetical simulation", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
 
   await assistant.getByLabel("Message").fill("my lecturer will absent this week");

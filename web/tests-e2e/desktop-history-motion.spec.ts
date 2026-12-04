@@ -7,7 +7,7 @@ for (const fullscreen of [false, true]) {
     await page.goto("/");
     const inline = page.getByRole("complementary", { name: "Compass assistant" });
     if (fullscreen) await inline.getByRole("button", { name: "Full screen" }).click();
-    const chat = fullscreen ? page.getByRole("dialog", { name: "Compass assistant" }) : inline;
+    const chat = fullscreen ? page.getByLabel("Compass assistant", { exact: true }) : inline;
     const draft = chat.getByRole("textbox", { name: "Message Compass" });
     await draft.fill("Keep the draft");
     if (fullscreen) await expect.poll(async () => (await chat.boundingBox())!.width).toBeGreaterThan(1400);

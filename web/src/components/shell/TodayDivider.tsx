@@ -10,25 +10,7 @@ export function TodayDivider() {
     const root = handle.current?.parentElement;
     const chat = root?.querySelector<HTMLElement>("#today-chat");
     if (!root || !chat) return;
-    let frame = 0;
-    let previousTop = -1;
-    const updateHeight = () => {
-      const rootTop = root.getBoundingClientRect().top + parseFloat(getComputedStyle(root).paddingTop);
-      const top = Math.max(16, Math.round(rootTop));
-      if (top !== previousTop) {
-        root.style.setProperty("--today-visible-top", top + "px");
-        previousTop = top;
-      }
-    };
-    const schedule = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(updateHeight);
-    };
-    updateHeight();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule, { passive: true });
     const observer = new ResizeObserver(() => {
-      schedule();
       const style = getComputedStyle(root);
       const available = root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       setRange({ width: chat.offsetWidth, max: Math.max(304, available - 504) });
@@ -37,10 +19,6 @@ export function TodayDivider() {
     observer.observe(chat);
     return () => {
       observer.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      root.style.removeProperty("--today-visible-top");
       root.style.removeProperty("--chat-width");
     };
   }, []);

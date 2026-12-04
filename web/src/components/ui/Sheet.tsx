@@ -151,7 +151,7 @@ export function Sheet({
                   ? "inset-2 rounded-[24px] sm:inset-3"
                   : fitContent
                     ? `inset-0 m-auto h-fit max-h-[calc(100dvh-32px)] max-w-[calc(100vw-32px)] rounded-2xl ${panelWidthClass ?? "w-[460px]"}`
-                    : `bottom-3 right-3 top-3 rounded-[28px] ${panelWidthClass ?? (wide ? "w-[560px]" : "w-[440px]")}`
+                    : `bottom-3 ${desktopEntrance === "left" ? "left-3" : "right-3"} top-3 rounded-[28px] ${panelWidthClass ?? (wide ? "w-[560px]" : "w-[440px]")}`
                 : edgeToEdgeOnMobile
                   ? "inset-0 h-[100dvh] w-full rounded-none"
                   : `inset-x-0 bottom-0 max-h-[92dvh] ${fitContent ? "" : "min-h-[50dvh]"} rounded-t-[28px]`

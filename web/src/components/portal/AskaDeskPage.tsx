@@ -1,5 +1,6 @@
 "use client";
 
+import { studentStateKey } from "@/lib/room/mirror";
 import { useMemo, useState } from "react";
 import { CalendarClock, Check, Inbox } from "lucide-react";
 import { ASKA_UPDATES_KEY, DORM_KIND_LABEL, sanitizeTickets, sanitizeUpdates, type AskaStatus, type AskaTicket, type AskaUpdate } from "@/lib/aska";
@@ -22,7 +23,7 @@ const when = (iso: string) => { const d = new Date(iso); return `${dayShort(d)} 
  * saved data. The status changes made here are written to one key that only this window writes.
  */
 export function AskaDeskPage() {
-  const saved = useStored("xmum-compass:v1");
+  const saved = useStored(studentStateKey());
   const updatesText = useStored(ASKA_UPDATES_KEY);
   const tickets = useMemo(() => {
     try { const v: unknown = JSON.parse(saved); return sanitizeTickets(v && typeof v === "object" && !Array.isArray(v) ? (v as { tickets?: unknown }).tickets : []); } catch { return []; }

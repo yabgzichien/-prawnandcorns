@@ -1,24 +1,53 @@
 import { expect, test } from "@playwright/test";
 
-test("sticky chat fills the available viewport as Today scrolls", async ({ page }) => {
+test("Today chat composer remains anchored during rapid scrolling and resize", async ({ page }) => {
   await page.route("**/api/agent", r => r.fulfill({ json: { configured: false } }));
   await page.route("**/api/briefing", r => r.fulfill({ json: { configured: false } }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const chat = page.locator("#today-chat");
-  await expect(chat).toBeVisible();
-  for (const scroll of [0, 100, 450, 800, 5000]) {
-    await page.evaluate(y => window.scrollTo(0, y), scroll);
-    await expect.poll(async () => {
-      const box = await chat.boundingBox();
-      return Math.abs(900 - (box!.y + box!.height) - 16);
-    }).toBeLessThan(3);
+  const composer = chat.locator("[data-chat-composer]");
+  await expect(composer).toBeVisible();
+  await expect.poll(async () => Math.abs(900 - (await chat.boundingBox())!.y - (await chat.boundingBox())!.height - 16)).toBeLessThan(3);
+  // Deterministically create overflow in both scrollports without modifying app state.
+  await page.evaluate(() => {
+    for (const selector of [".today-dashboard", "[data-chat-scroll]"]) {
+      const filler = document.createElement("div");
+      filler.style.height = "2000px";
+      document.querySelector(selector)!.append(filler);
+    }
+  });
+  for (const selector of [".today-dashboard", "[data-chat-scroll]"]) {
+    const scrollport = page.locator(selector);
+    await expect(scrollport).toHaveCSS("scrollbar-width", "none");
+    expect(await scrollport.evaluate(el => {
+      el.scrollTop = 200;
+      return el.scrollTop;
+    })).toBeGreaterThan(0);
   }
-  await expect(page.getByRole("separator", { name: "Ask Compass width" })).not.toHaveAttribute("title", /.+/);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.setViewportSize({ width: 1440, height: 1200 });
+  const samples = await page.evaluate(async () => {
+    const footer = document.querySelector("[data-chat-composer]")!;
+    const chat = document.querySelector("#today-chat")!;
+    const start = footer.getBoundingClientRect().bottom;
+    const result = [];
+    for (const y of [400, 5, 900, 20, 1200, 0]) {
+      for (const selector of [".today-dashboard", "[data-chat-scroll]"]) {
+        document.querySelector(selector)!.scrollTo({ top: y, behavior: "instant" });
+      }
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      result.push({ delta: Math.abs(footer.getBoundingClientRect().bottom - start), gap: innerHeight - chat.getBoundingClientRect().bottom });
+    }
+    return result;
+  });
+  for (const sample of samples) {
+    expect(sample.delta).toBeLessThan(2);
+    expect(Math.abs(sample.gap - 16)).toBeLessThan(3);
+  }
+  await page.setViewportSize({ width: 1440, height: 760 });
   await expect.poll(async () => {
-    const b = await chat.boundingBox();
-    return Math.abs(1200 - (b!.y + b!.height) - 16);
+    const box = (await chat.boundingBox())!;
+    return Math.abs(760 - box.y - box.height - 16);
   }).toBeLessThan(3);
+  await expect(composer).toBeInViewport();
+  await expect(page.getByRole("separator", { name: "Ask Compass width" })).not.toHaveAttribute("title", /.+/);
 });

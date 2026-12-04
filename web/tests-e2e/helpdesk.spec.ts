@@ -5,7 +5,7 @@ test.use({ viewport: { width: 1280, height: 800 }, isMobile: false });
 async function prepareViaAssistant(page: Page, problem: string) {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill(problem);
@@ -17,8 +17,8 @@ async function prepareViaAssistant(page: Page, problem: string) {
 test("a hostel fault goes to an AskA ticket, not an email, and the student reviews before submitting", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const dialog = await prepareViaAssistant(page, "The air-con in D3-512 is leaking water onto the floor");
-  await expect(dialog.getByText(/reported on the AskA help desk, not by email/)).toBeVisible();
+  const dialog = await prepareViaAssistant(page, "The air-con in D3-512 is leaking water onto the floor since this morning");
+  await expect(dialog.getByText(/Here is your AskA ticket/)).toBeVisible(); // the guided reply; line 25 checks no mail link
   const card = dialog.getByRole("region", { name: "AskA ticket ready to review" });
   await expect(card.getByText("Operation and Maintenance Office > Hostel maintenance > Air-conditioner")).toBeVisible();
   await expect(card.getByText("Not submitted")).toBeVisible();
@@ -27,7 +27,7 @@ test("a hostel fault goes to an AskA ticket, not an email, and the student revie
   await dialog.getByRole("button", { name: "Review and submit" }).click();
   const form = page.getByRole("dialog", { name: "Submit an AskA ticket" });
   await expect(form).toBeVisible();
-  await expect(dialog).toBeHidden(); // one sheet at a time
+  await expect(page.getByRole("dialog", { name: "Compass assistant" })).toHaveCount(0); // one sheet at a time: the inline Today panel may stay, no modal assistant
   await expect(form.getByLabel("Block", { exact: true })).toHaveValue("D3");
   await expect(form.getByLabel("Room number", { exact: true })).toHaveValue("512");
   await expect(form.getByText(/Nothing is sent to the real help desk/)).toBeVisible();
@@ -40,9 +40,10 @@ test("a hostel fault goes to an AskA ticket, not an email, and the student revie
 });
 
 test("a ticket without a room is refused until the student adds one", async ({ page }) => {
-  const dialog = await prepareViaAssistant(page, "My toilet is blocked and overflowing");
-  await expect(dialog.getByText(/couldn't see your block and room number/)).toBeVisible();
-  await dialog.getByRole("button", { name: "Review and submit" }).click();
+  // In chat the assistant now asks for the room first (guided-questions spec), so the form's own check is tested from the help desk page.
+  await page.goto("/helpdesk", { waitUntil: "networkidle" });
+  await page.getByRole("textbox", { name: "Describe the problem" }).fill("My toilet is blocked and overflowing since this morning");
+  await page.getByRole("button", { name: "Prepare ticket" }).click();
   const form = page.getByRole("dialog", { name: "Submit an AskA ticket" });
   await form.getByRole("button", { name: "Submit ticket" }).click();
   await expect(form.getByRole("alert")).toContainText(/block and room number/);
@@ -53,7 +54,7 @@ test("a ticket without a room is refused until the student adds one", async ({ p
 });
 
 test("the console schedules a technician, Compass shows it and adds the visit to the calendar", async ({ page, context }) => {
-  const dialog = await prepareViaAssistant(page, "The air-con in D3-512 is not working");
+  const dialog = await prepareViaAssistant(page, "The air-con in D3-512 is not cooling since this morning");
   await dialog.getByRole("button", { name: "Review and submit" }).click();
   await page.getByRole("dialog", { name: "Submit an AskA ticket" }).getByRole("button", { name: "Submit ticket" }).click();
 

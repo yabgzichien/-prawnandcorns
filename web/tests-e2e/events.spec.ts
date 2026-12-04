@@ -7,7 +7,7 @@ const PROMPT = "Book 3 classrooms, 30 plastic chairs, 10 banquet tables and 2 me
 async function askAgent(page: Page, text: string) {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill(text);
@@ -23,7 +23,7 @@ async function submitViaAgent(page: Page) {
   await card.getByRole("button", { name: "Review and submit" }).click();
   const form = page.getByRole("dialog", { name: "Club event application" });
   await expect(form).toBeVisible();
-  await expect(dialog).toBeHidden(); // one sheet at a time
+  await expect(page.getByRole("dialog", { name: "Compass assistant" })).toHaveCount(0); // one sheet at a time: the inline Today panel may stay, no modal assistant
   await expect(form.getByLabel("Event name")).toHaveValue("Robotics Demo Night");
   await expect(form.getByLabel("Organising club or clubs")).toHaveValue("Robotics & AI Society");
   return form;

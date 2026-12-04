@@ -7,6 +7,7 @@ import { fetchMailBody, fetchMailList } from "@/lib/mail/client";
 import { avatarTone, filterMail, fullWhen, initials, isUnread, stepSelection, toItems, whenLabel, type MailItem } from "@/lib/mail/webmail";
 import { CUSTOM_LIMITS, MAIL_READ_KEY, addCustomNotice, markMailRead } from "@/lib/world/storage";
 import { PButton, PModal, PageTitle } from "./ui";
+import { useStudentName } from "@/lib/hooks";
 import { useCustomEmails, useStored, useTriggered } from "./useScenario";
 
 const SPRING = { type: "spring", bounce: 0, duration: 0.35 } as const;
@@ -24,6 +25,7 @@ function Avatar({ name, size = 40 }: { name: string; size?: number }) {
  * stay in this browser, and Compass reads them as untrusted outside content.
  */
 export function MailPage() {
+  const student = useStudentName();
   const events = useTriggered();
   const custom = useCustomEmails();
   const readText = useStored(MAIL_READ_KEY);
@@ -150,7 +152,7 @@ export function MailPage() {
                     <Avatar name={current.from} size={42} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[0.92rem] font-semibold">{current.from}</p>
-                      <p className="truncate text-[0.78rem] text-[var(--p-muted)]">{current.address ? `${current.address}, ` : ""}to Alex Tan (demo)</p>
+                      <p className="truncate text-[0.78rem] text-[var(--p-muted)]">{current.address ? `${current.address}, ` : ""}to {student.name} (demo)</p>
                     </div>
                     <time dateTime={current.date} className="shrink-0 text-right text-[0.78rem] text-[var(--p-muted)]">{fullWhen(current.date)}</time>
                   </div>

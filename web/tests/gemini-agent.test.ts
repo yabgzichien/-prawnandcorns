@@ -351,3 +351,130 @@ test("uses an explicitly labelled fallback when the primary model times out", as
   assert.equal(result.fallbackFrom, "gemini-4-hydrogen");
   assert.equal(attempts.length, 2);
 });
+
+test("message interactions reach both providers as user data without replacing the latest request", async () => {
+  for (const provider of ["gemini", "openrouter"] as const) {
+    let body: Record<string, unknown> = {};
+    const fetcher: typeof fetch = async (_url, init) => {
+      body = JSON.parse(String(init?.body));
+      return ok(provider === "gemini"
+        ? { candidates: [{ content: { role: "model", parts: [{ text: "Check the assignment." }] } }] }
+        : { choices: [{ message: { role: "assistant", content: "Check the assignment." } }] });
+    };
+    await runGeminiToolLoop({
+      prompt: "When is this due?", apiKey: "test", provider,
+      model: provider === "gemini" ? "gemini-2.5-flash" : "google/gemini-2.5-flash",
+      interactions: {
+        reply: { messageId: 1, role: "agent", text: "SWE204 assignment" },
+        reactions: [{ messageId: 2, role: "agent", text: "A library reservation", emoji: "🤔" }],
+      },
+      fetcher, executeTool: async () => ({ value: {}, summary: "" }),
+    });
+    const user = provider === "gemini"
+      ? (body.contents as { role: string; parts: { text: string }[] }[])[0].parts[0].text
+      : (body.messages as { role: string; content: string }[]).find(m => m.role === "user")!.content;
+    assert.match(user, /SWE204 assignment/);
+    assert.match(user, /🤔/);
+    assert.match(user, /When is this due\?$/);
+    const system = provider === "gemini" ? JSON.stringify(body.systemInstruction) : (body.messages as { role: string; content: string }[])[0].content;
+    assert.doesNotMatch(system, /SWE204 assignment|A library reservation/);
+  }
+});
+
+test("both providers can finish a social turn with a reaction only or with short text", async () => {
+  for (const provider of ["gemini", "openrouter"] as const) {
+    for (const args of [{ emoji: "❤️" }, { emoji: "🎉", text: "Enjoy your weekend." }]) {
+      let calls = 0;
+      const fetcher: typeof fetch = async (_url, init) => {
+        calls++;
+        assert.match(String(init?.body), /respond_socially/);
+        return ok(provider === "gemini"
+          ? { candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "respond_socially", args } }] } }] }
+          : { choices: [{ message: { content: null, tool_calls: [{ id: "social", function: { name: "respond_socially", arguments: JSON.stringify(args) } }] } }] });
+      };
+      const result = await runGeminiToolLoop({
+        prompt: args.text ? "I finally finished all my assignments" : "Thanks for helping me",
+        apiKey: "test", provider, model: provider === "gemini" ? "gemini-2.5-flash" : "google/gemini-2.5-flash",
+        allowSocialReaction: true, fetcher, executeTool: async () => { throw new Error("Social replies must never execute campus tools"); },
+      });
+      assert.equal(result.agentReaction, args.emoji);
+      assert.equal(result.text, args.text ?? "");
+      assert.equal(result.tools.length, 0);
+      assert.equal(result.cards.length, 0);
+      assert.equal(calls, 1);
+    }
+  }
+});
+
+test("social tool cannot suppress a real question or execute alongside a campus tool", async () => {
+  for (const [prompt, parts] of [
+    ["Thanks, can you book a room?", [{ functionCall: { name: "respond_socially", args: { emoji: "👍" } } }]],
+    ["Thanks", [{ functionCall: { name: "respond_socially", args: { emoji: "👍" } } }, { functionCall: { name: "get_demo_assignments", args: {} } }]],
+    ["Thanks", [{ functionCall: { name: "respond_socially", args: { emoji: "invalid" } } }]],
+  ] as const) {
+    let executed = false;
+    await assert.rejects(runGeminiToolLoop({
+      prompt, apiKey: "test", allowSocialReaction: true,
+      fetcher: async () => ok({ candidates: [{ content: { role: "model", parts } }] }),
+      executeTool: async () => { executed = true; return { value: {}, summary: "" }; },
+    }), /social|unsupported/i);
+    assert.equal(executed, false);
+  }
+});
+
+test("both providers can choose distinct conversational bubbles without dispatching a campus tool", async () => {
+  const messages = ["The assignment is due Monday.", "Your tutorial has been cancelled."];
+  for (const provider of ["gemini", "openrouter"] as const) {
+    const result = await runGeminiToolLoop({
+      prompt: "Give me a short update", apiKey: "test", provider,
+      model: provider === "gemini" ? "gemini-2.5-flash" : "google/gemini-2.5-flash",
+      fetcher: async (_url, init) => {
+        assert.match(String(init?.body), /present_message_bubbles/);
+        return ok(provider === "gemini"
+          ? { candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "present_message_bubbles", args: { messages } } }] } }] }
+          : { choices: [{ message: { content: null, tool_calls: [{ id: "bubbles", function: { name: "present_message_bubbles", arguments: JSON.stringify({ messages }) } }] } }] });
+      },
+      executeTool: async () => { throw new Error("Presentation is not an executable campus tool"); },
+    });
+    assert.deepEqual(result.messageSegments, messages);
+    assert.equal(result.text, messages.join("\n\n"));
+    assert.deepEqual(result.tools, []);
+  }
+});
+
+test("invalid bubble format and mixed tool calls cannot replace a required action", async () => {
+  for (const parts of [
+    [{ functionCall: { name: "present_message_bubbles", args: { messages: ["Only one"] } } }],
+    [{ functionCall: { name: "present_message_bubbles", args: { messages: ["One", "Two"] } } }, { functionCall: { name: "get_demo_assignments", args: {} } }],
+  ]) {
+    await assert.rejects(runGeminiToolLoop({
+      prompt: "What is due?", apiKey: "test",
+      fetcher: async () => ok({ candidates: [{ content: { role: "model", parts } }] }),
+      executeTool: async () => { throw new Error("Unexpected dispatch"); },
+    }), /bubble/);
+  }
+});
+
+test("both providers can quote an actual earlier user message without inventing quote text or dispatching tools", async () => {
+  const candidate = { messageId: 1, role: "user" as const, text: "I prefer studying in the library." };
+  for (const provider of ["gemini", "openrouter"] as const) {
+    for (const id of [1, 999]) {
+      const args = { messageId: id, text: "Understood. We can consider a quieter location instead." };
+      const output = await runGeminiToolLoop({
+        prompt: "Actually not the library", apiKey: "test", provider,
+        model: provider === "gemini" ? "gemini-2.5-flash" : "google/gemini-2.5-flash",
+        interactions: { replyCandidates: [candidate], reactions: [] },
+        fetcher: async (_url, init) => {
+          assert.match(String(init?.body), /reply_to_earlier_message/);
+          return ok(provider === "gemini"
+            ? { candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "reply_to_earlier_message", args } }] } }] }
+            : { choices: [{ message: { content: null, tool_calls: [{ id: "quote", function: { name: "reply_to_earlier_message", arguments: JSON.stringify(args) } }] } }] });
+        },
+        executeTool: async () => { throw new Error("Presentation cannot execute a tool"); },
+      });
+      assert.equal(output.text, args.text);
+      assert.deepEqual(output.directedReply, id === 1 ? candidate : undefined);
+      assert.equal(output.tools.length, 0);
+    }
+  }
+});

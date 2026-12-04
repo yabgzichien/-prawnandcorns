@@ -1,5 +1,9 @@
 "use client";
 
+import { Line } from "@react-three/drei";
+import { bridgeProgress, type EN, type MapWalk } from "@/lib/navigation/route";
+import { footbridgeDeck } from "@/components/map3d/footbridge";
+import { groundY } from "@/components/map3d/terrain";
 import { useFrame, useThree } from "@react-three/fiber";
 import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -54,16 +58,18 @@ export function defaultView(desktop: boolean, panelOpen = true): CameraView {
 export type Pin3D = { id: string; place: string; label: string; tone: "accent" | "green" };
 
 /** Flies the camera to `target` whenever `nonce` changes. Interruptible: grabbing the map stops the move. */
-function Flyer({ target, nonce, rightInset }: { target: Place | null; nonce: number; rightInset: number }) {
+function Flyer({ target, nonce, rightInset, walkFocus }: {
+  target: Place | null; nonce: number; rightInset: number; walkFocus?: { point: EN; radius: number };
+}) {
   const { camera, controls, invalidate, size } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: MapControlsImpl | null; invalidate: () => void; size: { width: number } };
-  const last = useRef(nonce);
+  const last = useRef<{ nonce: number; walkFocus?: typeof walkFocus }>({ nonce });
   const reduceMotion = useReducedMotion();
   useEffect(() => {
-    if (!controls || !target || nonce === last.current) return;
-    last.current = nonce;
-    const [x, z] = placeWorld(target);
-    const dist = cameraDistance(target);
-    const lookH = heightM(target) * UNITS_PER_M * 0.4;
+    if (!controls || (!target && !walkFocus) || (nonce === last.current.nonce && walkFocus === last.current.walkFocus)) return;
+    last.current = { nonce, walkFocus };
+    const [x, z] = walkFocus ? fromReal(...walkFocus.point) : target ? placeWorld(target) : [0, 0];
+    const dist = walkFocus ? THREE.MathUtils.clamp(walkFocus.radius * UNITS_PER_M * 4.4, 24, 275) : target ? cameraDistance(target) : 24;
+    const lookH = !walkFocus && target ? heightM(target) * UNITS_PER_M * 0.4 : 0.75;
     const to = new THREE.Vector3(x, lookH, z);
     // keep the viewing direction, but never look flatter than ~55° from the ground
     const dir = camera.position.clone().sub(controls.target).normalize();
@@ -89,7 +95,7 @@ function Flyer({ target, nonce, rightInset }: { target: Place | null; nonce: num
     });
     controls.addEventListener("start", stop);
     return () => { controls.removeEventListener("start", stop); anim.stop(); };
-  }, [nonce, target, controls, camera, invalidate, rightInset, size.width, reduceMotion]);
+  }, [nonce, target, walkFocus, controls, camera, invalidate, rightInset, size.width, reduceMotion]);
   return null;
 }
 
@@ -302,7 +308,46 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onFail, onReady, initialView, intro, paused, flightPlace, flying, returning, entryInset, onApproach, onReturned }: {
+function WalkOverlay3D({ walk }: { walk: MapWalk }) {
+  const line = useMemo<Vec3[]>(() => {
+    const points = walk.route?.points ?? [];
+    const result: Vec3[] = [];
+    for (const [i, point] of points.entries()) {
+      const previous = points[i - 1];
+      const start = previous ? bridgeProgress(previous) : null;
+      const end = bridgeProgress(point);
+      if (previous && start !== null && end !== null) {
+        const [a, b] = [fromReal(...previous), fromReal(...point)];
+        for (let n = 1; n < 12; n++) {
+          const t = n / 12;
+          result.push([THREE.MathUtils.lerp(a[0], b[0], t), footbridgeDeck(THREE.MathUtils.lerp(start, end, t)) + 0.45, THREE.MathUtils.lerp(a[1], b[1], t)]);
+        }
+      }
+      const [x, z] = fromReal(...point);
+      result.push([x, end !== null ? footbridgeDeck(end) + 0.45 : Math.max(0.35, groundY(x, z) + 0.45), z]);
+    }
+    return result;
+  }, [walk.route]);
+  const at = walk.fix ? fromReal(...walk.fix.point) : null;
+  const bridge = walk.fix ? bridgeProgress(walk.fix.point, 5) : null;
+  const height = bridge === null ? (at ? Math.max(0.35, groundY(...at) + 0.4) : 0) : footbridgeDeck(bridge) + 0.4;
+  return <>
+    {line.length > 1 && <Line points={line} color={walk.route?.roadPreview ? "#d97706" : "#449cff"} lineWidth={5} dashed={!!walk.route?.roadPreview} dashSize={0.7} gapSize={0.5} />}
+    {at && walk.fix && <group position={[at[0], height, at[1]]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[Math.max(1, Math.min(100, walk.fix.accuracy)) * UNITS_PER_M, 32]} />
+        <meshBasicMaterial color="#449cff" transparent opacity={0.22} depthWrite={false} />
+      </mesh>
+      <mesh>
+        <sphereGeometry args={[0.7, 12, 10]} />
+        <meshBasicMaterial color="#449cff" />
+      </mesh>
+    </group>}
+  </>;
+}
+
+export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onFail, onReady, initialView, intro, paused, flightPlace, flying, returning, entryInset, onApproach, onReturned, walk, walkFocus }: {
+  walk?: MapWalk; walkFocus?: { point: EN; radius: number };
   mode: Mode; labels: boolean; selected: string | null; pins: Pin3D[]; flyNonce: number; rightInset: number;
   onSelect: (id: string) => void; onFail: (e: Error) => void; onReady: () => void; initialView?: CameraView; intro: boolean; paused: boolean;
   flightPlace: string | null; flying: boolean; returning: boolean; onReturned: () => void; entryInset: { right: number; bottom: number }; onApproach: (direction: Vec3) => void;
@@ -317,7 +362,8 @@ export default function Campus3D({ mode, labels, selected, pins, flyNonce, right
       {place && <SelectionRing place={place} />}
       {pins.map((pin) => <PinMarker key={pin.id} pin={pin} p={placeById[pin.place]} />)}
       <DebugStats />
-      <Flyer target={entryPlace ? null : place} nonce={flyNonce} rightInset={rightInset} />
+      {walk && <WalkOverlay3D walk={walk} />}
+      <Flyer target={entryPlace ? null : place} nonce={flyNonce} rightInset={rightInset} walkFocus={entryPlace ? undefined : walkFocus} />
       {entryPlace && <EntryFlight place={entryPlace} inset={entryInset} flying={flying} returning={returning} onApproach={onApproach} onReturned={onReturned} />}
     </CampusScene>
   );

@@ -55,7 +55,7 @@ async function installControlledAgentStream(page: Page) {
 
 async function openAssistantAndSend(page: Page, prompt: string) {
   const inline = page.getByRole("complementary", { name: "Compass assistant" });
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   const assistant = inline.or(dialog);
   if (!(await assistant.isVisible())) {
     const askButton = page.getByRole("button", { name: /Ask Compass|Ask/i }).first();
@@ -264,7 +264,7 @@ test("stream stays detached while reading and composer keeps its primary button"
   await installControlledAgentStream(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const assistant = page.getByRole("complementary", { name: "Compass assistant" }).or(page.getByRole("dialog", { name: "Compass assistant" }));
+  const assistant = page.getByRole("complementary", { name: "Compass assistant" }).or(page.getByLabel("Compass assistant", { exact: true }));
   const input = assistant.getByRole("textbox", { name: "Message Compass" });
   const primary = assistant.locator("[data-composer-action]");
   await expect(primary).toHaveAttribute("data-composer-action", "live");

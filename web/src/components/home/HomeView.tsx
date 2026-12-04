@@ -6,7 +6,7 @@ import { CalendarDays, GripVertical, RotateCcw, SlidersHorizontal, Sparkles } fr
 import { useApp, WIDGET_META, DEFAULT_WIDGETS, type WidgetPref } from "@/lib/state";
 import { STUDENT } from "@/lib/data/academics";
 import { dayLong, dateShort, DEMO_NOW } from "@/lib/time";
-import { SPRING, useMediaQuery } from "@/lib/hooks";
+import { SPRING, useMediaQuery, useStudentName } from "@/lib/hooks";
 import { packWidgets, WIDGET_SIZES, type WidgetId, type WidgetSize } from "@/lib/widget-layout";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/kit";
@@ -30,6 +30,7 @@ function WidgetArt({ id }: { id: WidgetId }) {
 }
 
 export function HomeView() {
+  const student = useStudentName();
   const { widgets, openAgent, setWidgets, hydrated } = useApp();
   const [customise, setCustomise] = useState(false);
   const [greeting, setGreeting] = useState("Good afternoon");
@@ -54,8 +55,9 @@ export function HomeView() {
     <div className="home-view">
       <header className="home-header pb-6 pt-1">
         <div className="home-header-copy">
-          <h1 className="t-display" style={{ letterSpacing: "0.005em" }}>{greeting}, {STUDENT.first}.</h1>
+          <h1 className="t-display" style={{ letterSpacing: "0.005em" }}>{greeting}, {student.first}.</h1>
           <p className="home-date"><CalendarDays size={19} /> {dayLong(DEMO_NOW)} {dateShort(DEMO_NOW)} <span className="home-date-divider" /> {STUDENT.semester}</p>
+          <p className="t-caption mt-1">Demo campus data</p>
         </div>
         <div className="home-campus-art" aria-hidden="true" />
         <button onClick={() => setCustomise(true)} className="press btn btn-plain home-customise"><SlidersHorizontal size={17} /> Customise</button>

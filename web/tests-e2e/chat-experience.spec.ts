@@ -31,7 +31,7 @@ test("Phase 1: multi-conversation history, search, date grouping, reload recover
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   // Conversation A: D6 + 30 min gap context
@@ -78,7 +78,7 @@ test("Card safety: restored saved actions do not duplicate and live booking card
 
   // Book a study room via the assistant card
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   await composer.fill("Book a study room for 2 tomorrow at 3pm");
@@ -126,31 +126,34 @@ test("Card safety: restored saved actions do not duplicate and live booking card
   await expect(afterCancel).toContainText("0 active, 1 cancelled");
 });
 
-test("Phase 2: rename, pin, archive, delete confirmation, copy, regenerate, safe branch on edit, and expand", async ({ page }) => {
+test("Phase 2: rename, pin, archive, delete confirmation, simplified actions, prompt versions on edit, and expand", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  // Exercise the side sheet on a non-Today route; Today embeds its chat.
+  await page.goto("/mail", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   await composer.fill("Help me plan my week");
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant.getByRole("region", { name: "Review proposed study plan" })).toBeVisible({ timeout: 15000 });
 
-  // Copy and Regenerate actions on assistant bubble
-  await assistant.getByRole("button", { name: "Copy response" }).click();
-  await expect(assistant.getByRole("button", { name: "Copy response" })).toHaveAttribute("title", "Copied");
+  // Ordinary response actions are intentionally removed.
+  await expect(assistant.getByRole("button", { name: "Copy response" })).toHaveCount(0);
+  await expect(assistant.getByRole("button", { name: "Regenerate response" })).toHaveCount(0);
 
-  await assistant.getByRole("button", { name: "Regenerate response" }).click();
-  await expect(assistant.getByRole("region", { name: "Review proposed study plan" })).toBeVisible({ timeout: 15000 });
-
-  // Edit user prompt and branch safely while keeping original thread
+  // Edit the prompt and keep both versions in one conversation.
   await assistant.getByRole("button", { name: "Edit prompt" }).first().click();
   const editBox = assistant.getByRole("textbox", { name: "Edit prompt text" });
   await editBox.fill("What are my upcoming deadlines?");
-  await assistant.getByRole("button", { name: "Save & branch" }).click();
-  await expect(assistant.getByRole("heading", { level: 2 })).toContainText("Branch:");
+  await assistant.getByRole("group", { name: "Edit message" }).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(assistant.getByRole("button", { name: "Previous version" })).toBeEnabled({ timeout: 15000 });
+  await expect(assistant.getByRole("group", { name: "Prompt versions" })).toContainText("2/2");
+  await assistant.getByRole("button", { name: "Previous version" }).click();
+  await expect(assistant.getByRole("region", { name: "Review proposed study plan" })).toBeVisible();
+  await assistant.getByRole("button", { name: "Next version" }).click();
+  await expect(assistant.getByText("What are my upcoming deadlines?", { exact: true })).toBeVisible();
 
   // Full screen auto-opens history sidebar; Return to side panel collapses it cleanly
   await assistant.getByRole("button", { name: "Full screen" }).click();
@@ -162,8 +165,8 @@ test("Phase 2: rename, pin, archive, delete confirmation, copy, regenerate, safe
   // History management: Rename, Pin, Archive/Unarchive, Delete with Cancel then Confirm
   await assistant.getByRole("button", { name: "Toggle conversation history" }).click();
   const history = assistant.getByRole("complementary", { name: "Conversation history" });
-  const branchTitle = await assistant.getByRole("heading", { level: 2 }).textContent();
-  const safeName = branchTitle?.trim() || "Branch";
+  const conversationTitle = await assistant.getByRole("heading", { level: 2 }).textContent();
+  const safeName = conversationTitle?.trim() || "New chat";
 
   await history.getByRole("button", { name: `Rename ${safeName}` }).click();
   const renameInput = history.getByRole("textbox", { name: "Rename conversation" });
@@ -191,7 +194,7 @@ test("Phase 2: rename, pin, archive, delete confirmation, copy, regenerate, safe
   await expect(confirmDialog).toBeVisible();
   await confirmDialog.getByRole("button", { name: "Delete chat" }).click();
   await expect(history).not.toContainText("Deadlines check");
-  await expect(history).toContainText(/plan my week/i);
+  await expect(history).not.toContainText(/plan my week/i);
 });
 
 test("Phase 3: streaming Stop and Retry recovery, Shift+Enter newlines, attachment metadata, and shortcuts", async ({ page }) => {
@@ -237,7 +240,7 @@ test("Phase 3: streaming Stop and Retry recovery, Shift+Enter newlines, attachme
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   // Shift+Enter inserts newline without sending
@@ -291,7 +294,7 @@ test("Phase 4 & resilience: Clear memory, Temporary chat, corrupted storage reco
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
 
   // Corrupted storage recovery notice appeared cleanly without blocking usage
@@ -381,7 +384,7 @@ test("Side Panel <-> Full-screen mode switching preserves campus page, live stre
 
   // Open in Side Panel Mode (non-modal beside Map page) and interact in offline Demo mode first
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const workspace = assistant.locator("[data-assistant-mode]");
   await expect(workspace).toHaveAttribute("data-assistant-mode", "side");
   await assistant.getByText("Assistant settings", { exact: true }).click();
@@ -442,7 +445,7 @@ test("Full-screen mode restores across reload and mobile renders edge-to-edge in
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByRole("button", { name: "Full screen" }).click();
 
   // Empty state starts with 4 quick tasks and opens Explore tools popover without growing height
@@ -509,7 +512,7 @@ test("Empty state adapts to current page, prefills complex prompts safely, and s
   // Library page recommends room actions first
   await page.goto("/library", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const quickTasks = assistant.getByRole("group", { name: "Quick tasks" });
   await expect(quickTasks.getByRole("button", { name: "Book study room" })).toBeVisible();
   await expect(quickTasks.getByRole("button", { name: "My room bookings" })).toBeVisible();

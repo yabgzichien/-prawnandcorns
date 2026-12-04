@@ -12,7 +12,7 @@ test.beforeEach(async ({ page, context }) => {
     : route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Gemini API key not configured." }) }));
 });
 
-const assistant = (page: Page) => page.getByRole("dialog", { name: "Compass assistant" });
+const assistant = (page: Page) => page.getByLabel("Compass assistant", { exact: true });
 const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}")[k], key);
 
 async function open(page: Page) {

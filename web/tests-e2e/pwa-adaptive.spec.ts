@@ -47,7 +47,7 @@ for (const [width, height] of [[320,568],[375,812],[390,844],[430,932],[744,1133
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
-    const chat = page.getByRole("dialog", { name: "Compass assistant" });
+    const chat = page.getByLabel("Compass assistant", { exact: true });
     await expect(chat).toBeVisible();
     await expect(chat.getByRole("textbox", { name: "Message Compass" })).toBeVisible();
     await expect(chat.getByRole("button", { name: "Explore tools" })).toBeInViewport();

@@ -1,4 +1,5 @@
 import type { AgentContext } from "../agent.ts";
+import { STUDENT } from "../data/academics.ts";
 
 /**
  * What the browser sends. Only ids and the student's own plan: which scenario events each system had seen,
@@ -6,7 +7,7 @@ import type { AgentContext } from "../agent.ts";
  * so a tampered browser cannot add an email or change a date. The one text the browser may send is an
  * email the presenter typed into the console, which is capped and always treated as untrusted.
  */
-export function campusRequest(context: Pick<AgentContext, "submitted" | "studySessions" | "campus" | "library" | "personalEvents" | "joined" | "memory" | "gapOverrides" | "goals" | "preferences">) {
+export function campusRequest(context: Pick<AgentContext, "submitted" | "studySessions" | "campus" | "library" | "personalEvents" | "joined" | "memory" | "memoryScope" | "gapOverrides" | "goals" | "preferences">) {
   const c = context.campus;
   return {
     submitted: context.submitted,
@@ -15,11 +16,13 @@ export function campusRequest(context: Pick<AgentContext, "submitted" | "studySe
     preferences: context.preferences,
     reminders: c?.plan.reminders ?? [],
     joined: context.joined ?? [],
+    studentName: STUDENT.name,
     library: context.library
       ? { events: context.library.events, bookings: context.library.bookings, cancelledBookings: context.library.cancelledBookings ?? [] }
       : { events: [], bookings: [], cancelledBookings: [] },
     personalEvents: c?.plan.personalEvents ?? context.personalEvents ?? [],
     ...(context.memory ? { memory: context.memory } : {}),
+    ...(context.memoryScope ? { memoryScope: context.memoryScope } : {}),
     ...(context.gapOverrides ? { gapOverrides: context.gapOverrides } : {}),
     ...(c ? {
       campus: {

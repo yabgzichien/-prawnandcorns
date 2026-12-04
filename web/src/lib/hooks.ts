@@ -1,5 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { DEMO_NAME } from "./data/academics.ts";
+import { readStudentName, subscribeOnboarding } from "./onboarding.ts";
 
 export function useMediaQuery(query: string, server = false) {
   return useSyncExternalStore(
@@ -28,3 +30,9 @@ export function rubberband(overshoot: number, dimension: number, constant = 0.55
 export const SPRING = { type: "spring", bounce: 0, duration: 0.45 } as const;
 export const SPRING_FAST = { type: "spring", bounce: 0, duration: 0.3 } as const;
 export const SPRING_FLICK = { type: "spring", bounce: 0.18, duration: 0.45 } as const;
+
+/** The demo student's name as typed on the sign-in step. The server and first client render use the demo name, so hydration matches. */
+export function useStudentName() {
+  const name = useSyncExternalStore(subscribeOnboarding, () => readStudentName() ?? DEMO_NAME, () => DEMO_NAME);
+  return { name, first: name.split(" ")[0] };
+}

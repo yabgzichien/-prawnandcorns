@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CONNECTORS, clearMailCache } from "../src/lib/connectors/connectors.ts";
 import { describeChange } from "../src/lib/sync/describe.ts";
+import { deadlineImpact } from "../src/lib/sync/deadline-impact.ts";
 import { diffSnapshots, mergePending } from "../src/lib/sync/diff.ts";
 import { sanitizeSyncState } from "../src/lib/sync/store.ts";
 import type { Snapshot } from "../src/lib/sync/types.ts";
@@ -41,14 +42,35 @@ test("change ids are stable for the same change and different for a different ch
   assert.equal(new Set(a).size, a.length);
 });
 
+test("new assignment impact counts only other unfinished upcoming deadlines due by the assignment", async () => {
+  const before = await sync([], null);
+  const after = await sync(["new-moodle-assignment"], before.snapshot);
+  const change = after.changes.find((c) => c.itemId === "moodle:deadline:a7")!;
+  assert.equal(deadlineImpact(change, after.snapshot), "You have 3 other unfinished deadlines due by then.");
+  assert.equal(deadlineImpact(change, null), null);
+  assert.equal(deadlineImpact(change, after.snapshot, new Date("2026-11-27T00:00:00+08:00")), null);
+});
+
 test("a deadline extension reads as one plain sentence naming the source", async () => {
   const base = (await sync([], null)).snapshot;
   const changes = (await sync(["extend-lab6-deadline"], base)).changes;
   const text = changes.map(describeChange);
-  assert.ok(text.some((t) => /Deadline for Lab 6: Loops & Arrays \(CST1101\) moved from Mon 23 Nov, 23:59 to Fri 27 Nov, 23:59 \(source: Moodle\)/.test(t)), text.join("\n"));
+  assert.ok(text.some((t) => /Deadline for Lab 6: Loops & Arrays \(CST1101\) moved from Mon 23 Nov, 23:59 to Fri 27 Nov, 23:59.*Course lecturer: Dr\. Lim \(demo\).*\(source: Moodle\)/.test(t)), text.join("\n"));
   assert.ok(text.some((t) => /New email from Dr\. Lim \(demo\): "Lab 6 deadline extended to Friday" \(source: Email\)/.test(t)));
   assert.ok(changes.length === 2, "one deadline changed and one new email");
   assert.match(describeChange(changes.find((c) => c.itemId === "mail:notice:mail-lab6-extended") ?? changes[0]), /source/);
+});
+
+test("a new assignment names the recorded publisher, course, due time and weight", async () => {
+  const base = (await sync([], null)).snapshot;
+  const change = (await sync(["new-moodle-assignment"], base)).changes.find((c) => c.itemId === "moodle:deadline:a7");
+  assert.ok(change && change.item.kind === "deadline");
+  assert.match(describeChange(change), /Dr\. Ooi \(demo\) published a new assignment: Lab 4: Flip-Flops Worksheet/);
+  assert.match(describeChange(change), /CST1103 Digital Logic Design\. Due: Thu 26 Nov, 23:59\. Weight: 5%/);
+  const unknown = { ...change, item: { ...change.item, publishedBy: undefined } };
+  assert.match(describeChange(unknown), /New assignment in Moodle/);
+  assert.match(describeChange(unknown), /Course lecturer: Dr\. Ooi/);
+  assert.doesNotMatch(describeChange(unknown), /Dr\. Ooi .*published/);
 });
 
 test("a system that fails keeps its last data and the others still sync", async () => {

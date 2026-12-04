@@ -23,6 +23,9 @@ export type Notification = {
   action: boolean;
   /** Opens the assistant's review instead of a page. */
   review: boolean;
+  /** Links a follow-up to the original assignment change. */
+  assignmentChangeId?: string;
+  watchAssignmentId?: string;
 };
 /** When Compass first saw each notification and whether the student has opened the list since. Per browser. */
 export type NotifStore = Record<string, { at: string; read?: true }>;
@@ -40,6 +43,7 @@ export type NotifInput = {
   now: string;
   /** Wording for a replacement class, shared with the banner. */
   replacementText: (r: ReplacementRequest) => string;
+  followUps?: readonly Notification[];
 };
 
 const CHANGE_ICON = { class: "class", deadline: "deadline", fee: "fee", notice: "notice", event: "event" } as const;
@@ -48,7 +52,7 @@ const validIso = (s: string | undefined, fallback: string) => (s && Number.isFin
 
 /** Everything the student has been told, built from the stores that already hold it. Newest first. */
 export function buildNotifications(i: NotifInput): Notification[] {
-  const out: Notification[] = [];
+  const out: Notification[] = [...(i.followUps ?? [])];
   const seen = (key: string) => i.store[key]?.at ?? i.now;
 
   for (const c of i.changes) {

@@ -99,7 +99,7 @@ test("a fully booked evening: no room is offered at 17:00 tomorrow", async ({ pa
 async function askCompass(page: Page, text: string) {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill(text);
@@ -121,10 +121,10 @@ test("asking Compass for a room offers free ones, books only when tapped, and li
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ date: "2026-11-24", slot: 3 });
 
-  await card.getByRole("link", { name: "Map" }).first().click();
-  const sheet = page.getByRole("dialog", { name: /^Book / });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("img", { name: /Schematic floor plan/ })).toBeVisible();
+  await card.getByRole("button", { name: "Review room" }).nth(1).click(); // main replaced the Map link with Review room
+  const workspace = page.getByRole("region", { name: "Library booking workspace" }); // main opens a workspace, not a sheet
+  await expect(workspace).toBeVisible();
+  await expect(workspace.getByRole("heading", { name: /Silent study room N204/ })).toBeVisible();
 });
 
 test("a request the library cannot meet at that time says so and offers the closest rooms", async ({ page, context }) => {
@@ -197,7 +197,7 @@ test("booking intent does not hijack assignment or timetable questions", async (
 
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("I forgot where my next class is");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(dialog.getByText(/A3-G01/).first()).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByText(/A3-601/).first()).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByRole("region", { name: "Your library room bookings" })).toHaveCount(0);
 });
 

@@ -1,3 +1,4 @@
+import type { RippleImpact } from "../assistant-intelligence/ripple.ts";
 import type { StudySession } from "../planning.ts";
 
 /** Things the student owns. The agent can propose changes to these and nothing else. */
@@ -38,6 +39,7 @@ export type UpdatesProposal = {
   rejected: { summary: string; error: string }[];
   /** Notes that are not fixes, for example "Moodle was unavailable at the last sync". */
   notes: string[];
+  ripple?: RippleImpact[];
 };
 
 export const EMPTY_PLAN: PlanState = { studySessions: [], reminders: [], personalEvents: [] };

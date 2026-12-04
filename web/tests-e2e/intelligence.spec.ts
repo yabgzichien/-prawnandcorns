@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 test("gap planner computes a demo gap and shows actual executed tool results", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("I have 45 minutes free, can I eat at D6?");
@@ -36,7 +36,7 @@ test("recovery proposes a move and only changes browser plans on approval", asyn
   });
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("Help me recover my day and resolve schedule conflicts");
@@ -62,7 +62,7 @@ test("a presenter triggers a fictional make-up class and the agent recovers the 
   }
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week");
@@ -96,7 +96,7 @@ test("gap card fits a narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByText("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("I have 45 minutes free, can I eat at D6?");
@@ -109,7 +109,7 @@ test("gap card fits a narrow mobile viewport", async ({ page }) => {
 test("assistant starts with four task shortcuts, opens Explore tools popover, and budget interaction updates fits", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
   const shortcuts = assistant.getByRole("group", { name: "Quick tasks" });
   await expect(shortcuts.getByRole("button")).toHaveCount(4);
   await assistant.getByRole("button", { name: "Explore tools" }).click();
@@ -149,7 +149,7 @@ test("home quick actions are discoverable and desktop navigation is single-line"
     })).toBe(1);
   }
   await start.click();
-  await expect(page.getByRole("dialog", { name: "Compass assistant" }).getByLabel("Smart gap planner")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByLabel("Compass assistant", { exact: true }).getByLabel("Smart gap planner")).toBeVisible({ timeout: 15000 });
 });
 
 test("gap map link shows the three-stop trip and estimated legs, not fictional directions", async ({page})=>{

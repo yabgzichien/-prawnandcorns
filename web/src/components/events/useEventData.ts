@@ -1,5 +1,6 @@
 "use client";
 
+import { studentStateKey } from "@/lib/room/mirror";
 import { useCallback, useMemo } from "react";
 import { useStored } from "@/components/portal/useScenario";
 import { sanitizeApplications } from "@/lib/events/application";
@@ -8,7 +9,6 @@ import { SEEDED_APPLICATIONS } from "@/lib/events/seed";
 import { withSeeded } from "@/lib/events/storage";
 import { DECISIONS_KEY, EVENTS_SEEN_KEY, type Decisions, type EventApplication } from "@/lib/events/types";
 
-const STATE_KEY = "xmum-compass:v1";
 
 /** What the ECA desk has said, plus the invented answers to the other clubs' older applications. */
 export function useDecisions(): Decisions {
@@ -21,7 +21,7 @@ export function useDecisions(): Decisions {
  * saved data, so it works in the Compass window and in the console and stays in step between them.
  */
 export function useEventData(): { mine: EventApplication[]; all: EventApplication[]; decisions: Decisions } {
-  const saved = useStored(STATE_KEY);
+  const saved = useStored(studentStateKey());
   const decisions = useDecisions();
   const mine = useMemo(() => {
     try { const v: unknown = JSON.parse(saved); return sanitizeApplications(v && typeof v === "object" && !Array.isArray(v) ? (v as { eventApplications?: unknown }).eventApplications : []); } catch { return []; }

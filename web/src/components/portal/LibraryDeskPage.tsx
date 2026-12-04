@@ -1,5 +1,6 @@
 "use client";
 
+import { studentStateKey } from "@/lib/room/mirror";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Wrench } from "lucide-react";
 import { fetchLibraryDay, type LibraryDay } from "@/lib/library/client";
@@ -22,7 +23,7 @@ const fmt = (date: string) => { const d = new Date(`${date}T12:00:00+08:00`); re
 export function LibraryDeskPage() {
   const dates = useMemo(() => bookableDates(DEMO_NOW), []);
   const triggered = useTriggered();
-  const saved = useStored("xmum-compass:v1");
+  const saved = useStored(studentStateKey());
   const bookings = useMemo(() => {
     try { const parsed: unknown = JSON.parse(saved); return sanitizeBookings(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as { bookings?: unknown }).bookings : []); } catch { return []; }
   }, [saved]);

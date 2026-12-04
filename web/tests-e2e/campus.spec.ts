@@ -17,7 +17,7 @@ async function connectAll(page: Page) {
 
 async function planAndConfirm(page: Page) {
   await page.keyboard.press("ControlOrMeta+k");
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week");
@@ -52,7 +52,7 @@ test("console event reaches Compass, the offline agent proposes fixes, approval 
 
   await expect(page.getByRole("status").filter({ hasText: /2 updates from Moodle and Email/ })).toBeVisible({ timeout: 8000 });
   await page.getByRole("button", { name: "Review", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   await expect(dialog.getByRole("heading", { name: "Proposed updates" })).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByText(/You have 2 new updates/)).toBeVisible();
   await expect(dialog.getByText(/Moodle moved the Lab 6|Deadline for Lab 6/).first()).toBeVisible();
@@ -91,7 +91,7 @@ test("noise emails and a planted instruction produce no change to the plan", asy
   await trigger(consolePage, /two noise emails/);
   await expect(page.getByRole("status").filter({ hasText: /2 updates from Email/ })).toBeVisible({ timeout: 8000 });
   await page.getByRole("button", { name: "Review", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   // Notes that only mark notices as reviewed save on their own, with an Undo.
   await expect(dialog.getByText(/marked as reviewed/).first()).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByRole("button", { name: /Approve selected/ })).toHaveCount(0);
@@ -108,7 +108,7 @@ test("an unclear email becomes a question with a draft, never a change", async (
   await trigger(consolePage, /unclear email/);
   await expect(page.getByRole("status").filter({ hasText: /1 update from Email/ })).toBeVisible({ timeout: 8000 });
   await page.getByRole("button", { name: "Review", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Compass assistant" });
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   await expect(dialog.getByText("Not sure, so asking you")).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByText(/gives no exact date/i).first()).toBeVisible();
   await dialog.getByRole("button", { name: /Ask Dr\. Ooi/ }).click();

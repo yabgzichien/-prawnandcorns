@@ -1,9 +1,12 @@
+import { sanitizeMessageReaction, sanitizeReplyReference, sanitizePersistedSegments, sanitizeReactionFollowUp, validateDirectedReply } from "./interactions.ts";
 import { STUDENT, type Assignment } from "../data/academics.ts";
-import { createSessionMemory, sanitizeAgentMemory, updateMemoryFromTurn, type AgentSessionMemory } from "../agent-memory.ts";
+import { bindConversationMemory, createSessionMemory, sanitizeAgentMemory, updateMemoryFromTurn, type AgentSessionMemory } from "../agent-memory.ts";
 import {
   CONVERSATION_SCHEMA_VERSION,
   MAX_CONVERSATIONS_PER_PROFILE,
   MAX_MESSAGES_PER_CONVERSATION,
+  MAX_PROMPT_VERSION_GROUPS, MAX_PROMPT_VERSIONS, MAX_ARCHIVED_VERSION_MESSAGES,
+  type PromptVersionGroup,
   type CardResolutionState,
   type ChatToolRow,
   type ConversationDateBucket,
@@ -49,9 +52,10 @@ export function createConversation(
   },
 ): ConversationRecord {
   const nowIso = options?.nowIso ?? new Date().toISOString();
+  const id = options?.id ?? createConversationId();
   return {
     version: CONVERSATION_SCHEMA_VERSION,
-    id: options?.id ?? createConversationId(),
+    id,
     profileId,
     title: options?.title ? cleanTitle(options.title, 80) : options?.temporary ? "Temporary chat" : "New chat",
     titleSource: options?.titleSource ?? "auto",
@@ -62,7 +66,7 @@ export function createConversation(
     ...(options?.temporary ? { temporary: true } : {}),
     ...(options?.branchedFromId ? { branchedFromId: options.branchedFromId } : {}),
     messages: [],
-    memory: createSessionMemory(profileId, options?.scheduleStamp ?? ""),
+    memory: bindConversationMemory(createSessionMemory(profileId, options?.scheduleStamp ?? ""), profileId, id, options?.temporary ?? false),
   };
 }
 
@@ -273,6 +277,7 @@ function sanitizeMessage(raw: unknown, fallbackIdx: number): PersistedChatMessag
 
   if (m.role === "user") {
     const text = cleanInline(m.text, 2000);
+    const replyTo = sanitizeReplyReference(m.replyTo);
     if (!text) return null;
     let attachmentMeta: { kind: "image"; name: string; sizeBytes?: number } | undefined;
     if (m.attachmentMeta && typeof m.attachmentMeta === "object" && !Array.isArray(m.attachmentMeta)) {
@@ -292,6 +297,7 @@ function sanitizeMessage(raw: unknown, fallbackIdx: number): PersistedChatMessag
       text,
       createdAt,
       ...(attachmentMeta ? { attachmentMeta } : {}),
+      ...(replyTo && replyTo.messageId < id ? { replyTo } : {}),
     };
   }
 
@@ -302,7 +308,12 @@ function sanitizeMessage(raw: unknown, fallbackIdx: number): PersistedChatMessag
       ? (m.cards.filter((c): c is PersistedAgentMessage["cards"][number] => Boolean(c && typeof c === "object" && !Array.isArray(c) && typeof (c as Record<string, unknown>).kind === "string"))).slice(0, 8)
       : [];
     const cardStates = sanitizeCardStates(m.cardStates);
+    const reaction = sanitizeMessageReaction(m.reaction);
     const status = m.status === "stopped" || m.status === "error" || m.status === "complete" ? m.status : "complete";
+    const segments = m.done === true && status === "complete" && !cards.length ? sanitizePersistedSegments(m.segments, cleanInline(m.text, 4000)) : undefined;
+    const directedReply = m.done === true && status === "complete" && !cards.length && cleanInline(m.text, 4000) ? sanitizeReplyReference(m.directedReply, 400) : undefined;
+    const reactionFollowUp = m.done === true && status === "complete" && !cards.length && cleanInline(m.text, 4000) && (!Array.isArray(m.tools) || !m.tools.length) ? sanitizeReactionFollowUp(m.reactionFollowUp) : undefined;
+    const agentReaction = m.done === true && status === "complete" && !cards.length && (!Array.isArray(m.tools) || !m.tools.length) ? sanitizeMessageReaction(m.agentReaction) : undefined;
     return {
       id,
       role: "agent",
@@ -312,6 +323,12 @@ function sanitizeMessage(raw: unknown, fallbackIdx: number): PersistedChatMessag
       text: cleanInline(m.text, 4000),
       cards,
       ...(cardStates ? { cardStates } : {}),
+      ...(agentReaction ? { agentReaction } : {}),
+      ...(m.feedbackAttempted === true ? { feedbackAttempted: true } : {}),
+      ...(reactionFollowUp && reactionFollowUp.target.messageId < id && !agentReaction ? { reactionFollowUp } : {}),
+      ...(directedReply?.role === "user" && directedReply.messageId < id && !agentReaction && !reactionFollowUp && !segments ? { directedReply } : {}),
+      ...(segments && !agentReaction ? { segments } : {}),
+      ...(reaction ? { reaction, ...(typeof m.reactionAt === "string" && Number.isFinite(Date.parse(m.reactionAt)) ? { reactionAt: m.reactionAt } : {}) } : {}),
       done: true,
       status,
       ...(typeof m.errorMessage === "string" && m.errorMessage.trim() ? { errorMessage: cleanTitle(m.errorMessage, 240) } : {}),
@@ -343,10 +360,46 @@ export function sanitizeConversationRecord(
   const messages: PersistedChatMessage[] = [];
   for (let i = 0; i < rawMessages.length; i++) {
     const cleanMsg = sanitizeMessage(rawMessages[i], i);
-    if (cleanMsg) messages.push(cleanMsg);
+    if (cleanMsg) {
+      if (cleanMsg.role === "agent" && cleanMsg.agentReaction && (messages.at(-1)?.role !== "user" || messages.at(-1)?.id !== cleanMsg.id - 1)) {
+        if (!cleanMsg.text && !cleanMsg.cards.length) continue;
+        delete cleanMsg.agentReaction;
+      }
+      if (cleanMsg.role === "agent" && cleanMsg.reactionFollowUp) {
+        const source = messages.at(-1);
+        if (source?.role !== "agent" || source.id !== cleanMsg.reactionFollowUp.target.messageId || !source.feedbackAttempted) continue;
+      }
+      if (cleanMsg.role === "agent" && cleanMsg.directedReply && !validateDirectedReply(messages, cleanMsg.directedReply)) delete cleanMsg.directedReply;
+      messages.push(cleanMsg);
+    }
   }
 
-  const sanitizedMemory = sanitizeAgentMemory(r.memory, expectedProfileId) ?? createSessionMemory(expectedProfileId);
+  const sanitizedMemory = bindConversationMemory(sanitizeAgentMemory(r.memory, expectedProfileId) ?? createSessionMemory(expectedProfileId), expectedProfileId, id);
+  // Optional additive field: older v1 conversations still load unchanged.
+  const promptVersions: PromptVersionGroup[] = [];
+  let archivedCount = 0;
+  const versionIds = new Set<number>();
+  if (Array.isArray(r.promptVersions)) for (const rawGroup of r.promptVersions.slice(0, MAX_PROMPT_VERSION_GROUPS)) {
+    if (!rawGroup || !Array.isArray(rawGroup.versions)) continue;
+    const versions: PromptVersionGroup["versions"] = [];
+    const groupIds = new Set<number>();
+    for (const v of rawGroup.versions.slice(0, MAX_PROMPT_VERSIONS)) {
+      if (!v || !Number.isSafeInteger(v.userId) || v.userId <= 0 || versionIds.has(v.userId) || groupIds.has(v.userId)) continue;
+      const userId: number = v.userId;
+      if (Array.isArray(v.tail)) {
+        const tail = v.tail.slice(0, MAX_MESSAGES_PER_CONVERSATION).map(sanitizeMessage).filter((m: PersistedChatMessage | null): m is PersistedChatMessage => m !== null);
+        if (tail[0]?.role !== "user" || tail[0].id !== userId || archivedCount + tail.length > MAX_ARCHIVED_VERSION_MESSAGES) continue;
+        archivedCount += tail.length;
+        versions.push({ userId, tail, memory: bindConversationMemory(sanitizeAgentMemory(v.memory, expectedProfileId) ?? createSessionMemory(expectedProfileId), expectedProfileId, id) });
+      } else versions.push({ userId });
+      groupIds.add(userId);
+    }
+    if (versions.length > 1) {
+      for (const v of versions) versionIds.add(v.userId);
+      promptVersions.push({ versions });
+    }
+  }
+
   const titleSource = r.titleSource === "user" ? "user" : "auto";
   const firstUser = messages.find((m) => m.role === "user");
   const title = cleanTitle(r.title, 80) || (firstUser ? generateConversationTitle(firstUser.text) : "New chat");
@@ -362,6 +415,8 @@ export function sanitizeConversationRecord(
     pinned: r.pinned === true,
     archived: r.archived === true,
     ...(typeof r.branchedFromId === "string" && r.branchedFromId.trim() ? { branchedFromId: cleanTitle(r.branchedFromId, 80) } : {}),
+    ...(promptVersions.length ? { promptVersions } : {}),
+    ...(typeof r.memoryClearedThroughId === "number" && Number.isSafeInteger(r.memoryClearedThroughId) && r.memoryClearedThroughId >= 0 ? { memoryClearedThroughId: r.memoryClearedThroughId } : {}),
     messages,
     memory: sanitizedMemory,
   };
@@ -417,14 +472,18 @@ export function rebuildMemoryForMessages(
     const cur = messages[i];
     if (cur.role !== "user") continue;
     const next = messages[i + 1];
-    if (!next || next.role !== "agent" || next.status === "error") continue;
-    if (!next.text && next.cards.length === 0) continue;
+    if (!next || next.role !== "agent" || !next.done || next.status === "error" || next.status === "stopped") continue;
+    const toolFree = next.status === "complete" && next.mode === "gemini" && next.tools.length === 0 && next.cards.length === 0 && !cur.attachmentMeta && !/^\*\*Offline demo mode:/i.test(next.text);
+    const stale = Boolean(next.snapshotStamp && next.snapshotStamp !== scheduleStamp);
+    if (stale && !toolFree) continue;
+    if (next.agentReaction || next.reactionFollowUp || (!next.text && next.cards.length === 0)) continue;
     mem = updateMemoryFromTurn(mem, {
       userText: cur.text,
       assistantText: next.text,
+      toolFree,
       cards: next.cards as Array<{ kind: string; [key: string]: unknown }>,
       scheduleStamp,
-      assignments,
+      assignments: stale ? undefined : assignments,
     });
   }
   return mem;
@@ -434,7 +493,7 @@ export function deriveFollowUpSuggestions(
   lastAgentMsg: PersistedAgentMessage | undefined,
   memory: AgentSessionMemory,
 ): string[] {
-  if (!lastAgentMsg || !lastAgentMsg.done || lastAgentMsg.status === "error") return [];
+  if (!lastAgentMsg || lastAgentMsg.reactionFollowUp || !lastAgentMsg.done || lastAgentMsg.status === "error") return [];
   const suggestCard = lastAgentMsg.cards.find((c) => c.kind === "suggest");
   if (suggestCard && "prompts" in suggestCard && Array.isArray(suggestCard.prompts) && suggestCard.prompts.length > 0) {
     return [];

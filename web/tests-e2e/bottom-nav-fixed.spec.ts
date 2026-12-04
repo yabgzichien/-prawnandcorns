@@ -25,7 +25,7 @@ for (const width of [320, 390, 768, 834]) {
     const bounds = (await fab.boundingBox())!;
     expect(bounds.y + bounds.height).toBeLessThan((await nav.boundingBox())!.y);
     await fab.click();
-    await expect(page.getByRole("dialog", { name: "Compass assistant" })).toBeVisible();
+    await expect(page.getByLabel("Compass assistant", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Close assistant" }).click();
     await expect(nav).toBeVisible();
     await expect(nav.locator(".compass-bottom-nav-inner")).toHaveAttribute("data-active-tab", "1");
