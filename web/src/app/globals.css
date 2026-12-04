@@ -1318,6 +1318,11 @@ button:disabled,
   background: var(--surface);
 }
 .live-call-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.live-call-headerIdentity { display: flex; align-items: center; gap: 10px; }
+.live-call-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--label-3); flex: none; }
+.live-call-dot.is-connecting { background: var(--orange); animation: live-call-pulse 1.2s ease-in-out infinite; }
+.live-call-dot.is-live { background: #30c47a; box-shadow: 0 0 0 4px rgb(48 196 122 / 0.2); animation: live-call-pulse 1.8s ease-in-out infinite; }
+@keyframes live-call-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .6; transform: scale(.88); } }
 .live-call-headerTitle { font-size: 1rem; font-weight: 650; letter-spacing: -.015em; }
 .live-call-timer:empty { display: none; }
 .live-call-timer { font-size: .75rem; color: var(--label-2); font-variant-numeric: tabular-nums; }
@@ -1355,7 +1360,7 @@ button:disabled,
 .live-call-control { display: flex; align-items: center; flex-direction: column; gap: 7px; min-width: 68px; font-size: .73rem; color: var(--label-2); }
 .live-call-controlCircle { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--surface-3); color: var(--label); transition: background 150ms ease, transform 120ms ease; }
 .live-call-control:active .live-call-controlCircle { transform: scale(.94); }
-.live-call-control[aria-pressed="true"] .live-call-controlCircle { background: color-mix(in srgb, var(--accent) 19%, var(--surface)); color: var(--label); }
+.live-call-control[aria-pressed="true"] .live-call-controlCircle { background: var(--accent); color: var(--accent-fg); }
 .live-call-control:disabled { opacity: .5; }
 .live-call-controlEnd .live-call-controlCircle { background: var(--red); color: white; }
 .live-call-footnote { font-size: .71rem; line-height: 1.4; text-align: center; color: var(--label-2); }
@@ -1364,8 +1369,25 @@ button:disabled,
 .live-call-privacy p { padding: 8px 4px 0; line-height: 1.5; text-align: left; }
 .live-call-notice { font-size: .8rem; line-height: 1.4; color: var(--label); text-align: center; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
-  .live-call-dialog { width: 100%; height: 100dvh; border-radius: 0; border: 0; }
-  .live-call-shell { padding: max(20px, env(safe-area-inset-top)) 22px max(20px, env(safe-area-inset-bottom)); }
+  .live-call-dialog { width: 100%; height: 100dvh; border-radius: 0; border: 0; max-width: none; max-height: none; background: #0b1320; color: #eef4fc; }
+  .live-call-shell {
+    --surface: #121d30;
+    --surface-3: rgb(255 255 255 / 0.14);
+    --label: #eef4fc;
+    --label-2: rgb(238 244 252 / 0.74);
+    --label-3: rgb(238 244 252 / 0.45);
+    --sep: rgb(255 255 255 / 0.14);
+    background:
+      radial-gradient(circle at 50% 30%, rgb(82 135 215 / 0.22), transparent 60%),
+      linear-gradient(180deg, #0b1320 0%, #101b2e 55%, #09101c 100%);
+    color: #eef4fc;
+    padding: max(20px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom));
+  }
+  .live-call-controlCircle { width: 60px; height: 60px; background: rgb(255 255 255 / 0.14); color: #eef4fc; }
+  .live-call-control[aria-pressed="true"] .live-call-controlCircle { background: #eef4fc; color: #0b1320; }
+  .live-call-controlEnd .live-call-controlCircle { background: #e53935; color: #ffffff; }
+  .live-call-startBtn { min-height: 54px; background: #2e9d63; color: #ffffff; font-size: 1rem; }
+  .live-call-controls { gap: 22px; }
 }
 @media (max-height: 520px) {
   .live-call-shell { padding: 10px 16px; overflow-y: auto; grid-template-rows: auto minmax(190px, 1fr) auto; }

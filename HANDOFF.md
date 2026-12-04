@@ -399,6 +399,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, Live call icons, call tones, mobile call UI, and PR #27 conflict resolution
+
+- **PR #27 conflict resolution:** Merged `origin/main` (`3299a93`) into `fix/compass-chat-experience-polish`, preserving `origin/main`'s viewport-locked Today layout, live voice route hardening, and automatic reaction follow-ups alongside PR #27's `.compass-composer-icon` transition and detached-stream scroll polish.
+- **Live call polish (`LiveConversation.tsx`, `call-tones.ts`, `globals.css`):** Differentiated Captions enabled (`Captions`, `Captions on`) vs disabled (`CaptionsOff`, `Captions off`) icons and states; added synthesized Web Audio `playCallTone("start" | "end")` chimes on call start and hangup; styled `<= 600px` mobile viewports as a full-screen dark phone call surface with pulsing status dot, circular 3-button dock, and green `Start call` button; removed `Voice & privacy` disclosure and idle privacy footnote from `LiveConversation.tsx` and `live-conversation.spec.ts`.
+- **Verification:** `npm run check:copy`, `npm test` (`620` passed, `3` skipped, `0` failed), `npm run lint` (`0` errors, `6` pre-existing warnings), `npx tsc --noEmit`, `npm run build` (31 routes), and Playwright `live-conversation.spec.ts` (`12/12` passed, `32.2s`) all passed against the rebuilt bundle. Physical phone speaker audio was not hardware-tested.
+
 ### 4 Dec 2026, phone control now carries the Proactive Agent walkthrough state
 - Reported: on production, with the console open in one browser and Compass in another, the triggers did nothing. Two causes. (1) The browsers were never in one room (the Supabase table held no rows from the user's attempt), so the laptop must press "Link a phone" on /demo and then go to Compass, and the phone must open the link. (2) After main added the Proactive Agent walkthrough, the console reads `compass:connections:v1`, `compass:sync:v1` and `compass:notifications:v1` and writes `compass:demo-followup:v1`. None of them were mirrored, so the phone showed "Connect and sync first" and kept every button disabled.
 - Changed `web/src/lib/room/mirror.ts`: the first three are now laptop-owned, `demo-followup` is phone-owned. Measured with all three systems connected: sync state about 6 KB, under the 64 KB limit. The console never runs sync (`CampusProvider` skips `/demo`), so the phone cannot overwrite them.
