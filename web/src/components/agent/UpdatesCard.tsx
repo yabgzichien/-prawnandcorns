@@ -6,13 +6,14 @@ import { extraHardBlocks } from "@/lib/intelligence";
 import { checkFix, type FixCheck } from "@/lib/updates/validate";
 import type { Fix, UpdatesProposal } from "@/lib/updates/types";
 import type { CardResolutionState } from "@/lib/chat-history/types";
-import { classBlocksFrom, tasksFrom } from "@/lib/planning-demo";
+import { classBlocksFrom, tasksWithGoals } from "@/lib/planning-demo";
 import { asMalaysiaIso, type StudySession } from "@/lib/planning";
 import { composeLecturerEmail, mailtoHref } from "@/lib/email";
 import { DEMO_NOW, dateShort, dayShort, timeOf } from "@/lib/time";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { Pill } from "@/components/ui/kit";
+import { RippleSummary, RippleFollowThrough } from "./RippleSummary";
 import { SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
 
 const when = (iso: string) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${dayShort(d)} ${dateShort(d)}, ${timeOf(d)}` : "invalid time"; };
@@ -53,7 +54,7 @@ export function UpdatesCard({
   cardState?: CardResolutionState;
   onCardStateChange?: (state: CardResolutionState | null) => void;
 }) {
-  const { studySessions, reminders, personalEvents, submitted, bookings, applyUpdates, undoLastApply, lastApply, showToast } = useApp();
+  const { studySessions, reminders, personalEvents, submitted, bookings, goals, applyUpdates, undoLastApply, lastApply, showToast } = useApp();
   const { data, changes } = useCampus();
   const { proposal } = card;
   const [selected, setSelected] = useState<Set<string>>(() => new Set(proposal.fixes.filter((f) => f.type !== "ask_question").map((f) => f.id)));
@@ -71,9 +72,9 @@ export function UpdatesCard({
   const effective = useMemo(() => proposal.fixes.map((f): Fix => ({ ...f, ...(edits[f.id] ?? {}) } as Fix)), [proposal.fixes, edits]);
   const plan = useMemo(() => ({ studySessions, reminders, personalEvents }), [studySessions, reminders, personalEvents]);
   const ctx = useMemo(() => ({
-    now: asMalaysiaIso(DEMO_NOW.getTime()), tasks: tasksFrom(data.assignments, submitted), classBlocks: [...classBlocksFrom(data.classes), ...extraHardBlocks(bookings)],
+    now: asMalaysiaIso(DEMO_NOW.getTime()), tasks: tasksWithGoals(data.assignments, goals, submitted), classBlocks: [...classBlocksFrom(data.classes), ...extraHardBlocks(bookings)],
     changeIds: new Set(changes.map((c) => c.id)),
-  }), [data, submitted, changes, bookings]);
+  }), [data, submitted, changes, bookings, goals]);
   const effectiveStatus = cardState?.status === "saved" && status.kind === "review"
     ? { kind: "saved" as const, applyId: -1, summary: cardState.summary }
     : cardState?.status === "rejected" && status.kind === "review"
@@ -100,7 +101,7 @@ export function UpdatesCard({
   // with an Undo. Anything that adds, moves or removes something still waits for the student.
   const autoTried = useRef(false);
   const onlyAcknowledgements = proposal.fixes.length > 0 && proposal.fixes.every((f) => f.type === "acknowledge");
-  const readyToAuto = onlyAcknowledgements && !historical && reviewing && !cardState && chosen.length === proposal.fixes.length && blocked.length === 0;
+  const readyToAuto = onlyAcknowledgements && !proposal.ripple?.length && !historical && reviewing && !cardState && chosen.length === proposal.fixes.length && blocked.length === 0;
   useEffect(() => {
     if (!readyToAuto || autoTried.current) return;
     autoTried.current = true;
@@ -114,22 +115,25 @@ export function UpdatesCard({
   });
 
   if (effectiveStatus.kind === "rejected") {
-    return <div className="rounded-2xl border border-sep bg-surface p-4 text-[0.9rem] font-medium" role="status">Rejected. Nothing was saved, and these updates are still waiting for review.</div>;
+    return <div className="rounded-2xl border border-sep bg-surface p-4"><p className="text-[0.9rem] font-medium" role="status">Rejected. Nothing was saved, and these updates are still waiting for review.</p><RippleFollowThrough impacts={proposal.ripple}/></div>;
   }
   if (effectiveStatus.kind === "saved") {
     const canUndo = effectiveStatus.applyId > 0 && lastApply?.id === effectiveStatus.applyId;
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-sep bg-surface p-4" role="status">
+      <div className="rounded-2xl border border-sep bg-surface p-4"><div className="flex flex-wrap items-center gap-3" role="status">
         <CheckCircle2 size={18} className="shrink-0 text-green" aria-hidden />
         <p className="min-w-0 flex-1 text-[0.9rem] font-medium">
           {effectiveStatus.applyId < 0 ? `Previously approved: ${effectiveStatus.summary}` : effectiveStatus.summary}
         </p>
         {canUndo && <button onClick={() => { if (undoLastApply()) { setStatus({ kind: "review" }); onCardStateChange?.(null); } }} className="press btn btn-sm btn-tint"><Undo2 size={14} /> Undo</button>}
-      </div>
+      </div>{proposal.ripple?.some(i => i.kind === "booking" || i.kind === "event" || i.kind === "travel") && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-accent">Other impacts to review</summary><RippleSummary impacts={proposal.ripple.filter(i => i.kind === "booking" || i.kind === "event" || i.kind === "travel")}/></details>}<RippleFollowThrough impacts={proposal.ripple}/></div>
     );
   }
 
   const changesList = effective.filter((f) => isChange(f));
+  const selectedChanges = chosen.filter(isChange).length;
+  const selectedNotices = chosen.filter(f => f.type === "acknowledge").length;
+  const rippleReview = Boolean(proposal.ripple?.length);
   const notedList = effective.filter((f) => f.type === "acknowledge");
   const questions = effective.filter((f) => f.type === "ask_question");
   const selectableFixes = effective.filter((f) => f.type !== "ask_question");
@@ -209,18 +213,19 @@ export function UpdatesCard({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-sep bg-surface shadow-[var(--shadow-sm)]" aria-label="Review proposed updates">
-      <div className="flex items-start justify-between gap-2 border-b border-sep bg-surface-2/60 px-3.5 py-3">
-        <div><h3 className="text-[0.95rem] font-semibold">Proposed updates</h3><p className="t-caption">{historical ? "Historical proposal, checked against current plans. " : ""}Your own plan only. Moodle, AC and Finance are never changed.</p></div>
-        <Pill tone="orange">Not saved</Pill>
+      <div className="flex flex-wrap items-start justify-between gap-2 px-3.5 pt-3.5">
+        <div><h3 className="text-[0.95rem] font-semibold">{proposal.ripple?.length ? "Review the impact" : "Proposed updates"}</h3><p className="t-caption">{historical ? "Historical proposal, checked against current plans. " : ""}Only your personal plan can change.</p></div>
+        {changesList.length > 0 && <Pill tone="orange">Not saved</Pill>}
       </div>
 
       <div className="p-3.5">
+        {proposal.ripple?.length ? <RippleSummary impacts={proposal.ripple}/> : null}
         {proposal.notes.map((n) => <p key={n} className="mb-2 flex gap-2 rounded-lg bg-orange-soft px-3 py-2 text-[0.8rem] text-orange"><AlertTriangle size={15} className="mt-0.5 shrink-0" />{n}</p>)}
         {proposal.fixes.length === 0 && <p className="rounded-lg bg-surface-2 px-3 py-2 text-[0.85rem]">Nothing to change in your plan.</p>}
 
         {changesList.length > 0 && <>
           <div className="mt-1 flex items-center justify-between gap-2">
-            <h4 className="t-eyebrow">Changes to your plan</h4>
+            <h4 className="text-[0.9rem] font-semibold">Suggested changes</h4>
             {changesList.length + notedList.length >= 2 && (
               <button type="button" onClick={toggleAllSelectable} className="press text-xs font-semibold text-accent underline-offset-2 hover:underline">
                 {allFixesSelected ? "Clear" : "Select all"}
@@ -229,9 +234,9 @@ export function UpdatesCard({
           </div>
           <ul className="divide-y divide-sep">{changesList.map(row)}</ul>
         </>}
-        {notedList.length > 0 && <>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <h4 className="t-eyebrow">Mark as reviewed</h4>
+        {notedList.length > 0 && <details open={!proposal.ripple?.length || undefined}>
+          <summary className="mt-3 min-h-11 cursor-pointer py-3 text-[0.8rem] font-semibold text-label-2">Campus notices ({notedList.length})</summary>
+          <div className="flex justify-end">
             {changesList.length === 0 && notedList.length >= 2 && (
               <button type="button" onClick={toggleAllSelectable} className="press text-xs font-semibold text-accent underline-offset-2 hover:underline">
                 {allFixesSelected ? "Clear" : "Select all"}
@@ -239,7 +244,7 @@ export function UpdatesCard({
             )}
           </div>
           <ul className="divide-y divide-sep">{notedList.map(row)}</ul>
-        </>}
+        </details>}
         {questions.length > 0 && <>
           <h4 className="t-eyebrow mt-3">Not sure, so asking you</h4>
           <ul className="divide-y divide-sep">
@@ -261,13 +266,15 @@ export function UpdatesCard({
           </ul>
         </>}
 
+        <RippleFollowThrough impacts={proposal.ripple}/>
         {error && <p className="mt-3 rounded-lg bg-red-soft px-3 py-2 text-[0.8rem] text-red" role="alert">{error}</p>}
-        <p className="t-caption mt-3">Approving saves to this browser only. You can undo it straight after.</p>
+        {rippleReview && selectedNotices > 0 && <p className="t-caption mt-2">Also marks {selectedNotices} selected {selectedNotices === 1 ? "notice" : "notices"} as reviewed.</p>}
+        <p className="t-caption mt-2">Saved in this browser only. You can undo changes.</p>
       </div>
-      <div className="sticky bottom-0 z-10 border-t border-sep bg-surface px-3.5 py-3 shadow-[0_-6px_18px_-12px_rgba(0,0,0,0.3)]" aria-label="Updates review actions">
+      <div className="border-t border-sep bg-surface px-3.5 py-3" aria-label="Updates review actions">
         <div className="flex flex-col gap-2 sm:flex-row">
           <button type="button" onClick={approve} disabled={(chosen.length === 0 && answered.length === 0) || blocked.length > 0} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40">
-            <Check size={16} /> Approve selected ({chosen.length + answered.length})
+            <Check size={16} /> {rippleReview ? selectedChanges > 0 ? `Approve ${selectedChanges} ${selectedChanges === 1 ? "change" : "changes"}` : "Mark as reviewed" : `Approve selected (${chosen.length + answered.length})`}
           </button>
           <button type="button" onClick={() => {
             setStatus({ kind: "rejected" });

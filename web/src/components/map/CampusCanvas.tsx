@@ -1,5 +1,6 @@
 "use client";
 
+import type { MapWalk } from "@/lib/navigation/route";
 import { animate, useMotionValue, useMotionValueEvent, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOUNDS, CAMPUS_BOUNDARY, GEO, type EN } from "@/lib/data/campus-geo";
@@ -58,6 +59,10 @@ export type CanvasHandle = {
 type Pin = { id: string; place: string; at: EN; label: string; tone?: "accent" | "green" | "orange" };
 
 type Props = {
+  walk?: MapWalk;
+  follow?: boolean;
+  courseUp?: boolean;
+  onExplore?: () => void;
   selected: string | null;
   kinds: Set<PlaceKind>;
   pins: Pin[];
@@ -66,7 +71,7 @@ type Props = {
   onSelect: (placeId: string | null) => void;
 };
 
-export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, onSelect }, ref) {
+export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, walk, follow, courseUp, onExplore, onSelect }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const g = useRef<SVGGElement>(null);
@@ -77,6 +82,9 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const tx = useMotionValue(0);
   const ty = useMotionValue(0);
   const sc = useMotionValue(1);
+  const course = follow && courseUp && walk?.fix?.course !== undefined ? walk.fix.course : 0;
+  const pivot = walk?.fix?.point;
+  const rotation = useRef({ course: 0, pivot: undefined as EN | undefined });
   const anims = useRef<AnimationPlaybackControls[]>([]);
   const reduceMotion = useReducedMotion();
   const [ready, setReady] = useState(false);
@@ -87,12 +95,18 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   // The scene transform and world-anchored labels/pins are written straight to the DOM : no React render per frame.
   const paint = useCallback(() => {
     const s = sc.get(), x = tx.get(), y = ty.get();
-    g.current?.setAttribute("transform", `matrix(${s} 0 0 ${s} ${x} ${y})`);
+    const { course, pivot } = rotation.current;
+    const radians = -course * Math.PI / 180;
+    const cos = Math.cos(radians), sin = Math.sin(radians);
+    const px = pivot?.[0] ?? 0, py = -(pivot?.[1] ?? 0);
+    const ox = x + s * (px - cos * px + sin * py), oy = y + s * (py - sin * px - cos * py);
+    g.current?.setAttribute("transform", `matrix(${s*cos} ${s*sin} ${-s*sin} ${s*cos} ${ox} ${oy})`);
     svg.current?.querySelectorAll<SVGGElement>("[data-world]").forEach((el) => {
       const [wx, wy] = el.dataset.world!.split(",").map(Number);
-      el.setAttribute("transform", `translate(${wx * s + x} ${wy * s + y})`);
+      el.setAttribute("transform", `translate(${s * (cos * wx - sin * wy) + ox} ${s * (sin * wx + cos * wy) + oy})`);
     });
   }, [sc, tx, ty]);
+  useLayoutEffect(() => { rotation.current = { course, pivot }; paint(); }, [course, pivot, paint]);
   useMotionValueEvent(tx, "change", paint);
   useMotionValueEvent(ty, "change", paint);
   useMotionValueEvent(sc, "change", (s) => {
@@ -164,6 +178,23 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
 
   // until the user moves the map, keep it fitted to whatever space the floating UI leaves free
   const insetKey = `${inset?.right ?? 0}/${inset?.bottom ?? 0}/${inset?.top ?? 0}`;
+  const lastFollow = useRef<EN | null>(null);
+  const followFix = walk?.fix;
+  useEffect(() => {
+    if (!follow || !followFix) { lastFollow.current = null; return; }
+    const [east, north] = followFix.point;
+    const last = lastFollow.current;
+    if (last && Math.hypot(east - last[0], north - last[1]) < 2) return;
+    const { w, h } = size.current;
+    if (!w || !h) return;
+    const i = insetRef.current ?? {};
+    const vw = Math.max(1, w - (i.right ?? 0)), vh = Math.max(1, h - (i.top ?? 0) - (i.bottom ?? 0));
+    const radius = Math.max(35, followFix.accuracy * 1.5);
+    const s = Math.min(MAX_PX * 0.8, Math.max(MIN_PX, Math.min(vw, vh) / (radius * 3.4)));
+    touched.current = true;
+    lastFollow.current = followFix.point;
+    springTo(vw / 2 - east * s, (i.top ?? 0) + vh / 2 + north * s, s, 0.45);
+  }, [follow, followFix, springTo, insetKey]);
   useEffect(() => {
     if (!touched.current && size.current.w > 0) fitView(false);
   }, [insetKey, fitView]);
@@ -188,6 +219,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     const el = box.current!;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      onExplore?.();
       touched.current = true;
       const r = el.getBoundingClientRect();
       const f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0016));
@@ -195,7 +227,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [zoomAt]);
+  }, [zoomAt, onExplore]);
 
   /* ── pointer gestures: 1 finger pans (1:1, rubber-banded at the edge, inertia on release); 2 fingers pinch ── */
   const ptrs = useRef(new Map<number, { x: number; y: number }>());
@@ -215,6 +247,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     if (ptrs.current.size === 1) {
       gesture.current = { startX: e.clientX, startY: e.clientY, moved: false, t0: performance.now(), target: hit?.dataset.place ?? null, hist: [], rawX: tx.get(), rawY: ty.get() };
     } else if (gesture.current) {
+      onExplore?.();
       const [a, b] = [...ptrs.current.values()];
       gesture.current.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: sc.get() };
       gesture.current.moved = true;
@@ -239,7 +272,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     }
     const dragThreshold = e.pointerType === "touch" ? 12 : 9;
     if (!gs.moved && Math.hypot(e.clientX - gs.startX, e.clientY - gs.startY) < dragThreshold) return; // hysteresis before committing to a drag
-    if (!gs.moved) setDragging(true);
+    if (!gs.moved) { onExplore?.(); setDragging(true); }
     gs.moved = true;
     gs.rawX += cur.x - prev.x;
     gs.rawY += cur.y - prev.y;
@@ -279,6 +312,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   };
 
   const onDouble = (e: React.MouseEvent) => {
+    onExplore?.();
     const r = box.current!.getBoundingClientRect();
     zoomAt(e.clientX - r.left, e.clientY - r.top, 2.2, true);
   };
@@ -293,6 +327,10 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
       <svg ref={svg} width="100%" height="100%" className="block" aria-hidden>
         <g ref={g}>
           <Static />
+          {walk?.route && walk.route.points.length > 1 && (
+            <path data-walk-route="2d" d={D(walk.route.points)} fill="none" stroke={walk.route.roadPreview ? "#d97706" : walk.remainingPath ? "#94a3b8" : "#146ada"} strokeDasharray={walk.route.roadPreview ? "7 5" : undefined} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+          )}
+          {walk?.remainingPath && walk.remainingPath.length > 1 && <path data-walk-remaining="2d" d={D(walk.remainingPath)} fill="none" stroke="#146ada" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           {/* building shadows give a little depth without a 3D engine */}
           {places.filter((x) => x.fp).map(({ p, fp }) => <polygon key={"s" + p.id} points={P(fp!.map((q) => [q[0] + 1.6, q[1] - 1.6] as EN))} fill="#000" opacity={0.16 * dim(p.kind)} />)}
           {GEO.buildings.filter((b) => !b.name || !PLACES.some((p) => p.osm === b.name)).map((b, i) => <polygon key={"u" + i} points={P(b.ring)} fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" strokeWidth={0.8} vectorEffect="non-scaling-stroke" opacity={0.7} />)}
@@ -305,6 +343,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
           {places.filter((x) => !x.fp).map(({ p, c }) => (
             <circle key={p.id} data-place={p.id} cx={c[0]} cy={-c[1]} r={selected === p.id ? 14 : 10} fill={fillFor(p.kind)} stroke={selected === p.id ? "var(--accent)" : KIND_COLOR[p.kind]} strokeWidth={selected === p.id ? 3 : 1.5} vectorEffect="non-scaling-stroke" opacity={dim(p.kind)} style={{ cursor: "pointer", transition: "r .2s, opacity .25s" }} />
           ))}
+          {walk?.fix && <circle pointerEvents="none" cx={walk.fix.point[0]} cy={-walk.fix.point[1]} r={walk.fix.accuracy} fill="#449cff" fillOpacity={0.19} stroke="#146ada" strokeOpacity={0.6} vectorEffect="non-scaling-stroke" strokeDasharray={walk.fix.accuracy > 35 ? "4 4" : undefined} />}
         </g>
 
         {/* labels: constant on-screen size, positioned in world space */}
@@ -321,6 +360,9 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
               <Marker label={pin.label} tone={pin.tone ?? "accent"} delay={i * 0.06} />
             </g>
           ))}
+          {walk?.fix && <g pointerEvents="none" data-position={walk.fix.kind} data-world={`${walk.fix.point[0]},${-walk.fix.point[1]}`}>
+            <circle r={7} fill="#146ada" fillOpacity={walk.fix.accuracy > 35 ? 0.55 : 1} stroke="#ffffff" strokeWidth={2} />
+          </g>}
         </g>
       </svg>
     </div>

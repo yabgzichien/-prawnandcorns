@@ -7,6 +7,7 @@ import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atD
 import { WIDGET_META, type WidgetId, type WidgetPref } from "./state";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
 import { emailQuestions } from "./communication";
+import type { MessageReaction, ReplyReference } from "./chat-history/interactions";
 import type { GuidedCommunication } from "./guided-communication";
 import type { ModelGuidedRequest } from "./model-guided-questions";
 import { composeEmail, extractNeed, routeDepartment, type Draft } from "./email";
@@ -20,7 +21,6 @@ import { planGoal } from "./goals/plan";
 import { describeGoalPlan } from "./goals/summary";
 import { parsePreferenceRequest, type PreferenceReading } from "./goals/preferences-request";
 import { assessCommitment, parseCommitmentQuestion, type CommitmentRequest } from "./advice/commitment";
-import { POLICY_NOTE } from "./advice/policy";
 import type { HubSection } from "../components/hub/sections";
 import { assessEntry } from "./plans/assess";
 import type { FitSources } from "./eventfit/check";
@@ -104,7 +104,7 @@ export type AgentCard =
   | { kind: "advice"; request: CommitmentRequest }
   | { kind: "preference"; reading: PreferenceReading }
   /** A campus tool opened inside the chat from Campus tools; it shows the live workspace. */
-  | { kind: "tool"; section: HubSection }
+  | { kind: "tool"; section: HubSection; taskId?: string }
   | { kind: "suggest"; prompts: string[] };
 
 export type AgentEvent =
@@ -113,6 +113,9 @@ export type AgentEvent =
   | { type: "tool"; id: string; tool: string; input: string; status: "running" | "done"; output?: string; elapsedMs?: number }
   | { type: "text"; text: string }
   | { type: "card"; card: AgentCard }
+  | { type: "social-reaction"; emoji: MessageReaction }
+  | { type: "message-segments"; segments: string[] }
+  | { type: "directed-reply"; reference: ReplyReference }
   | { type: "done" };
 
 export type AgentContext = {
@@ -139,6 +142,7 @@ export type AgentContext = {
   attachment?: { kind: "image"; name: string };
   /** Structured session memory for multi-turn follow-ups. */
   memory?: AgentSessionMemory;
+  memoryScope?: { conversationId: string; temporary: boolean };
   intentOverride?: "gap" | "what-if" | "clarify" | "gap-option" | "lecturer-absence";
   gapOverrides?: GapOverrides;
   simulationParams?: SimulationParams;
@@ -224,12 +228,12 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (!ctx?.attachment && isLecturerAbsenceQuery(raw)) return "lecturer-absence";
   // being away from class goes to the leave page, not to an email, unless the student asks for an email
   if (!/\b(e-?mail|mail)\b/.test(t) && isLeaveRequest(raw)) return "leave";
-  if (!ctx?.attachment && isWhatIfRequest(raw)) return "what-if";
   if (isGapRequest(raw)) return "gap";
   // a routine to keep free ("remember that I play badminton on Tuesday 5 to 7pm"), before anything that reads times
   if (parsePreferenceRequest(raw).isRequest) return "preference";
   // "should I join the committee": a question about taking something on, not about going to one event
   if (parseCommitmentQuestion(raw).isQuestion) return "advice";
+  if (!ctx?.attachment && isWhatIfRequest(raw)) return "what-if";
   // going to an event someone else runs, before organising one: a poster reads a lot like an organiser's request
   if (ctx?.attachment || isEventFitQuestion(raw)) return "eventfit";
   // club events first: "book rooms and chairs for our event" is not a library study room
@@ -420,7 +424,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         if (intent === "gap") {
           const result = yield* tool("evaluate_smart_gap", "Demo clock and approximate campus geometry", () => { const value = smartGap(prompt, sources, ctx.gapOverrides); return { value, output: `${value.minutes} free minutes; ${value.options.filter(o => o.fits).length} estimated options fit` }; }, signal);
           const contextPrefix = ctx.contextNotes?.length ? `${ctx.contextNotes.join(" ")} ` : "";
-          yield* say(`${contextPrefix}Here is what fits your available time, based on the fictional schedule and approximate walking estimates. Nothing has been saved.`, signal);
+          yield* say(`${contextPrefix}Here is what fits your available time, based on your schedule and approximate walking estimates. Nothing has been saved.`, signal);
           yield { type: "card", card: { kind: "smart-gap", result } };
         } else {
           const result = yield* tool("propose_day_recovery", "Fictional commitments, deadlines and saved plans", () => { const value = recoverDay(sources); return { value, output: `${value.conflicts.length} affected commitments; ${value.proposal.fixes.length} proposed moves, not saved` }; }, signal);
@@ -688,7 +692,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           ? `I found **${result.sessions.length} possible study sessions** around your classes and deadlines.`
           : result.assumptions.length && !result.skipped.length
             ? "I need a clearer meeting time before I can safely propose a study plan. Please specify the weekday and whether it's in the evening. Nothing was saved."
-            : "I couldn't find a feasible study slot before the deadlines in the fictional timetable. Nothing was saved.", signal);
+            : "I couldn't find a feasible study slot before the deadlines in the timetable. Nothing was saved.", signal);
         yield { type: "card", card: { kind: "study-plan", proposal: result } };
         break;
       }
@@ -726,12 +730,12 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         }, signal);
         yield { type: "step", index: 1 };
         const result = yield* tool("advice.assess_load", `${request.weeks} weeks from this Monday`, () => {
-          const a = assessCommitment({ request, sources: fitSources, prefs, goals: ctx.goals ?? [], assignments: ASSIGNMENTS, submitted: ctx.submitted, now: DEMO_NOW });
+          const a = assessCommitment({ request, sources: fitSources, prefs, goals: ctx.goals ?? [], assignments: ctx.campus?.data.assignments ?? ctx.assignments ?? ASSIGNMENTS, submitted: ctx.submitted, now: DEMO_NOW });
           return { value: a, output: `${a.verdict === "trade-offs" ? "fits with trade-offs" : a.verdict}; tightest week leaves ${Math.min(...a.weeks.map((w) => w.slackAfter))} hours` };
         }, signal);
         yield { type: "step", index: 2 };
         const headline = result.verdict === "fits" ? `**It fits.**` : result.verdict === "trade-offs" ? `**It fits with trade-offs.**` : `**It would overload you.**`;
-        yield* say(`${headline} ${result.reasons.slice(0, 2).join(" ")} ${request.assumptions[0] ?? ""} ${POLICY_NOTE} You decide. Nothing is saved or booked.`.replace(/\s+/g, " "), signal);
+        yield* say(`${headline} Compare the choices below, including keeping your current commitments. These are estimates, not saved plans.`, signal);
         yield { type: "card", card: { kind: "advice", request } };
         break;
       }

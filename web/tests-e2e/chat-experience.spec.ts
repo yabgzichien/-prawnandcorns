@@ -126,9 +126,10 @@ test("Card safety: restored saved actions do not duplicate and live booking card
   await expect(afterCancel).toContainText("0 active, 1 cancelled");
 });
 
-test("Phase 2: rename, pin, archive, delete confirmation, copy, regenerate, prompt versions on edit, and expand", async ({ page }) => {
+test("Phase 2: rename, pin, archive, delete confirmation, simplified actions, prompt versions on edit, and expand", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  // Exercise the side sheet on a non-Today route; Today embeds its chat.
+  await page.goto("/mail", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
   const assistant = page.getByLabel("Compass assistant", { exact: true });
@@ -138,12 +139,9 @@ test("Phase 2: rename, pin, archive, delete confirmation, copy, regenerate, prom
   await assistant.getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant.getByRole("region", { name: "Review proposed study plan" })).toBeVisible({ timeout: 15000 });
 
-  // Copy and Regenerate actions on assistant bubble
-  await assistant.getByRole("button", { name: "Copy response" }).click();
-  await expect(assistant.getByRole("button", { name: "Copy response" })).toHaveAttribute("title", "Copied");
-
-  await assistant.getByRole("button", { name: "Regenerate response" }).click();
-  await expect(assistant.getByRole("region", { name: "Review proposed study plan" })).toBeVisible({ timeout: 15000 });
+  // Ordinary response actions are intentionally removed.
+  await expect(assistant.getByRole("button", { name: "Copy response" })).toHaveCount(0);
+  await expect(assistant.getByRole("button", { name: "Regenerate response" })).toHaveCount(0);
 
   // Edit the prompt and keep both versions in one conversation.
   await assistant.getByRole("button", { name: "Edit prompt" }).first().click();
@@ -151,7 +149,7 @@ test("Phase 2: rename, pin, archive, delete confirmation, copy, regenerate, prom
   await editBox.fill("What are my upcoming deadlines?");
   await assistant.getByRole("group", { name: "Edit message" }).getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant.getByRole("button", { name: "Previous version" })).toBeEnabled({ timeout: 15000 });
-  await expect(assistant.getByRole("group", { name: "Prompt versions" })).toContainText("3/3");
+  await expect(assistant.getByRole("group", { name: "Prompt versions" })).toContainText("2/2");
   await assistant.getByRole("button", { name: "Previous version" }).click();
   await expect(assistant.getByRole("region", { name: "Review proposed study plan" })).toBeVisible();
   await assistant.getByRole("button", { name: "Next version" }).click();

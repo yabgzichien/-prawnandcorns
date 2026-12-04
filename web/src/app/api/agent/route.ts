@@ -1,7 +1,9 @@
+import { sanitizeAddressName, sanitizeAgentName } from "@/lib/agent-profile";
+import { isSocialReactionCandidate, sanitizeInteractionContext, sanitizeReactionFeedback } from "@/lib/chat-history/interactions";
+import { reactionBudget } from "@/lib/reaction-budget";
+import { runReactionFollowUp } from "@/lib/reaction-follow-up";
 import { runGeminiWithFallback } from "@/lib/gemini-agent";
-import { createDemoExecutor, sanitizeDemoContext } from "@/lib/gemini-tools";
-import { computeScheduleStamp, formatMemoryForGemini } from "@/lib/agent-memory";
-import { buildCampusContext } from "@/lib/agent-tools/server-context";
+import { createDemoExecutor, prepareDemoMemoryContext } from "@/lib/gemini-tools";
 import { isAllowedAgentOrigin } from "@/lib/agent-origin";
 import { readJsonBodyWithinLimit, RequestBodyTooLargeError } from "@/lib/request-body";
 import { GEMINI_MODEL_CHOICES } from "@/lib/gemini-model-selection";
@@ -52,30 +54,36 @@ export async function POST(request: Request) {
     const raw: unknown = await readJsonBodyWithinLimit(request, MAX_BODY);
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return Response.json({ error: "Invalid request." }, { status: 400, headers });
     const body = raw as Record<string, unknown>;
-    const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+    if (body.kind === "reaction-feedback") {
+      const feedback = sanitizeReactionFeedback(body.feedback);
+      const resolved = resolveRequestModelAndFallback(body.model, config);
+      if (!feedback || !resolved) return Response.json({ error: "Invalid reaction feedback." }, { status: 400, headers });
+      // No campus context or tool executor is constructed for this request.
+      const release = reactionBudget.acquire();
+      if (!release) return Response.json({ text: "", saved: false }, { headers });
+      try {
+        const result = await runReactionFollowUp({ feedback, provider: config.provider, apiKey: config.apiKey, model: resolved.model, signal: request.signal });
+        return Response.json({ ...result, saved: false }, { headers });
+      } finally { release(); }
+    }
+    let prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     if (prompt.length < 1 || prompt.length > 1200) return Response.json({ error: "Enter a question of at most 1200 characters." }, { status: 400, headers });
     const resolved = resolveRequestModelAndFallback(body.model, config);
     if (resolved === null) return Response.json({ error: "Unsupported Gemini model selection." }, { status: 400, headers });
-    const context = sanitizeDemoContext(body.context);
-    const rebuilt = buildCampusContext(context);
-    const currentStamp = computeScheduleStamp({
-      classes: rebuilt.data.classes,
-      submitted: context.submitted,
-      studySessions: context.studySessions,
-      personalEvents: context.personalEvents,
-      bookings: context.library.bookings,
-      cancelledBookings: context.library.cancelledBookings,
-      asOf: context.campus.asOf,
-    });
-    const scheduleChanged = Boolean(context.memory?.scheduleStamp && context.memory.scheduleStamp !== currentStamp);
-    const memoryContext = formatMemoryForGemini(context.memory, scheduleChanged);
+    const { context, memoryContext, discardedMemory } = prepareDemoMemoryContext(body.context);
+    const originalPrompt = typeof body.originalPrompt === "string" ? body.originalPrompt.trim() : "";
+    if (discardedMemory && originalPrompt && originalPrompt.length <= 1200) prompt = originalPrompt;
+    const interactions = sanitizeInteractionContext(body.interactions);
+    const addressName = sanitizeAddressName(body.addressName);
+    const agentName = sanitizeAgentName(body.agentName);
+    const allowSocialReaction = body.allowSocialReaction === true && !interactions?.reply && isSocialReactionCandidate(prompt);
     const { model, fallbackModel } = resolved;
     const wantsStream = body.stream === true;
     const safeErrorPattern = /^(?:(?:Gemini|OpenRouter) (?:request failed \(HTTP \d+\)|returned|did not|exceeded|reached|API key)|Invalid (?:Gemini|OpenRouter)|Enter a question)/;
 
     if (!wantsStream) {
       const result = await runGeminiWithFallback({
-        prompt, apiKey: config.apiKey, provider: config.provider, model, fallbackModel, memoryContext,
+        prompt, apiKey: config.apiKey, provider: config.provider, model, fallbackModel, memoryContext, interactions, allowSocialReaction, addressName, agentName,
         signal: request.signal,
         executeTool: createDemoExecutor({ prompt, context, apiKey: config.apiKey, provider: config.provider, model: config.model, signal: request.signal }),
       });
@@ -99,6 +107,10 @@ export async function POST(request: Request) {
             model,
             fallbackModel,
             memoryContext,
+            interactions,
+            addressName,
+            agentName,
+            allowSocialReaction,
             stream: true,
             signal: request.signal,
             executeTool: createDemoExecutor({ prompt, context, apiKey: config.apiKey, provider: config.provider, model: config.model, signal: request.signal }),

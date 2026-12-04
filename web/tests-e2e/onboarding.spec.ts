@@ -161,17 +161,29 @@ test("Reset demo brings it back and forgets the name, and other pages never show
   await expect(flow(page)).toHaveCount(0);
 });
 
-test("Plan my week opens the assistant with focus inside it", async ({ page }) => {
+test("Meet Compass opens the assistant with a personalized first message", async ({ page }) => {
   await walkToConnect(page);
   await next(page, "Allow and connect all four");
-  await next(page, /Plan my week/);
+  await next(page, "Meet Compass");
   await expect(page.locator('[aria-label="Compass assistant"]')).toBeVisible();
+  const chat = page.locator('[aria-label="Compass assistant"]');
+  await expect(chat.getByText(/Hey, Sam/)).toBeVisible();
+  await expect(chat.getByText(/Needs attention:/)).toBeVisible();
+  await expect(chat.getByText(/Next class:/)).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Plan my week", exact: true })).toBeVisible();
+  await expect(chat.locator("[data-agent-response]")).toHaveCount(1);
+  await expect(chat.locator("[data-chat-message-id]:not([data-agent-response])")).toHaveCount(0);
   // The assistant is a dialog on phones and an inline panel on desktop. Focus must stay in it, not return to a control behind it when the welcome finishes closing.
   await page.waitForTimeout(1200);
   await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[aria-label="Compass assistant"]') ? "Compass assistant" : null)).toBe("Compass assistant");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("compass:welcome-briefing:v1"))).toBe("delivered");
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(chat.locator("[data-agent-response]")).toHaveCount(1);
+  await expect(chat.getByText(/Hey, Sam/)).toBeVisible();
+
 });
 
-test("after Reset demo, Plan my week still leaves focus in the assistant", async ({ page }) => {
+test("after Reset demo, Meet Compass still leaves focus in the assistant", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await next(page, "Skip for now");
   await expect(flow(page)).toBeHidden();
@@ -179,7 +191,7 @@ test("after Reset demo, Plan my week still leaves focus in the assistant", async
   await expect(flow(page)).toBeVisible();
   await walkToConnect(page);
   await next(page, "Allow and connect all four");
-  await next(page, /Plan my week/);
+  await next(page, "Meet Compass");
   await expect(page.locator('[aria-label="Compass assistant"]')).toBeVisible();
   await page.waitForTimeout(1200);
   await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[aria-label="Compass assistant"]') ? "Compass assistant" : null)).toBe("Compass assistant");

@@ -124,7 +124,7 @@ function GapCard({
         <Link href={`/hub?section=map&${new URLSearchParams({ focus: option.place, ...(result.origin && result.next?.room ? { from: result.origin, via: option.place, to: result.next.room, outbound: String(option.outbound), onward: String(option.onward) } : {}) })}`} onClick={onNavigate} className="press inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-accent"><MapPin size={15}/> View on campus map <ArrowRight size={14}/></Link>
       </div>}
     </>}
-    <p className="text-xs text-label-2">Fictional schedule. Approximate walking times; queues and opening hours unknown.</p>
+    <p className="text-xs text-label-2">Approximate walking times; queues and opening hours unknown.</p>
     <details className="text-xs text-label-2"><summary className="cursor-pointer min-h-8 inline-flex items-center gap-1 font-medium">How this was estimated <ChevronDown size={13}/></summary><ul className="space-y-1.5 pt-1">{result.notes.map(n=><li key={n}>{n}</li>)}</ul></details>
   </section>;
 }

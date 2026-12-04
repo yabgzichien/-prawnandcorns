@@ -16,9 +16,9 @@ import { useCampus } from "@/lib/sync/CampusProvider";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const HOURS = Array.from({ length: 11 }, (_, i) => 8 + i);
 
-export function TimetableView() {
-  const [view, setView] = useState<"day" | "week">("day");
-  const [day, setDay] = useState(TODAY_IDX);
+export function TimetableView({ initialDay, onDayChange }: { initialDay?: number | null; onDayChange?: (day: number | null) => void } = {}) {
+  const [view, setView] = useState<"day" | "week">(initialDay === null ? "week" : "day");
+  const [day, setDay] = useState(initialDay ?? TODAY_IDX);
   const { showToast } = useApp();
   const { data } = useCampus();
   const list = classesOn(day, data.classes);
@@ -29,16 +29,16 @@ export function TimetableView() {
       <PageHeader eyebrow="Semester 1, Week 10" title="Timetable" sub={`${changed} change${changed === 1 ? "" : "s"} this week. Cancelled, moved and make-up classes are flagged so you never turn up to an empty room.`}
         action={<button onClick={() => { download("xmum-timetable.ics", timetableICS(data.classes)); showToast("Timetable exported to calendar file"); }} className="press btn btn-plain"><CalendarPlus size={17} /> Export .ics</button>} />
 
-      <ReplacementPanel onShowDay={(d) => { setView("day"); setDay(d); }} />
+      <ReplacementPanel onShowDay={(d) => { setView("day"); setDay(d); onDayChange?.(d); }} />
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Segmented label="View" value={view} onChange={setView} options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }]} />
+        <Segmented label="View" value={view} onChange={v => { setView(v); onDayChange?.(v === "week" ? null : day); }} options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }]} />
         {view === "day" && (
           <div className="rail flex min-w-0 max-w-full gap-1.5 overflow-x-auto" role="tablist" aria-label="Day">
             {WEEKDAYS.map((d, i) => {
               const dots = classesOn(i, data.classes).some((c) => c.status !== "normal");
               return (
-                <button key={d} role="tab" aria-selected={day === i} onClick={() => setDay(i)} className="press relative flex min-h-[56px] w-[58px] shrink-0 flex-col items-center justify-center rounded-2xl text-[0.8rem] font-semibold" style={{ background: day === i ? "var(--accent)" : "var(--surface)", color: day === i ? "var(--accent-fg)" : "var(--label)", boxShadow: "var(--shadow-sm)" }}>
+                <button key={d} role="tab" aria-selected={day === i} onClick={() => { setDay(i); onDayChange?.(i); }} className="press relative flex min-h-[56px] w-[58px] shrink-0 flex-col items-center justify-center rounded-2xl text-[0.8rem] font-semibold" style={{ background: day === i ? "var(--accent)" : "var(--surface)", color: day === i ? "var(--accent-fg)" : "var(--label)", boxShadow: "var(--shadow-sm)" }}>
                   <span className="opacity-70">{d}</span>
                   <span className="tnum text-[1.1rem] tracking-[-0.02em]">{23 + i}</span>
                   {dots && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full" style={{ background: day === i ? "var(--accent-fg)" : "var(--orange)" }} />}

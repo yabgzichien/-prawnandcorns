@@ -9,7 +9,7 @@ import { Pill } from "@/components/ui/kit";
 import { ASSIGNMENTS, CLASSES, COURSES, COURSE_BY_ID, DEMO_NAME, STUDENT, type Tone } from "@/lib/data/academics";
 import { CLUBS, EVENTS } from "@/lib/data/life";
 import { SPRING } from "@/lib/hooks";
-import { readOnboarding, subscribeOnboarding, writeOnboarding, writeStudentName, type OnboardingState } from "@/lib/onboarding";
+import { readOnboarding, subscribeOnboarding, writeOnboarding, writeStudentName, writeWelcomeBriefing, type OnboardingState } from "@/lib/onboarding";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { DEMO_NOW, WEEK_START, dateShort, dayLong, timeOf } from "@/lib/time";
@@ -51,7 +51,7 @@ export function OnboardingSheet({ enabled }: { enabled: boolean }) {
   const [engaged, setEngaged] = useState(false);
 
   const open = enabled && hydrated && saved === "none" && (engaged || connected.length === 0);
-  const finish = (kind: "done" | "skipped") => { writeOnboarding(kind); setEngaged(false); };
+  const finish = (kind: "done" | "skipped") => { writeOnboarding(kind); writeWelcomeBriefing("pending"); setEngaged(false); };
 
   return (
     <AnimatePresence>
@@ -301,7 +301,7 @@ function SignIn({ name, setName, onNext }: { name: string; setName: (v: string) 
           data-empty={!typed || undefined}
           className="onb-field mt-2 block h-14 w-full rounded-2xl bg-surface px-4 text-[1.15rem] tracking-[-0.01em] outline-none ring-1 ring-sep transition-shadow placeholder:text-label-3 focus:ring-2 focus:ring-accent"
         />
-        <p className="t-caption mt-2">No student ID or password: this campus is made up. Only your name is kept, in this browser, and Reset demo clears it.</p>
+        <p className="t-caption mt-2">Use a fictional name for this demo. Your name is stored in this browser and used in demo requests. Your first name helps the AI address you. Reset demo clears the local name.</p>
       </form>
       <Rise i={3} className="mt-5"><StudentCard name={typed} compact /></Rise>
     </Frame>
@@ -515,7 +515,7 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
     </>
   ) : (
     <>
-      <Primary onClick={() => { onFinish("done"); openAgent("Plan my week"); }}><Sparkles size={17} aria-hidden /> Plan my week with Compass</Primary>
+      <Primary onClick={() => { onFinish("done"); openAgent(); }}><Sparkles size={17} aria-hidden /> Meet Compass</Primary>
       <Quiet onClick={() => onFinish("done")}>Done</Quiet>
     </>
   );
@@ -574,7 +574,7 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
           </h2>
           <p className="t-sub mt-2.5 text-center">
             {problems.length ? "Compass could not read every system. You can try again or carry on."
-              : allRead ? `Compass read invented data from ${connectedNow.length === 1 ? "1 system" : `${connectedNow.length} systems`}. Nothing in them was changed. Ask it to plan your week to see what it does with them.`
+              : allRead ? `Compass read invented data from ${connectedNow.length === 1 ? "1 system" : `${connectedNow.length} systems`}. Nothing in them was changed. Your first briefing is ready when you are.`
                 : "This takes about a second."}
           </p>
           <ul className="mt-5 space-y-2">

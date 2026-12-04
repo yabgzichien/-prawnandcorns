@@ -42,3 +42,17 @@ The panel opens with the name, that promise and four things to tap. Each one is 
 - The verdict rules, effort estimates and exam preparation hours are demo constants, shown on the card.
 - The model's job and code's job are split on purpose. Offline mode runs the code side with a fixed script, so the demo never depends on the network.
 - Live Gemini was not exercised for the new tools in this build. Tool behaviour is tested with a fake model.
+
+## Conversational Intelligence: release recording
+
+Owner requested five specific acceptance-test scenarios (4-8), after the UI has been approved and the feature is released. Record short clips using fictional demo data, with a clean conversation and no private student information. Label any mocked provider as simulated; verify the same scenarios with the actual permitted model before describing them as live AI behavior.
+
+| Clip | Action | Show on screen |
+|---|---|---|
+| 4. Contextual reply | Ask "What should I do today?", select the cancelled-tutorial bubble, then ask "Which tutorial?" | The quote preview, sent quote and precise answer to that bubble. |
+| 5. Independent reactions | Apply Heart to one bubble and Thumbs up to another. | Each bubble retains its own reaction. |
+| 6. Proactive clarification | Ask "Explain recursion", then react with Thinking to the base-case bubble; do not type a prompt. | Optional processing indicator and a separate quoted clarification, only if the model chooses to reply. |
+| 7. Reaction only | Type "Thanks for helping me". | An AI reaction on the user message, with no empty assistant bubble. |
+| 8. Reaction plus text | Type "I finally finished all my assignments". | A celebratory reaction and a short natural response. |
+
+Suggested edit: 45-60 seconds, portrait or screen capture with a consistent viewport, no unnecessary tool debug labels, minimal captions. Keep a full uncut take for verification. Do not imply a real tutorial was cancelled or claim that every emoji automatically produces an answer. Recording remains a post-release task, not a completed deliverable.

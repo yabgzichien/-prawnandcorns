@@ -1,3 +1,4 @@
+import type { LivePreferences } from "./agent-profile";
 import { appendLiveText, decodePcm16, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
 
 export type LiveStatus = "connecting" | "listening" | "speaking" | "ended" | "error";
@@ -6,6 +7,7 @@ export type LiveCallbacks = {
   onTranscript: (user: string, assistant: string) => void;
   onTurn: (turn: LiveTurn) => void;
   onLevel?: (level: number) => void;
+  onTool?: (name: string) => object;
 };
 const encode = (data: Uint8Array) => btoa(String.fromCharCode(...data));
 const decode = (data: string) => Uint8Array.from(atob(data), c => c.charCodeAt(0));
@@ -31,7 +33,7 @@ export class LiveClient {
   private interrupted = false;
   private messages = Promise.resolve();
 
-  constructor(private callbacks: LiveCallbacks) {}
+  constructor(private callbacks: LiveCallbacks, private preferences?: LivePreferences) {}
 
   async start() {
     this.callbacks.onStatus("connecting");
@@ -76,7 +78,7 @@ export class LiveClient {
         if ((this.socket?.bufferedAmount ?? 0) > 256_000) { this.finish("error", "Connection too slow for live audio. Please start a new call."); return; }
         this.send({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encode(pcm16(event.data)) } } });
       };
-      const response = await fetch("/api/live-token", { method: "POST", signal: this.abort.signal, cache: "no-store" });
+      const response = await fetch("/api/live-token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(this.preferences ?? {}), signal: this.abort.signal, cache: "no-store" });
       const result = await response.json() as { token?: string; model?: string; error?: string };
       if (!response.ok || !result.token || !result.model) throw new Error(response.status === 429 ? "Voice limit reached. Try again later." : "Unable to start a call. Try again.");
       if (this.stopped) return;
@@ -86,7 +88,7 @@ export class LiveClient {
       socket.binaryType = "arraybuffer";
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.finish("error", "Unable to connect. Try again."), 15000);
-      socket.onopen = () => this.send({ setup: liveSetup(result.model!) });
+      socket.onopen = () => this.send({ setup: liveSetup(result.model!, this.preferences) });
       socket.onmessage = event => {
         this.messages = this.messages.then(async () => {
           if (this.stopped) return;
@@ -111,6 +113,18 @@ export class LiveClient {
       this.ready = true;
       this.callbacks.onStatus("listening");
       this.timer = setTimeout(() => this.finish("ended", "Five-minute call limit reached. Start another call to continue."), LIVE_SESSION_MS);
+    }
+    if (frame.toolCall?.functionCalls?.length) {
+      const functionResponses = frame.toolCall.functionCalls.filter(call => typeof call.id === "string" && typeof call.name === "string").map(call => {
+        const name = call.name!;
+        const allowed = name === "get_demo_timetable" || name === "get_demo_assignments";
+        let response: object = { error: "Unavailable in voice. Continue in text chat." };
+        if (allowed) {
+          try { response = this.callbacks.onTool?.(name) ?? response; } catch { response = { error: "Campus data unavailable." }; }
+        }
+        return { id: call.id, name, response };
+      });
+      if (functionResponses.length) this.send({ toolResponse: { functionResponses } });
     }
     const content = frame.serverContent;
     if (content) {

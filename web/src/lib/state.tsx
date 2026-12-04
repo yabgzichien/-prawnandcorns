@@ -19,6 +19,7 @@ import { DECISIONS_KEY, type EventApplication, type EventDraft } from "./events/
 import { useCampus } from "./sync/CampusProvider";
 import { DEMO_NOW } from "./time";
 import { persistDemoSnapshot } from "./demo-persistence";
+import { commitCalendarEntry, readCalendarReceipts, type CalendarReceipt } from "./agent-harness/calendar-receipts";
 import { chatHistoryStore, LS_CHATS_KEY, LS_META_KEY } from "./chat-history/storage";
 import { checkShortlist, sanitizeShortlist } from "./electives/plan";
 import { STUDENT_STREAM } from "./electives/catalogue";
@@ -49,6 +50,7 @@ type State = {
   studySessions: StudySession[];
   reminders: Reminder[];
   personalEvents: PersonalEvent[];
+  calendarReceipts: CalendarReceipt[] | null;
   /** The student's own to-do list. Saved in this browser only. */
   todos: Todo[];
   /** Library rooms the student has booked. Saved in this browser only. */
@@ -86,6 +88,7 @@ const initial: State = {
   studySessions: [],
   reminders: [],
   personalEvents: [],
+  calendarReceipts: [],
   todos: [],
   bookings: [],
   cancelledBookings: [],
@@ -110,6 +113,7 @@ type Action =
   | { type: "toggleSubmitted"; id: string }
   | { type: "studySessions"; sessions: StudySession[] }
   | { type: "todos"; todos: Todo[] }
+  | { type: "verifiedCalendar"; personalEvents: PersonalEvent[]; calendarReceipts: CalendarReceipt[]; lastApply: State["lastApply"] }
   | { type: "plan"; plan: Pick<State, "studySessions" | "reminders" | "personalEvents">; lastApply: State["lastApply"] }
   | { type: "bookings"; bookings: LibraryBooking[]; cancelledBookings?: CancelledLibraryBooking[] }
   | { type: "tickets"; tickets: AskaTicket[] }
@@ -138,12 +142,13 @@ function sanitizeEvents(raw: unknown): PersonalEvent[] {
 
 function reducer(s: State, a: Action): State {
   switch (a.type) {
-    case "hydrate": return { ...s, ...a.saved, widgets: mergeWidgets(a.saved.widgets), studySessions: sanitizeDemoStudySessions(a.saved.studySessions), reminders: sanitizeReminders(a.saved.reminders), personalEvents: sanitizeEvents(a.saved.personalEvents), todos: sanitizeTodos(a.saved.todos), bookings: sanitizeBookings(a.saved.bookings), cancelledBookings: sanitizeCancelledBookings(a.saved.cancelledBookings), tickets: sanitizeTickets(a.saved.tickets), leaveSlips: sanitizeSlips(a.saved.leaveSlips), eventApplications: sanitizeApplications(a.saved.eventApplications), electives: sanitizeShortlist(a.saved.electives), preferences: sanitizePreferences(a.saved.preferences), goals: sanitizeGoals(a.saved.goals), lastApply: null, hydrated: true };
+    case "hydrate": return { ...s, ...a.saved, widgets: mergeWidgets(a.saved.widgets), studySessions: sanitizeDemoStudySessions(a.saved.studySessions), reminders: sanitizeReminders(a.saved.reminders), personalEvents: sanitizeEvents(a.saved.personalEvents), calendarReceipts: readCalendarReceipts(a.saved.calendarReceipts), todos: sanitizeTodos(a.saved.todos), bookings: sanitizeBookings(a.saved.bookings), cancelledBookings: sanitizeCancelledBookings(a.saved.cancelledBookings), tickets: sanitizeTickets(a.saved.tickets), leaveSlips: sanitizeSlips(a.saved.leaveSlips), eventApplications: sanitizeApplications(a.saved.eventApplications), electives: sanitizeShortlist(a.saved.electives), preferences: sanitizePreferences(a.saved.preferences), goals: sanitizeGoals(a.saved.goals), lastApply: null, hydrated: true };
     case "widgets": return { ...s, widgets: mergeWidgets(a.widgets) };
     case "toggleClub": return { ...s, joined: s.joined.includes(a.id) ? s.joined.filter((x) => x !== a.id) : [...s.joined, a.id] };
     case "toggleSubmitted": return { ...s, submitted: s.submitted.includes(a.id) ? s.submitted.filter((x) => x !== a.id) : [...s.submitted, a.id] };
     case "studySessions": return { ...s, studySessions: a.sessions };
     case "todos": return { ...s, todos: a.todos };
+    case "verifiedCalendar": return { ...s, personalEvents: a.personalEvents, calendarReceipts: a.calendarReceipts, lastApply: a.lastApply };
     case "plan": return { ...s, ...a.plan, lastApply: a.lastApply };
     case "bookings": return { ...s, bookings: a.bookings, ...(a.cancelledBookings !== undefined ? { cancelledBookings: a.cancelledBookings } : {}) };
     case "tickets": return { ...s, tickets: a.tickets };
@@ -164,12 +169,12 @@ function reducer(s: State, a: Action): State {
 }
 
 const KEY = "xmum-compass:v1";
-type Persisted = Pick<State, "widgets" | "joined" | "submitted" | "studySessions" | "reminders" | "personalEvents" | "todos" | "bookings" | "cancelledBookings" | "tickets" | "leaveSlips" | "eventApplications" | "electives" | "preferences" | "goals">;
+type Persisted = Pick<State, "widgets" | "joined" | "submitted" | "studySessions" | "reminders" | "personalEvents" | "calendarReceipts" | "todos" | "bookings" | "cancelledBookings" | "tickets" | "leaveSlips" | "eventApplications" | "electives" | "preferences" | "goals">;
 
 /** One place decides what is saved, so a new kind of saved data cannot be forgotten by one of the save paths. */
 const persistedOf = (s: State, over: Partial<Persisted> = {}): Persisted => ({
   widgets: s.widgets, joined: s.joined, submitted: s.submitted,
-  studySessions: s.studySessions, reminders: s.reminders, personalEvents: s.personalEvents, todos: s.todos, bookings: s.bookings, cancelledBookings: s.cancelledBookings, tickets: s.tickets, leaveSlips: s.leaveSlips, eventApplications: s.eventApplications, electives: s.electives, preferences: s.preferences, goals: s.goals, ...over,
+  studySessions: s.studySessions, reminders: s.reminders, personalEvents: s.personalEvents, calendarReceipts: s.calendarReceipts, todos: s.todos, bookings: s.bookings, cancelledBookings: s.cancelledBookings, tickets: s.tickets, leaveSlips: s.leaveSlips, eventApplications: s.eventApplications, electives: s.electives, preferences: s.preferences, goals: s.goals, ...over,
 });
 
 type Ctx = State & {
@@ -207,6 +212,7 @@ type Ctx = State & {
   removeEvent: (id: string) => void;
   /** Adds or edits a calendar event, reminder or to-do the student wrote. Checks it first, saves in this browser only, and offers an Undo. */
   saveEntry: (draft: EntryDraft) => { ok: true; id: string; summary: string } | { ok: false; error: string };
+  saveAgentCalendarEntry: (draft: EntryDraft, actionId: string) => { ok: true; id: string; summary: string } | { ok: false; error: string };
   /** Removes an event, reminder or to-do the student wrote, with an Undo. */
   deleteEntry: (kind: EntryKind, id: string) => void;
   setTodoDone: (id: string, done: boolean) => void;
@@ -245,7 +251,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!state.hydrated) return;
     persistDemoSnapshot(() => localStorage, KEY, persistedOf(state));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.hydrated, state.widgets, state.joined, state.submitted, state.studySessions, state.reminders, state.personalEvents, state.todos, state.bookings, state.cancelledBookings, state.tickets, state.leaveSlips, state.eventApplications, state.electives, state.preferences, state.goals]);
+  }, [state.hydrated, state.widgets, state.joined, state.submitted, state.studySessions, state.reminders, state.personalEvents, state.calendarReceipts, state.todos, state.bookings, state.cancelledBookings, state.tickets, state.leaveSlips, state.eventApplications, state.electives, state.preferences, state.goals]);
 
   useEffect(() => {
     if (!state.toast) return;
@@ -462,6 +468,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     removeReminder: (id) => dispatch({ type: "removeReminder", id }),
     removeEvent: (id) => dispatch({ type: "removeEvent", id }),
+    saveAgentCalendarEntry: (draft, actionId) => {
+      if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
+      const r = commitCalendarEntry(() => localStorage, KEY, state, persistedOf(state), actionId, draft);
+      if (!r.ok) return r;
+      const summary = `Added calendar entry: ${r.receipt.entry.title}`;
+      const before = { studySessions: state.studySessions, reminders: state.reminders, personalEvents: state.personalEvents };
+      const applyId = ++applySeq.current;
+      dispatch({ type: "verifiedCalendar", personalEvents: r.personalEvents, calendarReceipts: r.calendarReceipts,
+        lastApply: r.reused ? state.lastApply : { id: applyId, before, ackIds: [], summary } });
+      if (!r.reused) showToast(summary, () => { undoApply(applyId); });
+      return { ok: true, id: r.receipt.entry.id, summary };
+    },
     saveEntry: (draft) => {
       if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
       const problem = validateDraft(draft);
@@ -569,6 +587,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         localStorage.removeItem(KEY);
         localStorage.removeItem("compass:time-alerts-seen:v1");
+        localStorage.removeItem("compass:assignment-watch:v1");
         localStorage.removeItem(LS_CHATS_KEY);
         localStorage.removeItem(LS_META_KEY);
         void chatHistoryStore.clearProfile();

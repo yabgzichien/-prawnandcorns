@@ -6,6 +6,8 @@ import { clearMailCache } from "../connectors/connectors.ts";
 import { connectSystem, connectSystems, disconnectSystem, getConnections, CONNECTIONS_KEY, type Connections } from "../connectors/connections.ts";
 import { SYSTEM_IDS, type SystemId } from "../world/types.ts";
 import { NOTIF_KEY } from "../notifications.ts";
+import { PROACTIVE_DISMISSED_KEY } from "./proactive-engine.ts";
+import { PROACTIVE_CHAT_KEY } from "./proactive-chat.ts";
 import { SENT_MAIL_KEY } from "../sent-mail.ts";
 import { ASKA_SEEN_KEY } from "../aska.ts";
 import { clearOnboarding } from "../onboarding.ts";
@@ -16,6 +18,7 @@ import { parseRequests } from "../replacement/storage.ts";
 import { REPLACEMENTS_KEY, REPLACEMENT_ANSWERS_KEY, REPLACEMENT_SEEN_KEY, type ReplacementRequest } from "../replacement/types.ts";
 import { mergePending } from "./diff.ts";
 import { syncAll } from "./engine.ts";
+import { startAutoSync } from "./auto-sync.ts";
 import { clearSyncState, loadSyncState, saveSyncState } from "./store.ts";
 import { EMPTY_SYNC, type Change, type Snapshot, type SyncFailure, type SyncState } from "./types.ts";
 import { baseCampusData, campusDataFrom, type CampusData } from "./view.ts";
@@ -147,6 +150,29 @@ export function CampusProvider({ children }: { children: ReactNode }) {
     return subscribeScenario(() => { void syncNow(); });
   }, [syncNow, bare]);
 
+  // The demo console does not poll. Browsers may suspend hidden tabs or installed apps.
+  useEffect(() => {
+    if (bare || !hydrated) return;
+    return startAutoSync(() => { void syncNow(); }, {
+      now: () => Date.now(),
+      lastSyncAt: () => Date.parse(stateRef.current.lastSyncAt ?? ""),
+      canSync: () => !document.hidden && navigator.onLine && !running.current
+        && connectedOf(getConnections()).length > 0,
+      every: (callback, interval) => {
+        const timer = window.setInterval(callback, interval);
+        return () => window.clearInterval(timer);
+      },
+      onResume: (callback) => {
+        document.addEventListener("visibilitychange", callback);
+        window.addEventListener("online", callback);
+        return () => {
+          document.removeEventListener("visibilitychange", callback);
+          window.removeEventListener("online", callback);
+        };
+      },
+    });
+  }, [bare, hydrated, syncNow]);
+
   const connect = useCallback((system: SystemId) => {
     const next = connectSystem(system, new Date().toISOString());
     if (!next) return false;
@@ -188,6 +214,7 @@ export function CampusProvider({ children }: { children: ReactNode }) {
   const unacknowledge = useCallback((ids: string[]) => setAck(ackRef.current.filter((id) => !ids.includes(id))), [setAck]);
 
   const resetAll = useCallback(() => {
+    try { localStorage.removeItem(PROACTIVE_DISMISSED_KEY); localStorage.removeItem(PROACTIVE_CHAT_KEY); } catch {}
     try { localStorage.removeItem(CONNECTIONS_KEY); localStorage.removeItem(ACK_KEY); localStorage.removeItem(ASKA_SEEN_KEY); localStorage.removeItem(EVENTS_SEEN_KEY); localStorage.removeItem(REPLACEMENT_ANSWERS_KEY); localStorage.removeItem(REPLACEMENT_SEEN_KEY); localStorage.removeItem(NOTIF_KEY); localStorage.removeItem(SENT_MAIL_KEY); } catch {}
     clearOnboarding();
     clearSyncState();

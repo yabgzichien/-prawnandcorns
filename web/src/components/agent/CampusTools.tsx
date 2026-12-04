@@ -11,6 +11,7 @@ export function CampusTools({
   compact = false,
   bar = false,
   current,
+  featuredOnly = false,
 }: {
   onOpen: (section: HubSection) => void;
   compact?: boolean;
@@ -18,6 +19,8 @@ export function CampusTools({
   bar?: boolean;
   /** The tool shown in the latest answer, marked in the bar. */
   current?: HubSection;
+  /** Keep the empty mobile conversation focused on common tasks. */
+  featuredOnly?: boolean;
 }) {
   if (bar) {
     return (
@@ -64,7 +67,7 @@ export function CampusTools({
       <h4 className="mb-2 text-[0.72rem] font-semibold uppercase tracking-wide text-label-3">Campus tools</h4>
       {/* small chips, so the empty chat still fits beside Today without scrolling */}
       <ul className="flex flex-wrap gap-1.5">
-        {SECTIONS.map(({ id, title, description, icon: Icon }) => (
+        {SECTIONS.filter(({ id }) => !featuredOnly || id === "timetable" || id === "assignments" || id === "map").map(({ id, title, description, icon: Icon }) => (
           <li key={id}>
             <button
               type="button"

@@ -25,7 +25,7 @@ export function PlansWidget({ size }: { size: WidgetSize }) {
 
   return (
     <div>
-      <CardTitle title="My plans" action={<span className="t-caption">Saved in this browser (demo data, MYT)</span>} />
+      <CardTitle title="My plans" action={<span className="t-caption">Saved in this browser (MYT)</span>} />
       {hydrated && sessions.length === 0 && entries.length === 0 && (
         <p className="t-sub">No plans yet. Confirmed study plans, reminders and bookings appear here.</p>
       )}

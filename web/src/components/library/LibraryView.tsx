@@ -26,7 +26,7 @@ const fmtDate = (date: string) => { const d = new Date(`${date}T12:00:00+08:00`)
 const fmtSlot = (slot: number) => `${SLOTS[slot].start} to ${SLOTS[slot].end}`;
 const niceLabel = (label: string) => label.replace(/^([a-z]{3}\d{4})/, (m) => m.toUpperCase());
 
-export function LibraryView() {
+export function LibraryView({ initialMine = false, initialDate, onBrowseChange, onReviewSlot }: { initialMine?: boolean; initialDate?: string; onBrowseChange?: (date: string, mine: boolean) => void; onReviewSlot?: (selection: { roomId: string; date: string; slot: number }) => void } = {}) {
   const params = useSearchParams();
   const { bookings, bookLibraryRoom, cancelLibraryBooking, studySessions, personalEvents, hydrated } = useApp();
   const { data } = useCampus();
@@ -34,10 +34,10 @@ export function LibraryView() {
 
   // A link such as /hub?section=library&room=N205&date=2026-11-24&slot=3 opens straight onto that room.
   const linkRoom = LIBRARY_ROOM_BY_ID[params.get("room") ?? ""];
-  const linkDate = params.get("date") ?? "";
+  const linkDate = initialDate ?? params.get("date") ?? "";
   const linkSlot = Number(params.get("slot"));
   const [date, setDate] = useState(isDate(linkDate) && dates.includes(linkDate) ? linkDate : dates[0]);
-  const [tab, setTab] = useState<Tab>(linkRoom?.category ?? "silent");
+  const [tab, setTab] = useState<Tab>(initialMine ? "mine" : linkRoom?.category ?? "silent");
   const [pick, setPick] = useState<Pick | null>(() => linkRoom ? { roomId: linkRoom.id, date: isDate(linkDate) && dates.includes(linkDate) ? linkDate : dates[0], slot: Number.isInteger(linkSlot) && linkSlot >= 0 && linkSlot < SLOTS.length && params.get("slot") !== null ? linkSlot : null } : null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [days, setDays] = useState<Record<string, LibraryDay>>({});
@@ -102,20 +102,20 @@ export function LibraryView() {
             const on = date === d;
             const dt = new Date(`${d}T12:00:00+08:00`);
             return (
-              <button key={d} role="tab" aria-selected={on} onClick={() => setDate(d)} className="press flex min-h-[56px] w-[72px] flex-col items-center justify-center rounded-2xl text-[0.8rem] font-semibold" style={{ background: on ? "var(--accent)" : "var(--surface)", color: on ? "var(--accent-fg)" : "var(--label)", boxShadow: "var(--shadow-sm)" }}>
+              <button key={d} role="tab" aria-selected={on} onClick={() => { setDate(d); onBrowseChange?.(d, tab === "mine"); }} className="press flex min-h-[56px] w-[72px] flex-col items-center justify-center rounded-2xl text-[0.8rem] font-semibold" style={{ background: on ? "var(--accent)" : "var(--surface)", color: on ? "var(--accent-fg)" : "var(--label)", boxShadow: "var(--shadow-sm)" }}>
                 <span className="opacity-70">{i === 0 ? "Today" : dayShort(dt)}</span>
                 <span className="tnum text-[1.1rem] tracking-[-0.02em]">{dateShort(dt)}</span>
               </button>
             );
           })}
         </div>
-        <Segmented<Tab> label="Room type" value={tab} onChange={setTab} options={[...CATEGORIES.map((c) => ({ value: c as Tab, label: CATEGORY_INFO[c].short })), { value: "mine", label: `My bookings${bookings.length ? ` (${bookings.length})` : ""}` }]} />
+        <Segmented<Tab> label="Room type" value={tab} onChange={v => { setTab(v); onBrowseChange?.(date, v === "mine"); }} options={[...CATEGORIES.map((c) => ({ value: c as Tab, label: CATEGORY_INFO[c].short })), { value: "mine", label: `My bookings${bookings.length ? ` (${bookings.length})` : ""}` }]} />
       </div>
 
       {problem && <p className="mb-4 flex gap-2 rounded-2xl bg-orange-soft px-4 py-3 text-[0.88rem] text-orange" role="alert"><AlertTriangle size={17} className="mt-0.5 shrink-0" />{problem} Try again in a moment.</p>}
 
       {tab === "mine" ? (
-        <MyBookings bookings={mine} days={days} onFind={(b) => { setDate(b.date); setTab(LIBRARY_ROOM_BY_ID[b.roomId].category); }} onLocate={(b) => setPick({ roomId: b.roomId, date: b.date, slot: null })} onCancel={(b) => { const r = cancelLibraryBooking(b.id); if (!r.ok) setProblem(r.error); }} />
+        <MyBookings bookings={mine} days={days} onFind={(b) => { setDate(b.date); setTab(LIBRARY_ROOM_BY_ID[b.roomId].category); onBrowseChange?.(b.date, false); }} onLocate={(b) => setPick({ roomId: b.roomId, date: b.date, slot: null })} onCancel={(b) => { const r = cancelLibraryBooking(b.id); if (!r.ok) setProblem(r.error); }} />
       ) : (
         <>
           <p className="t-sub mb-3">{CATEGORY_INFO[tab].blurb}</p>
@@ -144,7 +144,7 @@ export function LibraryView() {
                         const can = st === "available";
                         return (
                           <button
-                            key={s.index} type="button" disabled={!can && st !== "yours"} onClick={() => setPick({ roomId: room.id, date, slot: s.index })}
+                            key={s.index} type="button" disabled={!can && st !== "yours"} onClick={() => { const selection = { roomId: room.id, date, slot: s.index }; if (onReviewSlot && can) onReviewSlot(selection); else setPick(selection); }}
                             aria-label={`${room.id}, ${s.start} to ${s.end}, ${st === "started" ? "already started" : st}`}
                             className={`press min-h-[44px] rounded-xl px-1 text-[0.8rem] font-semibold leading-tight ${st === "available" ? "bg-accent-soft text-accent ring-1 ring-accent/50" : st === "yours" ? "bg-green text-bg" : st === "closed" ? "bg-red-soft text-red" : "bg-surface-2 text-label-3"} disabled:cursor-not-allowed`}
                             style={st === "started" ? { opacity: 0.5 } : undefined}

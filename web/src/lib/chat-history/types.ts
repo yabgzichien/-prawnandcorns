@@ -1,5 +1,6 @@
 import type { AgentCard } from "../agent.ts";
 import type { AgentSessionMemory } from "../agent-memory.ts";
+import type { MessageReaction, MessageSegment, ReplyReference, ReactionFollowUp } from "./interactions.ts";
 
 export const CONVERSATION_SCHEMA_VERSION = 1;
 export const MAX_CONVERSATIONS_PER_PROFILE = 40;
@@ -26,6 +27,10 @@ export type CardResolutionState = {
 export type PersistedUserMessage = {
   id: number;
   role: "user";
+  replyTo?: ReplyReference;
+  agentReaction?: never;
+  reaction?: never;
+  reactionAt?: never;
   text: string;
   createdAt: string;
   attachmentMeta?: { kind: "image"; name: string; sizeBytes?: number };
@@ -34,6 +39,14 @@ export type PersistedUserMessage = {
 export type PersistedAgentMessage = {
   id: number;
   role: "agent";
+  agentReaction?: MessageReaction;
+  segments?: MessageSegment[];
+  feedbackAttempted?: boolean;
+  reactionFollowUp?: ReactionFollowUp;
+  directedReply?: ReplyReference;
+  reaction?: MessageReaction;
+  reactionAt?: string;
+  replyTo?: never;
   plan: string[];
   step: number;
   tools: ChatToolRow[];
@@ -76,6 +89,7 @@ export type ConversationRecord = {
   temporary?: boolean;
   branchedFromId?: string;
   promptVersions?: PromptVersionGroup[];
+  memoryClearedThroughId?: number;
   messages: PersistedChatMessage[];
   memory: AgentSessionMemory;
 };

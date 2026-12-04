@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useApp } from "@/lib/state";
 import { ThemeControl } from "@/components/shell/ThemeControl";
 import { PwaInstall } from "@/components/shell/PwaInstall";
-import { DemoBadge, PageHeader } from "@/components/ui/kit";
+import { PageHeader } from "@/components/ui/kit";
 
 export default function MorePage() {
   const { resetDemo } = useApp();
@@ -17,7 +17,6 @@ export default function MorePage() {
     <section className="card mb-4 flex items-center gap-3 p-4" aria-label="About Compass">
       <Image src="/brand/corn-prawn-logo.png" alt="" width={52} height={52} className="shrink-0 object-contain" />
       <div className="min-w-0 flex-1"><h2 className="text-base font-semibold">XMUM Compass</h2><p className="t-caption">Campus assistant</p></div>
-      <DemoBadge />
     </section>
     <h2 className="mb-2 px-1 text-sm font-semibold text-label-2">Settings</h2>
     <section className="card divide-y divide-sep px-3" aria-label="Settings">
@@ -29,7 +28,7 @@ export default function MorePage() {
     <section className="card p-3" aria-label="Demo data">
       <button type="button" onClick={() => setConfirm(true)} className="press flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left font-medium text-red"><RotateCcw size={19} aria-hidden />Reset demo</button>
       {confirm && <div className="mt-2 space-y-3 rounded-xl bg-surface-2 p-3"><p className="text-sm">Clear saved chats, plans and demo preferences on this device?</p><div className="flex flex-wrap gap-2"><button type="button" className="btn btn-plain press" onClick={() => setConfirm(false)}>Cancel</button><button type="button" className="btn btn-primary press" onClick={() => { resetDemo(); setConfirm(false); }}>Confirm reset</button></div></div>}
-      <p className="t-caption px-2 pb-1">Uses fictional campus data. Your university records are not changed.</p>
+      <p className="t-caption px-2 pb-1">Student and academic data are fictional. University integrations are simulated. Compass is not connected to real Moodle, Academic Centre or other private university systems.</p>
     </section>
   </div>;
 }

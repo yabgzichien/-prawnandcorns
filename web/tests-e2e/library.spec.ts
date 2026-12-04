@@ -121,10 +121,10 @@ test("asking Compass for a room offers free ones, books only when tapped, and li
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ date: "2026-11-24", slot: 3 });
 
-  await card.getByRole("link", { name: "Map" }).first().click();
-  const sheet = page.getByRole("dialog", { name: /^Book / });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("img", { name: /Schematic floor plan/ })).toBeVisible();
+  await card.getByRole("button", { name: "Review room" }).nth(1).click(); // main replaced the Map link with Review room
+  const workspace = page.getByRole("region", { name: "Library booking workspace" }); // main opens a workspace, not a sheet
+  await expect(workspace).toBeVisible();
+  await expect(workspace.getByRole("heading", { name: /Silent study room N204/ })).toBeVisible();
 });
 
 test("a request the library cannot meet at that time says so and offers the closest rooms", async ({ page, context }) => {

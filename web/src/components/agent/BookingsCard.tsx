@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createWorkspaceTask } from "@/lib/workspace-task";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CalendarClock, MapPin } from "lucide-react";
 import { getMyLibraryBookings, type BookingFilter, type BookingViewStatus, type MyLibraryBookingsResult } from "@/lib/library/bookings";
@@ -33,7 +35,8 @@ const BASE_FILTERS: { id: BookingFilter; label: string }[] = [
 ];
 
 /** Compact interactive view of the student's saved and cancelled library bookings. Read-only unless the student explicitly confirms cancelling a row. */
-export function BookingsCard({ result, onNavigate, historical }: { result: MyLibraryBookingsResult; onNavigate: () => void; historical?: boolean }) {
+export function BookingsCard({ result, onNavigate, historical, conversationId }: { result: MyLibraryBookingsResult; onNavigate: () => void; historical?: boolean; conversationId?: string }) {
+  const router = useRouter();
   const { hydrated, bookings, cancelledBookings, cancelLibraryBooking } = useApp();
   const [filter, setFilter] = useState<BookingFilter>(result.filter);
   const [dateFilter, setDateFilter] = useState<string | undefined>(result.dateFilter);
@@ -76,9 +79,7 @@ export function BookingsCard({ result, onNavigate, historical }: { result: MyLib
             <p className="mt-0.5 text-[0.75rem] font-medium text-accent">Updated from your latest browser bookings since this message.</p>
           )}
         </div>
-        <Link href="/hub?section=library" onClick={onNavigate} className="press btn btn-sm btn-plain">
-          Library rooms
-        </Link>
+        {conversationId ? <button type="button" className="press btn btn-sm btn-plain" onClick={() => { const task = createWorkspaceTask(conversationId, { kind: "library", selection: null, mine: true }); onNavigate(); router.push("/workspace?task=" + task.id); }}>Library rooms</button> : <Link href="/hub?section=library" onClick={onNavigate} className="press btn btn-sm btn-plain">Library rooms</Link>}
       </div>
 
       {hasAny && (

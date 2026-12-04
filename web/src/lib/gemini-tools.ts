@@ -1,6 +1,6 @@
 import { normalizePlaceLabel, placeId, smartGap, recoverDay, type GapOverrides } from "./intelligence.ts";
 import { parseWhatIfRequest, simulateScenario, type SimulationParams } from "./simulation.ts";
-import { sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
+import { computeScheduleStamp, formatMemoryForGemini, sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
 import { isTime } from "./events/checks.ts";
 import { getMyClubs, sanitizeJoinedClubs } from "./clubs.ts";
 import { analyzeReportedAbsence } from "./lecturer-absence.ts";
@@ -78,6 +78,12 @@ export function sanitizeDemoContext(raw: unknown): SanitizedDemoRequest {
           : {}),
       }
     : undefined;
+  const candidate = sanitizeAgentMemory(value.memory);
+  const scope = value.memoryScope && typeof value.memoryScope === "object" && !Array.isArray(value.memoryScope)
+    ? value.memoryScope as Record<string, unknown> : null;
+  const memory = candidate && scope && typeof scope.conversationId === "string" &&
+    typeof scope.temporary === "boolean" && candidate.conversationId === scope.conversationId &&
+    candidate.temporary === scope.temporary ? candidate : null;
   return {
     submitted,
     joined: sanitizeJoinedClubs(value.joined),
@@ -94,9 +100,28 @@ export function sanitizeDemoContext(raw: unknown): SanitizedDemoRequest {
           cancelledBookings: sanitizeCancelledBookings((value.library as { cancelledBookings?: unknown }).cancelledBookings),
         }
       : { events: [], bookings: [], cancelledBookings: [] },
-    memory: sanitizeAgentMemory(value.memory),
-    gapOverrides,
+    memory,
+    gapOverrides: memory ? gapOverrides : undefined,
   };
+}
+
+/** Use one server-rebuilt snapshot for prompt memory and tool defaults. */
+export function prepareDemoMemoryContext(raw: unknown) {
+  const context = sanitizeDemoContext(raw);
+  const rebuilt = buildCampusContext(context);
+  const currentStamp = computeScheduleStamp({
+    classes: rebuilt.data.classes, assignments: rebuilt.data.assignments,
+    submitted: context.submitted, studySessions: context.studySessions,
+    personalEvents: context.personalEvents, bookings: context.library.bookings,
+    cancelledBookings: context.library.cancelledBookings, asOf: context.campus.asOf,
+  });
+  const stale = Boolean(context.memory && context.memory.scheduleStamp !== currentStamp);
+  const memoryContext = formatMemoryForGemini(context.memory, stale);
+  if (stale) {
+    context.memory = null;
+    context.gapOverrides = undefined;
+  }
+  return { context, memoryContext, currentStamp, discardedMemory: !context.memory };
 }
 
 export type DemoExecutorOptions = {
@@ -122,7 +147,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
   const extracted = new Map<string, ExtractedFact[]>();
   const facts = () => [...extracted].flatMap(([noticeId, list]) => list.map((fact) => ({ noticeId, fact })));
 
-  return async function executeDemoTool(name: string, args: Record<string, unknown>): Promise<GeminiToolResult> {
+  return async function executeDemoTool(name: string, args: Record<string, unknown>, attemptSignal?: AbortSignal): Promise<GeminiToolResult> {
     switch (name) {
       case "ask_guided_questions": {
         const request = makeModelGuidedRequest(prompt, args.questions);
@@ -222,7 +247,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const id = typeof args.noticeId === "string" ? args.noticeId.slice(0, 120) : "";
         const notice = noticeItems(ctx).find((n) => n.id === id);
         if (!notice) return { value: { error: "No such notice." }, summary: "Notice not found" };
-        const result = await extractNotice({ notice, ctx, apiKey: options.apiKey, provider: options.provider, model: options.model, fetcher: options.fetcher, signal: options.signal });
+        const result = await extractNotice({ notice, ctx, apiKey: options.apiKey, provider: options.provider, model: options.model, fetcher: options.fetcher, signal: attemptSignal ?? options.signal });
         extracted.set(notice.id, result.facts);
         const acts = result.facts.filter((f) => f.type !== "no_action");
         return {
