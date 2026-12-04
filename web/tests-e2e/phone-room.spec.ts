@@ -9,6 +9,7 @@ test("a phone triggers the Proactive Agent walkthrough while the laptop stays on
   await link.click();
   const room = (await laptop.evaluate(() => JSON.parse(localStorage.getItem("compass:room:v1") ?? "{}"))).room as string;
 
+  await expect(laptop.getByRole("img", { name: /QR code for the phone link/ })).toBeVisible();
   await laptop.goto("/connections", { waitUntil: "networkidle" });
   await expect(laptop.getByRole("status").filter({ hasText: /Phone control.*live/ })).toBeVisible({ timeout: 20000 });
   await laptop.getByRole("region", { name: "Moodle" }).getByRole("button", { name: "Connect", exact: true }).click();

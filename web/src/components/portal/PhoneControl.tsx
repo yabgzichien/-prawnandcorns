@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MonitorSmartphone } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { ROOMS_ENABLED, saveRoom } from "@/lib/room/connect";
 import { isRoomCode, newRoomCode } from "@/lib/room/mirror";
 import { useSavedRoom } from "@/components/shell/RoomLink";
@@ -24,7 +25,8 @@ export function PhoneControl() {
       <PCard title={title} subtitle={`Room ${saved.room}`} action={<PButton small variant="light" onClick={() => saveRoom(null)}>Leave</PButton>} bodyClass="space-y-2 p-4 text-[0.85rem]">
         {saved.role === "student" ? (
           <>
-            <p>This browser is the laptop. Keep Compass open in another tab, then open this link on the phone:</p>
+            <p>This browser is the laptop. Keep Compass open in another tab, then scan this code with the phone camera, or open the link below:</p>
+            <div className="w-fit rounded-lg bg-white p-3 ring-1 ring-[var(--p-line)]"><QRCodeSVG value={phoneLink} size={160} role="img" aria-label={`QR code for the phone link, room ${saved.room}`} /></div>
             <p className="break-all rounded-lg bg-[#eef1f5] px-3 py-2 font-mono text-[0.82rem]">{phoneLink}</p>
             <PButton small variant="light" onClick={() => void navigator.clipboard?.writeText(phoneLink)}>Copy link</PButton>
           </>

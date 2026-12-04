@@ -399,6 +399,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 4 Dec 2026, QR code for the phone link
+- `web/src/components/portal/PhoneControl.tsx` now shows a QR code of the phone link above the text link (new dependency `qrcode.react`, SVG, no network). `phone-room.spec.ts` checks the code is on the page. The code was decoded from a screenshot with jsQR and matched the shown link exactly. Looked at the card in Chromium at 1280px.
+- Ran in `web/`: `check:copy`, `npm test`, `lint` (0 errors) and `build`: all passed (623 tests, 0 failed; 6 lint warnings in files this change does not touch).
+- Not verified: scanning with a real phone camera, narrow widths and dark mode on a real device. The link uses the page's own origin, so a QR made on localhost opens localhost on the phone; use the production site for the demo.
+
 ### 4 Dec 2026, phone control now carries the Proactive Agent walkthrough state
 - Reported: on production, with the console open in one browser and Compass in another, the triggers did nothing. Two causes. (1) The browsers were never in one room (the Supabase table held no rows from the user's attempt), so the laptop must press "Link a phone" on /demo and then go to Compass, and the phone must open the link. (2) After main added the Proactive Agent walkthrough, the console reads `compass:connections:v1`, `compass:sync:v1` and `compass:notifications:v1` and writes `compass:demo-followup:v1`. None of them were mirrored, so the phone showed "Connect and sync first" and kept every button disabled.
 - Changed `web/src/lib/room/mirror.ts`: the first three are now laptop-owned, `demo-followup` is phone-owned. Measured with all three systems connected: sync state about 6 KB, under the 64 KB limit. The console never runs sync (`CampusProvider` skips `/demo`), so the phone cannot overwrite them.
