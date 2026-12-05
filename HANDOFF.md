@@ -422,6 +422,77 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - e2e specs brought in line with the current UI (no product change): `campus.spec.ts` (inline desktop assistant has no Escape close; Compass reviews updates in chat by itself, the banner offers Open Compass instead of Review; the Ripple card says "Review the impact" and "Approve 2 changes"; the compact Upcoming card needs View all to show Lab 6), `competition-mvp.spec.ts` (story A same as above; story C "Show on map" is now a button that opens the campus map workspace).
 - Ran in `web/`: `npm test` 632 tests, 629 pass, 3 skipped, 0 fail (copy check included); `npx tsc --noEmit` clean; `npm run lint` 0 errors, the same 6 warnings. `npm run build` passed before and after the edits. Playwright on the preinstalled Chromium (`/opt/pw-browsers/chromium`, because the pinned Playwright expects a newer browser build) against `next start`: `campus.spec.ts` 7 of 7 twice, `competition-mvp.spec.ts` 3 of 3, `briefing-room-link.spec.ts` 1 of 1. Full suite on the base commit 34663d3 (before these edits), same setup, 36.5 min: 229 passed, 107 failed, 1 skipped. 33 of the failures are this environment only: `live-conversation`, `walking-navigation` and `interior-transition` set their own launch options and looked for a Chromium build that is not installed here. Most of the rest are selectors that fell behind the redesign. Rebased onto main f5580c7 afterwards; the next entry covers the remaining specs.
 - Found, not fixed (needs a decision): `/api/communication-review` is local-only, so AI wording review returns "Local demo only." on https://xmum-compass.vercel.app (checked with curl). `/api/agent`, `/api/transcribe`, `/api/event-picture` and `/api/briefing` have no server-side budget on production; the origin check does not stop scripted requests, so the OpenRouter credit could be drained before judging. Many other e2e specs still lag the redesign (see the full-suite result).
+### 6 Dec 2026, Restore the briefing chat button
+
+- DailyBriefing exposes Open assistant in the header. AppShell reopens the Today chat panel if it was collapsed when the assistant opens. Git diff checked for whitespace errors. Browser interaction was not rechecked.
+
+### 6 Dec 2026, Set upcoming class titles in Newsreader
+
+- Updated the class code and session name in DailyBriefing Up next rows to use Newsreader. Git diff checked for whitespace errors. Browser rendering was not rechecked.
+
+### 6 Dec 2026, Align Next Class time and title
+
+- Updated DailyBriefing to place the time beside the smaller lecture title with a thin divider. The title takes the remaining width and wraps as needed.
+- Git diff checked for whitespace errors. Browser layout was not rechecked.
+
+### 6 Dec 2026, Refine Daily Briefing typography
+
+- Updated DailyBriefing with a smaller heading, matching larger time and lecture text, a room pill and a Leave by badge with footsteps. Adjusted wrapping and spacing in the featured class.
+- Checked the patch with git diff --check. Browser layout was not rechecked.
+
+### 6 Dec 2026, Restore Today to-do editing
+
+- DailyBriefing lists tasks due on the demo day across all categories as read-only. HomeView and MasterCalendar restore the categorized editor to Today in place of the one-day schedule.
+- TypeScript check passed. Browser behavior was not rechecked.
+
+### 6 Dec 2026, Daily Briefing layout
+
+- Updated DailyBriefing, HomeView, MasterCalendar and TodoPanel to show the next class, later calendar items, deadlines and the existing editable to-do list together. Cancelled classes appear below the list. The calendar Today tab shows the day's schedule when the list is in the briefing.
+- Updated the briefing room-link test. TypeScript, copy checks and the targeted mobile-width Chromium test passed. Desktop layout, other browsers and the full suite were not verified.
+
+### 6 Dec 2026, Keep chat text steady during collapse
+
+- Updated globals.css to clip the sliding conversation at its open width. In desktop Chromium the content measured 329 px both before and during collapse while the frame narrowed. Other browsers were not tested.
+
+### 6 Dec 2026, Animate the chat toggle
+
+- Updated globals.css to ease the desktop chat width and fade its contents over a short transition. Reduced-motion settings keep the toggle instant.
+- Checked collapse and reopen in Chromium. The chat passed through an intermediate width, reached zero and returned to its original width. Other browsers and reduced motion were not exercised.
+
+### 6 Dec 2026, Refine the Today chat frame
+
+- Updated globals.css and AgentPanel.tsx. The 2 px frame meets the collapse tab at the top edge. The Compass title uses larger Abril Fatface lettering, and the standard greeting subtitle is removed.
+- Checked the diff for whitespace errors. Browser appearance was not verified.
+
+### 6 Dec 2026, Collapsible Today chat
+
+- Updated AppShell.tsx, TodayDivider.tsx and globals.css. The desktop chat has a stronger outline and a side arrow that collapses or restores the mounted conversation.
+- Verified collapse and reopen in desktop Chromium. Both existing today-chat-height scrolling checks failed with a 32 px difference against a tolerance of 3 px. Mobile and the full suite were unverified.
+
+### 6 Dec 2026, restore the original onboarding width
+
+- OnboardingSheet.tsx again uses one 460 px maximum width for every step. Sign-in stacks the guide, name field and card. Both card previews use tighter internal spacing.
+- Chromium at 1280 by 800 measured zero vertical overflow on sign-in and identity. Other viewport sizes were not checked.
+
+### 6 Dec 2026, fit onboarding content across the screen
+
+- Widened the shared onboarding column in OnboardingSheet.tsx, placed the sign-in form beside its card on wider screens, and tightened both connection screens. Adjusted welcome title sizing in globals.css.
+- Chromium at 1280 by 800 measured zero vertical overflow on welcome, sign-in, connection selection and connection results. Both welcome and sign-in headings occupied one line in the wider layout. The final narrow layout and physical devices were not verified.
+
+### 6 Dec 2026, larger onboarding mascots and titles
+
+- Updated OnboardingSheet.tsx and globals.css to enlarge the mascots and give main titles larger responsive sizing and slightly wider letter spacing.
+- The 320 px onboarding check passed using installed Chromium. Physical devices were not tested.
+
+### 6 Dec 2026, subject and activity styling
+
+- OnboardingSheet.tsx and globals.css use Newsreader for subject names and event details. A shorter lake banner keeps the lower part of the illustration in view.
+- The 320 px onboarding layout check passed in Chromium. Scrollbar visibility at the screenshot dimensions and physical devices were not verified.
+
+### 5 Dec 2026, onboarding typography and motion
+
+- Updated OnboardingSheet.tsx and globals.css with shared serif headings, chat bubbles, larger floating guides, synchronized student cards and a name privacy disclosure. The welcome title floats above the original page background.
+- Copy and TypeScript checks passed. Two focused Chromium tests on localhost passed, including the 320 px flow. An earlier run against 127.0.0.1 failed to find the welcome dialog. Other browsers, physical devices and the final visual appearance were not verified.
 
 ### 5 Dec 2026, sync main and preserve the local Today dashboard
 

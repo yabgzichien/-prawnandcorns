@@ -40,10 +40,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const mobile = useMediaQuery("(max-width: 1023px)");
   const mobileChat = mobile && path === "/";
+  const [chatCollapsed, setChatCollapsed] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const notif = useNotifications(!path.startsWith("/demo"));
   const [notifOpen, setNotifOpen] = useState(false);
   const { openAgent, agentOpen, closeAgent, toast, resetDemo, askaDraft, closeAskaTicket, eventDraft, closeEventApplication } = useApp();
+  if (path === "/" && agentOpen && chatCollapsed) setChatCollapsed(false);
   const [moreAt, setMoreAt] = useState<string | null>(null);
   const more = moreAt === path; // the sheet belongs to the page it was opened on, so navigating closes it
   const setMore = (v: boolean) => setMoreAt(v ? path : null);
@@ -167,9 +169,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <NotificationSheet open={notifOpen} onClose={() => { setNotifOpen(false); notif.markAllRead(); }} state={notif} />
       <UpdatesBanner suppress={mobileChat} followUps={notif.items.filter(n => (n.assignmentChangeId || (n.watchAssignmentId && n.action)) && notif.isUnread(n.key))} onFollowUpSeen={notif.markRead} />
-      <main id="main" className={`app-main relative z-10 mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${path === "/" ? "home-main today-workspace" : ""}`}>
+      <main id="main" data-chat-collapsed={chatCollapsed && !mobile || undefined} className={`app-main relative z-10 mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${path === "/" ? "home-main today-workspace" : ""}`}>
         <AgentPanel inline={path === "/"} followUps={notif.items.filter(n => (n.assignmentChangeId || n.watchAssignmentId) && notif.isUnread(n.key))} />
-        {path === "/" && <TodayDivider />}
+        {path === "/" && <TodayDivider collapsed={chatCollapsed} onToggle={() => setChatCollapsed(!chatCollapsed)} />}
         {path === "/" ? <div className="today-dashboard hidden lg:block">{children}</div> : children}
       </main>
       <OnboardingSheet enabled={path === "/"} />
