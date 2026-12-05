@@ -30,7 +30,7 @@ test("P0.1 and P2: reading joined clubs vs waitlists and singular tool call gram
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
-  await assistant.getByLabel("Message").fill("what are the clubs that I join");
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("what are the clubs that I join");
   await assistant.getByRole("button", { name: "Send" }).click();
 
   const clubsCard = assistant.getByRole("region", { name: "Your saved clubs and waitlists" });
@@ -53,7 +53,7 @@ test("P0.2: relative date 'later' uses demo date 2026-11-23 and requires missing
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
 
-  await assistant.getByLabel("Message").fill("I need to go to swimming later");
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("I need to go to swimming later");
   await assistant.getByRole("button", { name: "Send" }).click();
 
   const dateInput = assistant.getByLabel("Date");
@@ -75,14 +75,14 @@ test("P0.3: user-reported lecturer absence asks for clarification, keeps officia
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
 
-  await assistant.getByLabel("Message").fill("my lecturer will absent this week");
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("my lecturer will absent this week");
   await assistant.getByRole("button", { name: "Send" }).click();
 
   await expect(assistant).toContainText("newly reported information");
   await expect(assistant).toContainText("nothing in your official timetable or saved plans was cancelled or changed");
   await expect(assistant).toContainText("Which course or lecturer is affected this week?");
 
-  await assistant.getByLabel("Message").fill("CST1101");
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("CST1101");
   await assistant.getByRole("button", { name: "Send" }).click();
 
   const simCard = assistant.getByRole("region", { name: "What-if simulation" });

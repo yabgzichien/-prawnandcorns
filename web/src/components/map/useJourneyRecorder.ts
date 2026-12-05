@@ -104,14 +104,23 @@ export function useJourneyRecorder() {
     const timer = window.setTimeout(finish, JOURNEY_MAX_MS);
     // Request motion within the original button gesture; location may still record if motion is denied.
     const motion = window.DeviceOrientationEvent as (typeof DeviceOrientationEvent & { requestPermission?: (absolute?: boolean) => Promise<PermissionState> }) | undefined;
+    // Motion and camera answer in any order, so one notice must not hide the other.
+    let motionNote: "" | "not allowed" | "unavailable" = "";
+    let cameraOff = false;
+    const notice = () => {
+      if (stopped) return;
+      if (cameraOff && motionNote) setMessage(`Rear camera unavailable and motion ${motionNote}. Recording location only.`);
+      else if (cameraOff) setMessage("Rear camera unavailable. Recording sensors only.");
+      else if (motionNote) setMessage(`Motion ${motionNote}. Recording location only.`);
+    };
     function listen() {
       if (stopped) return;
       window.addEventListener("deviceorientation", orientation);
       window.addEventListener("deviceorientationabsolute", orientation);
     }
     if (motion?.requestPermission) {
-      try { void motion.requestPermission(true).then(value => { if (value === "granted") listen(); else if (!stopped) setMessage("Motion not allowed. Recording location only."); }, () => { if (!stopped) setMessage("Motion unavailable. Recording location only."); }); }
-      catch { setMessage("Motion unavailable. Recording location only."); }
+      try { void motion.requestPermission(true).then(value => { if (value === "granted") listen(); else { motionNote = "not allowed"; notice(); } }, () => { motionNote = "unavailable"; notice(); }); }
+      catch { motionNote = "unavailable"; notice(); }
     } else if (motion) listen();
     if (withVideo) {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -135,7 +144,7 @@ export function useJourneyRecorder() {
           media.onerror = () => { videoFailed = true; finish(); };
           video.forEach(track => track.addEventListener("ended", () => { if (!stopped) { videoFailed = true; finish(); } }, { once: true }));
           media.start(1000);
-        }).catch(() => { if (stopped) return; releaseCamera(); videoFailed = true; setMessage("Rear camera unavailable. Recording sensors only."); });
+        }).catch(() => { if (stopped) return; releaseCamera(); videoFailed = true; cameraOff = true; notice(); });
       }
     }
     try {

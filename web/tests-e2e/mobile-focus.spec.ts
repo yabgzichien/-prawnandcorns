@@ -15,11 +15,12 @@ for (const width of [320, 390]) {
     const input = chat.getByRole("textbox", { name: "Message Compass" });
     await expect(input).toBeVisible();
     expect((await input.boundingBox())!.width).toBeGreaterThan(width - 65);
-    await chat.getByRole("button", { name: "Explore tools" }).click();
-    const tools = chat.getByRole("region", { name: "Explore tools" });
-    await expect(tools).toBeVisible();
-    await expect(tools.getByRole("button", { name: "Attach an event poster or screenshot" })).toBeVisible();
-    await tools.getByRole("button", { name: "Close Explore tools" }).click();
+    // The picture attachment lives in the composer's Add attachments or tools menu.
+    await chat.getByRole("button", { name: "Add attachments or tools" }).click();
+    const attach = chat.getByRole("button", { name: "Attach an event poster or screenshot" });
+    await expect(attach).toBeInViewport();
+    await chat.getByRole("button", { name: "Add attachments or tools" }).click();
+    await expect(attach).toBeHidden();
     await chat.getByRole("button", { name: "Temporary chat" }).click();
     await expect(chat.getByRole("button", { name: "Temporary chat" })).toHaveAttribute("aria-pressed", "true");
     await expect(chat.getByText("Not saved", { exact: true })).toBeVisible();

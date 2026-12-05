@@ -20,39 +20,39 @@ test("history follows touch, cancels, opens and closes without replacing the dra
   const left = () => drawer.evaluate(el => el.getBoundingClientRect().left - el.parentElement!.getBoundingClientRect().left + (el as HTMLElement).offsetWidth);
   const width = await drawer.evaluate(el => (el as HTMLElement).offsetWidth);
   // A mostly vertical gesture and the system edge are not drawer gestures.
-  await touch("touchStart", 48, 580);
-  await touch("touchMove", 60, 430);
+  await touch("touchStart", 48, 650);
+  await touch("touchMove", 60, 500);
   await touch("touchEnd");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect.poll(left).toBeLessThan(1);
-  await touch("touchStart", 8, 580);
-  await touch("touchMove", 250, 580);
+  await touch("touchStart", 8, 650);
+  await touch("touchMove", 250, 650);
   await touch("touchEnd");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect.poll(left).toBeLessThan(1);
   // An intentionally short, slow swipe returns to its original state.
-  await touch("touchStart", 48, 580);
-  await touch("touchMove", 85, 580);
+  await touch("touchStart", 48, 650);
+  await touch("touchMove", 85, 650);
   await page.waitForTimeout(160);
   await touch("touchEnd");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect.poll(left).toBeLessThan(1);
-  await touch("touchStart", 48, 580);
-  await touch("touchMove", 118, 580);
+  await touch("touchStart", 48, 650);
+  await touch("touchMove", 118, 650);
   await expect.poll(left).toBeCloseTo(64, 0);
   await touch("touchCancel");
   await expect.poll(left).toBeLessThan(1);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await touch("touchStart", 48, 580);
-  await touch("touchMove", 238, 580);
+  await touch("touchStart", 48, 650);
+  await touch("touchMove", 238, 650);
   await expect.poll(left).toBeCloseTo(184, 0);
   await touch("touchEnd");
   await expect(history).toBeVisible();
   await expect.poll(left).toBeCloseTo(width, 0);
   await expect.poll(() => main.evaluate(el => el.getBoundingClientRect().left - el.parentElement!.getBoundingClientRect().left)).toBeCloseTo(0, 0);
   await expect(history.getByRole("button", { name: "Close conversation history" })).toBeFocused();
-  await touch("touchStart", 258, 580);
-  await touch("touchMove", 65, 580);
+  await touch("touchStart", 258, 650);
+  await touch("touchMove", 65, 650);
   await touch("touchEnd");
   await expect(history).toHaveCount(0);
   await expect(toggle).toBeFocused();
@@ -119,7 +119,7 @@ test("drawer tracks distance continuously and can reverse before settling", asyn
   await expect(toggle).toBeVisible();
   const cdp = await context.newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", x = 0) =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" || type === "touchCancel" ? [] : [{ x, y: 580, id: 0 }] });
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" || type === "touchCancel" ? [] : [{ x, y: 650, id: 0 }] });
   const main = assistant.locator("[data-chat-main]");
   const offset = () => drawer.evaluate(el => el.getBoundingClientRect().left - el.parentElement!.getBoundingClientRect().left + (el as HTMLElement).offsetWidth);
   await expect(drawer).toHaveCSS("backdrop-filter", "none");
@@ -152,20 +152,4 @@ test("drawer tracks distance continuously and can reverse before settling", asyn
   await expect(assistant).toBeVisible();
 });
 
-
-test("Today inline chat keeps its layout and draft when history opens", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  const assistant = page.getByRole("complementary", { name: "Compass assistant" });
-  const toggle = assistant.getByRole("button", { name: "Toggle conversation history" });
-  const draft = assistant.getByRole("textbox", { name: "Message Compass" });
-  await draft.fill("Unsent inline draft");
-  await toggle.click();
-  const drawer = assistant.locator("[data-history-drawer]");
-  await expect(drawer.getByRole("button", { name: "Close conversation history" })).toBeFocused();
-  await expect(assistant.locator("[data-chat-main]")).toHaveAttribute("inert", "");
-  await page.keyboard.press("Escape");
-  await expect(toggle).toBeFocused();
-  await expect(draft).toHaveValue("Unsent inline draft");
-  await expect(page.locator(".today-dashboard")).toBeVisible();
-});
+// The desktop inline Today chat and its history drawer are covered by desktop-history-motion.spec.ts.

@@ -52,7 +52,7 @@ test("Today chat composer remains anchored during rapid scrolling and resize", a
   await expect(page.getByRole("separator", { name: "Ask Compass width" })).not.toHaveAttribute("title", /.+/);
 });
 
-test("nested scrollport expands sticky chat without document scrolling", async ({ page }) => {
+test("nested scrollport keeps the Today chat pinned without document scrolling", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "dark" });
   await page.route("**/api/agent", r => r.fulfill({ json: { configured: false } }));
   await page.route("**/api/briefing", r => r.fulfill({ json: { configured: false } }));
@@ -79,7 +79,8 @@ test("nested scrollport expands sticky chat without document scrolling", async (
     expect((await read()).dialogGap).toBeLessThan(3);
   }
   expect(await page.evaluate(() => scrollY)).toBe(0);
-  expect((await read()).height).toBeGreaterThan(start.height + 40);
+  // Today keeps a fixed viewport (only the messages and the dashboard scroll), so the chat keeps its height.
+  expect(Math.abs((await read()).height - start.height)).toBeLessThan(3);
   await page.setViewportSize({ width: 1568, height: 760 });
   await expect.poll(async () => Math.abs((await read()).gap - 16)).toBeLessThan(3);
   await page.evaluate(() => document.querySelector(".app-shell")!.scrollTo({ top: 0, behavior: "instant" }));

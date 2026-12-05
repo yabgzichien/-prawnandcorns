@@ -107,7 +107,7 @@ test("denied camera keeps sensor recording and backgrounding releases the watch"
   await page.getByRole("checkbox", { name: /I consent to record/ }).check();
   await page.getByRole("checkbox", { name: /Also record rear-camera/ }).check();
   await page.getByRole("button", { name: "Start sensor recording" }).click();
-  await expect(page.getByText("Rear camera unavailable. Recording sensors only.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /Rear camera unavailable/ })).toBeVisible();
   await expect(page.getByText("Recording: 1 samples")).toBeVisible();
   await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, value: true }); document.dispatchEvent(new Event("visibilitychange")); });
   await expect(page.locator("html")).toHaveAttribute("data-recording-watch", "0");

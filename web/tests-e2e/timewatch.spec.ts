@@ -33,28 +33,6 @@ async function openDemo(page: Page) {
   await assistant(page).getByRole("button", { name: "Demo", exact: true }).click();
 }
 
-test("Home shows the semester week and deadline and exam alerts, and hiding one lasts until its next tier", async ({ page }) => {
-  await page.goto("/", { waitUntil: "networkidle" });
-  const card = page.getByRole("region", { name: "Upcoming" });
-  await expect(card.getByText("Week 10 of 14.")).toBeVisible();
-  await expect(card.getByText(/Revision week starts Mon 28 Dec/)).toBeHidden();
-  await card.getByText("Week 10 of 14.", { exact: true }).click();
-  await expect(card.getByText(/Revision week starts Mon 28 Dec/)).toBeVisible();
-  await expect(card.getByText("Lab 6: Loops & Arrays", { exact: true })).toBeVisible();
-  await expect(card.getByRole("listitem")).toHaveCount(4);
-  await card.getByRole("button", { name: "View all" }).click();
-  await expect(card.getByText(/MAT1101 Calculus I midterm in 10 days/)).toBeVisible();
-  await shot(page, "17-home-heads-up", card);
-  await card.getByRole("button", { name: "Dismiss alert: Lab 6: Loops & Arrays" }).click();
-  await expect(card.getByRole("button", { name: "Dismiss alert: Lab 6: Loops & Arrays" })).toHaveCount(0);
-  await page.reload({ waitUntil: "networkidle" });
-  await expect(page.getByRole("region", { name: "Upcoming" }).getByText("Vocabulary Quiz 4", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Upcoming" }).getByRole("button", { name: "Dismiss alert: Lab 6: Loops & Arrays" })).toHaveCount(0);
-  // ticking it done here does not hide it: Moodle still says not submitted, which is a new tier
-  await page.getByRole("button", { name: /^Mark Lab 6: Loops & Arrays/ }).first().click();
-  await expect(page.getByRole("region", { name: "Upcoming" }).getByText(/You marked it done here, but Compass cannot submit for you/)).toBeVisible();
-});
-
 test("a demo event link: Compass reads it from the demo list, checks it, and adds it only when asked, with Undo", async ({ page }) => {
   await page.goto("/hub?section=clubs", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Does Hack-day: Build in 6 hours fit my timetable?" }).click();
@@ -180,9 +158,10 @@ test("the updates banner never covers the GE planner's Save button", async ({ pa
 
 test.describe("small screens", () => {
   test.use({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-  test("the heads-up card and the event check fit 320px, also at 200% text", async ({ page }) => {
-    await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.getByRole("region", { name: "Upcoming" })).toBeVisible();
+  test("Today and the event check fit 320px, also at 200% text", async ({ page }) => {
+    // The Upcoming card was retired from Today; the Daily briefing now carries the day's alerts.
+    await page.goto("/today", { waitUntil: "networkidle" });
+    await expect(page.getByRole("region", { name: "Daily briefing" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

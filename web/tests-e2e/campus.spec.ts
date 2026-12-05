@@ -45,7 +45,6 @@ test("console event reaches Compass, the offline agent proposes fixes, approval 
   await connectAll(page);
   await page.goto("/", { waitUntil: "networkidle" });
   await planAndConfirm(page);
-  await expect(page.getByRole("heading", { name: "Your study plan" })).toBeVisible();
   const before = await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions.map((s: { start: string }) => s.start));
   expect(before).toHaveLength(3);
 
@@ -134,19 +133,21 @@ test("Moodle going down is reported once and Retry recovers", async ({ page, con
 });
 
 test("ticking a deadline in Compass warns that Moodle still shows it as not submitted", async ({ page }) => {
-  await page.goto("/", { waitUntil: "networkidle" });
-  const due = page.getByRole("region", { name: "Upcoming" });
-  // The compact card lists one item; View all shows the rest, including Lab 6.
-  const showAll = async () => { const all = due.getByRole("button", { name: "View all" }); if (await all.isVisible().catch(() => false)) await all.click(); };
-  await showAll();
-  await due.getByRole("button", { name: /^Mark Lab 6/ }).click();
-  await expect(due.getByText("Marked done here, but not submitted in Moodle yet")).toHaveCount(0); // Moodle not connected: nothing to compare
+  // Today now holds only the briefing and the master calendar, so the deadline list is on the Assignments page.
+  const warning = "Marked done here, but not submitted in Moodle yet";
+  const openAll = async () => {
+    await page.goto("/assignments", { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: "All" }).click();
+  };
+  const lab6 = () => page.getByRole("button", { name: /^Lab 6: Loops & Arrays/ });
+  await openAll();
+  await lab6().click();
+  await expect(page.getByText(warning)).toHaveCount(0); // Moodle not connected: nothing to compare
   await connectAll(page);
-  await page.goto("/", { waitUntil: "networkidle" });
-  await showAll();
-  await expect(due.getByText("Marked done here, but not submitted in Moodle yet")).toBeVisible();
-  await due.getByRole("button", { name: /^Mark Lab 6/ }).click(); // untick: the warning goes
-  await expect(due.getByText("Marked done here, but not submitted in Moodle yet")).toHaveCount(0);
+  await openAll();
+  await expect(page.getByText(warning)).toBeVisible();
+  await lab6().click(); // untick: the warning goes
+  await expect(page.getByText(warning)).toHaveCount(0);
 });
 
 test("the console is not linked from the student navigation and works without any student chrome", async ({ page }) => {

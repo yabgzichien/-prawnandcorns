@@ -71,7 +71,10 @@ test("without a Finance connection the assistant says so instead of guessing", a
 test("a request for an email draft about an invoice still goes to the email flow, not the document finder", async ({ page }) => {
   await connectFinance(page);
   const dialog = await ask(page, "Draft an email to Finance about my invoice");
-  await expect(dialog.getByText(/Subject:/).first()).toBeVisible({ timeout: 15000 });
+  // The email flow now asks for the missing request before it drafts, instead of guessing.
+  const questions = dialog.getByRole("region", { name: "Guided questions" });
+  await expect(questions).toBeVisible({ timeout: 15000 });
+  await expect(questions.getByRole("heading", { name: "What would you like them to do?" })).toBeVisible();
   await expect(dialog.getByRole("region", { name: "Documents you can download" })).toHaveCount(0);
 });
 

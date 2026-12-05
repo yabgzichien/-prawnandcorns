@@ -125,5 +125,5 @@ test("a committee question gets a verdict from numbers, and changing the hours c
   await expect(card.getByText(/earlier the same day/).first()).toBeVisible();
   for (let i = 0; i < 24; i++) await card.getByRole("button", { name: "Half an hour more a week" }).click();
   await expect(card.getByText("Would overload you", { exact: true })).toBeVisible();
-  await expect(card.getByText(/demo rules, not XMUM policy/)).toBeVisible();
+  await expect(card.getByText(/demo rules, not XMUM policy/).first()).toBeVisible();
 });
