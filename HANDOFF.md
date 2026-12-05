@@ -399,6 +399,21 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 5 Dec 2026, stale e2e specs and the bugs they exposed (branch claude/mvp-features-bugs-review-iv6kop)
+
+- Product fixes found while updating specs:
+  - `web/src/components/shell/AppShell.tsx`: the phone Ask Compass button had lost the `compass-ask-fab` class in a merge, so it sat on the bottom navigation and covered More. It sits above the navigation again.
+  - `web/src/lib/agent.ts`: the offline layout intent still said "Done. Your dashboard is updated" although Today no longer has widgets. It now says Today has a fixed layout, that nothing was changed, and where each thing lives. The unused `planLayout` helper and the widget suggestion were removed.
+  - `web/src/components/home/MasterCalendar.tsx`: the calendar editor now fits its content on desktop (`fitContent`) and has less empty space under the form.
+  - `web/src/app/globals.css`: choosing Light on a dark system left `color-scheme: light dark`, so scrollbars and native controls stayed dark. Light now sets `color-scheme: light`.
+  - `web/src/components/map/useJourneyRecorder.ts`: the camera and motion notices shared one message, so whichever answered last hid the other. Both are now reported together.
+  - `web/src/components/portal/ui.tsx`: the lecturer page title overflowed 320 px at 200% text. Titles now wrap.
+  - `web/src/components/agent/AgentPanel.tsx`: the execution trace's accessible name said "1 tool calls completed". It now uses the singular for one call.
+- Specs updated for the current UI: the two-block Today, the chat-first phone root, the bottom-nav More sheet, the AskA ticket workspace, the attachments menu, three featured campus tools, and the fixed Today viewport. Removed coverage of retired features: `bottom-nav-fixed.spec.ts` (old four-link nav), the Upcoming card test in `timewatch.spec.ts`, and the phone inline Today chat test in `mobile-history-swipe.spec.ts` (desktop inline history is covered by `desktop-history-motion.spec.ts`).
+- Ran in `web/`: `npm run check:copy` passed; `npm test` 632 tests, 629 pass, 3 skipped, 0 fail; `npm run lint` 0 errors, 5 warnings; `npm run build` passed. Full Playwright suite on the preinstalled Chromium (`/opt/pw-browsers/chromium`) against `next start`, 2 workers, 9.7 min: 319 passed, 6 failed, 1 skipped (baseline on main f5580c7 was 263 passed, 68 failed). The 6 failures were then addressed (trace label plural, `.first()`/`.last()` on duplicated elements, focusing the inline chat before its history shortcut), but the rebuild and re-run of those 6 was interrupted and is **not verified**. `chat-experience` Phase 4 failed only by the 45 s timeout; not investigated further.
+- Found, not fixed (needs a decision): saved study sessions can no longer be removed from any screen since My plans left Today; after a long answer the chat scrolls to the bottom so the start of a gap card is off screen; `/api/communication-review` is local-only in production; the production AI routes have no server-side budget.
+- Not checked: Safari, Firefox, real phones, screen readers. Not pushed: GitHub returned 403 from this session.
+
 ### 5 Dec 2026, MVP review: demo clock greeting, README, demo story e2e specs (branch claude/mvp-features-bugs-review-iv6kop)
 
 - `web/src/components/home/HomeView.tsx`: the greeting used the presenter's real clock, so the page could say "Good evening" next to the fixed 13:20 MYT demo schedule. It now follows `DEMO_NOW` in Malaysia time ("Good afternoon").

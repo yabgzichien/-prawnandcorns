@@ -274,7 +274,9 @@ test("Phase 3: streaming Stop and Retry recovery, Shift+Enter newlines, attachme
   await assistant.getByRole("button", { name: "Retry" }).click();
   await expect(assistant).toContainText("Recovered streamed answer after retry.");
 
-  // Keyboard shortcuts toggle History and start New chat
+  // Keyboard shortcuts toggle History and start New chat. The inline Today chat
+  // only takes them while focus is inside it, so the page keeps its own keys.
+  await assistant.getByRole("textbox", { name: "Message Compass" }).focus();
   await page.keyboard.press("ControlOrMeta+Shift+h");
   await expect(assistant.getByRole("complementary", { name: "Conversation history" })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Shift+o");

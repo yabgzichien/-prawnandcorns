@@ -2327,7 +2327,7 @@ function AgentBubble({
 
   const traceDisclosure = hasTrace ? (
         <div className="overflow-hidden rounded-xl">
-          <button type="button" onClick={() => setOpen(!open)} aria-label={m.done ? `Execution trace: ${doneToolCount} tool calls completed` : activity.label} aria-expanded={open} className="press-row inline-flex min-h-[44px] max-w-full items-center gap-2 px-1 text-left text-[0.8rem] font-medium text-label-2">
+          <button type="button" onClick={() => setOpen(!open)} aria-label={m.done ? `Execution trace: ${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed` : activity.label} aria-expanded={open} className="press-row inline-flex min-h-[44px] max-w-full items-center gap-2 px-1 text-left text-[0.8rem] font-medium text-label-2">
             {!m.done && activity.orbState && <AgentOrb state={activity.orbState} />}
             <span className="flex-1">{m.done ? `${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed` : activity.label}</span>
             <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .25s" }} />

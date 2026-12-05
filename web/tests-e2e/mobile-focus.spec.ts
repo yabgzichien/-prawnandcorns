@@ -23,7 +23,7 @@ for (const width of [320, 390]) {
     await expect(attach).toBeHidden();
     await chat.getByRole("button", { name: "Temporary chat" }).click();
     await expect(chat.getByRole("button", { name: "Temporary chat" })).toHaveAttribute("aria-pressed", "true");
-    await expect(chat.getByText("Not saved", { exact: true })).toBeVisible();
+    await expect(chat.getByText("Not saved", { exact: true }).first()).toBeVisible();
     await input.fill("What are my upcoming deadlines?");
     await chat.getByRole("button", { name: "Send", exact: true }).click();
     await expect(chat.getByText("Open Assignments")).toBeVisible({ timeout: 15000 });

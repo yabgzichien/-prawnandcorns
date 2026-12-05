@@ -36,7 +36,7 @@ test("the assistant lists every campus tool, and each opens inside the chat with
   await expect(tools.getByRole("button")).toHaveCount(9);
   for (const service of services) {
     await tools.getByRole("button", { name: service.name, exact: true }).click();
-    await expect(page.locator(`[data-tool-card="${service.section}"]`)).toBeVisible();
+    await expect(page.locator(`[data-tool-card="${service.section}"]`).last()).toBeVisible();
     await expect(page).toHaveURL(home);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), service.name).toBeLessThanOrEqual(390);
     // the tools stay in a bar above the chat, with the open one marked
