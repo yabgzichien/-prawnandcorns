@@ -3,7 +3,7 @@
 import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarX2, ChevronLeft, ClipboardCheck, FlaskConical, Lock, MapPin, Footprints, RefreshCw, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarX2, ChevronLeft, ClipboardCheck, FlaskConical, Info, Lock, MapPin, Footprints, RefreshCw, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { SYSTEM_ICON } from "@/components/connections/ConnectionsView";
 import { Pill } from "@/components/ui/kit";
 import { ASSIGNMENTS, CLASSES, COURSES, COURSE_BY_ID, DEMO_NAME, STUDENT, type Tone } from "@/lib/data/academics";
@@ -149,7 +149,7 @@ function Frame({ children, footer }: { children: ReactNode; footer: ReactNode })
 const Heading = ({ eyebrow, children, sub }: { eyebrow: string; children: ReactNode; sub?: ReactNode }) => (
   <>
     <p className="t-eyebrow">{eyebrow}</p>
-    <h2 tabIndex={-1} className="t-title mt-2 !text-[1.85rem] outline-none">{children}</h2>
+    <h2 tabIndex={-1} className="t-title mt-2 outline-none">{children}</h2>
     {sub && <p className="t-sub mt-2.5">{sub}</p>}
   </>
 );
@@ -168,18 +168,18 @@ function Rise({ i, children, className = "" }: { i: number; children: ReactNode;
 function Narrator({ src = "/brand/corn-graduate.png", delay = 0.25, children }: { src?: string; delay?: number; children: ReactNode }) {
   const reduce = useReducedMotion();
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-center gap-2 sm:gap-3">
       <motion.span
         initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.5, y: 12, rotate: -8 }}
         animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
         transition={reduce ? { duration: 0.2 } : { ...POP, delay }}
         className="shrink-0"
       >
-        <Image src={src} alt="" width={64} height={64} className="h-16 w-16 object-contain drop-shadow-md" />
+        <Image src={src} alt="" width={128} height={128} className="onb-float size-[clamp(5.75rem,26vw,8rem)] object-contain drop-shadow-md" />
       </motion.span>
       <motion.p
         initial={{ opacity: 0, x: reduce ? 0 : -8 }} animate={{ opacity: 1, x: 0 }} transition={{ ...SPRING, delay: reduce ? 0 : delay + 0.18 }}
-        className="onb-say mt-1 rounded-2xl rounded-tl-md px-3.5 py-2.5 text-[0.95rem] leading-snug ring-1 ring-sep"
+        className="onb-say min-w-0 flex-1 rounded-2xl rounded-tl-md px-3.5 py-2.5 text-[0.95rem] leading-snug ring-1 ring-sep"
       >
         {children}
       </motion.p>
@@ -209,7 +209,7 @@ function WelcomeScene() {
   // The building rises only once its picture has arrived, so a slow first load never plays to an empty stage.
   const [loaded, setLoaded] = useState(false);
   return (
-    <div className="relative mx-auto h-[250px] w-full max-w-[360px]" aria-hidden>
+    <div className="relative mx-auto h-[clamp(218px,30dvh,250px)] w-full max-w-[360px]" aria-hidden>
       <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }} className="onb-glow absolute left-1/2 top-[38%] h-[260px] w-[260px] -translate-x-1/2 -translate-y-1/2 rounded-full" />
       <motion.div
         initial={reduce ? { opacity: 0 } : { opacity: 0, y: 40, scale: 0.92 }} animate={loaded ? { opacity: 1, y: 0, scale: 1 } : undefined}
@@ -224,7 +224,7 @@ function WelcomeScene() {
           initial={reduce ? { opacity: 0, x, y } : { opacity: 0, x: 0, y: 0, scale: 0.3 }}
           animate={{ opacity: 1, x, y, scale: 1 }}
           transition={reduce ? { duration: 0.3, delay: 0.2 } : { ...POP, delay: 0.55 + i * 0.09 }}
-          className="onb-bubble absolute bottom-[70px] left-1/2 -ml-[22px] grid h-11 w-11 place-items-center rounded-full"
+          style={{ animationDelay: (-0.6 * i) + "s" }} className="onb-float onb-bubble absolute bottom-[70px] left-1/2 -ml-[22px] grid h-11 w-11 place-items-center rounded-full"
         >
           <Icon size={20} className={tone} />
         </motion.span>
@@ -234,7 +234,7 @@ function WelcomeScene() {
         transition={reduce ? { duration: 0.3 } : { ...POP, delay: 1.1 }}
         className="absolute -right-1 bottom-0"
       >
-        <Image src="/brand/corn-prawn-logo.png" alt="" width={84} height={84} className="h-[84px] w-[84px] object-contain drop-shadow-lg" />
+        <Image src="/brand/corn-prawn-logo.png" alt="" width={108} height={108} className="size-[108px] object-contain drop-shadow-lg" />
       </motion.span>
     </div>
   );
@@ -243,35 +243,34 @@ function WelcomeScene() {
 function Welcome({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
   return (
     <Frame footer={<><Primary onClick={onNext}>Connect to XMUM <ArrowRight size={17} aria-hidden /></Primary><Quiet onClick={onSkip}>Skip for now</Quiet></>}>
-      <div className="flex min-h-full flex-col justify-center pb-6 text-center">
+      <div className="@container flex min-h-full flex-col justify-center pb-2 text-center">
         <WelcomeScene />
-        <Rise i={4}><p className="t-eyebrow mt-7">Fictional demo</p></Rise>
-        <Rise i={5}><h2 tabIndex={-1} className="t-display mt-2 outline-none">XMUM Compass</h2></Rise>
+        <Rise i={4}><p className="t-eyebrow mt-3">Fictional demo</p></Rise>
+        <Rise i={5}><h2 tabIndex={-1} className="onb-brand onb-float t-display mt-2 outline-none">XMUM Compass</h2></Rise>
         <Rise i={6}><p className="t-sub mx-auto mt-3 max-w-[22rem] !text-[1.05rem]">Your classes, deadlines, clubs and campus in one calm place, with an assistant that notices changes and plans around them.</p></Rise>
-        <Rise i={7}><p className="t-caption mx-auto mt-5 max-w-[20rem]">Every person, course and system here is made up. Nothing connects to a real XMUM account.</p></Rise>
+        <Rise i={7}><p className="t-caption !text-[0.72rem] mx-auto mt-5 max-w-[20rem]">Every person, course and system here is made up. Nothing connects to a real XMUM account.</p></Rise>
       </div>
     </Frame>
   );
 }
 
 /** The demo student card. On sign-in it fills in as you type; on the next step it is issued and catches the light. */
-function StudentCard({ name, issued = false, compact = false }: { name: string; issued?: boolean; compact?: boolean }) {
+function StudentCard({ name, issued = false }: { name: string; issued?: boolean }) {
   const rows: [string, string][] = [["Programme", "BSc Computer Science"], ["Year", STUDENT.year], ["Now", STUDENT.semester], ["Student ID", STUDENT.id]];
   return (
-    <div className={`onb-card relative overflow-hidden rounded-[26px] text-white ${compact ? "p-4" : issued ? "p-5 pb-12" : "p-5"}`} data-issued={issued || undefined} data-blank={!name || undefined}>
+    <div className={`onb-card relative overflow-hidden rounded-[26px] text-white ${issued ? "px-5 pt-3 pb-10" : "px-5 py-3"}`} data-issued={issued || undefined} data-blank={!name || undefined}>
       <div className="relative flex items-center justify-between">
         <span className="text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-white/75">XMUM student card (demo)</span>
-        <Image src="/brand/corn-prawn-logo.png" alt="" width={34} height={34} className="h-[34px] w-[34px] rounded-full bg-white/90 object-contain p-0.5" />
       </div>
-      <div className={`relative flex items-end gap-3 ${compact ? "mt-2" : "mt-3"}`}>
-        <p className={`onb-card-name min-w-0 flex-1 pb-1 font-bold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] ${compact ? "text-[1.3rem]" : "text-[1.6rem]"}`}>{name || "Your name"}</p>
-        <Image src="/brand/campus-building.png" alt="" width={140} height={70} className={`onb-card-building shrink-0 object-contain ${compact ? "w-[104px]" : "w-[132px]"}`} />
+      <div className="relative mt-3 flex items-center gap-3">
+        <p className="onb-card-name min-w-0 flex-1 pb-1 font-bold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] text-[1.6rem]">{name || "Your name"}</p>
+        <Image src="/brand/campus-building.png" alt="" width={180} height={90} className="onb-card-building max-h-16 w-[41%] max-w-[180px] shrink-0 object-contain" />
       </div>
-      <dl className={`relative grid grid-cols-2 gap-x-4 ${compact ? "mt-3 gap-y-2" : "mt-4 gap-y-3"}`}>
+      <dl className="relative mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
         {rows.map(([k, v], i) => (
           <Rise key={k} i={issued ? i + 2 : 0}>
             <dt className="text-[0.66rem] font-semibold uppercase tracking-[0.08em] text-white/70">{k}</dt>
-            <dd className={`font-semibold ${compact ? "text-[0.85rem]" : "text-[0.95rem]"}`}>{v}</dd>
+            <dd className="text-[0.95rem] font-semibold">{v}</dd>
           </Rise>
         ))}
       </dl>
@@ -288,22 +287,25 @@ function StudentCard({ name, issued = false, compact = false }: { name: string; 
 }
 
 function SignIn({ name, setName, onNext }: { name: string; setName: (v: string) => void; onNext: (typed: string) => void }) {
+  const [showInfo, setShowInfo] = useState(false);
   const typed = name.trim();
   return (
     <Frame footer={<><Primary onClick={() => onNext(typed)} disabled={!typed}>Continue</Primary><Quiet onClick={() => { setName(""); onNext(""); }}>Use the demo name, {DEMO_NAME}</Quiet></>}>
       <Heading eyebrow="Demo sign-in">What should we call you?</Heading>
-      <div className="mt-4"><Narrator>Hi, I am your campus guide. Tell me your name and I will print your student card.</Narrator></div>
-      <form className="mt-5" onSubmit={(e) => { e.preventDefault(); if (typed) onNext(typed); }}>
-        <label htmlFor="onb-name" className="t-caption font-semibold text-label">Your name</label>
+      <div className="mt-1"><Narrator>Hi, I am your campus guide. Tell me your name and I will print your student card.</Narrator></div>
+      <form className="mt-1" onSubmit={(e) => { e.preventDefault(); if (typed) onNext(typed); }}>
+        <div className="flex items-center gap-1"><label htmlFor="onb-name" className="t-caption font-semibold text-label">Your name</label>
+          <button type="button" aria-label="About your demo name" aria-expanded={showInfo} aria-controls="onb-name-info" onClick={() => setShowInfo(!showInfo)} className="grid size-7 place-items-center rounded-full text-label-2"><Info size={15} /></button>
+        </div>
         <input
           id="onb-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" autoFocus enterKeyHint="next"
           placeholder={DEMO_NAME}
           data-empty={!typed || undefined}
-          className="onb-field mt-2 block h-14 w-full rounded-2xl bg-surface px-4 text-[1.15rem] tracking-[-0.01em] outline-none ring-1 ring-sep transition-shadow placeholder:text-label-3 focus:ring-2 focus:ring-accent"
+          className="onb-field mt-1 block h-11 w-full rounded-2xl bg-surface px-4 text-[1.15rem] tracking-[-0.01em] outline-none ring-1 ring-sep transition-shadow placeholder:text-label-3 focus:ring-2 focus:ring-accent"
         />
-        <p className="t-caption mt-2">Use a fictional name for this demo. Your name is stored in this browser and used in demo requests. Your first name helps the AI address you. Reset demo clears the local name.</p>
+        <p hidden={!showInfo} id="onb-name-info" className="t-caption mt-2">Use a fictional name for this demo. Your name is stored in this browser and used in demo requests. Your first name helps the AI address you. Reset demo clears the local name.</p>
       </form>
-      <Rise i={3} className="mt-5"><StudentCard name={typed} compact /></Rise>
+      <Rise i={3} className="mt-1"><StudentCard name={typed} /></Rise>
     </Frame>
   );
 }
@@ -336,7 +338,7 @@ function Subjects({ onNext }: { onNext: () => void }) {
           <Rise key={c.id} i={i}>
             <li className="flex items-center gap-3 rounded-2xl bg-surface p-3 ring-1 ring-sep">
               <span className={`shrink-0 rounded-lg px-2 py-1 text-[0.72rem] font-bold tracking-[0.02em] ${TONE_CHIP[c.tone]}`}>{c.code}</span>
-              <span className="min-w-0 flex-1 font-semibold leading-tight tracking-[-0.01em]">{c.title}</span>
+              <span className="onb-serif min-w-0 flex-1 font-semibold leading-tight tracking-[-0.01em]">{c.title}</span>
               <span className="t-caption shrink-0 tabular-nums">{c.credits} h a week</span>
             </li>
           </Rise>
@@ -355,7 +357,7 @@ const TREES = [[30, 116, 9], [112, 114, 6], [220, 112, 7], [316, 122, 9], [22, 1
 function RunScene() {
   const reduce = useReducedMotion();
   return (
-    <svg viewBox="0 0 340 200" className="block h-auto w-full" role="img" aria-label="Illustration: a sunrise run around the campus lake">
+    <svg viewBox="0 0 340 200" preserveAspectRatio="xMidYMax slice" className="block h-[clamp(6rem,17dvh,8.5rem)] w-full" role="img" aria-label="Illustration: a sunrise run around the campus lake">
       <defs>
         <linearGradient id="onb-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffb98d" /><stop offset=".55" stopColor="#ffe2bf" /><stop offset="1" stopColor="#fff4e4" /></linearGradient>
         <linearGradient id="onb-lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9fd3ef" /><stop offset="1" stopColor="#6fb4dc" /></linearGradient>
@@ -402,7 +404,7 @@ function Activities({ onNext }: { onNext: () => void }) {
       </Rise>
       {event && (
         <Rise i={4}>
-          <div className="mt-4 rounded-2xl bg-orange-soft/50 p-4 ring-1 ring-orange/25">
+          <div className="onb-serif mt-4 rounded-2xl bg-orange-soft/50 p-4 ring-1 ring-orange/25">
             <p className="t-eyebrow !text-orange">Your event this Saturday</p>
             <p className="mt-1 text-[1.05rem] font-bold tracking-[-0.01em]">{event.title}</p>
             <p className="mt-1 text-[0.92rem] leading-snug">{event.when.split(",")[0]}, {event.start} to {event.end}, starting at {event.where}. As the event planner, you plan the route, the water station and the sign-ups.</p>
@@ -525,25 +527,25 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
       {!result ? (
         <>
           <p className="t-eyebrow">Read-only access</p>
-          <h2 ref={headingRef} tabIndex={-1} className="t-title mt-2 !text-[1.85rem] outline-none">Connect your campus systems</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="t-title mt-2 outline-none">Connect your campus systems</h2>
           <p className="t-sub mt-2.5">Signed in as {name} (demo student). These four systems are invented, so there is no password to enter.</p>
 
-          <div className="mt-6 flex items-center justify-between gap-2">
+          <div className="mt-3 flex items-center justify-between gap-2">
             <h3 className="t-eyebrow">Compass would like to read</h3>
             <button type="button" onClick={() => setPicked(picked.length === SYSTEM_IDS.length ? [] : [...SYSTEM_IDS])} className="press text-xs font-semibold text-accent underline-offset-2 hover:underline">
               {picked.length === SYSTEM_IDS.length ? "Clear all" : "Select all"}
             </button>
           </div>
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-2 space-y-1.5">
             {SYSTEM_IDS.map((system, i) => {
               const Icon = SYSTEM_ICON[system];
               return (
                 <Rise key={system} i={i}>
                   <li>
-                    <label className="press flex min-h-[64px] cursor-pointer items-center gap-3 rounded-2xl bg-surface p-3.5 ring-1 ring-sep transition-colors has-[:checked]:bg-accent-soft/35 has-[:checked]:ring-accent/55 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
+                    <label className="press flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-surface px-3 py-1.5 ring-1 ring-sep transition-colors has-[:checked]:bg-accent-soft/35 has-[:checked]:ring-accent/55 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent" aria-hidden><Icon size={20} /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold tracking-[-0.01em]">{SYSTEM_LABEL[system]}</span>
+                        <span className="onb-serif block font-semibold tracking-[-0.01em]">{SYSTEM_LABEL[system]}</span>
                         <span className="t-caption block">{SUMMARY[system]}</span>
                       </span>
                       <input type="checkbox" checked={picked.includes(system)} onChange={() => toggle(system)} className="h-5 w-5 shrink-0 accent-[var(--accent)]" />
@@ -554,7 +556,7 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
             })}
           </ul>
 
-          <p className="mt-5 flex gap-3 rounded-2xl bg-surface-3 p-3.5 text-[0.85rem] leading-snug text-label-2">
+          <p className="mt-3 flex gap-2 rounded-2xl bg-surface-3 p-2.5 text-[0.85rem] leading-snug text-label-2">
             <Lock size={16} className="mt-0.5 shrink-0" aria-hidden />
             <span>Read only. Compass cannot change anything in these systems, and no real XMUM system is contacted. What it reads stays in this browser, and you can disconnect at any time.</span>
           </p>
@@ -562,14 +564,14 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
         </>
       ) : (
         <div role="status" aria-live="polite">
-          <div className="relative mx-auto h-[120px] w-[120px]" aria-hidden>
+          <div className="relative mx-auto size-[clamp(5.5rem,15dvh,7.5rem)]" aria-hidden>
             {allRead && !problems.length && !reduce && <Burst />}
             <motion.span initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={reduce ? { duration: 0.2 } : POP} className="absolute inset-3">
-              <Image src="/brand/corn-graduate.png" alt="" width={96} height={96} className="h-full w-full object-contain drop-shadow-lg" />
+              <Image src="/brand/corn-graduate.png" alt="" width={124} height={124} className="onb-float h-full w-full object-contain drop-shadow-lg" />
             </motion.span>
           </div>
-          <p className="t-eyebrow mt-3 text-center">All set, {firstOf(name)}</p>
-          <h2 ref={headingRef} tabIndex={-1} className="t-title mt-2 text-center !text-[1.85rem] outline-none">
+          <p className="t-eyebrow mt-1 text-center">All set, {firstOf(name)}</p>
+          <h2 ref={headingRef} tabIndex={-1} className="t-title mt-2 text-center outline-none">
             {problems.length ? "Connected, with a problem" : allRead ? "You are connected" : "Reading your systems"}
           </h2>
           <p className="t-sub mt-2.5 text-center">
@@ -577,7 +579,7 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
               : allRead ? `Compass read invented data from ${connectedNow.length === 1 ? "1 system" : `${connectedNow.length} systems`}. Nothing in them was changed. Your first briefing is ready when you are.`
                 : "This takes about a second."}
           </p>
-          <ul className="mt-5 space-y-2">
+          <ul className="mt-3 space-y-1.5">
             {SYSTEM_IDS.map((system, i) => {
               const Icon = SYSTEM_ICON[system];
               const on = Boolean(connections[system]);
@@ -586,10 +588,10 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
               const rowTone = on && problem ? "bg-orange-soft/20 ring-orange/45" : on && last ? "bg-green-soft/15 ring-green/35" : "bg-surface ring-sep";
               return (
                 <Rise key={system} i={i}>
-                  <li className={`flex min-h-[64px] items-center gap-3 rounded-2xl p-3.5 ring-1 transition-colors ${rowTone}`}>
+                  <li className={`flex min-h-12 items-center gap-3 rounded-2xl px-3 py-1.5 ring-1 transition-colors ${rowTone}`}>
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent" aria-hidden><Icon size={20} /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-2 font-semibold tracking-[-0.01em]">
+                      <span className="onb-serif flex flex-wrap items-center gap-2 font-semibold tracking-[-0.01em]">
                         {SYSTEM_LABEL[system]}
                         {on ? (problem ? <Pill tone="orange">Unavailable</Pill> : last ? <Pill tone="green">Connected</Pill> : <Pill tone="blue">Reading</Pill>) : <Pill tone="blue">Not connected</Pill>}
                       </span>

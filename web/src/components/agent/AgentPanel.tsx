@@ -15,7 +15,7 @@ import {
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
 import {
-  formatFollowUpAction, getEmptyStateSubtitle, selectQuickActions,
+  formatFollowUpAction, selectQuickActions,
   type QuickActionContext,
 } from "@/lib/agent-actions";
 import { bindConversationMemory, computeScheduleStamp, createSessionMemory, resolveContextualTurn, updateMemoryFromTurn, type AgentSessionMemory } from "@/lib/agent-memory";
@@ -1589,7 +1589,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   );
 
   const quickActions = useMemo(() => selectQuickActions(quickActionContext), [quickActionContext]);
-  const emptySubtitle = useMemo(() => getEmptyStateSubtitle(quickActionContext), [quickActionContext]);
 
   const undoLayout = (before: WidgetPref[]) => { setWidgets(before); showToast("Dashboard restored"); };
 
@@ -1936,11 +1935,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                   >
                     {activeConv.temporary ? "Temporary chat" : <>What&apos;s next, {useSerifGreeting ? <span className="italic">{studentFirst}</span> : studentFirst}?</>}
                   </h3>
-                  <p className="t-sub mt-1.5 text-[0.9rem]">
-                    {activeConv.temporary
-                      ? "This conversation won't appear in your chat history. Confirmed campus actions can still be saved in this browser."
-                      : emptySubtitle}
-                  </p>
+                  {activeConv.temporary && <p className="t-sub mt-1.5 text-[0.9rem]">
+                    This conversation won&apos;t appear in your chat history. Confirmed campus actions can still be saved in this browser.
+                  </p>}
                   {!activeConv.temporary && <>
                   <div role="group" aria-label="Quick tasks" className="mt-6 flex flex-wrap gap-2">
                     {quickActions.map((action) => (

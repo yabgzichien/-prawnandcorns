@@ -72,7 +72,7 @@ export function TodoPanel({ onEdit, onAddDate }: { onEdit: (ref: EntryRef) => vo
   return (
     <section aria-label="To-do list" className="flex min-w-0 flex-col">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h3 className="t-headline flex items-center gap-2 !text-[1.05rem]"><ListChecks size={18} className="text-accent" aria-hidden /> To-do {hydrated && <span className="t-caption font-semibold">{open.length} open</span>}</h3>
+        <h3 className="t-headline flex items-center gap-2 !text-[1.05rem]"><ListChecks size={18} className="text-accent" aria-hidden /> To-do List {hydrated && <span className="t-caption font-semibold">{open.length} open</span>}</h3>
         <Segmented label="To-do category" value={category} options={TODO_CATEGORIES.map((value) => ({ value, label: value }))} onChange={setCategory} />
       </div>
 

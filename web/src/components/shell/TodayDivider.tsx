@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
-export function TodayDivider() {
+export function TodayDivider({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const handle = useRef<HTMLDivElement>(null);
   const offset = useRef(0);
+  const label = collapsed ? "Expand Compass chat" : "Collapse Compass chat";
   const [range, setRange] = useState({ width: 304, max: 304 });
   useEffect(() => {
     const root = handle.current?.parentElement;
@@ -31,7 +33,7 @@ export function TodayDivider() {
     else style.setProperty("--chat-width", Math.min(range.max, Math.max(304, width)) + "px");
   }
   const hint = "Drag or use the arrow keys to resize. Double-click or press Enter to reset.";
-  return <div ref={handle} role="separator" aria-label="Ask Compass width" aria-controls="today-chat"
+  return <><div ref={handle} role="separator" aria-label="Ask Compass width" aria-controls="today-chat"
     aria-orientation="vertical" aria-valuemin={304} aria-valuemax={range.max} aria-valuenow={range.width}
     aria-valuetext={range.width + " pixels"} aria-describedby="today-resize-help" tabIndex={0} className="today-divider"
     onPointerDown={e => {
@@ -53,5 +55,9 @@ export function TodayDivider() {
       }
       e.preventDefault();
     }}
-  ><span id="today-resize-help" className="sr-only">{hint}</span></div>;
+  ><span id="today-resize-help" className="sr-only">{hint}</span></div>
+    <button type="button" className="today-chat-toggle" aria-expanded={!collapsed} aria-controls="today-chat"
+      aria-label={label} title={label} onClick={onToggle}>
+      {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+    </button></>;
 }

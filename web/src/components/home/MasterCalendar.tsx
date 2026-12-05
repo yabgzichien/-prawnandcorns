@@ -127,9 +127,7 @@ export function MasterCalendar() {
         </>
       )}
 
-      <div hidden={view !== "today"}>
-        <TodoPanel onEdit={openEdit} onAddDate={setAnchor} />
-      </div>
+      <div hidden={view !== "today"}><TodoPanel onEdit={openEdit} onAddDate={setAnchor} /></div>
 
       <div className="relative h-6">
         <CardInfo label="Master calendar information">
