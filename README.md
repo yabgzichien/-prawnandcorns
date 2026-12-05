@@ -1,42 +1,75 @@
-# XMUM Student Companion
+# XMUM Compass
 
-**A student-controlled dashboard and AI assistant for navigating university life.**
+**A student super-app with an AI agent that notices what changed across university systems, works out what it means for the student's week, and proposes fixes that the student approves.**
 
-Built for the XMUM AI Agent Innovation Competition 2026. The project is currently in the planning stage.
+Built for the XMUM AI Agent Innovation Competition 2026. `XMUM Compass` is the working name.
+
+Live demo: https://xmum-compass.vercel.app (the student app at `/`, the presenter console at `/demo`).
+
+> Every record in this prototype is invented. Compass does not contact Moodle, the Academic Centre, the Finance Office, student email or any other real XMUM system, and it never asks for a password. This follows competition rule 7 on personal, non-public and confidential information. The pitch line: real architecture, fake data. Swap one adapter per system once XMUM approves access.
 
 ---
 
-## The idea
+## The problem
 
-XMUM students, including both current and incoming students, have to keep track of classes, assignments, meetings and other responsibilities across different places. XMUM Student Companion aims to bring the information they need into one dashboard and help them decide what to do next.
+XMUM students keep track of classes, deadlines, fees, room bookings, club events and university emails across several separate systems. When something changes (a deadline moves, a class is cancelled, a room closes), the student has to notice it, work out what it breaks, and fix their own plan by hand.
 
-The AI acts as a personal assistant: it gathers relevant information, suggests priorities and plans, and helps carry out confirmed actions. Students remain in control of their schedules and decisions.
+## What Compass does
 
-## First MVP
+- **Today:** one calendar for classes, deadlines, exams, fees, study sessions and events, with a daily briefing.
+- **Proactive agent:** Compass syncs from four mock university systems (Moodle, Academic Centre, Finance, Email), detects what changed with plain code, and the agent proposes repairs to the student's own plan. Nothing changes until the student approves, and every approval can be undone.
+- **Action-oriented agent:** drafts emails to the right office after asking for missing facts, prepares AskA hostel tickets, finds and books library rooms, and prepares club event applications.
+- **Campus-aware agent:** next class and room, campus map (2D and 3D), gaps between classes and estimated walking time.
+- **Presenter console (`/demo`):** triggers invented campus events (deadline moved, class cancelled, Moodle outage, noise and phishing emails) so judges can watch the agent react live.
 
-The first prototype focuses on one complete workflow using **fictional data**:
+## How the agent stays safe
 
-1. View a timetable, tasks and deadlines on the dashboard.
-2. Ask the assistant to plan the week or suggest priorities.
-3. Let the assistant retrieve relevant information and propose a plan.
-4. Check time conflicts and deadlines through application logic.
-5. Review, edit or reject the plan.
-6. Confirm the plan and see it saved on the dashboard, including after a refresh.
+Agent proposes, code validates, human approves, one Undo.
 
-> Example: “What should I focus on this week? I have a meeting on Wednesday evening.”
+- The model only calls allowlisted tools, with bounded turns and tool calls.
+- Conflicts, deadlines and plan validity are checked by deterministic code, never by the model alone.
+- The agent can only change things the student owns: study sessions, reminders, personal calendar entries and drafts. It cannot edit a university record.
+- Emails are treated as untrusted input. Planted instructions in an email are ignored, and unclear emails become a question, not a guess.
+- If the AI provider fails, Compass falls back to an offline demo mode and says so.
 
-Ideas for later include campus maps, clubs and activities, finance guidance, and email drafting. These are possibilities, not committed MVP features.
+## Architecture
 
-## Planned technology
-
-| Area | Technology | Purpose |
+| Layer | Where | What it does |
 | --- | --- | --- |
-| Web application | Next.js | Dashboard, user interactions and server-side logic |
-| Deployment | Vercel | Host the application |
-| Database | Neon | Store application data and confirmed plans |
-| AI | To be decided | Interpret requests and use application tools to help plan and act |
+| Demo world | `web/src/lib/world/` | Invented base data plus an ordered list of triggered events. The same events always give the same world. |
+| Mock APIs | `web/src/app/api/mock/**` | Read-only endpoints shaped like the real systems (for example Moodle web service functions). |
+| Connectors | `web/src/lib/connectors/` | One adapter per system translates responses into a common Compass format. This is the part that would be replaced for a real pilot. |
+| Sync engine | `web/src/lib/sync/` | Runs connectors, keeps last good data on failure, and computes exact Added, Removed and Changed items. |
+| Agent | `web/src/lib/gemini-agent.ts`, `web/src/lib/agent.ts` | Tool-calling loop on Gemini or OpenRouter, plus a scripted offline mode. |
+| Approval and Undo | `web/src/lib/updates/`, `web/src/lib/state.tsx` | Validates proposed fixes, saves only after approval, restores on Undo. |
 
-The AI can propose a schedule, while application logic checks constraints such as conflicts and deadlines. The student confirms a plan before it is saved.
+Stack: Next.js 16, React 19, Tailwind 4, three.js for the 3D map, Playwright for browser tests. Plans and preferences are stored in the browser. Supabase is used only for the optional phone remote control of the presenter console.
+
+## Run it locally
+
+```bash
+cd web
+npm ci
+cp .env.example .env.local   # optional: add an AI key; without one Compass runs in offline demo mode
+npm run dev -- -p 3457       # open http://localhost:3457 and http://localhost:3457/demo
+```
+
+Checks:
+
+```bash
+cd web
+npm run check:copy && npm test && npm run lint && npm run build
+npm run test:e2e             # Playwright, Chromium
+```
+
+Never commit `.env.local` or any API key.
+
+## Project documents
+
+- `HANDOFF.md`: the full technical handoff and change log.
+- `docs/COMPETITION_MVP_DEMO.md`: the ten-minute demo run of show.
+- `docs/ux/`: project brief, UX guidelines and design decisions.
+- `XMUM_AI_Agent_Innovation_Competition_2026_Handbook.md`: the competition handbook (supplied source document).
 
 ## Team
 
@@ -46,16 +79,6 @@ The AI can propose a schedule, while application logic checks constraints such a
 | fyy and JianXuan | UI/UX design |
 | Keevan KK and Khoo Li Ling | Pitching and documentation |
 
-The team will agree on detailed tasks and interfaces together as the project develops.
-
-## Data and integrations
-
-- Use **fictional student, timetable and assignment data** in the competition prototype.
-- Moodle, Academic Affairs and other XMUM integrations are ideas to investigate, not implemented features. Do not assume access is available or permitted.
-- Confirm the competition rules and obtain any necessary authorization before accessing non-public systems or data.
-- Do not ask students to enter their Campus ID passwords into the application.
-- Keep AI API keys and database credentials on the server and out of version control.
-
 ## Competition
 
 | Item | Requirement |
@@ -63,9 +86,3 @@ The team will agree on detailed tasks and interfaces together as the project dev
 | Submission deadline | **16 December 2026** |
 | Required | English presentation slides and a functional AI agent or MVP |
 | Optional | Written project proposal in Word |
-
-Verify the latest requirements with the organizers before submitting. The competition handbook also describes restrictions on personal, non-public and confidential information.
-
----
-
-**Status:** Planning. The features and architecture above are proposed and have not yet been implemented. Setup and deployment instructions will be added when the application is created.

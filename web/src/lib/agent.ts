@@ -590,7 +590,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         } else if (found.options.length === 0) {
           yield* say(`I understood **${req.summary}**, but no library room is free that fits, now or over the next two days. Try a different time, or open **Library rooms** to look yourself.`, signal);
         } else {
-          yield* say(`I understood **${req.summary}**. ${found.alternatives ? "Nothing matched exactly, so these are the closest free rooms." : "These rooms are free and fit the library's rules."} Tap **Book** on one to reserve it, or **Map** to see where it is. **Nothing is booked until you tap.**${req.people === null ? " I didn't hear how many people, so I looked for any size." : ""}`, signal);
+          yield* say(`I understood **${req.summary}**. ${found.alternatives ? "Nothing matched exactly, so these are the closest free rooms." : "These rooms are free and fit the library's rules."} Tap **Book** on one to reserve it, or **Review room** to see where it is on the map. **Nothing is booked until you tap.**${req.people === null ? " I didn't hear how many people, so I looked for any size." : ""}`, signal);
         }
         yield { type: "card", card: { kind: "rooms", summary: req.summary, options: found.options, alternatives: found.alternatives } };
         break;

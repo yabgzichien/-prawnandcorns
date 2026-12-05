@@ -399,6 +399,15 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 5 Dec 2026, MVP review: demo clock greeting, README, demo story e2e specs (branch claude/mvp-features-bugs-review-iv6kop)
+
+- `web/src/components/home/HomeView.tsx`: the greeting used the presenter's real clock, so the page could say "Good evening" next to the fixed 13:20 MYT demo schedule. It now follows `DEMO_NOW` in Malaysia time ("Good afternoon").
+- `web/src/lib/agent.ts`: the offline library reply told the student to tap **Map**, but in chat the room card button is **Review room**. Wording now matches.
+- `README.md`: was still the planning-stage README ("not yet implemented"). Rewritten to describe the current app, live URL, safety model, architecture, how to run and test. No new claims beyond this file.
+- e2e specs brought in line with the current UI (no product change): `campus.spec.ts` (inline desktop assistant has no Escape close; Compass reviews updates in chat by itself, the banner offers Open Compass instead of Review; the Ripple card says "Review the impact" and "Approve 2 changes"; the compact Upcoming card needs View all to show Lab 6), `competition-mvp.spec.ts` (story A same as above; story C "Show on map" is now a button that opens the campus map workspace).
+- Ran in `web/`: `npm test` 632 tests, 629 pass, 3 skipped, 0 fail (copy check included); `npx tsc --noEmit` clean; `npm run lint` 0 errors, the same 6 warnings. Production build on the base commit passed before the edits; the rerun after the edits is recorded below. Playwright on the preinstalled Chromium (`/opt/pw-browsers/chromium`, because the pinned Playwright expects a newer browser build) against `next start`: `campus.spec.ts` 7 of 7 twice, `competition-mvp.spec.ts` 3 of 3, `briefing-room-link.spec.ts` 1 of 1. A full-suite run on the base commit was in progress when this entry was written; see the next line for its result.
+- Found, not fixed (needs a decision): `/api/communication-review` is local-only, so AI wording review returns "Local demo only." on https://xmum-compass.vercel.app (checked with curl). `/api/agent`, `/api/transcribe`, `/api/event-picture` and `/api/briefing` have no server-side budget on production; the origin check does not stop scripted requests, so the OpenRouter credit could be drained before judging. Many other e2e specs still lag the redesign (see the full-suite result).
+
 ### 5 Dec 2026, sync main and preserve the local Today dashboard
 
 - Fast-forwarded the local checkout to main at 34663d3 and reapplied the two-block Today layout. Kept the local briefing and calendar to-do behavior alongside main's personalized greeting, demo label, briefing room shortcut, reduced-motion handling and mobile Compass navigation. Updated the Today and calendar browser specs for the current routes and removed coverage specific to the retired widget controls.
