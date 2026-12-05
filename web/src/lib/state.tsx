@@ -10,6 +10,7 @@ import { checkBooking, checkCancel, bookingId, sanitizeBookings, sanitizeCancell
 import { tryUndoLibraryBooking } from "./library/bookings";
 import { LIBRARY_ROOM_BY_ID } from "./library/rooms";
 import { checkLeave, nextSlipId, sanitizeSlips, slipFrom, MAX_SAVED_SLIPS, type LeaveDraft, type LeaveSlip } from "./leave";
+import { reviewTicketMessage, resolveTicketLocation } from "./communication";
 import { nextTicketId, sanitizeTickets, type AskaDraft, type AskaTicket } from "./aska";
 import { applicationFrom, nextApplicationId, sanitizeApplications, MAX_SAVED_APPLICATIONS } from "./events/application";
 import { checkApplication, problemsOf } from "./events/checks";
@@ -383,7 +384,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (state.tickets.length >= 10) return { ok: false, error: "You already have 10 tickets saved. Reset the demo to start again." };
       if (!draft.title.trim() || !draft.description.trim()) return { ok: false, error: "A ticket needs a title and a description." };
       if (!draft.block || !draft.room.trim()) return { ok: false, error: "Add your block and room number so a technician knows where to go." };
-      const ticket: AskaTicket = { ...draft, title: draft.title.trim().slice(0, 100), description: draft.description.trim().slice(0, 900), room: draft.room.trim().toUpperCase().slice(0, 6), id: nextTicketId(state.tickets), submittedAt: asMalaysiaIso(DEMO_NOW.getTime()) };
+      const description = resolveTicketLocation(draft.description, draft.block, draft.room);
+      const issue = reviewTicketMessage(draft.title, description, draft.block, draft.room)[0];
+      if (issue || description.length > 900) return { ok: false, error: issue ?? "Keep the ticket under 900 characters." };
+      const ticket: AskaTicket = { ...draft, title: draft.title.trim().slice(0, 100), description: description.trim(), room: draft.room.trim().toUpperCase().slice(0, 6), id: nextTicketId(state.tickets), submittedAt: asMalaysiaIso(DEMO_NOW.getTime()) };
       const next = [...state.tickets, ticket];
       if (!persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, { tickets: next }))) {
         return { ok: false, error: "Unable to save in this browser. Check that site storage is enabled and space is available, then try again." };

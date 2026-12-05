@@ -5,7 +5,8 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import { usePathname } from "next/navigation";
 import { deleteConversationTasks, getTaskSnapshot, markTemporaryTaskConversation } from "@/lib/task-store";
 import { ResumeTasks } from "@/components/workspace/ResumeTasks";
-import { createWorkspaceTask, getWorkspaceTask, workspaceContextReply, clearWorkspaceTasks } from "@/lib/workspace-task";
+import { createWorkspaceTask, getWorkspaceTask, workspaceContextReply, isRepairEditRequest, proposeRepairEdit, clearWorkspaceTasks } from "@/lib/workspace-task";
+import { getMailTask, requestMailEdit, isMailEditRequest, hasMailTaskConsent, clearMailTasks } from "@/lib/mail-task";
 import {
   AlertCircle, ArrowDown, ArrowUp, Phone, Check, ChevronDown, ChevronLeft, ChevronRight,
   Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
@@ -282,7 +283,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     };
   }, [composerMenuId, toolsPopoverId, isInline, isOpen]);
   const pathname = usePathname() ?? "/";
-  useEffect(() => { const clear = () => { clearWorkspaceTasks(); }; window.addEventListener("compass:reset", clear); return () => window.removeEventListener("compass:reset", clear); }, []);
+  useEffect(() => { const clear = () => { clearMailTasks(); clearWorkspaceTasks(); }; window.addEventListener("compass:reset", clear); return () => window.removeEventListener("compass:reset", clear); }, []);
   const searchStr = useSyncExternalStore(subscribeLocationSearch, readLocationSearch, serverLocationSearch);
   const hubSection = pathname === "/hub" ? new URLSearchParams(searchStr).get("section") : null;
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -711,15 +712,18 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const latest = targetConv.messages.at(-1);
     const hasPendingQuestions = latest?.role === "agent" && latest.cards.some(c => c.kind === "guided-questions" || c.kind === "model-questions");
     const socialEligible = !reply && !attachFile && !guidedCompletion && !modelContinuation && !hasPendingQuestions && isSocialReactionCandidate(text);
+    const mailTask = !reply && !attachFile && !guidedCompletion && !modelContinuation && isMailEditRequest(text) && window.location.pathname === "/mail" ? getMailTask(new URLSearchParams(window.location.search).get("task")) : null;
     const inlineTool = [...targetConv.messages].reverse().flatMap(message => message.role === "agent" ? message.cards.filter(card => card.kind === "tool") : [])[0];
     const inlineTaskIds = targetConv.messages.flatMap(message => message.role === "agent" ? message.cards.flatMap(card => card.kind === "tool" && card.taskId ? [card.taskId] : []) : []);
     const recentInlineTask = inlineTool?.taskId ? getTaskSnapshot().find(task => task.conversationId === targetConv.id && inlineTaskIds.includes(task.id)) : null;
     const taskId = window.location.pathname === "/workspace" ? new URLSearchParams(window.location.search).get("task") : recentInlineTask?.id ?? null;
     const workspace = !reply && !attachFile && !guidedCompletion && !modelContinuation ? getWorkspaceTask(taskId) : null;
+    const repairTask = workspace?.kind === "aska" && isRepairEditRequest(text) ? workspace : null;
+    const paymentAction = workspace?.kind === "finance" && /^(?:please\s+)?(?:pay|make (?:a |the )?payment|submit payment|confirm payment|transfer)\b/i.test(text);
     const contextReply = workspaceContextReply(workspace, targetConv.id, text, { ...campus.data, submitted });
-    const guidedRequest = !reply && !contextReply && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
-    const localGuided = Boolean(contextReply || guidedRequest || guidedCompletion);
-    const effectiveMode = localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
+    const guidedRequest = !reply && !contextReply && !repairTask && !paymentAction && !mailTask && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
+    const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion);
+    const effectiveMode = mailTask && hasMailTaskConsent(mailTask.id) && geminiConfigured === "ready" && mode === "gemini" ? "gemini" : localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
 
     let liveBookings = ctxRef.current.library?.bookings ?? [];
     let liveCancelledBookings = ctxRef.current.library?.cancelledBookings ?? [];
@@ -909,6 +913,15 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
         } else if (contextReply) {
           streamedText = contextReply;
+          patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
+        } else if (paymentAction) {
+          streamedText = "This is a fictional finance workspace. Review your payment schedule and contact the Finance Office for approved payment instructions. No payment was made.";
+          patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
+        } else if (repairTask) {
+          streamedText = proposeRepairEdit(repairTask.id, targetConv.id, text);
+          patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
+        } else if (mailTask) {
+          streamedText = await requestMailEdit(mailTask.id, targetConv.id, text, ac.signal, effectiveMode === "gemini");
           patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
         } else if (guidedCompletion || guidedRequest) {
           const request = guidedCompletion?.request ?? guidedRequest!;

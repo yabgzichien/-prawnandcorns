@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createWorkspaceTask, validDestination, type WorkspaceInput } from "@/lib/workspace-task";
+import { createMailTask } from "@/lib/mail-task";
 import { useState } from "react";
 import { ArrowRight, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, MapPin, Pencil, Undo2 } from "lucide-react";
 import type { AgentCard } from "@/lib/agent";
@@ -115,7 +116,7 @@ export function AgentCardView({
         />
       );
     case "aska":
-      return <AskaCard draft={card.draft} />;
+      return <AskaCard draft={card.draft} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} />;
     case "leave":
       return <LeaveCard card={card} />;
     case "event":
@@ -200,7 +201,7 @@ export function AgentCardView({
       );
 
     case "email":
-      return <EmailCard card={card} onNavigate={onNavigate} />;
+      return <EmailCard card={card} onNavigate={onNavigate} conversationId={lifecycle?.conversationId} />;
 
     case "layout":
       return (
@@ -245,7 +246,7 @@ export function AgentCardView({
             <p className="font-semibold tracking-[-0.01em]">{card.label}</p>
             <p className="t-caption">{card.total > 0 ? Math.round(card.paid / card.total * 100) : 0}% paid. RM {card.due.toLocaleString("en-MY")} due on {dateShort(new Date(card.dueIso))}</p>
           </div>
-          <Link href="/hub?section=finance" onClick={onNavigate} className="press btn btn-sm btn-tint">Finance</Link>
+          <FinanceWorkspaceLink conversationId={lifecycle?.conversationId} onNavigate={onNavigate} />
         </div>
       );
 
@@ -481,7 +482,8 @@ function StudyPlanCard({
   );
 }
 
-function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "email" }>; onNavigate: () => void }) {
+function EmailCard({ card, onNavigate, conversationId }: { card: Extract<AgentCard, { kind: "email" }>; onNavigate: () => void; conversationId?: string }) {
+  const router = useRouter();
   const { showToast } = useApp();
   const d = card.draft;
   const questions = emailQuestions(card.need).filter(q => !card.clarified || !q.optional);
@@ -502,7 +504,7 @@ function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "ema
       </div>
       <div className="flex flex-wrap gap-2 p-3">
         <SendEmailButton mail={d} blocked={blocked} />
-        <Link href={`/mail?dept=${d.to.id}&need=${encodeURIComponent(card.need)}`} onClick={onNavigate} className="press btn btn-sm btn-plain"><Pencil size={14} /> {blocked ? "Answer questions and review" : "Edit"}</Link>
+        {!blocked && conversationId ? <button type="button" className="press btn btn-sm btn-plain" onClick={() => { const task = createMailTask(conversationId, card.need, d); onNavigate(); router.push("/mail?task=" + task.id); }}><Pencil size={14} /> Review email</button> : <Link href={`/mail?dept=${d.to.id}&need=${encodeURIComponent(card.need)}`} onClick={onNavigate} className="press btn btn-sm btn-plain"><Pencil size={14} /> {blocked ? "Answer questions and review" : "Edit"}</Link>}
         <button
           disabled={blocked}
           onClick={async () => {
@@ -515,6 +517,12 @@ function EmailCard({ card, onNavigate }: { card: Extract<AgentCard, { kind: "ema
       <p className="t-caption border-t border-sep px-3.5 py-2.5">{SEND_NOTE}</p>
     </div>
   );
+}
+
+function FinanceWorkspaceLink({ conversationId, onNavigate }: { conversationId?: string; onNavigate: () => void }) {
+  const router = useRouter();
+  if (!conversationId) return <Link href="/hub?section=finance" onClick={onNavigate} className="press btn btn-sm btn-tint">Finance</Link>;
+  return <button type="button" onClick={() => { const t = createWorkspaceTask(conversationId, { kind: "finance" }); onNavigate(); router.push("/workspace?task=" + t.id); }} className="press btn btn-sm btn-tint">Finance</button>;
 }
 
 function WorkspaceAction({ input, conversationId, onNavigate, href, className, children }: { input: WorkspaceInput; conversationId?: string; onNavigate: () => void; href: string; className: string; children: React.ReactNode }) {

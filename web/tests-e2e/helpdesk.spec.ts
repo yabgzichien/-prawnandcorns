@@ -30,6 +30,7 @@ test("a hostel fault goes to an AskA ticket, not an email, and the student revie
   await expect(page.getByRole("dialog", { name: "Compass assistant" })).toHaveCount(0); // one sheet at a time: the inline Today panel may stay, no modal assistant
   await expect(form.getByLabel("Block", { exact: true })).toHaveValue("D3");
   await expect(form.getByLabel("Room number", { exact: true })).toHaveValue("512");
+  await form.getByRole("button", { name: "Review ticket" }).click();
   await expect(form.getByText(/Nothing is sent to the real help desk/)).toBeVisible();
   await form.getByRole("button", { name: "Submit ticket" }).click();
   await expect(form).toBeHidden();
@@ -45,10 +46,11 @@ test("a ticket without a room is refused until the student adds one", async ({ p
   await page.getByRole("textbox", { name: "Describe the problem" }).fill("My toilet is blocked and overflowing since this morning");
   await page.getByRole("button", { name: "Prepare ticket" }).click();
   const form = page.getByRole("dialog", { name: "Submit an AskA ticket" });
-  await form.getByRole("button", { name: "Submit ticket" }).click();
+  await form.getByRole("button", { name: "Review ticket" }).click();
   await expect(form.getByRole("alert")).toContainText(/block and room number/);
   await form.getByLabel("Block", { exact: true }).selectOption("D4");
   await form.getByLabel("Room number", { exact: true }).fill("305");
+  await form.getByRole("button", { name: "Review ticket" }).click();
   await form.getByRole("button", { name: "Submit ticket" }).click();
   await expect(form).toBeHidden();
 });
@@ -56,6 +58,7 @@ test("a ticket without a room is refused until the student adds one", async ({ p
 test("the console schedules a technician, Compass shows it and adds the visit to the calendar", async ({ page, context }) => {
   const dialog = await prepareViaAssistant(page, "The air-con in D3-512 is not cooling since this morning");
   await dialog.getByRole("button", { name: "Review and submit" }).click();
+  await page.getByRole("dialog", { name: "Submit an AskA ticket" }).getByRole("button", { name: "Review ticket" }).click();
   await page.getByRole("dialog", { name: "Submit an AskA ticket" }).getByRole("button", { name: "Submit ticket" }).click();
 
   const consolePage = await context.newPage();

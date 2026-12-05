@@ -20,6 +20,7 @@ import { FloatingIconBackground } from "@/components/shell/FloatingIconBackgroun
 import { NotificationBell, NotificationSheet } from "./NotificationCenter";
 import { useNotifications } from "./useNotifications";
 import { useWorkspaceTask } from "@/components/workspace/useWorkspaceTask";
+import { useMailTask } from "@/components/mail/MailTaskWorkspace";
 
 const NAV = [
   { href: "/", label: "Today", icon: Home },
@@ -190,12 +191,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 function MobileAskButton() {
   const path = usePathname();
   const params = useSearchParams();
+  const task = useMailTask(path === "/mail" ? params.get("task") : null);
   const { openAgent, agentOpen } = useApp();
   const workspace = useWorkspaceTask(path === "/workspace" ? params.get("task") : null);
-  if (workspace) return null;
+  if (task || workspace) return null;
   return <AnimatePresence>
     {path !== "/" && !agentOpen && (
-      <motion.button initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={SPRING} onClick={() => openAgent()} aria-label="Ask Compass" className="compass-ask-fab press fixed right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-4 pr-5 text-accent-fg shadow-lg lg:hidden" style={{ boxShadow: "var(--shadow-md)" }}>
+      <motion.button initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={SPRING} onClick={() => openAgent()} aria-label="Ask Compass" className="press fixed bottom-4 right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-4 pr-5 text-accent-fg shadow-lg lg:hidden" style={{ boxShadow: "var(--shadow-md)" }}>
         <Sparkles size={20} strokeWidth={2.4} /> <span className="font-semibold">Ask</span>
       </motion.button>
     )}
