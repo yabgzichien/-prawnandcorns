@@ -12,9 +12,9 @@ for (const width of [320,390]) {
     const select=settings.getByRole('combobox',{name:'Appearance'});
     await select.selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+    // On phones the root is the Compass chat itself.
     await page.goto('/');
-    await page.getByRole('button',{name:'Ask Compass',exact:true}).click();
-    const dialog=page.getByRole('dialog',{name:'Compass assistant'});
+    const dialog=page.getByLabel('Compass assistant',{exact:true});
     await dialog.getByText('Assistant settings',{exact:true}).click();
     await dialog.getByRole('button',{name:'Demo',exact:true}).click();
     await dialog.getByRole('textbox',{name:'Message Compass'}).fill('Help me plan my week');

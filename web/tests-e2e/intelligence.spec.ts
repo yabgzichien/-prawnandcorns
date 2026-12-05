@@ -122,6 +122,8 @@ test("assistant starts with four task shortcuts, opens Explore tools popover, an
   await shortcuts.getByRole("button", { name: "Plan a break" }).click();
   const card = assistant.getByLabel("Smart gap planner");
   await expect(card).toBeVisible({ timeout: 15000 });
+  // The chat follows the end of a long answer, so bring the card's heading into view first.
+  await card.getByText("45 minutes free").scrollIntoViewIfNeeded();
   await expect(card.getByText("45 minutes free")).toBeInViewport();
   await card.getByRole("button", { name: "60 min", exact: true }).click();
   await expect(card.getByText("60 minutes free")).toBeVisible();
@@ -137,10 +139,12 @@ test("assistant starts with four task shortcuts, opens Explore tools popover, an
 test("home quick actions are discoverable and desktop navigation is single-line", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  const tasks = page.getByRole("group", { name: "Campus quick actions" });
+  // The quick tasks now sit in the inline assistant, and the primary navigation is in the header.
+  const tasks = page.getByLabel("Compass assistant", { exact: true }).getByRole("group", { name: "Quick tasks" });
   const start = tasks.getByRole("button", { name: "Plan a break" });
   await expect(start).toBeInViewport();
-  const nav = page.locator(".sidebar-nav a > span:last-child");
+  const nav = page.locator('header nav[aria-label="Primary"] a > span:last-child');
+  expect(await nav.count()).toBeGreaterThan(0);
   for (const label of await nav.all()) {
     expect(await label.evaluate(el => {
       const range = document.createRange();
@@ -154,7 +158,7 @@ test("home quick actions are discoverable and desktop navigation is single-line"
 
 test("gap map link shows the three-stop trip and estimated legs, not fictional directions", async ({page})=>{
   await page.goto("/");
-  await page.getByRole("group",{name:"Campus quick actions"}).getByRole("button",{name:"Plan a break"}).click();
+  await page.getByLabel("Compass assistant",{exact:true}).getByRole("group",{name:"Quick tasks"}).getByRole("button",{name:"Plan a break"}).click();
   const card=page.getByLabel("Smart gap planner");
   await expect(card).toBeVisible({timeout:15000});
   await card.getByRole("link",{name:"View on campus map"}).click();

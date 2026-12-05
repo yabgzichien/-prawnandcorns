@@ -137,14 +137,14 @@ export function MasterCalendar() {
 
       {inBrowser && createPortal(<EventPopup item={detail} onClose={() => setDetail(null)} />, document.body)}
       {inBrowser && createPortal(
-        <Sheet open={!!editor} onClose={() => setEditor(null)} label={editor?.mode === "edit" ? "Edit entry" : "Add to calendar"} modalOnDesktop>
+        <Sheet open={!!editor} onClose={() => setEditor(null)} label={editor?.mode === "edit" ? "Edit entry" : "Add to calendar"} modalOnDesktop fitContent>
           {editor && (
             <>
               <div className="flex items-center justify-between px-5 pb-2 pt-3 lg:pt-5">
                 <h2 className="t-headline">{editor.mode === "edit" ? (editor.draft.kind === "todo" ? "Edit to-do" : editor.draft.kind === "reminder" ? "Edit reminder" : "Edit event") : "Add to your calendar"}</h2>
                 <button type="button" onClick={() => setEditor(null)} className="press btn btn-sm btn-plain">Close</button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
                 <EntryEditor
                   key={editor.key}
                   initial={editor.draft}

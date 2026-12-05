@@ -78,7 +78,7 @@ export function PButton({ variant = "primary", small = false, className = "", ch
 export function PageTitle({ title, crumbs, children }: { title: string; crumbs: string[]; children?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         <h1 className="text-[1.45rem] font-bold tracking-[-0.02em] text-[var(--p-ink)]">{title}</h1>
         <nav aria-label="Breadcrumb" className="mt-1 text-[0.8rem] text-[var(--p-muted)]">
           {crumbs.map((c, i) => <span key={c}>{i > 0 && <span aria-hidden className="mx-1.5">/</span>}{c}</span>)}

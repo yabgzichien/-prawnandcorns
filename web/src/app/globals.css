@@ -713,6 +713,9 @@ dialog::backdrop {
   background: var(--scrim);
 }
 
+/* A chosen light appearance also keeps native controls and scrollbars light on a dark system. */
+:root[data-theme="light"] { color-scheme: light; }
+
 /* Site-wide dark mode tokens matching the shared Compass workspace. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {

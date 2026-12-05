@@ -24,16 +24,16 @@ test("a hostel fault goes to an AskA ticket, not an email, and the student revie
   await expect(card.getByText("Not submitted")).toBeVisible();
   await expect(dialog.getByRole("link", { name: /mail/i })).toHaveCount(0);
 
+  // Review and submit opens the ticket in the task workspace, prefilled from the chat.
   await dialog.getByRole("button", { name: "Review and submit" }).click();
-  const form = page.getByRole("dialog", { name: "Submit an AskA ticket" });
+  await expect(page).toHaveURL(/\/workspace\?task=/);
+  const form = page.getByRole("region", { name: "AskA ticket workspace" });
   await expect(form).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Compass assistant" })).toHaveCount(0); // one sheet at a time: the inline Today panel may stay, no modal assistant
-  await expect(form.getByLabel("Block", { exact: true })).toHaveValue("D3");
-  await expect(form.getByLabel("Room number", { exact: true })).toHaveValue("512");
-  await form.getByRole("button", { name: "Review ticket" }).click();
-  await expect(form.getByText(/Nothing is sent to the real help desk/)).toBeVisible();
+  await expect(form.getByRole("combobox", { name: "Block" })).toHaveValue("D3");
+  await expect(form.getByRole("textbox", { name: "Room number" })).toHaveValue("512");
   await form.getByRole("button", { name: "Submit ticket" }).click();
-  await expect(form).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Ticket T-1041 saved in this browser" }).first()).toBeVisible();
+  await expect(page.getByText("Nothing was sent to a real help desk.")).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").tickets);
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ id: "T-1041", kind: "aircon", block: "D3", room: "512" });
@@ -58,8 +58,8 @@ test("a ticket without a room is refused until the student adds one", async ({ p
 test("the console schedules a technician, Compass shows it and adds the visit to the calendar", async ({ page, context }) => {
   const dialog = await prepareViaAssistant(page, "The air-con in D3-512 is not cooling since this morning");
   await dialog.getByRole("button", { name: "Review and submit" }).click();
-  await page.getByRole("dialog", { name: "Submit an AskA ticket" }).getByRole("button", { name: "Review ticket" }).click();
-  await page.getByRole("dialog", { name: "Submit an AskA ticket" }).getByRole("button", { name: "Submit ticket" }).click();
+  await page.getByRole("region", { name: "AskA ticket workspace" }).getByRole("button", { name: "Submit ticket" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Ticket T-1041 saved in this browser" }).first()).toBeVisible();
 
   const consolePage = await context.newPage();
   await consolePage.goto("/demo/aska", { waitUntil: "networkidle" });

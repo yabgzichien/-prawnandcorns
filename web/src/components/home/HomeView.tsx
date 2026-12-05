@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Image from "next/image";
 import { CalendarDays } from "lucide-react";
 import { STUDENT } from "@/lib/data/academics";
@@ -9,18 +8,16 @@ import { useStudentName } from "@/lib/hooks";
 import { DailyBriefing } from "./DailyBriefing";
 import { MasterCalendar } from "./MasterCalendar";
 
+function greetingFor(date: Date) {
+  const hour = (date.getUTCHours() + 8) % 24;
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
 export function HomeView() {
   const student = useStudentName();
-  const [greeting, setGreeting] = useState("Good afternoon");
-  useEffect(() => {
-    const updateGreeting = () => {
-      const hour = new Date().getHours();
-      setGreeting(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
-    };
-    updateGreeting();
-    const timer = window.setInterval(updateGreeting, 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  // The greeting follows the demo clock (DEMO_NOW, Malaysia time) like every other date on the page,
+  // so it never says "Good evening" next to a 13:20 schedule because of the presenter's real clock.
+  const greeting = greetingFor(DEMO_NOW);
   return (
     <div className="home-view">
       <header className="home-header pb-6 pt-1">

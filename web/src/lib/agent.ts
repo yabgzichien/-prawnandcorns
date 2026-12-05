@@ -4,7 +4,7 @@ import { getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
 import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus, type Place, type Room } from "./data/campus";
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
-import { WIDGET_META, type WidgetId, type WidgetPref } from "./state";
+import { WIDGET_META, type WidgetPref } from "./state";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
 import { emailQuestions } from "./communication";
 import type { MessageReaction, ReplyReference } from "./chat-history/interactions";
@@ -159,7 +159,7 @@ export const SUGGESTIONS = [
   "Is my 2pm class still on?",
   "Where is A3-G01?",
   "Draft an email to Finance about my fee instalment",
-  "Add a finance widget and hide clubs",
+  "When is my next class?",
   "I like robotics and photography. Which clubs fit?",
   "The air-con in my room is leaking water",
   "Book a study room for 2 tomorrow at 3pm",
@@ -590,7 +590,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         } else if (found.options.length === 0) {
           yield* say(`I understood **${req.summary}**, but no library room is free that fits, now or over the next two days. Try a different time, or open **Library rooms** to look yourself.`, signal);
         } else {
-          yield* say(`I understood **${req.summary}**. ${found.alternatives ? "Nothing matched exactly, so these are the closest free rooms." : "These rooms are free and fit the library's rules."} Tap **Book** on one to reserve it, or **Map** to see where it is. **Nothing is booked until you tap.**${req.people === null ? " I didn't hear how many people, so I looked for any size." : ""}`, signal);
+          yield* say(`I understood **${req.summary}**. ${found.alternatives ? "Nothing matched exactly, so these are the closest free rooms." : "These rooms are free and fit the library's rules."} Tap **Book** on one to reserve it, or **Review room** to see where it is on the map. **Nothing is booked until you tap.**${req.people === null ? " I didn't hear how many people, so I looked for any size." : ""}`, signal);
         }
         yield { type: "card", card: { kind: "rooms", summary: req.summary, options: found.options, alternatives: found.alternatives } };
         break;
@@ -1035,25 +1035,13 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       }
 
       case "layout": {
-        yield { type: "plan", steps: ["Read your current dashboard", "Work out the changes you asked for", "Apply them (you can undo)"] };
+        // Today has a fixed layout now (Daily briefing and Master calendar), so there are no cards to show or hide.
+        // Say so plainly and point to where each thing lives, instead of claiming a change that cannot happen.
+        yield { type: "plan", steps: ["Read your Today layout", "Point you to what you asked for"] };
         yield { type: "step", index: 0 };
-        const before = yield* tool("dashboard.get_layout", "home", () => {
-          const count = ctx.widgets.filter((w) => !w.hidden).length;
-          return { output: `${count} widget${count === 1 ? "" : "s"} visible`, value: ctx.widgets };
-        }, signal);
+        yield* tool("dashboard.get_layout", "home", () => ({ output: "Daily briefing and Master calendar", value: true }), signal);
         yield { type: "step", index: 1 };
-        const plan = yield* tool("dashboard.plan_changes", `"${prompt.slice(0, 48)}"`, () => {
-          const r = planLayout(prompt, before);
-          return { output: r.summary.length ? r.summary.join(", ") : "No change needed", value: r };
-        }, signal);
-        yield { type: "step", index: 2 };
-        if (!plan.summary.length) {
-          yield* say("Your dashboard already looks like that. You can name widgets like *fees*, *deadlines*, *clubs*, *map* or *progress*. Try “show only deadlines and fees”.", signal);
-        } else {
-          yield* tool("dashboard.apply", `${plan.summary.length} change${plan.summary.length > 1 ? "s" : ""}`, () => ({ output: "Saved to this device", value: true }), signal);
-          yield* say(`Done. Your dashboard is updated. Open **Home** to see it. If it isn't what you wanted, press **Undo**.`, signal);
-          yield { type: "card", card: { kind: "layout", summary: plan.summary, before, after: plan.after } };
-        }
+        yield* say("Today has a fixed layout: the **Daily briefing** and the **Master calendar**, so there is nothing to show or hide. Nothing was changed. Deadlines are in **Assignments**, fees in **Finance**, and clubs, the map and your progress are in the campus tools above this chat. Ask me about any of them, for example “what is due this week?”", signal);
         break;
       }
 
@@ -1120,7 +1108,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "step", index: 0 };
         await sleep(300, signal);
         yield { type: "step", index: 1 };
-        yield* say(`I'm not sure how to help with that yet, ${STUDENT.first}. I can read your **timetable**, **deadlines**, **fees** and **clubs**, find **rooms** on the map, **draft emails** to the right office, and **rearrange your dashboard**. Try one of these:`, signal);
+        yield* say(`I'm not sure how to help with that yet, ${STUDENT.first}. I can read your **timetable**, **deadlines**, **fees** and **clubs**, find **rooms** on the map, and **draft emails** to the right office. Try one of these:`, signal);
         yield { type: "card", card: { kind: "suggest", prompts: SUGGESTIONS.slice(0, 4) } };
       }
     }
@@ -1131,42 +1119,4 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
   }
 }
 
-/* ── dashboard prompt → layout diff ── */
-function planLayout(prompt: string, before: WidgetPref[]): { after: WidgetPref[]; summary: string[] } {
-  const t = prompt.toLowerCase();
-  const mentioned = (Object.keys(WIDGET_META) as WidgetId[]).filter((id) => WIDGET_META[id].aliases.some((a) => new RegExp(`\\b${a}\\b`).test(t)));
-  let after = before.map((w) => ({ ...w }));
-  const summary: string[] = [];
-  const clauses = t.split(/\b(?:and|then|but|,|;)\b|,/).map((c) => c.trim()).filter(Boolean);
-  const idsIn = (c: string) => mentioned.filter((id) => WIDGET_META[id].aliases.some((a) => new RegExp(`\\b${a}\\b`).test(c)));
-
-  if (has(t, /\bonly\b/) && mentioned.length) {
-    const keep = new Set(mentioned);
-    after = after.map((w) => ({ ...w, hidden: !keep.has(w.id) }));
-    summary.push(`Showing only ${mentioned.map((m) => WIDGET_META[m].title).join(", ")}`);
-  } else {
-    let verb: "show" | "hide" | null = null;
-    for (const c of clauses) {
-      if (has(c, /\b(hide|remove|drop|get rid|without|delete)\b/)) verb = "hide";
-      else if (has(c, /\b(add|show|bring|include|want|need|pin|put)\b/)) verb = "show";
-      const ids = idsIn(c);
-      for (const id of ids) {
-        const w = after.find((x) => x.id === id)!;
-        if (verb === "hide" && !w.hidden) { w.hidden = true; summary.push(`Hid ${WIDGET_META[id].title}`); }
-        else if (verb === "show" && w.hidden) { w.hidden = false; summary.push(`Added ${WIDGET_META[id].title}`); }
-      }
-    }
-  }
-  if (has(t, /\b(first|top|front|priority|above everything)\b/) && mentioned.length) {
-    const lead = mentioned[0];
-    const idx = after.findIndex((w) => w.id === lead);
-    const [w] = after.splice(idx, 1);
-    w.hidden = false;
-    const belowCalendar = lead !== "calendar" && after[0]?.id === "calendar";
-    after.splice(belowCalendar ? 1 : 0, 0, w);
-    summary.push(`Moved ${WIDGET_META[lead].title} ${belowCalendar && !after[0].hidden ? "below the calendar" : "to the top"}`);
-  }
-  const changed = JSON.stringify(after) !== JSON.stringify(before);
-  return { after, summary: changed ? summary : [] };
-}
 

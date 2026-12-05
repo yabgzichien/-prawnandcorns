@@ -162,7 +162,8 @@ test("Gemini failure falls back gracefully and P0 UI fits narrow 375px mobile vi
   });
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  // On phones "/" is the chat; the briefing lives on /today.
+  await page.goto("/today", { waitUntil: "networkidle" });
 
   const briefing = page.getByRole("region", { name: "Daily briefing" });
   await expect(briefing).toBeVisible();

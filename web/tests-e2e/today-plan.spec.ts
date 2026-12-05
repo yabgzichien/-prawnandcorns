@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("Today previews checked time blocks, rejects without writing, and approves just the study block", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await page.goto("/today", { waitUntil: "networkidle" });
   const card = page.getByRole("region", { name: "Suggested plan" });
   await expect(card).toBeVisible();
   await expect(card.getByRole("img")).toHaveAttribute("aria-label", "Study: 60 minutes, Free time: 90 minutes, Transition: 10 minutes");

@@ -30,10 +30,13 @@ test("the assistant lists every campus tool, and each opens inside the chat with
   const home = new URL("/", page.url()).href;
   await expect(page).toHaveURL(home);
   const tools = page.getByRole("navigation", { name: "Campus tools" });
+  // The empty phone chat features three tools; opening one puts every campus tool in the bar.
+  await expect(tools.getByRole("button")).toHaveCount(3);
+  await tools.getByRole("button", { name: "Timetable", exact: true }).click();
   await expect(tools.getByRole("button")).toHaveCount(9);
   for (const service of services) {
     await tools.getByRole("button", { name: service.name, exact: true }).click();
-    await expect(page.locator(`[data-tool-card="${service.section}"]`)).toBeVisible();
+    await expect(page.locator(`[data-tool-card="${service.section}"]`).last()).toBeVisible();
     await expect(page).toHaveURL(home);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), service.name).toBeLessThanOrEqual(390);
     // the tools stay in a bar above the chat, with the open one marked
