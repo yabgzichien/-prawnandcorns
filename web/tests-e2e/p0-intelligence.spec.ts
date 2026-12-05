@@ -35,12 +35,13 @@ test("P0.2 daily briefing prioritises today's commitments, explains why, and upd
   await briefing.getByRole("button", { name: /Relevant changes today/ }).click();
   await expect(briefing.getByRole("region", { name: "Schedule updates" })).toContainText("MAT1101 Tutorial");
 
-  await briefing.getByRole("button", { name: "View today's plan" }).click();
   const cal = page.getByRole("region", { name: "Master calendar" });
-  await expect(cal.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+  await cal.getByRole("tab", { name: "Today" }).click();
+  await briefing.getByRole("button", { name: "View today's plan" }).click();
+  await expect(cal.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
 
   // Upstream Calendar Detail Popup coexists cleanly after switching from Daily Briefing
-  await cal.getByRole("button", { name: /^Class: ENG1101 Lecture/ }).click();
+  await cal.getByRole("button", { name: "Class: ENG1101 Lecture, 16:00 to 18:00", exact: true }).click();
   const popup = page.getByRole("dialog", { name: /^Class: ENG1101 Lecture/ });
   await expect(popup).toBeVisible();
   await expect(popup.getByRole("link", { name: /Open in Timetable/ })).toBeVisible();

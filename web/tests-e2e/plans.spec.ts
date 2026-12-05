@@ -17,7 +17,7 @@ const assistant = (page: Page) => page.getByLabel("Compass assistant", { exact: 
 const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}")[k] ?? [], key);
 
 async function openCalendar(page: Page) {
-  await page.goto("/", { waitUntil: "networkidle" });
+  await page.goto((page.viewportSize()?.width ?? 1280) < 1024 ? "/today" : "/", { waitUntil: "networkidle" });
   await expect(calendar(page)).toBeVisible();
   await calendar(page).getByRole("tab", { name: "Week" }).click();
 }
@@ -57,8 +57,9 @@ test("tell Compass a task: it becomes a to-do with a due date, on the list and o
   await expect(card.getByLabel("Title")).toHaveValue("Print my lab report");
   await expect(card.getByLabel(/^Due date/)).toHaveValue("2026-11-24");
   await card.getByRole("button", { name: "Add to-do" }).click();
-  await expect(calendar(page).getByRole("button", { name: /^Print my lab report, Tue 24 Nov\. Edit$/ })).toBeVisible();
   await expect(calendar(page).getByRole("button", { name: /^To-do: Print my lab report, Due, saved in this browser\. Edit$/ })).toBeVisible();
+  await calendar(page).getByRole("tab", { name: "Today" }).click();
+  await expect(calendar(page).getByRole("button", { name: /^Print my lab report, Tue 24 Nov\. Edit$/ })).toBeVisible();
   expect(await stored(page, "todos")).toEqual([{ id: expect.any(String), title: "Print my lab report", done: false, due: "2026-11-24" }]);
 });
 
@@ -129,6 +130,8 @@ test("edit an event, delete it, and bring it back with Undo", async ({ page }) =
 
 test("the to-do list: quick add, tick, completed, edit a due date, and it survives a reload", async ({ page }) => {
   await openCalendar(page);
+  const today = calendar(page).getByRole("tab", { name: "Today" });
+  await today.click();
   const input = calendar(page).getByRole("textbox", { name: "New to-do" });
   await input.fill("Buy pens");
   await input.press("Enter");
@@ -139,6 +142,7 @@ test("the to-do list: quick add, tick, completed, edit a due date, and it surviv
   await expect(calendar(page).getByRole("button", { name: /^Completed \(1\)/ })).toBeVisible();
   expect(await stored(page, "todos")).toMatchObject([{ title: "Buy pens", done: true }]);
   await page.reload({ waitUntil: "networkidle" });
+  await today.click();
   await calendar(page).getByRole("button", { name: /^Completed \(1\)/ }).click();
   await calendar(page).getByRole("checkbox", { name: "Done: Buy pens" }).click();
   await expect(calendar(page).getByRole("checkbox", { name: "Done: Buy pens" })).toHaveAttribute("aria-checked", "false");
@@ -147,6 +151,7 @@ test("the to-do list: quick add, tick, completed, edit a due date, and it surviv
   await dialog.getByLabel(/^Due date/).fill("2026-11-26");
   await dialog.getByLabel(/^Due time/).fill("09:30");
   await dialog.getByRole("button", { name: "Save" }).click();
+  await calendar(page).getByRole("tab", { name: "Week" }).click();
   await expect(calendar(page).getByRole("button", { name: /^To-do: Buy pens, 09:30, saved in this browser\. Edit$/ })).toBeVisible();
 });
 
@@ -184,6 +189,7 @@ test("on a 320 px phone the sheet, the grid and the to-do list fit without sidew
   await dialog.getByLabel("Starts").fill("11:00");
   await dialog.getByRole("button", { name: "Add to calendar" }).click();
   await expect(dialog).toHaveCount(0);
+  await calendar(page).getByRole("tab", { name: "Today" }).click();
   await calendar(page).getByRole("textbox", { name: "New to-do" }).fill("Phone todo with a rather long title to check that it wraps instead of overflowing the card");
   await calendar(page).getByRole("textbox", { name: "New to-do" }).press("Enter");
   await expect(calendar(page).getByRole("button", { name: /^Phone todo/ })).toBeVisible();
@@ -191,3 +197,101 @@ test("on a 320 px phone the sheet, the grid and the to-do list fit without sidew
   const wide = await calendar(page).evaluate((el) => [...el.querySelectorAll("*")].filter((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).map((c) => `${c.tagName}.${String(c.className).slice(0, 40)}`));
   expect(wide).toEqual([]);
 });
+
+for (const width of [320, 1360]) {
+  test(`Today to-dos use the full calendar width and sync with Week and Month at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await openCalendar(page);
+    await page.evaluate(() => {
+      const key = "xmum-compass:v1";
+      const snapshot = JSON.parse(localStorage.getItem(key) ?? "{}");
+      snapshot.todos = [{ id: "td-legacy", title: "Legacy task", done: false }];
+      localStorage.setItem(key, JSON.stringify(snapshot));
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    const cal = calendar(page);
+    const selectView = (view: string) => cal.getByRole("tab", { name: view, exact: true }).click();
+    await selectView("Today");
+    const panel = cal.getByRole("region", { name: "To-do list" });
+    await expect(cal.getByRole("heading", { name: "Daily Schedule" })).toHaveCount(0);
+    const [tasks, tabs] = await Promise.all([panel.boundingBox(), cal.getByRole("button", { name: "Add to calendar or to-do" }).boundingBox()]);
+    expect(tasks!.width).toBeGreaterThan((await cal.boundingBox())!.width * 0.8);
+    expect(tasks!.x + tasks!.width).toBeGreaterThanOrEqual(tabs!.x + tabs!.width - 1);
+    expect(tasks!.x + tasks!.width).toBeLessThanOrEqual(width);
+    const category = (name: string) => panel.getByRole("tab", { name, exact: true });
+    await expect(category("Study")).toHaveAttribute("aria-selected", "true");
+    await expect(panel.getByText("Legacy task", { exact: true })).toBeVisible();
+    await category("Activities").click();
+    const input = panel.getByRole("textbox", { name: "New to-do" });
+    const add = panel.getByRole("button", { name: "Add this to-do" });
+    const date = panel.getByLabel(/^Due date/);
+    const time = panel.getByLabel(/^Due time/);
+    await input.fill("Pack club kit");
+    await time.fill("23:59");
+    await add.click();
+    await expect(panel.getByRole("alert")).toHaveText("Choose a due date for that time, or clear the time.");
+    await expect(date).toBeFocused();
+    expect(await stored(page, "todos")).toHaveLength(1);
+    await date.fill("2026-11-23");
+    await add.click();
+    await expect(input).toHaveValue("");
+    await expect(time).toHaveValue("");
+    const savedTask = (await stored(page, "todos")).find((todo: { title: string }) => todo.title === "Pack club kit");
+    expect(savedTask).toMatchObject({ category: "Activities", due: "2026-11-23", time: "23:59", done: false });
+
+    await category("Personal").click();
+    await expect(panel.getByText("Pack club kit", { exact: true })).toHaveCount(0);
+    await input.fill("Buy supplies");
+    await date.fill("2026-11-24");
+    await add.click();
+    await input.fill("Sort notes");
+    await input.press("Enter");
+    await selectView("Month");
+    await expect(panel).toHaveCount(0);
+    const month = cal.getByRole("group", { name: "Month grid" });
+    const monday = month.getByRole("button", { name: /^Mon 23 Nov,/ });
+    const tuesday = month.getByRole("button", { name: /^Tue 24 Nov,/ });
+    await expect(monday.getByText("23:59", { exact: true })).toBeVisible();
+    await expect(monday.getByText("Pack club kit", { exact: true })).toBeVisible();
+    await expect(tuesday.getByText("Buy supplies", { exact: true })).toBeVisible();
+    await expect(month.getByText(/Legacy task|Sort notes/)).toHaveCount(0);
+    await monday.click();
+    await expect(panel).toHaveCount(0);
+    const mondayGrid = cal.getByRole("list", { name: "Mon 23 Nov, timetable" });
+    const tuesdayStrip = cal.getByRole("list", { name: "Tue 24 Nov, all day and due" });
+    const timed = mondayGrid.getByRole("button", { name: /^To-do: Pack club kit, 23:59/ });
+    await expect(timed).toBeVisible();
+    await expect(tuesdayStrip.getByRole("button", { name: /^To-do: Buy supplies, Due/ })).toBeVisible();
+    await expect(cal.getByRole("button", { name: /^To-do: Pack club kit/ })).toHaveCount(1);
+    await expect(cal.getByRole("button", { name: /^To-do: Buy supplies/ })).toHaveCount(1);
+    await timed.click();
+    const editor = page.getByRole("dialog", { name: "Edit entry" });
+    await editor.getByLabel(/^Due date/).fill("2026-11-24");
+    await editor.getByLabel(/^Due time/).fill("");
+    await editor.getByRole("button", { name: "Save" }).click();
+    await expect(timed).toHaveCount(0);
+    const tick = tuesdayStrip.getByRole("checkbox", { name: "Done: Pack club kit" });
+    await tick.click();
+    await expect(tick).toHaveAttribute("aria-checked", "true");
+    await selectView("Month");
+    await expect(monday.getByText("Pack club kit", { exact: true })).toHaveCount(0);
+    await expect(tuesday).toHaveAccessibleName(/Pack club kit, Due, completed/);
+    await expect(tuesday.getByText("Pack club kit", { exact: true })).toHaveCSS("text-decoration-line", "line-through");
+    const persisted = await stored(page, "todos");
+    expect(persisted).toHaveLength(4);
+    const edited = persisted.find((todo: { title: string }) => todo.title === "Pack club kit");
+    expect(edited).toMatchObject({ id: savedTask.id, category: "Activities", due: "2026-11-24", done: true });
+    expect(edited).not.toHaveProperty("time");
+
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(tick).toHaveAttribute("aria-checked", "true");
+    await selectView("Today");
+    await expect(panel.getByText("Legacy task", { exact: true })).toBeVisible();
+    await category("Activities").click();
+    await panel.getByRole("button", { name: "Completed (1)" }).click();
+    await expect(panel.getByRole("checkbox", { name: "Done: Pack club kit" })).toHaveAttribute("aria-checked", "true");
+    await category("Personal").click();
+    await expect(panel.getByText("Sort notes", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}

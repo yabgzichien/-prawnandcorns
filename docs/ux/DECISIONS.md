@@ -849,3 +849,18 @@ Use one versioned tab-local repository for email and workspace tasks, retaining 
 ### 3 Dec 2026: live workspace context
 
 Persist explicit user selections through typed context updates rather than reading rendered DOM or adding another chat memory store. The current timetable day/week, assignment scope/filter, campus destination and library selection are shared with deterministic contextual replies. A cleared selection must not reuse a previous room. Library slot selection opens the existing focused confirmation view; browsing remains non-mutating. Existing navigation and AR are not changed. Context updates do not authorize any campus action, and independent prompts continue through the main agent.
+### 3 Dec 2026, two blocks on Today
+
+Keep the existing daily briefing and Master calendar in their original designs, alongside the existing chat. A fixed dashboard removes the need to manage cards. Keeping optional widgets would still make the layout depend on saved preferences.
+
+Check both dashboard blocks and their order on desktop and phone, including after reloading with legacy preferences that hide the calendar. Verify the existing greeting, inline chat and calendar navigation remain accessible.
+
+### 3 Dec 2026, Master Calendar Today
+
+Use the calendar width to switch between equal columns and a stacked schedule followed by tasks. A page-wide breakpoint could squeeze the calendar when the sidebar is open. Use the existing segmented control and task store so each category keeps its completion states. Check the selected map room, category isolation after refresh and mobile stacking.
+
+### 3 Dec 2026, to-dos across the Master Calendar
+
+Expand the categorized Today list to the full card width and put optional date and time fields in its add form. The calendar editor could collect those fields in a separate step, but that would interrupt quick entry in the chosen category. Keep the shared task record as the source for each view. A second list below each grid would repeat dated tasks and put undated tasks on calendar views. Use the existing Week all-day strip and timed layout, and make task titles and selected times visible in Month at every width. Selecting a Month day still opens its week. After adding a dated task, open the corresponding period the next time a grid is selected. The briefing's plan shortcut opens Week so it still shows scheduled commitments.
+
+Check the Today form at desktop and phone widths, including time without a date, and confirm dated tasks appear once in each grid regardless of category. Check date-only and timed placement, rescheduling, completion, undated tasks and older saved tasks after reload. Check that existing events still work.

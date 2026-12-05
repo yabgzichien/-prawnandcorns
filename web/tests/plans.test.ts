@@ -87,8 +87,8 @@ test("stored to-dos are cleaned, never trusted", () => {
   assert.deepEqual(sanitizeTodos("x"), []);
 });
 
-test("a new event shows what it overlaps, but not a cancelled class or itself", () => {
-  const items = buildTimeline({ classes: CLASSES, assignments: ASSIGNMENTS, submitted: [], dues: FINANCE.dues, currency: "RM" });
+test("a new event warns about scheduled conflicts and allows timed to-dos", () => {
+  const items = buildTimeline({ classes: CLASSES, assignments: ASSIGNMENTS, submitted: [], dues: FINANCE.dues, currency: "RM", todos: [{ id: "td-1", title: "Pack club kit", due: "2026-11-23", time: "16:30", done: false }] });
   const clash = overlapsFor(items, { kind: "event", title: "x", date: "2026-11-23", start: "16:30", end: "17:30", place: "" });
   assert.deepEqual(clash.map((i) => i.id), ["class:c3"]);
   assert.deepEqual(overlapsFor(items, { kind: "event", title: "x", date: "2026-11-23", start: "14:00", end: "15:00", place: "" }), [], "the 14:00 tutorial is cancelled");

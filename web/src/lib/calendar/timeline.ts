@@ -23,6 +23,7 @@ export type TimelineItem = {
   label: string;
   title: string;
   detail: string;
+  location?: string;
   /** ISO 8601 with +08:00. For an all-day item this is midnight of the day. */
   start: string;
   end?: string;
@@ -78,7 +79,7 @@ function classItems(classes: readonly ClassSession[]): TimelineItem[] {
     const iso = myIso(start.getTime());
     return {
       id: `class:${c.id}`, kind: "class", label: "Class", title: `${course?.code ?? c.courseId} ${c.kind}`,
-      detail: `${course?.title ?? ""}${course ? ", " : ""}${room}`,
+      location: c.room, detail: `${course?.title ?? ""}${course ? ", " : ""}${room}`,
       start: iso, end: myIso(end.getTime()), allDay: false, date: iso.slice(0, 10), href: "/hub?section=timetable", tone: course?.tone ?? "blue", ...state,
     };
   });
@@ -102,7 +103,7 @@ function deadlineItems(assignments: readonly Assignment[], submitted: readonly s
 function examItems(exams: readonly Exam[]): TimelineItem[] {
   return exams.map((e) => ({
     id: `exam:${e.id}`, kind: "exam", label: e.kind === "Midterm" ? "Midterm" : "Final exam", title: examName(e),
-    detail: `${e.room}, ${e.weight}% of the course`,
+    location: e.room, detail: `${e.room}, ${e.weight}% of the course`,
     start: e.start, end: e.end, allDay: false, date: e.start.slice(0, 10), href: "/hub?section=courses", tone: "red",
   }));
 }
@@ -125,7 +126,7 @@ function feeItems(dues: readonly Dues[], currency: string, now: Date): TimelineI
 function campusEventItems(events: readonly EventItem[]): TimelineItem[] {
   return events.map((e) => ({
     id: `event:${e.id}`, kind: "event", label: "Campus event", title: e.title,
-    detail: e.where,
+    location: e.room ?? e.where, detail: e.where,
     start: `${e.date}T${e.start}:00+08:00`, end: `${e.date}T${e.end}:00+08:00`, allDay: false, date: e.date, href: "/hub?section=clubs", tone: "teal",
   }));
 }
@@ -148,13 +149,13 @@ function savedItems(input: Pick<TimelineInput, "studySessions" | "reminders" | "
     out.push({ id: `saved:reminder:${r.id}`, kind: "saved", label: "Reminder", title: r.title, detail: "Reminder you saved", start: r.at, allDay: false, date: r.at.slice(0, 10), href: "/hub?section=timetable", tone: "orange", saved: true, edit: { kind: "reminder", id: r.id } });
   }
   for (const e of input.personalEvents ?? []) {
-    out.push({ id: `saved:entry:${e.id}`, kind: "saved", label: "Calendar entry", title: e.title, detail: e.place ?? "Entry you saved", start: e.start, end: e.end, allDay: false, date: e.start.slice(0, 10), href: "/hub?section=timetable", tone: "blue", saved: true, edit: { kind: "event", id: e.id } });
+    out.push({ id: `saved:entry:${e.id}`, kind: "saved", label: "Calendar entry", title: e.title, location: e.place, detail: e.place ?? "Entry you saved", start: e.start, end: e.end, allDay: false, date: e.start.slice(0, 10), href: "/hub?section=timetable", tone: "blue", saved: true, edit: { kind: "event", id: e.id } });
   }
   for (const b of input.bookings ?? []) {
     const room = LIBRARY_ROOM_BY_ID[b.roomId];
     if (!room || !SLOTS[b.slot]) continue;
     const w = slotWindow(b.date, b.slot);
-    out.push({ id: `saved:booking:${b.id}`, kind: "saved", label: "Library booking", title: room.name, detail: `A3 ${whereIs(room)}`, start: w.start, end: w.end, allDay: false, date: b.date, href: "/hub?section=library", tone: "green", saved: true });
+    out.push({ id: `saved:booking:${b.id}`, kind: "saved", label: "Library booking", title: room.name, location: room.id, detail: `A3 ${whereIs(room)}`, start: w.start, end: w.end, allDay: false, date: b.date, href: "/hub?section=library", tone: "green", saved: true });
   }
   return out;
 }
@@ -252,7 +253,7 @@ export function timeText(item: TimelineItem): string {
 
 const toMin = (hhmmText: string) => Number(hhmmText.slice(0, 2)) * 60 + Number(hhmmText.slice(3, 5));
 const MINUTES_PER_DAY = 24 * 60;
-/** A reminder has no end, so the grid gives it a half hour block. */
+/** A timed reminder or to-do has no end, so the grid gives it a half hour block. */
 export const POINT_BLOCK_MINUTES = 30;
 
 /** Monday on or before a date. */
@@ -281,8 +282,8 @@ export function monthWeeks(anchor: string): string[][] {
 
 export const itemsOnDate = (items: readonly TimelineItem[], date: string): TimelineItem[] => items.filter((i) => i.date === date);
 
-/** True when the item is drawn as a block with hours (it has a duration, or it is a reminder). Deadlines and all-day items go in the strip. */
-export const isBlock = (item: TimelineItem): boolean => !item.allDay && item.kind !== "deadline" && item.kind !== "todo";
+/** True when the item is drawn at its time. Deadlines and all-day items go in the strip. */
+export const isBlock = (item: TimelineItem): boolean => !item.allDay && item.kind !== "deadline";
 
 export type GridBlock = { item: TimelineItem; startMin: number; endMin: number; lane: number; lanes: number };
 

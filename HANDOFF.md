@@ -86,7 +86,7 @@ Student app (shell: `web/src/components/shell/AppShell.tsx`, providers in `Provi
 
 | Route | What it is |
 | --- | --- |
-| `/` | Today opens with the full-width Master calendar. Choose Today, Week (default) or Month. Customise adds Upcoming, Class changes, Fees, Degree progress, Clubs & events, Find a room and My plans below it. Desktop cards pack into available space and offer size presets while Customise is open. On mobile they stack at full width. |
+| `/today` and desktop `/` | Daily briefing and Master calendar are the two dashboard blocks. Mobile `/` opens Compass chat, with Today in the bottom navigation. Week opens by default and from the briefing's plan shortcut. The calendar's Today tab shows categorized to-dos, and Week and Month show dated tasks beside calendar events. |
 | `/hub` | Student hub: tiles for Timetable, Assignments, Campus map (2D and 3D), Courses, Clubs, Finance, **Library rooms**, **Help desk**. Sections open under the tiles (`?section=...`) |
 | `/mail` | Mail assistant: drafts emails to the right university office. Shows an AskA pointer for hostel faults |
 | `/connections` | Connect or disconnect the four mock systems through a mock consent screen. Shows last read time and failures. On a first visit to `/`, a full-screen welcome (`components/onboarding/OnboardingSheet.tsx`, UX-ADR-029) asks for a display name, introduces the demo student, then offers to connect all four at once, see 15 |
@@ -398,6 +398,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 5 Dec 2026, sync main and preserve the local Today dashboard
+
+- Fast-forwarded the local checkout to main at 34663d3 and reapplied the two-block Today layout. Kept the local briefing and calendar to-do behavior alongside main's personalized greeting, demo label, briefing room shortcut, reduced-motion handling and mobile Compass navigation. Updated the Today and calendar browser specs for the current routes and removed coverage specific to the retired widget controls.
+- Copy check and production build passed. Unit tests reported 629 passes and three skips. Lint reported zero errors and six warnings. Eight focused headless Chromium checks passed across the two-block layout, calendar, to-dos and the briefing room link.
+- The broader Chromium run was incomplete and reported failures in campus-map handoff and committee advice before stopping. Their status on unchanged main was not verified. Other browsers and physical devices were not tested.
 
 ### 5 Dec 2026, reapply communication review and task workspace onto origin/main (sync/compass-origin-main, not committed)
 
@@ -1228,6 +1234,29 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 - Updated to origin/main at 2cf2d08 first. In a4-third.ts, removed the back office (the space between 310 and 307 is now an open gap), added a short hallway behind 311, 309 and 308, and turned their doors to face it. The hallway opens through the gap.
 - Type check passed. npm test: 437 passed, 0 failed. Lint: 0 errors, 6 warnings. Production build passed. Plan view checked in the desktop app's browser. Browser tests not run. Not committed.
+### 3 Dec 2026, shared Master Calendar to-dos
+
+- MasterCalendar, TodoPanel and CalendarGrid give Today a full-width task list with optional date and time, show dated tasks by day in Month, and put them in the timed grid or all-day strip in Week. The existing browser store and task IDs serve all three views. Older tasks without a category still appear under Study. DailyBriefing opens Week for its plan shortcut because Week shows the schedule.
+- Calendar timeline and entry overlap checks keep timed tasks in the display without counting them as conflicting calendar events. Updated the UX decision and calendar, plans, customise-mode and daily briefing browser tests, plus the event overlap unit test.
+- Copy check passed. Unit tests reported 437 passed and one skipped. Lint reported five existing warnings and zero errors. Production build passed. Playwright's Chromium download failed DNS resolution. Installed headless Chrome 158.0.8127.91 passed the new task flow at 320px and 1360px, plus the existing calendar and editor checks exercised in the focused run. Safari, Firefox, physical devices and screen readers were not checked.
+
+### 3 Dec 2026, Master Calendar Today schedule and categorized to-dos
+
+- Updated MasterCalendar, TodoPanel, calendar timeline locations and the existing task serializer. Documented the layout decision in docs/ux/DECISIONS.md and added two Chromium checks in plans.spec.ts. Older tasks appear under Study.
+- Copy check and build passed. Unit tests reported 437 passed and one skipped. Lint reported five warnings and no errors. Both targeted Chromium tests passed against the production build. Also verified equal desktop columns, 320px stacking, legacy tasks, blank and Enter submissions, completion after refresh, and room and building map destinations.
+- The full Chromium run reported failures outside the two Today checks and was not verified to completion. Physical devices and other browsers were not tested.
+
+
+### 3 Dec 2026, remove optional blocks and Customise from Today
+
+HomeView now always renders Daily briefing and Master calendar under the original greeting. The side chat, artwork, heading styles and calendar views remain. DailyBriefing opens the calendar without writing widget preferences. The UX decision and customise-mode browser spec reflect the fixed layout.
+
+Copy check and production build passed. Unit tests passed (437 passed, one skipped). Lint reported five warnings and zero errors. Two focused Chromium tests passed against the local dev server at 1360px and 390px, checking both blocks after reload with legacy preferences, the heading, chat, calendar navigation, cancellation and page width. The full browser suite, empty day, overdue-task scenario and physical devices were not checked.
+
+### 3 Dec 2026, pulled latest main into the local checkout
+
+- Fast-forwarded codex/pre-main-merge from 0674212 to origin/main at e4c4354, bringing in three commits for campus interiors, the D6 cafeteria model and residence lighting. Preserved and restored the existing local edits and untracked debug log with a temporary stash. No conflicts occurred.
+- Verified HEAD matches origin/main and reviewed git status. No application tests, build or localhost browser checks were run for this repository update. Nothing was pushed or deployed.
 
 ### 3 Dec 2026, A4 Floor 3 labs from the team's markup
 
@@ -1338,6 +1367,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Next: connect the card above the AgentPanel composer, define a validated question payload for demo and Gemini flows, integrate AskA and Email using the existing communication validation, and verify conversation lifecycle, accessibility and mobile behavior. Do not bypass explicit send or submission confirmation.
 - The independent branch contains only this feature checkpoint and its handoff. The active integration checkout and other sessions' uncommitted work are deliberately excluded. No main merge or deployment.
 
+### 3 Dec 2026, refreshed the reverted localhost stylesheet
+
+- Removed a blank line in `web/src/app/globals.css` to trigger recompilation after localhost served the stale horizontal stylesheet. The original desktop grid rules remain in place. Chrome reloaded the narrow layout at localhost:3000. The wide layout was not rechecked after the refresh because the user asked to stop.
+
+### 3 Dec 2026, reverted the horizontal Today chat
+
+- Restored the desktop left chat and resizable dashboard split at the user's request. The affected source, browser spec and UX decision log match the starting commit in `git diff`.
+- The production build passed after the revert. Playwright's Chromium download failed DNS resolution. Browser and device checks were not run.
 
 ### 2 Dec 2026, final local briefing for main
 

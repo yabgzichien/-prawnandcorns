@@ -4,15 +4,10 @@ for (const width of [320, 390]) {
   test(`mobile Today and chat controls at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/today", { waitUntil: "networkidle" });
     await expect(page.getByRole("combobox", { name: "Appearance" })).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Appearance" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Customise", exact: true })).toBeVisible();
-    const quick = page.getByRole("group", { name: "Campus quick actions" });
-    await expect(quick).toBeHidden();
-    await page.getByRole("button", { name: "Quick actions" }).click();
-    await expect(quick.getByRole("button", { name: "Plan a break" })).toBeVisible();
-    await page.getByRole("button", { name: "Quick actions" }).click();
+    await expect(page.getByRole("region", { name: "Daily briefing" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
     const chat = page.getByLabel("Compass assistant", { exact: true });

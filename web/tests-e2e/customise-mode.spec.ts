@@ -1,26 +1,24 @@
 import { expect, test } from "@playwright/test";
+import { showTodayCards } from "./support";
 
-test("customise highlights widgets without continuous motion and supports keyboard reordering", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Customise" }).click();
-  const panel = page.getByRole("dialog", { name: "Customise dashboard" });
-  const layout = page.locator(".today-focus-layout");
-  await expect(layout).toHaveAttribute("data-customising", "true");
-  await expect(page.locator('[data-widget="calendar"]')).toHaveCSS("outline-style", "dashed");
-  await expect(page.locator('[data-widget="calendar"]')).toHaveCSS("animation-name", "none");
-  const handles = panel.getByRole("button", { name: /^Reorder / });
-  const order = await handles.evaluateAll(es => es.map(e => e.getAttribute("aria-label")));
-  expect(order.length).toBeGreaterThan(1);
-  await handles.nth(1).focus();
-  await handles.nth(1).press("ArrowUp");
-  await expect.poll(() => handles.evaluateAll(es => es.map(e => e.getAttribute("aria-label")))).toEqual([order[1], order[0], ...order.slice(2)]);
-  await panel.getByRole("button", { name: "Done" }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(layout).not.toHaveAttribute("data-customising", "true");
-  await expect(page.locator('[data-widget="calendar"]')).not.toHaveCSS("outline-style", "dashed");
-  await page.reload({ waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Customise" }).click();
-  await expect.poll(() => handles.evaluateAll(es => es.map(e => e.getAttribute("aria-label")))).toEqual([order[1], order[0], ...order.slice(2)]);
-});
+for (const width of [1360, 390]) {
+  test(`Today keeps both blocks with a saved layout at ${width}px`, async ({ page, context }) => {
+    await showTodayCards(context);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(width < 1024 ? "/today" : "/");
+    await page.reload();
+    const dashboard = page.locator(".home-view");
+    await expect(dashboard.locator(":scope > section")).toHaveCount(2);
+    await expect(dashboard.locator(":scope > section").first()).toHaveAccessibleName("Daily briefing");
+    const calendar = dashboard.getByRole("region", { name: "Master calendar" });
+    await expect(calendar).toBeVisible();
+    if (width >= 1024) await expect(page.locator("#today-chat")).toBeVisible();
+    await expect(dashboard.getByRole("heading", { level: 1 })).toContainText("Alex");
+    await expect(dashboard.getByRole("button", { name: "Customise" })).toHaveCount(0);
+    await calendar.getByRole("tab", { name: "Today" }).click();
+    await expect(calendar.getByRole("region", { name: "To-do list" })).toBeVisible();
+    await calendar.getByRole("tab", { name: "Week" }).click();
+    await expect(calendar.getByRole("button", { name: /^Class: MAT1101 Tutorial, .*Cancelled$/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}

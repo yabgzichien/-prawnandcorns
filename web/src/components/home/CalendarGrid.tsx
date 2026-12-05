@@ -16,7 +16,7 @@ const dayNumber = (date: string) => Number(date.slice(8, 10));
 const minutesOf = (d: Date) => Number(timeOf(d).slice(0, 2)) * 60 + Number(timeOf(d).slice(3, 5));
 
 
-const sayItem = (i: TimelineItem) => `${i.label}: ${i.title}, ${timeText(i)}${i.stateLabel ? `, ${i.stateLabel}` : ""}${i.saved ? ", saved in this browser" : ""}`;
+const sayItem = (i: TimelineItem) => `${i.label}: ${i.title}, ${timeText(i)}${i.done ? ", completed" : i.stateLabel ? `, ${i.stateLabel}` : ""}${i.saved ? ", saved in this browser" : ""}`;
 
 export type EntryRef = NonNullable<TimelineItem["edit"]>;
 /** What the calendar can do besides show things: open the editor, start a new entry, tick a to-do. */
@@ -39,9 +39,9 @@ export function ItemTarget({ item, actions, className, style, children }: { item
 }
 
 /** The round tick. Responds on press, and says its state in words. */
-export function CheckButton({ checked, label, onToggle, size = 18 }: { checked: boolean; label: string; onToggle: () => void; size?: number }) {
+export function CheckButton({ checked, label, onToggle, size = 18, compact = false }: { checked: boolean; label: string; onToggle: () => void; size?: number; compact?: boolean }) {
   return (
-    <button type="button" role="checkbox" aria-checked={checked} aria-label={label} onClick={onToggle} className="press relative grid h-9 w-9 shrink-0 place-items-center">
+    <button type="button" role="checkbox" aria-checked={checked} aria-label={label} onClick={onToggle} className={`press relative grid shrink-0 place-items-center ${compact ? "size-6 max-w-[50%]" : "size-9"}`}>
       <span className="grid place-items-center rounded-full border-2 transition-[background-color,border-color] duration-150" style={{ width: size, height: size, borderColor: checked ? "var(--green)" : "var(--label-3)", background: checked ? "var(--green)" : "transparent" }}>
         {checked && <Check size={size - 6} color="#fff" strokeWidth={3.5} />}
       </span>
@@ -49,10 +49,10 @@ export function CheckButton({ checked, label, onToggle, size = 18 }: { checked: 
   );
 }
 
-export function TodoCheck({ item, actions, size = 18 }: { item: TimelineItem; actions: CalendarActions; size?: number }) {
+function TodoCheck({ item, actions, compact = false }: { item: TimelineItem; actions: CalendarActions; compact?: boolean }) {
   const ref = item.edit;
   if (!ref) return null;
-  return <CheckButton checked={!!item.done} label={`Done: ${item.title}`} onToggle={() => actions.onToggleTodo(ref.id, !item.done)} size={size} />;
+  return <CheckButton checked={!!item.done} label={`Done: ${item.title}`} onToggle={() => actions.onToggleTodo(ref.id, !item.done)} size={14} compact={compact} />;
 }
 
 function DayHead({ date, today, narrow }: { date: string; today: string; narrow: boolean }) {
@@ -82,7 +82,7 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
         const duration = Number(label.dataset.duration);
         const start = Number(label.dataset.start);
         const scale = Math.ceil(height * 60 / duration);
-        for (let hour = Math.floor(start / 60); hour < (start + duration) / 60; hour++) {
+        for (let hour = Math.floor(start / 60); hour < needed.length && hour < (start + duration) / 60; hour++) {
           needed[hour] = Math.max(needed[hour], scale);
         }
       }
@@ -95,14 +95,17 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
   }, [narrow, days, items]);
   const perDay = days.map((d) => itemsOnDate(items, d));
   const laid = perDay.map((list) => layoutDay(list));
-  const { from, to } = hourRange(laid.flat());
+  const blocks = laid.flat();
+  const { from, to } = hourRange(blocks);
   const hours = Array.from({ length: to - from }, (_, i) => from + i);
   const offsets = [0];
   for (const hour of hours) offsets.push(offsets[offsets.length - 1] + (hourHeights[hour] ?? 22));
   const position = (minute: number) => {
-    const index = Math.floor(minute / 60) - from;
-    return offsets[index] + (minute % 60) / 60 * (hourHeights[index + from] ?? 22);
+    const hour = Math.min(Math.floor(minute / 60), to - 1);
+    return offsets[hour - from] + (minute - hour * 60) / 60 * (hourHeights[hour] ?? 22);
   };
+  // Leave room for a point item placed just before midnight to show its full label.
+  const gridEnd = Math.max(to * 60, ...blocks.map((block) => block.endMin));
   const cols = `${narrow ? 34 : 46}px repeat(${days.length}, minmax(0,1fr))`;
   const nowMin = minutesOf(DEMO_NOW);
   const hasStrip = perDay.some((list) => stripItems(list).length > 0);
@@ -122,7 +125,7 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
               {stripItems(perDay[i]).map((item) => {
                 const toneKey = item.state === "overdue" ? "red" : item.tone;
                 const t = toneClass[toneKey];
-                const prefix = item.kind === "deadline" || (item.kind === "todo" && !item.allDay) ? `Due ${item.start.slice(11, 16)} ` : "";
+                const prefix = item.kind === "deadline" ? `Due ${item.start.slice(11, 16)} ` : "";
                 const text = <span className={`[overflow-wrap:anywhere] ${item.done ? "line-through" : ""}`}>{prefix}{item.title}</span>;
                 const box = `press block rounded-md px-1 py-0.5 text-[0.66rem] font-semibold leading-tight sm:text-[0.72rem] ${t.bg} ${t.fg}`;
                 const edge = { borderLeft: `3px solid ${TONE_VAR[toneKey]}` };
@@ -130,7 +133,7 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
                   <li key={item.id} style={{ opacity: item.done ? 0.55 : 1 }}>
                     {item.kind === "todo" ? (
                       <div className={`flex items-start rounded-md ${t.bg} ${t.fg}`} style={edge}>
-                        <TodoCheck item={item} actions={actions} size={14} />
+                        <TodoCheck item={item} actions={actions} />
                         <ItemTarget item={item} actions={actions} className="press block min-w-0 flex-1 py-1 pr-1 text-[0.66rem] font-semibold leading-tight sm:text-[0.72rem]">{text}</ItemTarget>
                       </div>
                     ) : (
@@ -144,7 +147,7 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
         </div>
       )}
 
-      <div className="relative grid border-t border-sep/50" style={{ gridTemplateColumns: cols, height: offsets[hours.length] }}>
+      <div className="relative grid border-t border-sep/50" style={{ gridTemplateColumns: cols, height: position(gridEnd) }}>
         <div className="relative" aria-hidden>
           {hours.map((h, i) => i > 0 && <span key={h} className="tnum t-caption absolute right-1.5 -translate-y-1/2 text-[0.62rem] sm:text-[0.72rem]" style={{ top: offsets[i] }}>{String(h).padStart(2, "0")}:00</span>)}
         </div>
@@ -157,7 +160,8 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
             onClick={(e) => {
               if ((e.target as HTMLElement).closest("a, button")) return;
               const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-              const index = Math.max(0, offsets.slice(1).findIndex(bottom => y < bottom));
+              const nextHour = offsets.slice(1).findIndex(bottom => y < bottom);
+              const index = nextHour === -1 ? hours.length - 1 : nextHour;
               const minutes = hours[index] * 60 + (y >= (offsets[index] + offsets[index + 1]) / 2 ? 30 : 0);
               actions.onCreate(d, `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
             }}
@@ -177,15 +181,29 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
               const cancelled = b.item.state === "cancelled";
               const duration = Math.max(1, b.endMin - b.startMin);
               const tall = duration * detailHour / 60 >= 44;
+              const box = `${narrow ? "px-1 py-0.5 text-[0.66rem]" : "px-1.5 py-1 text-[0.72rem]"} leading-tight`;
+              const edge = { borderLeft: `3px solid ${TONE_VAR[b.item.tone]}` };
               return (
-                <li key={b.item.id} className="absolute" style={{ top: top + 1, height: height - 2, left: `calc(${b.lane * w}% + 1px)`, width: `calc(${w}% - 2px)`, opacity: isPast(b.item, DEMO_NOW) ? 0.55 : 1 }}>
-                  <ItemTarget item={b.item} actions={actions} className={`press block h-full overflow-hidden rounded-lg leading-tight ${narrow ? "px-1 py-0.5 text-[0.66rem]" : "px-1.5 py-1 text-[0.72rem]"} ${t.bg} ${t.fg}`} style={{ borderLeft: `3px solid ${TONE_VAR[b.item.tone]}`, outline: cancelled ? "2px solid var(--red)" : undefined, outlineOffset: -2 }}>
-                    <span className="block [overflow-wrap:anywhere]" data-duration={duration} data-start={b.startMin}>
-                    <span className={`block break-words font-bold ${cancelled ? "line-through" : ""}`}>{b.item.title}</span>
-                    {b.item.stateLabel && tall && <span className="block font-bold" style={{ color: b.item.state === "cancelled" ? "var(--red)" : undefined }}>{b.item.stateLabel}</span>}
-                    {tall && <span className="block opacity-80 [overflow-wrap:anywhere]">{b.item.detail}</span>}
-                    </span>
-                  </ItemTarget>
+                <li key={b.item.id} className="absolute" style={{ top: top + 1, height: height - 2, left: `calc(${b.lane * w}% + 1px)`, width: `calc(${w}% - 2px)`, opacity: b.item.done || isPast(b.item, DEMO_NOW) ? 0.55 : 1 }}>
+                  {b.item.kind === "todo" ? (
+                    <div className={`flex h-full items-start overflow-hidden rounded-lg ${t.bg} ${t.fg}`} style={edge}>
+                      <TodoCheck item={b.item} actions={actions} compact />
+                      <ItemTarget item={b.item} actions={actions} className={`press block h-full min-w-0 flex-1 ${box}`}>
+                        <span className="block min-h-6 [overflow-wrap:anywhere]" data-duration={duration} data-start={b.startMin}>
+                          <span className="tnum block">{timeText(b.item)}</span>
+                          <span className={`line-clamp-2 font-bold ${b.item.done ? "line-through" : ""}`}>{b.item.title}</span>
+                        </span>
+                      </ItemTarget>
+                    </div>
+                  ) : (
+                    <ItemTarget item={b.item} actions={actions} className={`press block h-full overflow-hidden rounded-lg ${box} ${t.bg} ${t.fg}`} style={{ ...edge, outline: cancelled ? "2px solid var(--red)" : undefined, outlineOffset: -2 }}>
+                      <span className="block [overflow-wrap:anywhere]" data-duration={duration} data-start={b.startMin}>
+                        <span className={`block break-words font-bold ${cancelled ? "line-through" : ""}`}>{b.item.title}</span>
+                        {b.item.stateLabel && tall && <span className="block font-bold" style={{ color: b.item.state === "cancelled" ? "var(--red)" : undefined }}>{b.item.stateLabel}</span>}
+                        {tall && <span className="block opacity-80 [overflow-wrap:anywhere]">{b.item.detail}</span>}
+                      </span>
+                    </ItemTarget>
+                  )}
                 </li>
               );
             })}
@@ -213,30 +231,40 @@ export function MonthGrid({ items, anchor, today, narrow, onOpenDay }: { items: 
               const list = itemsOnDate(items, d);
               const inMonth = d.startsWith(month);
               const isToday = d === today;
-              const shown = list.slice(0, MAX);
+              const todos = list.filter((i) => i.kind === "todo");
+              const shown = list.filter((item, index) => index < MAX || item.kind === "todo");
+              const dots = narrow ? shown.filter((i) => i.kind !== "todo") : [];
+              const cards = narrow ? todos : shown;
               const more = list.length - shown.length;
+              const summary = list.length === 0 ? "nothing scheduled" : `${list.length} ${list.length === 1 ? "item" : "items"}`;
               return (
                 <button
                   key={d}
                   type="button"
                   onClick={() => onOpenDay(d)}
-                  aria-label={`${dateLabel(d)}, ${list.length === 0 ? "nothing scheduled" : `${list.length} ${list.length === 1 ? "item" : "items"}`}. Open this week`}
+                  aria-label={`${dateLabel(d)}, ${summary}. ${todos.map((i) => `${sayItem(i)}. `).join("")}Open this week`}
                   className={`press-row flex min-h-[44px] min-w-0 flex-col items-stretch gap-0.5 p-1 text-left sm:min-h-[58px] ${di > 0 ? "border-l border-sep/50" : ""}`}
                   style={{ opacity: inMonth ? 1 : 0.45 }}
                 >
                   <span className={`tnum grid h-6 w-6 place-items-center self-center rounded-full text-[0.8rem] font-semibold sm:self-start ${isToday ? "text-white" : "text-label"}`} style={isToday ? { background: "var(--accent)" } : undefined}>{dayNumber(d)}</span>
-                  {narrow ? (
+                  {narrow && (
                     <span className="flex flex-wrap justify-center gap-0.5" aria-hidden>
-                      {shown.map((i) => <span key={i.id} className={`h-1.5 w-1.5 rounded-full ${i.state === "cancelled" || i.state === "overdue" ? "bg-red" : toneClass[i.tone].dot}`} />)}
+                      {dots.map((i) => <span key={i.id} className={`h-1.5 w-1.5 rounded-full ${i.state === "cancelled" || i.state === "overdue" ? "bg-red" : toneClass[i.tone].dot}`} />)}
                       {more > 0 && <span className="text-[0.6rem] font-bold leading-none text-label-2">+{more}</span>}
                     </span>
-                  ) : (
+                  )}
+                  {(cards.length > 0 || (!narrow && more > 0)) && (
                     <span className="min-w-0 space-y-0.5" aria-hidden>
-                      {shown.map((i) => {
+                      {cards.map((i) => {
                         const t = toneClass[i.state === "overdue" ? "red" : i.tone];
-                        return <span key={i.id} className={`block break-words rounded px-1 text-[0.68rem] font-semibold leading-[1.35] ${t.bg} ${t.fg} ${i.state === "cancelled" ? "line-through" : ""}`}>{i.title}</span>;
+                        return (
+                          <span key={i.id} className={`block rounded px-0.5 text-[0.68rem] font-semibold leading-[1.35] [overflow-wrap:anywhere] sm:px-1 ${t.bg} ${t.fg}`}>
+                            {i.kind === "todo" && !i.allDay && <span className="tnum mr-0.5 inline-block">{timeText(i)}</span>}
+                            <span className={i.state === "cancelled" || i.done ? "line-through" : ""}>{i.title}</span>
+                          </span>
+                        );
                       })}
-                      {more > 0 && <span className="block px-1 text-[0.68rem] font-semibold text-label-2">+{more} more</span>}
+                      {!narrow && more > 0 && <span className="block px-1 text-[0.68rem] font-semibold text-label-2">+{more} more</span>}
                     </span>
                   )}
                 </button>

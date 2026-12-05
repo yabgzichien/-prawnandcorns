@@ -196,24 +196,3 @@ test.describe("small screens", () => {
     expect(wide).toEqual([]);
   });
 });
-
-test("Default Upcoming and My plans can be switched off and restored in Customise", async ({ page }) => {
-  await page.addInitScript(() => { try { const k = "xmum-compass:v1"; const s = JSON.parse(localStorage.getItem(k) ?? "{}"); delete s.widgets; localStorage.setItem(k, JSON.stringify(s)); } catch {} });
-  await page.goto("/", { waitUntil: "networkidle" });
-  await expect(page.getByRole("region", { name: "Upcoming" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "My plans" })).toBeVisible();
-  await page.getByRole("button", { name: "Customise" }).click();
-  await page.getByRole("switch", { name: "Show Upcoming" }).click();
-  await expect(page.getByRole("region", { name: "Upcoming" })).toHaveCount(0);
-  await page.getByRole("switch", { name: "Show Upcoming" }).click();
-  await page.getByRole("dialog", { name: "Customise dashboard" }).getByRole("button", { name: "Done" }).click();
-  await page.getByRole("region", { name: "Upcoming" }).locator("summary").click();
-  await expect(page.getByRole("region", { name: "Upcoming" }).getByText("Week 10 of 14.")).toBeVisible();
-  // the cards fill the row and never sit on top of each other
-  const boxes = await page.locator(".home-widget").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { id: (e as HTMLElement).dataset.widget, top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }));
-  for (const a of boxes) for (const b of boxes) {
-    if ((a.id ?? "") >= (b.id ?? "")) continue;
-    const overlap = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-    expect(overlap, `${a.id} overlaps ${b.id}`).toBe(false);
-  }
-});

@@ -619,7 +619,6 @@ body {
 .today-summary [aria-label="Deadline and exam alerts"] li { flex-wrap: wrap; gap: .35rem; padding: .45rem; }
 .today-summary [aria-label="Deadline and exam alerts"] li a { min-width: 5rem; }
 @media (min-width: 1024px) {
-
   .today-workspace { column-gap: 0; grid-template-columns: clamp(304px, var(--chat-width, clamp(304px,26vw,448px)), calc(100% - 504px)) 24px minmax(0,1fr); }
   /* Keep the Today viewport stable. Only the messages and dashboard scroll. */
   .app-shell:has(> .today-workspace) { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }

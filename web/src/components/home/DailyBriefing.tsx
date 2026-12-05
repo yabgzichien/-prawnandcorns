@@ -52,7 +52,7 @@ function checkGeminiConfigured(): Promise<boolean> {
 
 export function DailyBriefing() {
   const router = useRouter();
-  const { studySessions, personalEvents, reminders, todos, bookings, submitted, preferences, widgets, setWidgets, openAgent, hydrated } = useApp();
+  const { studySessions, personalEvents, reminders, todos, bookings, submitted, preferences, openAgent, hydrated } = useApp();
   const campus = useCampus();
   const [expanded, setExpanded] = useState(false);
   const [updatesOpen, setUpdatesOpen] = useState(false);
@@ -176,12 +176,8 @@ export function DailyBriefing() {
 
   const handleAction = (action: BriefingAction) => {
     if (action.id === "view-plan") {
-      const calPref = widgets.find((w) => w.id === "calendar");
-      if (calPref?.hidden) {
-        setWidgets(widgets.map((w) => (w.id === "calendar" ? { ...w, hidden: false } : w)));
-      }
       if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("compass:calendar-view", { detail: "today" }));
+        window.dispatchEvent(new CustomEvent("compass:calendar-view", { detail: "week" }));
         const el = document.querySelector<HTMLElement>('[data-widget="calendar"]');
         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
         else router.push("/hub?section=timetable");

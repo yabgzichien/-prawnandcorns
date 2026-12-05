@@ -10,12 +10,14 @@ import type { PersonalEvent, Reminder } from "../updates/types.ts";
 // Nothing here touches a university record.
 // ──────────────────────────────────────────────────────────────────────
 
-export type Todo = { id: string; title: string; /** YYYY-MM-DD, optional */ due?: string; /** HH:MM, only together with a due date */ time?: string; done: boolean };
+export const TODO_CATEGORIES = ["Study", "Activities", "Personal"] as const;
+export type TodoCategory = typeof TODO_CATEGORIES[number];
+export type Todo = { category?: TodoCategory; id: string; title: string; /** YYYY-MM-DD, optional */ due?: string; /** HH:MM, only together with a due date */ time?: string; done: boolean };
 
 export type EntryKind = "event" | "todo" | "reminder";
 
 /** One shape for the editor. For a to-do, `date` and `start` are the optional due date and time. For a reminder they are the day and time. */
-export type EntryDraft = { kind: EntryKind; id?: string; title: string; date: string; start: string; end: string; place: string };
+export type EntryDraft = { category?: TodoCategory; kind: EntryKind; id?: string; title: string; date: string; start: string; end: string; place: string };
 
 export const LIMITS = { title: 120, place: 60, events: 100, reminders: 100, todos: 200 } as const;
 
@@ -51,14 +53,14 @@ export function validateDraft(d: EntryDraft): string | null {
 
 export const draftFromEvent = (e: PersonalEvent): EntryDraft => ({ kind: "event", id: e.id, title: e.title, date: e.start.slice(0, 10), start: e.start.slice(11, 16), end: e.end.slice(11, 16), place: e.place ?? "" });
 export const draftFromReminder = (r: Reminder): EntryDraft => ({ kind: "reminder", id: r.id, title: r.title, date: r.at.slice(0, 10), start: r.at.slice(11, 16), end: "", place: "" });
-export const draftFromTodo = (t: Todo): EntryDraft => ({ kind: "todo", id: t.id, title: t.title, date: t.due ?? "", start: t.time ?? "", end: "", place: "" });
+export const draftFromTodo = (t: Todo): EntryDraft => ({ kind: "todo", id: t.id, category: t.category, title: t.title, date: t.due ?? "", start: t.time ?? "", end: "", place: "" });
 
 /** A new id that is the same on the server and the client for the same input, so tests can rely on it. */
 export const newEntryId = (kind: EntryKind, seed: string): string => `${kind === "event" ? "pe" : kind === "reminder" ? "rm" : "td"}-${seed}`;
 
 export const eventFromDraft = (d: EntryDraft, id: string): PersonalEvent => ({ id, title: d.title.trim().slice(0, LIMITS.title), start: isoOf(d.date, d.start), end: isoOf(d.date, d.end), ...(d.place.trim() ? { place: d.place.trim().slice(0, LIMITS.place) } : {}) });
 export const reminderFromDraft = (d: EntryDraft, id: string, keep?: Reminder): Reminder => ({ ...(keep ?? {}), id, title: d.title.trim().slice(0, LIMITS.title), at: isoOf(d.date, d.start) });
-export const todoFromDraft = (d: EntryDraft, id: string, done = false): Todo => ({ id, title: d.title.trim().slice(0, LIMITS.title), done, ...(d.date ? { due: d.date, ...(d.start ? { time: d.start } : {}) } : {}) });
+export const todoFromDraft = (d: EntryDraft, id: string, done = false): Todo => ({ id, title: d.title.trim().slice(0, LIMITS.title), done, ...(d.category ? { category: d.category } : {}), ...(d.date ? { due: d.date, ...(d.start ? { time: d.start } : {}) } : {}) });
 
 /** Replace the entry with the same id, or add it at the end. */
 export function upsert<T extends { id: string }>(list: readonly T[], item: T): T[] {
@@ -74,7 +76,7 @@ export function sanitizeTodos(raw: unknown): Todo[] {
     if (typeof r.id !== "string" || r.id.length > 150 || typeof r.title !== "string" || !r.title.trim() || r.title.length > 120) continue;
     const due = typeof r.due === "string" && isDate(r.due) ? r.due : undefined;
     const time = due && typeof r.time === "string" && isTime(r.time) ? r.time : undefined;
-    out.push({ id: r.id, title: r.title, done: r.done === true, ...(due ? { due, ...(time ? { time } : {}) } : {}) });
+    out.push({ id: r.id, title: r.title, done: r.done === true, ...(TODO_CATEGORIES.includes(r.category as TodoCategory) ? { category: r.category as TodoCategory } : {}), ...(due ? { due, ...(time ? { time } : {}) } : {}) });
     if (out.length >= LIMITS.todos) break;
   }
   return out;
@@ -86,7 +88,7 @@ export function overlapsFor(items: readonly TimelineItem[], d: EntryDraft): Time
   const a = toMin(d.start);
   const b = toMin(d.end);
   return items.filter((i) => {
-    if (!isBlock(i) || i.date !== d.date || i.state === "cancelled") return false;
+    if (i.kind === "todo" || !isBlock(i) || i.date !== d.date || i.state === "cancelled") return false;
     if (d.id && (i.id === `saved:entry:${d.id}`)) return false;
     const s = toMin(i.start.slice(11, 16));
     const e = i.end && i.end.slice(0, 10) === i.start.slice(0, 10) ? toMin(i.end.slice(11, 16)) : s + 30;
