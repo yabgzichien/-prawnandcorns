@@ -794,3 +794,58 @@ Owner selected the minimal quote-line treatment over a nested filled card after 
 **Decision:** Use a Supabase table with Realtime. Each device mirrors only the keys its role owns into the room and copies the other role's keys into local storage, so existing readers do not change. There is a phone cue list at `/demo/remote`. With no room, the app runs locally exactly as today, and the two-tab flow remains the pitch fallback.
 
 **Acceptance:** see section 7 of the spec, in particular a two-context Playwright test, reset from either device, no overwrite of the laptop's student state by the phone, the typed student name never leaving the device, and a status label that never claims a link it does not have.
+### 3 Dec 2026: progressive questions in the actual assistant
+
+Use a structured pending question card in the existing conversation rather than a standalone page or a modal. A local communication preflight identifies missing facts before a draft is prepared, in both model modes. Continue produces the existing draft card and retains explicit confirmation. A new request supersedes the previous pending question card. Use the same composer and design tokens; no extra model round trip for known fields. Acceptance: normal chat triggers Email and AskA questions, back/skip/review preserves answers, completed facts reach the draft, complete requests and read-only queries avoid unnecessary questions, and no action is submitted automatically.
+
+### 3 Dec 2026: Live Conversation foundation
+
+Keep OpenRouter text and dictation unchanged. Use Gemini native live audio with a separate server-only key and short-lived single-session token. Direct browser WebSocket and AudioWorklet avoid recording/upload latency. Start only after explicit microphone consent; local-only, five-minute session cap, mute, end, interruption and visible errors. No action tools in this first phase; tell students to use Chat for campus data and actions. Save completed text turns to the active conversation, never raw audio; temporary chat stays temporary. Test protocol and lifecycle using fakes before enabling real provider.
+
+### 3 Dec 2026: AI-first mail workspace pilot
+
+Keep simple review and send in chat; a deliberate Review email action opens a prefilled workspace. Compared with an automatic route change, this preserves control and avoids interrupting reading. Compared with a permanent side panel, a bottom composer leaves the document unobstructed and reuses the existing conversation when expanded. Preserve the current navigation and manual mail route until equivalent entry and recovery exist for the remaining campus services. The pilot uses transient, conversation-bound task state, not draft text in a URL or a new persistence system. A contextual edit creates a suggestion against the current draft revision and requires explicit application. No chat command sends mail. Acceptance: exact recipient, subject and body survive handoff; user edits remain when reopening chat; proposals cannot overwrite later edits or another conversation's draft; browser back retains the chat; missing task state has a recoverable manual entry; dock remains reachable at narrow widths.
+
+### 3 Dec 2026: Live Conversation visual feedback
+
+Prefer an adaptive call surface over a small growing modal or an imitation of a telephone keypad. Mobile uses a full-height surface; desktop keeps a calm, contained window. A single responsive orb reflects measured microphone or played audio amplitude, with explicit listening, speaking, connecting and muted states. Stable captions area and labeled controls preserve spatial memory. Use short state transitions, no decorative perpetual motion, and a static reduced-motion alternative. Keep the existing consent, provider and call duration boundaries.
+
+### 3 Dec 2026: voice ring and sticky workspace
+
+Use Libraries.dev VoiceRing 0.2.0 (MIT, React peer dependencies only) with the existing Live audio level getter rather than acquiring a second microphone. The ring is intentionally open and fluid, and is paused when muted, ended or reduced motion is requested. Use the current workspace top and viewport bottom to determine sticky chat and divider height. Retain keyboard resizing but remove the oversized native title tooltip.
+
+### 3 Dec 2026: email task continuity
+
+Keep approved drafts in tab-scoped session storage rather than a permanent server-side store. Do not restore model consent or unapproved proposals after reload. Route explicit editing requests to the task and independent campus requests to the normal assistant. Reuse the existing consent-gated review endpoint instead of a separate provider integration; retain conservative numeric validation and manual approval.
+
+### 3 Dec 2026: shared task workspace pilot
+
+Use a shared dock and route-aware task lookup rather than separate assistants or a rewrite of the proven email store. AskA receives the exact prepared ticket and continues in a focused editable page, with the existing deterministic submit gate. Finance opens the existing fictional account view as a read-only task with the same dock, not a simulated bank checkout. Keep legacy routes and navigation until parity. Acceptance: confirmed repair details survive handoff and reload, conflicting rooms block submission, assistant proposals require approval, independent campus requests still work, payment guidance does not create a transaction.
+
+### 3 Dec 2026: academic and map task handoff
+
+Extend the existing workspace route with read-only academic references and map destination context instead of copying academic records or rebuilding the map. A timetable card opens its known day, a deadline card opens the referenced assignment set, and a room card opens the existing map focused on the verified room or building. Reuse the dock and current campus store; no automatic assignment submission, schedule change, location permission, or AR activation. Existing manual routes remain available. Acceptance: context survives reload, missing data is not invented, unknown map destinations are rejected, and the previous communication workspaces still pass.
+
+### 3 Dec 2026: shared AI motion and concise interface copy
+
+Use existing Thinking Orbs and Voice Ring with a consistent restrained blue palette. Show Thinking before an actual tool starts, then the relevant execution state. Avoid prominent provider branding, redundant hints and permanent animations. Retain model configuration and explicit external-audio disclosures in settings or accessible details. No new animation dependencies.
+
+### 3 Dec 2026: keep streaming chat spatially stable
+
+Coalesce cumulative text snapshots on both mobile and desktop rather than animate each token or invent a typing delay. Follow the latest message at DOM commit and coalesce delayed card growth per animation frame, unless the reader scrolls backwards. Show a floating Latest control without resizing the message viewport. Keep one primary composer button across voice, send and stop; animate only the icon. Reveal new cards once with opacity only, not restored cards or reduced-motion sessions. Preserve existing agent events, Stop behavior and action approvals.
+
+### 3 Dec 2026: inline prompt and response versions
+
+Keep one conversation ID when editing a previous prompt. Archive the displaced suffix and its memory, regenerate from the shared prefix, and show compact previous/next controls below the edited prompt. Selecting a version restores that version's own continuation and memory, without executing a model or replaying actions. Retain older branch records for compatibility. Bound stored alternatives and refuse another version at the limit rather than silently discarding one. Restored cards use the existing historical safety gate. The Today viewport correction remains separate from this behavior change.
+
+### 3 Dec 2026: library workspace
+
+Keep quick Book in the chat and add a focused Review room action for students who need to inspect the room. Carry only the verified room/date/slot, not cached availability. Confirming a reservation must recheck the current demo availability and existing booking policy; a chat followup cannot book or cancel. Reuse LibraryView for browsing and personal bookings. Keep the original library route available.
+
+### 3 Dec 2026: unified task recovery
+
+Use one versioned tab-local repository for email and workspace tasks, retaining their typed action adapters and routes. Migrate both previous keys without changing IDs; discard unapproved proposals and model consent on reload. A compact recovery control in the owning conversation opens saved tasks, never replays actions. Temporary chat tasks remain in memory; deleting a conversation removes its task drafts, not confirmed campus records. Limit the store to 24 recent tasks to preserve the previous combined capacity. Keep Student Hub changes separate from this migration.
+
+### 3 Dec 2026: live workspace context
+
+Persist explicit user selections through typed context updates rather than reading rendered DOM or adding another chat memory store. The current timetable day/week, assignment scope/filter, campus destination and library selection are shared with deterministic contextual replies. A cleared selection must not reuse a previous room. Library slot selection opens the existing focused confirmation view; browsing remains non-mutating. Existing navigation and AR are not changed. Context updates do not authorize any campus action, and independent prompts continue through the main agent.

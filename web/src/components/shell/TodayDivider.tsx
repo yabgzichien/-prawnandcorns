@@ -17,6 +17,9 @@ export function TodayDivider() {
     });
     observer.observe(root);
     observer.observe(chat);
+    if (root.parentElement) observer.observe(root.parentElement);
+    const header = root.parentElement?.querySelector("header");
+    if (header) observer.observe(header);
     return () => {
       observer.disconnect();
       root.style.removeProperty("--chat-width");

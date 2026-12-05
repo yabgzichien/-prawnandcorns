@@ -52,6 +52,7 @@ for (const width of [320,390,834]) {
     await expect(draft.getByRole("heading",{name:"Review draft"})).toBeFocused();
     await draft.getByLabel("Subject").fill("My revised subject");
     await draft.getByLabel("Message").fill("My revised email body.");
+    await draft.getByText("More options", {exact:true}).click();
     const href = await draft.getByRole("link",{name:"Open in mail app"}).getAttribute("href");
     expect(href).toMatch(/^mailto:/);
     expect(decodeURIComponent(href!)).toContain("My revised subject");
@@ -66,12 +67,14 @@ for (const width of [320,390,834]) {
   });
 }
 
-test("desktop preserves search-first and parallel mail workspace",async ({page})=>{
+test("desktop preserves search-first and uses a focused mail workspace",async ({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await page.goto("/",{waitUntil:"networkidle"});
   expect((await page.getByRole("region",{name:"Ask about your day"}).boundingBox())!.y).toBeLessThan((await page.getByRole("region",{name:"Daily briefing"}).boundingBox())!.y);
   await page.goto("/mail",{waitUntil:"networkidle"});
   await page.getByRole("textbox",{name:"What do you need?"}).fill("I can't log in to Moodle");
+  await expect(page.getByRole("region",{name:"Email draft"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Review draft"}).click();
   await expect(page.getByRole("region",{name:"Email draft"}).getByLabel("Subject")).toBeVisible();
-  expect((await page.locator(".mail-draft").boundingBox())!.x).toBeGreaterThan((await page.locator(".mail-compose").boundingBox())!.x);
+  await expect(page.locator(".mail-compose")).toHaveCount(0);
 });
