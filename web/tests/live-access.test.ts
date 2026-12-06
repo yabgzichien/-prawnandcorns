@@ -56,3 +56,20 @@ test("budget uses an atomic shared reservation and fails closed on invalid respo
   await assert.rejects(reserveLiveCall(access, signal, mock(2)));
   await assert.rejects(reserveLiveCall(access, signal, async () => new Response("", { status: 503 })));
 });
+
+test("running without Redis needs an explicit opt-in and keeps a per-instance cap", async () => {
+  const noRedis = { ...env, UPSTASH_REDIS_REST_URL: undefined, UPSTASH_REDIS_REST_TOKEN: undefined };
+  assert.deepEqual(resolveLiveAccess(request(), noRedis), { mode: "disabled", reason: "missing_protection" });
+  const optIn = { ...noRedis, GEMINI_LIVE_ALLOW_UNMETERED: "true" };
+  assert.deepEqual(resolveLiveAccess(request(), { ...optIn, UPSTASH_REDIS_REST_URL: "https://example.upstash.io" }), { mode: "disabled", reason: "missing_protection" });
+  assert.deepEqual(resolveLiveAccess(request(), { ...optIn, GEMINI_LIVE_ALLOWED_ORIGIN: "" }), { mode: "disabled", reason: "missing_protection" });
+  const access = resolveLiveAccess(request(), optIn);
+  assert.deepEqual(access, { mode: "remote", origin, key: "live-key" });
+  if (access.mode !== "remote") return assert.fail("Expected remote access");
+  const signal = new AbortController().signal;
+  const noFetch: typeof fetch = async () => assert.fail("Redis must not be called");
+  const start = 10_000_000_000;
+  for (let i = 0; i < 8; i++) assert.equal(await reserveLiveCall(access, signal, noFetch, start + i), true);
+  assert.equal(await reserveLiveCall(access, signal, noFetch, start + 9), false);
+  assert.equal(await reserveLiveCall(access, signal, noFetch, start + 61_000), true);
+});

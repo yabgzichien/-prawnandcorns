@@ -399,6 +399,20 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 6 Dec 2026, Upstash Redis added for production voice (user authorized)
+- Added `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to `web/.env.local` (gitignored) and to Vercel Production via CLI. Fresh `vercel deploy --prod` from a clean snapshot of tracked files: `xmum-compass-4qtsjz9xw`, aliased to https://xmum-compass.vercel.app. The deployed code is the uncommitted `live-access.ts` change from the entry below.
+- Verified on production: `GET /api/live-token` returned `configured:true, localOnly:false`; `POST` with the allowed origin returned HTTP 200 with a token (not logged), which means the Redis budget call (`EVAL`) succeeded, since a Redis failure returns 503. Did not read the Redis counters directly.
+- `GEMINI_LIVE_ALLOW_UNMETERED=true` is still set on Production. It is ignored when Redis values are present. Removing it (`vercel env rm`) was refused for approval, so remove it by hand if wanted.
+- Not verified: a real microphone call. Still uncommitted. The Upstash token was pasted in chat; rotate it if the transcript is shared.
+
+### 4 Dec 2026, production voice enabled without Redis (user authorized)
+- Why voice was off on production: `GEMINI_LIVE_ENABLE_REMOTE` and `GEMINI_LIVE_ALLOWED_ORIGIN` were unset (reason `deployment_disabled`), and the Upstash values were missing too. The user asked to ship without Redis.
+- Changed `web/src/lib/live-access.ts`: with `GEMINI_LIVE_ALLOW_UNMETERED=true` and both Upstash values empty, remote access is allowed and `reserveLiveCall` uses a per-instance in-memory cap (8 per minute, 120 per day). Default stays fail closed; a half-set Redis config or a bad origin still returns `missing_protection`. Added a test in `web/tests/live-access.test.ts` and documented the flag in `web/.env.example`.
+- Vercel Production env set via CLI: `GEMINI_LIVE_ENABLE_REMOTE=true`, `GEMINI_LIVE_ALLOWED_ORIGIN=https://xmum-compass.vercel.app`, `GEMINI_LIVE_ALLOW_UNMETERED=true`. Existing keys were not touched.
+- Deployed with `vercel deploy --prod` from a clean snapshot of tracked files (the project Root Directory is `web`, so deploys must run from the repo root; a `.vercel/project.json` copy was placed in the snapshot). Deployment `xmum-compass-5yntd3ebm`.
+- Ran: live-access tests 5/5, full `npm test` 621 passed, 3 skipped, 0 failed, lint 0 errors (6 existing warnings), production build passed. On production: `GET /api/live-token` returned `configured:true, localOnly:false`; a `POST` with the allowed origin returned HTTP 200 with a token (value not logged), so the Gemini Live key and model access work.
+- Not verified: a real microphone call in a browser. The cap is per server instance and resets on cold starts, so the public endpoint is effectively unmetered; set a spend or quota limit on the Gemini key, or add Upstash and unset `GEMINI_LIVE_ALLOW_UNMETERED`. The change is not committed. Deploying `main` to production would turn voice off, since `main` has the local-only route.
+
 ### 4 Dec 2026, QR code for the phone link
 - `web/src/components/portal/PhoneControl.tsx` now shows a QR code of the phone link above the text link (new dependency `qrcode.react`, SVG, no network). `phone-room.spec.ts` checks the code is on the page. The code was decoded from a screenshot with jsQR and matched the shown link exactly. Looked at the card in Chromium at 1280px.
 - Ran in `web/`: `check:copy`, `npm test`, `lint` (0 errors) and `build`: all passed (623 tests, 0 failed; 6 lint warnings in files this change does not touch).

@@ -2,7 +2,8 @@ import { isAllowedAgentOrigin } from "./agent-origin.ts";
 import { liveKey } from "./live-protocol.ts";
 
 type Env = Record<string, string | undefined>;
-type RemoteAccess = { mode: "remote"; origin: string; key: string; budgetUrl: string; budgetToken: string };
+// budgetUrl/budgetToken are absent only when GEMINI_LIVE_ALLOW_UNMETERED=true is set explicitly.
+type RemoteAccess = { mode: "remote"; origin: string; key: string; budgetUrl?: string; budgetToken?: string };
 type LiveAccess = RemoteAccess | { mode: "local"; key: string } | { mode: "disabled"; reason: string };
 
 export function resolveLiveAccess(request: Request, env: Env): LiveAccess {
@@ -19,6 +20,12 @@ export function resolveLiveAccess(request: Request, env: Env): LiveAccess {
   const budgetToken = env.UPSTASH_REDIS_REST_TOKEN?.trim();
   try {
     const origin = new URL(env.GEMINI_LIVE_ALLOWED_ORIGIN || "");
+    // Explicit opt-in to run without Redis: only when neither Redis value is set.
+    // A per-instance in-memory cap applies instead (see reserveLiveCall).
+    if (env.GEMINI_LIVE_ALLOW_UNMETERED === "true" && !env.UPSTASH_REDIS_REST_URL && !budgetToken) {
+      if (origin.protocol !== "https:" || origin.origin !== env.GEMINI_LIVE_ALLOWED_ORIGIN) return { mode: "disabled", reason: "missing_protection" };
+      return { mode: "remote", origin: origin.origin, key };
+    }
     const budgetUrl = new URL(env.UPSTASH_REDIS_REST_URL || "");
     if (origin.protocol !== "https:" || origin.origin !== env.GEMINI_LIVE_ALLOWED_ORIGIN ||
         budgetUrl.protocol !== "https:" || !budgetUrl.hostname.endsWith(".upstash.io") ||
@@ -48,7 +55,18 @@ if redis.call("INCR", KEYS[2]) == 1 then redis.call("EXPIRE", KEYS[2], 86400) en
 return 1
 `;
 
-export async function reserveLiveCall(access: RemoteAccess, signal: AbortSignal, fetcher: typeof fetch = fetch): Promise<boolean> {
+// Best-effort cap per server instance, used only when Redis is not configured.
+// Each Vercel instance counts separately, so the real global ceiling is higher.
+const localCalls: number[] = [];
+function reserveLocally(now: number): boolean {
+  while (localCalls.length && now - localCalls[0] >= 86_400_000) localCalls.shift();
+  if (localCalls.length >= 120 || localCalls.filter(t => now - t < 60_000).length >= 8) return false;
+  localCalls.push(now);
+  return true;
+}
+
+export async function reserveLiveCall(access: RemoteAccess, signal: AbortSignal, fetcher: typeof fetch = fetch, now = Date.now()): Promise<boolean> {
+  if (!access.budgetUrl || !access.budgetToken) return reserveLocally(now);
   const response = await fetcher(access.budgetUrl, {
     method: "POST",
     headers: { Authorization: "Bearer " + access.budgetToken, "Content-Type": "application/json" },
