@@ -237,8 +237,6 @@ The console only reads the Compass keys. Console Reset deliberately leaves what 
 
 ## 9. Known issues and loose ends
 
-- Hub content panel in dark mode has low contrast (pre-existing styling; new sections inherit it).
-- Phone tab bar label "Mail assistant" wraps awkwardly at 320px (pre-existing).
 - The two pre-existing e2e failures in section 3.
 - Merge with `main` will conflict in `web/src/components/map/MapView.tsx`.
 - `docs/RELEASE_READINESS_AUDIT_2026-11-23.md` and `docs/COMPETITION_TECHNICAL_STATUS.md` (David's) are not updated for this branch; they still say "rule-based Demo mode" and similar.
@@ -398,6 +396,31 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 6 Dec 2026, long replies stop following at their start
+
+- `web/src/components/agent/AgentPanel.tsx`: after a long answer the chat followed the reply to its end, so the start of a gap card or study plan was above the chat (found 5 Dec, not fixed). Following still tracks new output while the reply is short, but it now stops once the top of the newest agent reply reaches the top of the chat, leaving a 12 px gap. The Latest button then appears and goes to the end. The reply is found through a new `data-latest-agent-response` attribute on the `AgentBubble` root and measured the same way as `openTool`, without `scrollIntoView`. The cap is set for each new prompt (send, regenerate, edit, guided answers). It is cleared by Latest, by the reader scrolling down to the end, by New chat and by switching conversations, which still open at the end. Automatic scrolling never moves the reader back up. When the assistant sheet reopens it returns to the start of the capped reply instead of the top of the conversation.
+- Specs: `chat-autoscroll.spec.ts` adds the gap planner case at 390 and 1280 px and a sheet reopen case. The study plan case in the same file and the streaming case in `agent-status-motion.spec.ts` now expect the start of the reply instead of the end.
+- Before the fix the new gap case failed at both widths (reply start 710 px and 817 px above the chat). After it, those specs passed. Not checked: Safari, Firefox, real phones and touch momentum, screen readers, live Gemini streaming.
+
+### 6 Dec 2026, saved study sessions can be removed again from the Master calendar
+
+- Since My plans left Today (f5580c7), a saved study session could not be removed from any screen. The old button lived in `PlansWidget.tsx`, which nothing renders now. Tapping a study session in the Master calendar now opens its detail card with "Remove study session". It works like deleting a calendar entry: saved in this browser first, then a "Removed study session: ..." toast with Undo. A failed save says "Unable to save in this browser, so nothing was removed." and keeps the session. Study sessions are still not editable, and no other calendar item gets Remove.
+- Files: `web/src/lib/planning.ts` (`tryRemoveStudySession`), `web/src/lib/state.tsx` (`removeStudySession` saves first and offers Undo), `web/src/lib/calendar/timeline.ts` (`sessionId` on study-session items), `web/src/components/home/EventPopup.tsx` and `MasterCalendar.tsx` (the button), unit tests, and new `web/tests-e2e/study-session-remove.spec.ts` (4 tests).
+- Decisions: no confirmation step, to match calendar entry delete. Removing one goal session keeps the goal; `removeGoal` is still not reachable from any screen. `PlansWidget.tsx` and `widgets.tsx` are unused and were left in place. UX-ADR "What is editable" in `docs/ux/DECISIONS.md` could note that study sessions are now removable from their detail card.
+- Not checked: Safari, Firefox, real phones, screen readers, dark mode of the detail card, keyboard focus after removal.
+
+### 6 Dec 2026, Section 9 visual issues rechecked; phone tab labels at 200% text
+
+- Hub content panel in dark mode: no longer an issue, nothing changed. It has used `var(--glass)` (`rgb(15 23 36 / 0.92)` in dark) since 30 Nov (219c5ed). Every visible text on the 10 `/hub?section=` views was measured at 1440 and 390 px. No text fails in dark that passes in light. Remaining sub-AA items fail in both themes (accent on accent-soft 4.37 dark and 4.48 light, the dimmed selected weekday chip, disabled library slots, dimmed full GE cards) and need a global token decision.
+- "Mail assistant" tab wrapping at 320 px: no longer an issue. Since 1 Dec the tab shows "Mail" with `aria-label="Mail assistant"`.
+- `web/src/components/shell/AppShell.tsx`: at 320 px with 200% text the "Compass" tab label overran its tab into "Today". Tab labels now truncate with an ellipsis ("Co…" at that size); accessible names are unchanged. New `web/tests-e2e/tab-bar-labels.spec.ts`.
+- Not checked: Safari, Firefox, real phones, screen readers.
+
+### 6 Dec 2026, full Playwright baseline on the preinstalled Chromium
+
+- `@playwright/test` 1.65.1 expects Chromium revision 1255, but this environment only has 1243 at `/opt/pw-browsers/chromium`. Use a temporary untracked config with `launchOptions.executablePath`, and for specs that set their own `launchOptions` (`live-conversation`, `walking-navigation`, `interior-transition`) point `PLAYWRIGHT_BROWSERS_PATH` at a folder with 1255-named symlinks to the 1243 builds.
+- Full run on main 40fce34: 291 passed, 1 skipped, 34 failed. All 34 were launch errors or a stopped server, and 37 of 38 in those four specs passed on rerun. `interior-transition` "3D room entry fades back" is flaky (samples opacity mid-transition; passed once and failed once alone). `mobile-history-swipe` "history follows touch" failed under load once and passed 3 of 3 alone.
 
 ### 6 Dec 2026, PWA hang-up tone and fixed mobile chat composer
 
