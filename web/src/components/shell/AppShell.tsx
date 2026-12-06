@@ -146,7 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           return (
             <Link key={href} href={href} onClick={() => { closeAgent(); setMoreAt(null); }} aria-label={label} aria-current={on ? "page" : undefined} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: on ? "var(--accent)" : "var(--label-2)" }}>
               <Icon size={22} strokeWidth={on ? 2.4 : 1.9} />
-              <span className="max-w-full whitespace-nowrap text-center leading-tight">{label === "Mail assistant" ? "Mail" : label}</span>
+              <span className="max-w-full truncate text-center leading-tight" data-tab-label>{label === "Mail assistant" ? "Mail" : label}</span>
             </Link>
           );
         })}
