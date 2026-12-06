@@ -282,7 +282,10 @@ test("stream stays detached while reading and composer keeps its primary button"
     push({ type: "text", text });
   }, first);
   const scroller = assistant.locator("[data-chat-scroll]");
-  await expect.poll(() => scroller.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(4);
+  // A reply taller than the chat stops following at its own start instead of running to the end.
+  const replyOffset = () => scroller.locator("[data-agent-response]").last().evaluate(el => el.getBoundingClientRect().top - el.closest("[data-chat-scroll]")!.getBoundingClientRect().top);
+  await expect.poll(replyOffset).toBeGreaterThanOrEqual(0);
+  expect(await replyOffset()).toBeLessThan(40);
   await scroller.evaluate(el => { el.scrollTop = 0; });
   const latest = assistant.getByRole("button", { name: "Jump to latest message" });
   await expect(latest).toBeVisible();
