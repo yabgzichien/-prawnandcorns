@@ -399,6 +399,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 6 Dec 2026, PWA hang-up tone and fixed mobile chat composer
+
+- `web/src/lib/call-tones.ts` and `web/src/components/agent/LiveConversation.tsx`: `playCallTone` now checks `ctx.state !== "running"` (covering iOS Safari/PWA `"interrupted"` as well as `"suspended"`), waits for `ctx.resume()` before calling `scheduleTone`, and recreates the shared `AudioContext` if resuming fails. In `LiveConversation.close()`, `client.current?.dispose()` now runs before `playCallTone("end")` so tearing down the microphone session does not cut off the hang-up tone.
+- `web/src/app/globals.css` and `web/src/components/shell/AppShell.tsx`: locked `.app-shell[data-mobile-agent-home="true"]` to `position: fixed; inset: 0` with `overscroll-behavior: none` so document scrolling cannot shift the mobile chat header or composer, removed the duplicate `env(safe-area-inset-bottom)` padding on `[data-chat-composer]` when the bottom navigation bar is visible, reduced `.today-workspace` bottom clearance to `calc(68px + var(--mobile-nav-bottom))`, and tracked `visualViewport.offsetTop` via `--agent-viewport-top` when the mobile keyboard is open.
+- Ran in `web/` after `npm ci`: `npm run check:copy` passed; `npm test` 632 tests, 629 pass, 3 skipped, 0 fail; `npm run lint` passed; `npm run build` passed (31 static/dynamic routes).
+- Playwright Chromium (`mobile-agent-home.spec.ts`, `mobile-nav-position.spec.ts` against `next dev`): 8 of 9 passed; the 320 px case in `mobile-agent-home.spec.ts` failed only because the `next dev` `<nextjs-portal>` overlay intercepted the nav click. Visual layout at 390 by 844 was inspected via Chromium screenshot.
+- Unverified: real iOS PWA hang-up audio playback, standalone `env(safe-area-inset-bottom)` spacing, and virtual keyboard scroll behavior on a physical device.
+
 ### 6 Dec 2026, phone nav covered open dialogs; specs for the new Daily briefing (branch claude/mvp-features-bugs-review-iv6kop, on main 8fca6c1)
 
 - `web/src/app/globals.css`: on phones the bottom navigation covered the assistant sheet's Send button (and any other modal's lowest buttons). Sheets render inside `main`, whose `z-10` stacking context sits below the nav's `z-30`, so the sheet's own `z-50` never won. The nav is now hidden while a modal dialog (`role="dialog"` with `aria-modal="true"`) is open inside `main`.

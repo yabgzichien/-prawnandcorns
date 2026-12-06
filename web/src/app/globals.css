@@ -1624,9 +1624,12 @@ button:disabled,
 /* Agent-first phone / tablet layout. Today remains a separate dashboard route. */
 @media (max-width: 1023px) {
   .app-shell[data-mobile-agent-home="true"] {
-    height: var(--agent-viewport-height, 100dvh);
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
     min-height: 0;
     overflow: hidden;
+    overscroll-behavior: none;
     background: var(--surface);
   }
   .app-shell[data-mobile-agent-home="true"] > .today-workspace {
@@ -1637,7 +1640,10 @@ button:disabled,
     height: 100%;
     min-height: 0;
     gap: 0;
-    padding: 0 0 var(--mobile-nav-clearance);
+    padding: 0 0 calc(68px + var(--mobile-nav-bottom));
+  }
+  .app-shell[data-mobile-agent-home="true"]:not([data-mobile-keyboard]) [data-chat-composer] {
+    padding-bottom: 0.5rem;
   }
   .app-shell[data-mobile-agent-home="true"] .today-agent {
     flex: 1 1 0%;
@@ -1651,6 +1657,11 @@ button:disabled,
   .app-shell[data-mobile-agent-home="true"] .today-divider { display: none; }
   .app-shell[data-mobile-agent-home="true"] .mobile-chat-disclosure { display: block; }
   .app-shell[data-mobile-agent-home="true"] .compass-today-window { border-radius: 0; }
+  .app-shell[data-mobile-agent-home="true"][data-mobile-keyboard] {
+    top: var(--agent-viewport-top, 0px);
+    bottom: auto;
+    height: var(--agent-viewport-height, 100dvh);
+  }
   .app-shell[data-mobile-agent-home="true"][data-mobile-keyboard] > .today-workspace { padding-bottom: 0; }
   .app-shell[data-mobile-agent-home="true"][data-mobile-keyboard] > .compass-bottom-nav { display: none; }
 }

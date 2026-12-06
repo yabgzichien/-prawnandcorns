@@ -71,21 +71,29 @@ export function AppShell({ children }: { children: ReactNode }) {
       const editing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
       const keyboard = !!viewport && viewport.scale === 1 && editing && window.innerHeight - viewport.height > 120;
       shell.toggleAttribute("data-mobile-keyboard", keyboard);
-      if (keyboard) shell.style.setProperty("--agent-viewport-height", Math.round(viewport.height) + "px");
-      else shell.style.removeProperty("--agent-viewport-height");
+      if (keyboard) {
+        shell.style.setProperty("--agent-viewport-height", Math.round(viewport.height) + "px");
+        shell.style.setProperty("--agent-viewport-top", Math.round(viewport.offsetTop) + "px");
+      } else {
+        shell.style.removeProperty("--agent-viewport-height");
+        shell.style.removeProperty("--agent-viewport-top");
+      }
     };
     viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
     window.addEventListener("resize", update);
     document.addEventListener("focusin", update);
     document.addEventListener("focusout", update);
     update();
     return () => {
       viewport?.removeEventListener("resize", update);
+      viewport?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       document.removeEventListener("focusin", update);
       document.removeEventListener("focusout", update);
       shell.removeAttribute("data-mobile-keyboard");
       shell.style.removeProperty("--agent-viewport-height");
+      shell.style.removeProperty("--agent-viewport-top");
     };
   }, [mobileChat]);
 

@@ -100,12 +100,15 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
     void call.start();
   };
   const close = () => {
-    if (busy && !hangupTonePlayed.current) {
+    const shouldPlayEndTone = busy && !hangupTonePlayed.current;
+    if (shouldPlayEndTone) {
       hangupTonePlayed.current = true;
-      playCallTone("end");
     }
     client.current?.dispose();
     client.current = null;
+    if (shouldPlayEndTone) {
+      playCallTone("end");
+    }
     onClose(turns.current.slice());
   };
   const toggleMute = () => {
