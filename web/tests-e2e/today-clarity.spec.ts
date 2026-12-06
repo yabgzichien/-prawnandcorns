@@ -35,6 +35,8 @@ test("compact updates reveal only the selected item and leave AI explanation opt
   });
   await page.goto("/", { waitUntil: "networkidle" });
   const brief = page.getByRole("region", { name: "Daily briefing" });
+  // The update counts sit inside Why & details.
+  await brief.getByRole("button", { name: "Why & details" }).click();
   await brief.getByRole("button", { name: /1 cancelled class/ }).click();
   const updates = brief.getByRole("region", { name: "Schedule updates" });
   await expect(updates).toContainText("MAT1101 Tutorial");
@@ -42,7 +44,6 @@ test("compact updates reveal only the selected item and leave AI explanation opt
   await updates.locator("summary").filter({ hasText: "MAT1101 Tutorial" }).click();
   await expect(updates.getByText("Make-up class", { exact: true })).toBeVisible();
   await expect(updates.getByText("A2-104", { exact: true })).toBeVisible();
-  await brief.getByRole("button", { name: "Why & details" }).click();
   await expect(brief.getByRole("region", { name: "Briefing details" })).toBeVisible();
   expect(requests).toBe(0);
   await expect(brief.getByText("Deterministic brief")).toHaveCount(0);

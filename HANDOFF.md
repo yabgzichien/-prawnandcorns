@@ -399,6 +399,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 6 Dec 2026, phone nav covered open dialogs; specs for the new Daily briefing (branch claude/mvp-features-bugs-review-iv6kop, on main 8fca6c1)
+
+- `web/src/app/globals.css`: on phones the bottom navigation covered the assistant sheet's Send button (and any other modal's lowest buttons). Sheets render inside `main`, whose `z-10` stacking context sits below the nav's `z-30`, so the sheet's own `z-50` never won. The nav is now hidden while a modal dialog (`role="dialog"` with `aria-modal="true"`) is open inside `main`.
+- Specs updated for 2fba7c8 (Refine Today page UI): the Daily briefing now leads with Next Class, Due Soon, To-do List and the cancelled class, and the update counts, Suggested plan and briefing actions sit behind Why & details (`p0-intelligence`, `today-plan`, `today-clarity`, `exploratory-regressions`, `chat-experience`). After Reset demo the first-run welcome appears on the next page and skipping it leaves a "Welcome to Compass" chat (`chat-experience` Phase 4). The new display face makes a one-line agent name about 30 px tall, so the one-line limit in `demo-disclosure` is now 36 px.
+- Ran in `web/`: `npm run check:copy` passed; `npm test` 629 pass, 3 skipped, 0 fail; `npm run lint` 0 errors, 6 warnings; `npm run build` passed. Full Playwright suite on the preinstalled Chromium against `next start`, 2 workers, before the spec updates above: 317 passed, 8 failed, 1 skipped. The 8 were then fixed and their specs re-run: `chat-experience`, `demo-disclosure`, `p0-intelligence`, `today-plan`, `today-clarity`, `mobile-focus`, `exploratory-regressions` all pass (25 tests). A second full run after these edits was not done.
+- Not checked: Safari, Firefox, real phones, screen readers.
+
 ### 5 Dec 2026, stale e2e specs and the bugs they exposed (branch claude/mvp-features-bugs-review-iv6kop)
 
 - Product fixes found while updating specs:
