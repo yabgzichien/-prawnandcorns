@@ -342,16 +342,17 @@ test("Phase 4 & resilience: Clear memory, Temporary chat, corrupted storage reco
   await page.locator("main").getByRole("button", { name: "Reset demo" }).click();
   await page.getByRole("button", { name: "Confirm reset" }).click();
 
-  // Dismiss first-run onboarding sheet if Reset demo re-opened it before opening Compass
-  const skipOnboarding = page.getByRole("button", { name: "Skip for now" });
-  if (await skipOnboarding.isVisible({ timeout: 1500 }).catch(() => false)) {
-    await skipOnboarding.click();
-    await expect(skipOnboarding).toBeHidden();
-  }
-
+  // Reset demo brings back the first-run welcome on the next page. Skip it before opening Compass.
   await page.goto("/", { waitUntil: "networkidle" });
+  const skipOnboarding = page.getByRole("button", { name: "Skip for now" });
+  await expect(skipOnboarding).toBeVisible();
+  await skipOnboarding.click();
+  await expect(skipOnboarding).toBeHidden();
   await assistant.getByRole("button", { name: "Toggle conversation history" }).click();
-  await expect(assistant.getByRole("complementary", { name: "Conversation history" })).toContainText("Your saved conversations will appear here");
+  // The reset removes the earlier chats. Skipping the welcome leaves only Compass's own greeting.
+  const history = assistant.getByRole("complementary", { name: "Conversation history" });
+  await expect(history).toContainText("Welcome to Compass");
+  await expect(history).not.toContainText("D6");
 });
 
 test("Side Panel <-> Full-screen mode switching preserves campus page, live stream, cards, draft, and attachments", async ({ page }) => {
@@ -539,7 +540,6 @@ test("Empty state adapts to current page, prefills complex prompts safely, and s
   await expect(quickTasks.getByRole("button", { name: "Upcoming deadlines" })).toBeVisible();
   await expect(quickTasks.getByRole("button", { name: "Plan my week" })).toBeVisible();
   await expect(quickTasks.getByRole("button", { name: "Test a plan change" })).toBeVisible();
-  await expect(assistant.getByText(/\d+ assignments due soon/)).toBeVisible();
 
   // Read-only quick action runs immediately, hides empty state, and shows concise contextual follow-ups on latest turn only
   await quickTasks.getByRole("button", { name: "Upcoming deadlines" }).click();

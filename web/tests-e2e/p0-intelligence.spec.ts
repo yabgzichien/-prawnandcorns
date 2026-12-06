@@ -16,21 +16,19 @@ test("P0.2 daily briefing prioritises today's commitments, explains why, and upd
 
   const briefing = page.getByRole("region", { name: "Daily briefing" });
   await expect(briefing).toBeVisible();
-  const metrics = briefing.getByRole("list", { name: "Today at a glance" });
-  await expect(metrics.getByRole("listitem").filter({ hasText: "Active classes today" })).toContainText("2");
-  await expect(briefing).toContainText("1 cancelled class");
-  await expect(metrics).toContainText("Urgent deadlines");
-  await expect(metrics.getByRole("listitem").filter({ hasText: "Best free slot" })).toContainText("160");
-  const next = briefing.getByRole("group", { name: "Next commitment" });
-  await expect(next).toContainText("Next class");
+  // The briefing leads with the next class, what is due soon and today's cancellation.
+  const next = briefing.getByRole("region", { name: "Next Class" });
   await expect(next).toContainText("ENG1101 Lecture");
   await expect(next).toContainText("16:00");
-  await expect(briefing.getByRole("group", { name: "Next deadline" })).toContainText("Lab 6: Loops & Arrays");
   await expect(next).toContainText("Leave by");
+  await expect(briefing.getByRole("listitem").filter({ hasText: "Lab 6: Loops & Arrays" })).toContainText("Today, 23:59");
+  await expect(briefing).toContainText("MAT1101 Tutorial");
   await expect(briefing.getByText("Most urgent academic task")).toHaveCount(0);
 
   await briefing.getByRole("button", { name: "Why & details" }).click();
+  await expect(briefing).toContainText("1 cancelled class");
   await expect(briefing).toContainText("Most urgent academic task");
+  await expect(briefing.getByRole("region", { name: "Briefing details" })).toContainText("160m");
   await expect(briefing).toContainText("Relevant changes today");
   await briefing.getByRole("button", { name: /Relevant changes today/ }).click();
   await expect(briefing.getByRole("region", { name: "Schedule updates" })).toContainText("MAT1101 Tutorial");
@@ -92,6 +90,7 @@ test("P0.3 + cross-feature integration: briefing -> club event what-if -> leave 
   // 1. Daily Briefing surfaces Lab 6 and offers Ask Compass
   const briefing = page.getByRole("region", { name: "Daily briefing" });
   await expect(briefing).toContainText("Lab 6: Loops & Arrays");
+  await briefing.getByRole("button", { name: "Why & details" }).click();
   await briefing.locator(".briefing-more-actions summary").click();
   await briefing.getByRole("button", { name: "Open assistant" }).click();
 

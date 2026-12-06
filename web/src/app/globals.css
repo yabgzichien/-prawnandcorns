@@ -1603,6 +1603,9 @@ button:disabled,
   }
   .app-shell > .app-main { padding-bottom: var(--mobile-nav-clearance); }
   .compass-ask-fab { bottom: var(--mobile-nav-clearance); }
+  /* Sheets open inside main, whose stacking context sits below the nav, so the nav
+     would cover a modal's own buttons (the assistant's Send, for one). Hide it while one is open. */
+  .app-shell:has(> .app-main [role="dialog"][aria-modal="true"]) > .compass-bottom-nav { display: none; }
   .app-shell:has(.compass-ask-fab) > .app-main { padding-bottom: calc(var(--mobile-nav-clearance) + 64px); }
 }
 
