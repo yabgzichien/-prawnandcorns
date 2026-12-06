@@ -25,7 +25,7 @@ test("opening campus tools keeps the fullscreen header in place", async ({ page 
 });
 
 for (const width of [390, 1280]) {
-  test(`study plan follows latest response at ${width}px`, async ({ page }) => {
+  test(`study plan reply stops at its start and Latest reaches the end at ${width}px`, async ({ page }) => {
     await page.route("**/api/agent", route => route.fulfill({ json: { configured: false, data: "fictional_demo" } }));
     await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
     await page.setViewportSize({ width, height: 844 });
@@ -37,7 +37,11 @@ for (const width of [390, 1280]) {
     await input.press("Enter");
     await expect(chat.getByRole("button", { name: "Confirm & save" })).toBeVisible({ timeout: 15000 });
     await expect(chat.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
-    await expect.poll(() => scroller.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(4);
+    // The plan is taller than the chat, so following stops with its start at the top.
+    const reply = scroller.locator("[data-agent-response]").last();
+    const replyOffset = () => reply.evaluate(el => el.getBoundingClientRect().top - el.closest("[data-chat-scroll]")!.getBoundingClientRect().top);
+    await expect.poll(replyOffset).toBeGreaterThanOrEqual(0);
+    expect(await replyOffset()).toBeLessThan(40);
     await scroller.evaluate(el => { el.scrollTop = 0; });
     const latest = chat.getByRole("button", { name: "Jump to latest message" });
     await expect(latest).toBeVisible();
@@ -46,3 +50,62 @@ for (const width of [390, 1280]) {
     await expect(latest).toBeHidden();
   });
 }
+
+// HANDOFF 5 Dec: following a long answer to its end pushed the start of the gap card above the chat.
+for (const [width, height] of [[390, 700], [1280, 720]] as const) {
+  test(`a long gap planner reply keeps its start in view at ${width}px`, async ({ page }) => {
+    await page.route("**/api/agent", route => route.fulfill({ json: { configured: false, data: "fictional_demo" } }));
+    await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const chat = page.getByRole("complementary", { name: "Compass assistant" });
+    const input = chat.getByRole("textbox", { name: "Message Compass" });
+    const scroller = chat.locator("[data-chat-scroll]");
+    await input.fill("Can I go to D6 for lunch before my next class?");
+    await input.press("Enter");
+    const reply = scroller.locator("[data-agent-response]").last();
+    await expect(reply.getByLabel("Smart gap planner")).toBeVisible({ timeout: 15000 });
+    await expect(chat.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+    // The reply must be taller than the chat, or there is nothing to cap.
+    const replyHeight = await reply.evaluate(el => el.getBoundingClientRect().height);
+    expect(replyHeight).toBeGreaterThan(await scroller.evaluate(el => el.clientHeight));
+    const replyOffset = () => reply.evaluate(el => el.getBoundingClientRect().top - el.closest("[data-chat-scroll]")!.getBoundingClientRect().top);
+    await expect.poll(replyOffset).toBeGreaterThanOrEqual(0);
+    // Late layout (card reveal, fonts, resize observer) must not carry the start away again.
+    await page.waitForTimeout(600);
+    const settled = await replyOffset();
+    expect(settled).toBeGreaterThanOrEqual(0);
+    expect(settled).toBeLessThan(40);
+    const latest = chat.getByRole("button", { name: "Jump to latest message" });
+    await expect(latest).toBeVisible();
+    await latest.click();
+    await expect.poll(() => scroller.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(4);
+    await expect(latest).toBeHidden();
+  });
+}
+
+test("reopening the assistant sheet returns to the start of a long reply", async ({ page }) => {
+  await page.route("**/api/agent", route => route.fulfill({ json: { configured: false, data: "fictional_demo" } }));
+  await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/timetable");
+  const ask = page.getByRole("button", { name: "Ask Compass", exact: true });
+  await ask.click();
+  const chat = page.getByRole("dialog", { name: "Compass assistant" });
+  const input = chat.getByRole("textbox", { name: "Message Compass" });
+  await input.fill("Can I go to D6 for lunch before my next class?");
+  await input.press("Enter");
+  const scroller = chat.locator("[data-chat-scroll]");
+  const reply = scroller.locator("[data-agent-response]").last();
+  await expect(reply.getByLabel("Smart gap planner")).toBeVisible({ timeout: 15000 });
+  await expect(chat.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+  const replyOffset = () => reply.evaluate(el => el.getBoundingClientRect().top - el.closest("[data-chat-scroll]")!.getBoundingClientRect().top);
+  await expect.poll(replyOffset).toBeGreaterThanOrEqual(0);
+  // The sheet mounts a new scroller when it opens again.
+  await chat.getByRole("button", { name: "Close assistant" }).click();
+  await expect(chat).toHaveCount(0);
+  await ask.click();
+  await expect(reply.getByLabel("Smart gap planner")).toBeVisible();
+  await expect.poll(replyOffset).toBeGreaterThanOrEqual(0);
+  expect(await replyOffset()).toBeLessThan(40);
+});

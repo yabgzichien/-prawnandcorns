@@ -85,6 +85,8 @@ const subscribeLocationSearch = (cb: () => void) => {
 };
 const readLocationSearch = () => window.location.search;
 const serverLocationSearch = () => "";
+// Room left above a long reply when following stops at its start.
+const FOLLOW_CAP_GAP = 12;
 
 function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0) return "";
@@ -331,6 +333,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const messagesContent = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
   const nearBottomRef = useRef(true);
+  // Set for each new prompt: following stops when the start of the newest reply reaches the top of the chat.
+  const followCapRef = useRef(false);
+  const mountedScroller = useRef<HTMLDivElement | null>(null);
   const followFrame = useRef<number | null>(null);
   const [showJumpLatest, setShowJumpLatest] = useState(false);
   const handled = useRef<number>(0);
@@ -697,6 +702,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const ac = new AbortController();
     abort.current = ac;
     nearBottomRef.current = true;
+    followCapRef.current = true;
     setShowJumpLatest(false);
 
     const attachmentMeta = attachFile
@@ -1165,6 +1171,23 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [inline, agentOpen, closeAgent]);
 
   const chatEmpty = msgs.length === 0;
+  // Scroll to the end, but never past the start of the newest reply: following a long
+  // answer to its end hid its first lines and the top of its card. At the cap, stop following.
+  const scrollToLatest = useCallback((el: HTMLDivElement) => {
+    let top = el.scrollHeight - el.clientHeight;
+    const reply = followCapRef.current ? el.querySelector<HTMLElement>("[data-latest-agent-response]") : null;
+    if (reply) {
+      // Same measurement as openTool: scrollIntoView could also scroll the overflow-hidden chat shell.
+      const start = el.scrollTop + reply.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientTop - FOLLOW_CAP_GAP;
+      if (start < top) {
+        nearBottomRef.current = false;
+        top = Math.max(el.scrollTop, start);
+      }
+    }
+    if (Math.abs(top - el.scrollTop) >= 1) el.scrollTo({ top, behavior: "instant" });
+    lastScrollTop.current = el.scrollTop;
+  }, []);
+
   // Coalesce stream renders and ResizeObserver updates into one scroll per frame.
   // Recheck the reader's preference in the frame, not only when scheduling it.
   const followLatest = useCallback(() => {
@@ -1173,24 +1196,22 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       followFrame.current = null;
       const el = scroller.current;
       if (!el) return;
-      if (nearBottomRef.current) {
-        el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
-        lastScrollTop.current = el.scrollTop;
-        setShowJumpLatest(false);
-      } else {
-        setShowJumpLatest(el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
-      }
+      if (nearBottomRef.current) scrollToLatest(el);
+      setShowJumpLatest(!nearBottomRef.current && el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
     });
-  }, [chatEmpty]);
+  }, [chatEmpty, scrollToLatest]);
 
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el && !chatEmpty && nearBottomRef.current) {
-      el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
-      lastScrollTop.current = el.scrollTop;
+    // The assistant sheet mounts a new scroller each time it opens. Go back to the start
+    // of a capped reply rather than the top of the conversation.
+    if (el !== mountedScroller.current) {
+      mountedScroller.current = el;
+      if (followCapRef.current) nearBottomRef.current = true;
     }
+    if (el && !chatEmpty && nearBottomRef.current) scrollToLatest(el);
     followLatest();
-  }, [msgs, isInline, isOpen, chatEmpty, followLatest]);
+  }, [msgs, isInline, isOpen, chatEmpty, followLatest, scrollToLatest]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -1233,6 +1254,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     setMemoryView(fresh.memory);
     idRef.current = 0;
     nearBottomRef.current = true;
+    followCapRef.current = false;
     setShowJumpLatest(false);
     if (!fresh.temporary) {
       chatHistoryStore.setActiveId(STUDENT.id, null);
@@ -1264,6 +1286,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     idRef.current = maxConversationMessageId(target);
     chatHistoryStore.setActiveId(STUDENT.id, target.id);
     nearBottomRef.current = true;
+    followCapRef.current = false;
     setShowJumpLatest(false);
   }, [cancelDictation, conversations, stop]);
 
@@ -1906,7 +1929,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
                 const near = dist < 48;
                 // Content growth alone is not a reader scrolling backwards.
-                if (near) nearBottomRef.current = true;
+                if (near) {
+                  // A reader who scrolls down to the end wants to follow past the start of the reply.
+                  if (el.scrollTop > lastScrollTop.current + 1) followCapRef.current = false;
+                  nearBottomRef.current = true;
+                }
                 else if (el.scrollTop < lastScrollTop.current - 1) nearBottomRef.current = false;
                 lastScrollTop.current = el.scrollTop;
                 setShowJumpLatest(!nearBottomRef.current && dist >= 48);
@@ -2078,6 +2105,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 onClick={() => {
                   const el = scroller.current;
                   if (!el) return;
+                  followCapRef.current = false;
                   nearBottomRef.current = true;
                   setShowJumpLatest(false);
                   followLatest();
@@ -2361,7 +2389,7 @@ function AgentBubble({
   ) : null;
 
   return (
-    <div data-agent-response={m.id} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex min-w-0 flex-col gap-2 rounded-xl">
+    <div data-agent-response={m.id} data-latest-agent-response={isLatest ? "true" : undefined} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex min-w-0 flex-col gap-2 rounded-xl">
       {!m.done && (
         <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
           {traceDisclosure ?? (

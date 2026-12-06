@@ -60,6 +60,11 @@ test("saved items are labelled as saved in this browser and use the right date",
   assert.ok(saved.every((i) => i.kind === "saved"));
   assert.equal(items.find((i) => i.id === "saved:reminder:r1")!.date, "2026-11-25");
   assert.ok(items.filter((i) => !i.saved).every((i) => i.kind !== "saved"));
+  // only a saved study session can be removed from its detail card; it still has no editor
+  const study = items.find((i) => i.id === "saved:study:s1")!;
+  assert.equal(study.sessionId, "s1");
+  assert.equal(study.edit, undefined);
+  assert.deepEqual(items.filter((i) => i.sessionId).map((i) => i.id), ["saved:study:s1"]);
 });
 
 test("groups by day, puts overdue first, and today always has a group with a Now position", () => {

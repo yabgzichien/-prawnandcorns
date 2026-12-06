@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
-import { asMalaysiaIso, tryConfirmStudyPlan, type BusyBlock, type StudySession } from "./planning";
+import { asMalaysiaIso, tryConfirmStudyPlan, tryRemoveStudySession, type BusyBlock, type StudySession } from "./planning";
 import { classBlocksFrom, sanitizeDemoStudySessions, tasksWithGoals } from "./planning-demo";
 import { extraHardBlocks } from "./intelligence";
 import { applyFixes } from "./updates/apply";
@@ -183,6 +183,7 @@ type Ctx = State & {
   toggleClub: (id: string) => void;
   toggleSubmitted: (id: string) => void;
   confirmStudyPlan: (sessions: StudySession[], blocked: BusyBlock[]) => { ok: boolean; error?: string };
+  /** Removes one saved study session, saves in this browser first, and offers an Undo. Like deleteEntry, it says so in a toast if the save fails. */
   removeStudySession: (id: string) => void;
   /** Books a library room for the student, if the rules allow. Saved in this browser only, with an Undo. */
   bookLibraryRoom: (roomId: string, date: string, slot: number) => { ok: true; booking: LibraryBooking } | { ok: false; error: string };
@@ -332,7 +333,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (persistDemoSnapshot(() => localStorage, KEY, persistedOf(latest.current.state, before))) dispatch({ type: "goals", goals: before.goals, sessions: before.studySessions });
       });
     },
-    removeStudySession: (id) => dispatch({ type: "studySessions", sessions: state.studySessions.filter((item) => item.id !== id) }),
+    removeStudySession: (id) => {
+      // Same steps as deleteEntry for a calendar entry: save first, then one Undo step that puts the plan back.
+      const removal = tryRemoveStudySession(state.studySessions, id);
+      if (!removal.ok) { showToast(removal.error); return; }
+      const before = { studySessions: state.studySessions, reminders: state.reminders, personalEvents: state.personalEvents };
+      const plan = { ...before, studySessions: removal.sessions };
+      if (!persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, plan))) { showToast("Unable to save in this browser, so nothing was removed."); return; }
+      const applyId = ++applySeq.current;
+      const summary = `Removed study session: ${removal.removed.title}`;
+      dispatch({ type: "plan", plan, lastApply: { id: applyId, before, ackIds: [], summary } });
+      showToast(summary, () => { undoApply(applyId); });
+    },
     bookLibraryRoom: (roomId, date, slot) => {
       if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
       const check = checkBooking({ roomId, date, slot }, state.bookings, DEMO_NOW);
