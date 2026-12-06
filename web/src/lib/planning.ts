@@ -147,6 +147,19 @@ export function tryConfirmStudyPlan(
   return issues.length ? { ok: false, error: issues[0] } : { ok: true, sessions: [...existing, ...proposed] };
 }
 
+/**
+ * Takes one saved study session out of the student's plan. Plain data only: the caller saves the
+ * result first and says the session is gone only once that save worked. Other sessions keep their order.
+ */
+export function tryRemoveStudySession(
+  existing: readonly StudySession[],
+  id: string,
+): { ok: true; sessions: StudySession[]; removed: StudySession } | { ok: false; error: string } {
+  const removed = existing.find((session) => session.id === id);
+  if (!removed) return { ok: false, error: "That study session is no longer saved." };
+  return { ok: true, sessions: existing.filter((session) => session.id !== id), removed };
+}
+
 /** Conservative inferred block, never saved as a real appointment. */
 function assumedMeetings(prompt: string, weekStart: number): { blocked: BusyBlock[]; assumptions: string[]; unresolved: boolean } {
   if (!/\b(meeting|appointment|commitment|event)\b/i.test(prompt)) return { blocked: [], assumptions: [], unresolved: false };

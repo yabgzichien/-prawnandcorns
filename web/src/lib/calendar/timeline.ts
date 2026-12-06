@@ -39,6 +39,8 @@ export type TimelineItem = {
   saved?: boolean;
   /** Set for what the student wrote themselves: the calendar opens the editor for these instead of a page. */
   edit?: { kind: EntryKind; id: string };
+  /** Set only for a study session the student saved, so its detail card can offer Remove. It is not editable here. */
+  sessionId?: string;
   /** A to-do the student ticked off. */
   done?: boolean;
 };
@@ -143,7 +145,7 @@ function semesterItems(): TimelineItem[] {
 function savedItems(input: Pick<TimelineInput, "studySessions" | "reminders" | "personalEvents" | "bookings">): TimelineItem[] {
   const out: TimelineItem[] = [];
   for (const s of input.studySessions ?? []) {
-    out.push({ id: `saved:study:${s.id}`, kind: "saved", label: "Study session", title: s.title, detail: "From the study plan you confirmed", start: s.start, end: s.end, allDay: false, date: s.start.slice(0, 10), href: "/hub?section=assignments", tone: "blue", saved: true });
+    out.push({ id: `saved:study:${s.id}`, kind: "saved", label: "Study session", title: s.title, detail: "From the study plan you confirmed", start: s.start, end: s.end, allDay: false, date: s.start.slice(0, 10), href: "/hub?section=assignments", tone: "blue", saved: true, sessionId: s.id });
   }
   for (const r of input.reminders ?? []) {
     out.push({ id: `saved:reminder:${r.id}`, kind: "saved", label: "Reminder", title: r.title, detail: "Reminder you saved", start: r.at, allDay: false, date: r.at.slice(0, 10), href: "/hub?section=timetable", tone: "orange", saved: true, edit: { kind: "reminder", id: r.id } });
