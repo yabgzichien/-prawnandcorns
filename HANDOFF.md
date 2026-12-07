@@ -399,6 +399,8 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ### 7 Dec 2026, 2D campus map redrawn in the 3D campus's materials (UX-ADR-031)
 
+- Committed as f788aca and pushed to `origin/main` at the user's request. `origin/main` had no new commits after a491a97, so there was nothing to merge.
+
 - New `web/src/lib/campus-map-2d.ts` (pure, unit tested): roof style per footprint taken from `components/map3d` (courtyard roofs with red tiled corners on A1, A2, A4 and A5, A3 two-tier roof, Lingyun crowns, D block brick, LY3 hip, B1 ribbed hall, D6 white ring, café dome), approximate height from each place's storeys, sun shadow rings in the 3D day sun's direction (south-west), track lanes, court markings, pitch stripes and a scale-bar helper.
 - `web/src/components/map/CampusCanvas.tsx`: draws those roofs and shadows for all 32 footprints. Also adds a palm plantation pattern outside the boundary, roads with kerbs and dashed centre lines, terracotta walkways, a wooden footbridge (still `data-lake-bridge`), a lake with a shore and a deeper middle, an 8-lane track, marked courts, shaded trees, a statue plinth, and labels as pills with a kind colour dot. A light casing sits under the walking route. Tap targets are unchanged (`data-place` on every footprint and point place), and the track and courts targets are larger and invisible until selected. New optional `furniture` prop shows a north arrow, which turns with travel-up, and a scale bar. Only the full map in `MapView.tsx` sets it. Gradient and pattern ids come from `useId`, so the room locator and journey lab canvases do not clash.
 - `web/src/app/globals.css`: new `--map-*` material tokens in light and both dark blocks. Existing tokens are unchanged.
