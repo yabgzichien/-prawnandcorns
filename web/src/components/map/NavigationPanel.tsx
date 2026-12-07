@@ -95,7 +95,14 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
     const preview = routeWalk(source, destination, 0, true);
     return preview.ok ? preview : pedestrian;
   }, [destination, manualStart]);
-  const result = manualStart ? manual : tracking.result;
+  const coarseResult = useMemo(() => {
+    if (manualStart || tracking.result?.ok || !displayFix || !destination) return null;
+    const pedestrian = routeWalk({ kind: "position", fix: displayFix }, destination, now);
+    if (pedestrian.ok) return pedestrian;
+    const preview = routeWalk({ kind: "position", fix: displayFix }, destination, now, true);
+    return preview.ok ? preview : null;
+  }, [manualStart, tracking.result, displayFix, destination, now]);
+  const result = manualStart ? manual : (tracking.result?.ok ? tracking.result : coarseResult ?? tracking.result);
   const route = result?.ok ? result.route : null;
   const live = !manualStart && attempt > 0;
   const remainingPath = useMemo(() => live && usableFix ? remainingWalkingPath(route, usableFix, usableFix.at) : undefined, [live, route, usableFix]);
@@ -106,6 +113,7 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
   const voice = useWalkingVoice(route, progress, arrived, live && !camera);
   const status = arrived ? "You’ve reached the mapped outdoor stop."
     : reading && reading.kind !== "fix" ? locationMessages[reading.kind]
+    : gpsIssue === "inaccurate" && coarseResult?.ok ? "Approximate GPS. Showing route; move outdoors for AR."
     : gpsIssue ? fixMessages[gpsIssue]
     : route?.roadPreview ? destination?.stop.roadOnly ? "Road preview only. No mapped pedestrian approach to this destination. Use a safe walkway; arrival and AR are unavailable." : "Road preview only. Pedestrian access is not verified. Use a safe walkway; AR becomes available on a connected mapped footpath."
     : result && !result.ok ? routeMessages[result.reason]
