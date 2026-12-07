@@ -397,6 +397,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 7 Dec 2026, clean up Walking Navigation panel UI and default to live GPS
+
+- `web/src/components/map/MapView.tsx` and `web/src/components/map/NavigationPanel.tsx`: defaulted `startWithLocation` to `true` when opening walking navigation from Map options or building/room cards (and for `?walkTo=` links without `?walkFrom=`). Removed the "Starting point" toggle button, the `#manual-walk-start` selector, and verbose developer/accuracy disclaimers ("Ends at a nearby outdoor path...", "Road approach only...", "Location received...", "Start navigation to locate yourself automatically."), while keeping internal `from` prop support for deep links. Made the header compact with destination title and a 1-line distance/time summary, trimmed status feedback to concise messages, tightened action buttons (`Full screen`, `Voice`, `AR Guidance`, `My location`, `Overview`) so they fit cleanly on mobile screens, and added bottom padding inside the scroll container.
+- `web/tests-e2e/walking-navigation.spec.ts`: updated walking navigation Playwright assertions for auto-starting GPS, the simplified header/status copy, compact button labels, and removal of the "Starting point" UI.
+- Ran in `web/`: `npm run check:copy` passed; `npm run lint` passed (0 errors, 0 warnings); `npm test` passed (633 tests, 630 pass, 3 skipped, 0 fail); `npm run build` passed (TypeScript + production build).
+- Unverified: Playwright e2e (`walking-navigation.spec.ts`) was updated but not executed in a browser in this session.
+
+
 ### 6 Dec 2026, long replies stop following at their start
 
 - `web/src/components/agent/AgentPanel.tsx`: after a long answer the chat followed the reply to its end, so the start of a gap card or study plan was above the chat (found 5 Dec, not fixed). Following still tracks new output while the reply is short, but it now stops once the top of the newest agent reply reaches the top of the chat, leaving a 12 px gap. The Latest button then appears and goes to the end. The reply is found through a new `data-latest-agent-response` attribute on the `AgentBubble` root and measured the same way as `openTool`, without `scrollIntoView`. The cap is set for each new prompt (send, regenerate, edit, guided answers). It is cleared by Latest, by the reader scrolling down to the end, by New chat and by switching conversations, which still open at the end. Automatic scrolling never moves the reader back up. When the assistant sheet reopens it returns to the start of the capped reply instead of the top of the conversation.
