@@ -1,4 +1,4 @@
-# HANDOFF: XMUM Compass, campus connectors branch
+# HANDOFF: XMUM Compass, main deployment
 
 Written 24 Nov 2026 for any AI agent (or human) picking this work up. Read it fully before changing anything. It states what the project is for, what was built and why, how the agent works, how everything is wired, how to run and test it, the rules you must not break, and what is left.
 
@@ -38,7 +38,7 @@ Handbook rule 7: projects must not access, collect, disclose or include any Pers
 
 ## 2. Repository layout and branches
 
-**Windows checkout, 2 Dec 2026:** The local integration branch merges main at 912bb02 and preserves the Today workspace.
+**Current Windows release, 8 Dec 2026:** Branch main contains the localhost UI and UX refinements and latest backend, knowledge and map changes from origin/main. Release commit 0cdc6a7 was pushed to origin/main and deployed successfully to the linked fyy7/web Vercel production project. The production URL is https://web-five-sepia-w75v311yeg.vercel.app. The older branch and checkout descriptions below are historical context, superseded by this release status.
 
 - Git repo root: `/Users/yang/Project/XMUMAI_Comp/prawnsandcorns`. The web app is in `web/` (Next.js 16.4.6, React 19.3, Tailwind 4, `motion` for animation, `three` / react-three-fiber for the 3D map, Playwright for e2e).
 - Branch history, oldest first: `main` (front-end prototype and 3D map) -> `feat/compass-planning-mvp` by David (Gemini tool loop, deterministic study planner, approval card, Playwright e2e) -> **`feat/campus-connectors`** (everything in this handoff).
@@ -396,6 +396,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 8 Dec 2026, Main published and Vercel production ready
+
+- Pushed integrated release 0cdc6a7 to origin/main without force and fast-forwarded the local main checkout. Merge adc7f78 combines the preserved localhost UI with origin/main backend 32e26f4. Updated the handoff title and current branch status. The only untracked working file is the pre-existing web/debug.log, excluded from both the commit and deployment upload.
+- Deployed from web to fyy7/web. Vercel deployment dpl_4zkFWkk6bo1LGjGreDGSDuuJDmBS reports READY at https://web-five-sepia-w75v311yeg.vercel.app, with deployment URL https://web-9t1rljb44-fyy7.vercel.app. Vercel production build completed successfully. Existing environment settings were preserved and no remote AI access setting was enabled.
+- Production /today returned HTTP 200. Captured and inspected its 1440px Chromium screenshot: the localhost cream panels, heading, five briefing cards and nine tool tiles are preserved. The secondary alias timed out. Live browser interaction verification could not complete reliably: an immediate dialog visibility sample ran before a confirmed open state, a calendar locator matched two summaries, and the separate seven-test production run failed with navigation timeouts and ERR_INTERNET_DISCONNECTED. No production interaction pass is claimed. A GET probe to the POST-only knowledge endpoint returned 405 and does not establish search functionality on production.
+- Final focused local Chromium run: 33 passed and 7 failed across briefing, onboarding, knowledge, mobile tab labels and walking navigation. Two onboarding failures expect the former heading punctuation, one expects a message attribute, and four AR tests expect no Try simulation control. Their remaining assertions are unverified. Knowledge search and independent briefing dialogs passed locally. Earlier full-suite stop-limit results and 660 passing unit tests are recorded above. Other browsers, real devices and live provider functionality remain unverified.
+- Vercel curl automatically created an automation verification bypass. Removed that exact bypass after verification without changing the existing deployment protection configuration. No bypass secret was printed or committed. This final handoff update changes root documentation only; production application files remain identical to release 0cdc6a7.
 ### 8 Dec 2026, Integrated release verification before publishing
 
 - Added web/.vercelignore to exclude local environment files, debug.log and temporary Compass test configurations from deployment uploads. The working localhost design is preserved, with latest origin/main backend included. The linked Vercel project is fyy7/web, a direct-deployment project without a Git connection.
