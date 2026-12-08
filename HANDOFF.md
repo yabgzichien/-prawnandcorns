@@ -38,7 +38,7 @@ Handbook rule 7: projects must not access, collect, disclose or include any Pers
 
 ## 2. Repository layout and branches
 
-**Current Windows release, 8 Dec 2026:** Branch main contains the localhost UI and UX refinements and latest backend, knowledge and map changes from origin/main. Release commit 0cdc6a7 was pushed to origin/main and deployed successfully to the linked fyy7/web Vercel production project. The production URL is https://web-five-sepia-w75v311yeg.vercel.app. The older branch and checkout descriptions below are historical context, superseded by this release status.
+**Current Windows release, 9 Dec 2026:** Branch main contains the Today page UI and UX refinements and latest backend, knowledge and map changes from origin/main. Today UI commit d4d5d9a was pushed to origin/main and deployed successfully to the linked fyy7/web Vercel production project. The production URL is https://web-five-sepia-w75v311yeg.vercel.app. The older branch and checkout descriptions below are historical context, superseded by this release status.
 
 - Git repo root: `/Users/yang/Project/XMUMAI_Comp/prawnsandcorns`. The web app is in `web/` (Next.js 16.4.6, React 19.3, Tailwind 4, `motion` for animation, `three` / react-three-fiber for the 3D map, Playwright for e2e).
 - Branch history, oldest first: `main` (front-end prototype and 3D map) -> `feat/compass-planning-mvp` by David (Gemini tool loop, deterministic study planner, approval card, Playwright e2e) -> **`feat/campus-connectors`** (everything in this handoff).
@@ -402,6 +402,7 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Committing the previously recorded Today page changes in docs/ux/DECISIONS.md, web/src/app/globals.css, web/src/components/home/DailyBriefing.tsx, web/src/components/home/HomeView.tsx and web/tests-e2e/briefing-dialogs.spec.ts. These cover the date and semester row, briefing card and popup layout, campus events, badges, motion and the centred calendar control. Excluded the pre-existing untracked web/debug.log.
 - Copy check passed. Unit tests: 660 passed and 3 skipped. Lint: 0 errors and 6 warnings. Production build passed with existing xr-overlay CSS warnings. Playwright Chromium installed and all 8 focused briefing dialog tests passed against the existing localhost:3000 server.
 - The default full e2e startup encountered the existing Next.js dev-server lock. A sandbox run against that server could not launch Chromium. Outside the sandbox, the full suite stopped after two existing academic-workspace tests timed out waiting for the Message Compass textbox: 1 passed, 2 failed, 344 did not run. Other browsers and real devices remain unverified.
+- Pushed application commit d4d5d9a directly to origin/main as a fast-forward. Vercel production deployment dpl_8S15eMisUxFbEvdXG9WPSbSGtcfK reached READY and was aliased to https://web-five-sepia-w75v311yeg.vercel.app. The deployment output reports Vercel authentication protection. A live page interaction check was not performed. This final handoff update changes documentation only; the copy check passed after it.
 
 ### 9 Dec 2026, Centre the Master Calendar control
 
