@@ -396,6 +396,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 8 Dec 2026, Integrated release verification before publishing
+
+- Added web/.vercelignore to exclude local environment files, debug.log and temporary Compass test configurations from deployment uploads. The working localhost design is preserved, with latest origin/main backend included. The linked Vercel project is fyy7/web, a direct-deployment project without a Git connection.
+- Integrated copy check passed. Unit tests: 660 passed, 3 skipped, 0 failed. Lint: 0 errors, 6 warnings. Production build passed, retaining xr-overlay CSS warnings. Chromium was installed successfully with approved network access.
+- Ran the full Chromium e2e command against the existing localhost:3000 server with four workers and a 12-failure stop limit: 16 passed, 12 failed, 3 interrupted and 309 not run. The suite is not green. Failures include selectors expecting the previous inline desktop chat, previous briefing room link and initially expanded calendar. The default server startup first failed because the user's development server already held the project lock; that server was preserved. A separate focused run is still finishing; walking GPS/camera checks have also failed and are not verified.
+- Observed Chromium screenshots at 1440x1000 and 390x844: five briefing blocks, nine campus tiles, cream panels, highlighted headings and collapsed calendar remain. No horizontal page overflow at either width. The independent briefing-dialog spec passes. Other browsers, real devices, physical GPS/camera and live AI provider integration remain unverified. Merge and production publication are authorized by the user's request and are pending final release steps.
 ### 8 Dec 2026, Integrate latest main backend with local design
 
 - Resolved HomeView in favour of the user-requested localhost design and retained both UI and map decision entries. Merged main's knowledge search, map, calendar, mobile navigation and backend changes. DailyBriefing now reads stored preferences through useSyncExternalStore, retaining local fallback when storage fails and removing the synchronous effect lint error.
