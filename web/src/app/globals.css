@@ -994,6 +994,11 @@ dialog::backdrop {
   .mail-workflow,.mail-review-button,.mail-back { display:none; }
 }
 
+/* Room to scroll the last content clear of the floating Ask Compass button. */
+@media(min-width:1024px) {
+  .app-shell:has(.compass-ask-fab) > .app-main { padding-bottom: 96px; }
+}
+
 @media(max-width:767px) {
   .app-shell:has(.home-search[data-inline-ask-visible="true"]) .compass-ask-fab { visibility:hidden; pointer-events:none; }
 }

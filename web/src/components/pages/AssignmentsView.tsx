@@ -46,7 +46,7 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
 
   return (
     <div>
-      <PageHeader eyebrow="Coursework" title="Assignments" sub={`${openCount} open assignments, ordered by deadline. ${moodle === "connected" ? "Read from the invented Moodle service." : "Built-in example data until the Moodle demo is connected."}`}
+      <PageHeader eyebrow="Coursework" title="Assignments" sub={`${openCount} open. ${moodle === "connected" ? "Demo Moodle data." : "Example data until the Moodle demo is connected."}`}
         action={<button onClick={() => { download("xmum-deadlines.ics", deadlinesICS(ASSIGNMENTS)); showToast("Deadlines exported with reminders"); }} className="press btn btn-plain"><CalendarPlus size={17} /> Export .ics</button>} />
 
       {/* Moodle connection: a mock consent screen, then real reads from the mock Moodle service */}
@@ -92,7 +92,6 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
                         <span className={`block break-words text-[1rem] font-semibold tracking-[-0.012em] ${done ? "text-label-3 line-through" : ""}`}>{a.title}</span>
                         <span className="t-caption mt-0.5 flex flex-wrap items-center gap-x-2">
                           <span className={`inline-flex items-center gap-1.5 ${toneClass[course.tone].fg} font-semibold`}><span className={`h-1.5 w-1.5 rounded-full ${toneClass[course.tone].dot}`} />{course.code}</span>
-                          <span>{a.type}</span><span>{a.weight}%</span>
                           {a.note && <span className="text-red">{a.note}</span>}
                         </span>
                         {warn && <span className="mt-1 block text-[0.8rem] font-semibold text-orange">{MOODLE_NOT_SUBMITTED}. Compass cannot submit for you.</span>}
@@ -110,7 +109,7 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
         ))}
         {groups.length === 0 && <p className="t-sub px-1">Nothing here. Enjoy it.</p>}
       </Stagger>
-      <p className="t-caption mt-6 px-1">Checking off an item here only marks it on this page. It doesn&rsquo;t submit anything on Moodle.</p>
+      <p className="t-caption mt-6 px-1">Ticking here doesn&rsquo;t submit anything to Moodle.</p>
 
       <ConsentSheet system={asking ? "moodle" : null} onClose={() => setAsking(false)} />
     </div>

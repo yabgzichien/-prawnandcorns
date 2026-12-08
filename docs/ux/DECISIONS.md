@@ -943,3 +943,37 @@ Acceptance checks: the existing time, class and room remain visible; time and ro
 Use a vertical event list with large calendar date tiles, a pastel accent for the next event, and compact time and location lines. This retains the Compass visual identity while making dates easier to scan. A photo carousel would introduce unsupported imagery and hide events. Remove the nested section boxes; keep notice titles visible with native expandable details for source and full text. No new data or dependencies.
 
 Acceptance checks: event names, dates, times and venues still match existing data; notices expand with keyboard input; full notice text remains available; layouts fit 320 px and enlarged text; existing modal dismissal and focus restoration remain.
+
+## UX-ADR-032: Campus tools open as a page beside the chat on wide screens
+
+**Date:** 8 December 2026
+**Status:** Local change requested by a team member, pending team review
+
+**Problem:** A campus tool opened as a card inside the conversation, in a narrow column between wide margins. The page and the chat competed for the same scroll area.
+
+**Options reviewed:**
+
+- Keep the card in the chat and widen it. Smallest change, but the tool still scrolls away as the conversation grows.
+- Go to the `/hub` route with the assistant as a side panel. A real page, but it changes route and needs a second layout that keeps the panel open across navigation.
+- Split the assistant window: the tool page on the left, the conversation in a narrow column on the right. Keeps the conversation and its task context with no route change.
+
+**Decision:** The third option, from 1024 px wide. The page takes the remaining width and the chat column is about a fifth of the window (between 380 and 440 px). The nine tool buttons move to the top of the page to switch tools. Opening a tool adds no messages. Below 1024 px there is no room for two columns, so tools still open as cards in the chat.
+
+**Acceptance:** Each of the nine tools opens on the left. The chat stays usable on the right and questions about the open timetable, assignments, map or booking view keep their context. Back to chat and Escape close the page. Older tool cards in saved conversations still render.
+
+## UX-ADR-033: A quieter chat, with a tool menu and short replies
+
+**Date:** 8 December 2026
+**Status:** Local change requested by a team member, pending team review
+
+**Problem:** The row of nine tool buttons, long replies, a long first message and whole tool pages saved inside older chats made the conversation hard to scan, most of all on phones.
+
+**Options reviewed:**
+
+- Keep the scrolling button row. Every tool is one tap away, but phone users must scroll sideways to find one.
+- Replace the row with one "Campus tools" menu. One extra tap, and all nine are visible together.
+- Ask the AI model for shorter answers only. The prompt already asks for this and it does not affect demo mode answers.
+
+**Decision:** The menu, plus display changes: finished replies over 240 characters show their opening lines with Show more, the first message is shortened while keeping its demo data label, and on wide screens a tool card from an older chat is a single Open button.
+
+**Acceptance:** The menu lists all nine tools and marks the open one, and closes on selection, Escape or an outside tap. Show more reveals the whole reply and Show less folds it. No reply text is removed. Suggestion buttons on an empty chat are unchanged.

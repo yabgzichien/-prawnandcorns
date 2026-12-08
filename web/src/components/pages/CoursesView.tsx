@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { CORE_PLAN, COURSES } from "@/lib/data/academics";
 import { DEFAULT_TARGET, GE_BY_CODE, STUDENT_STREAM } from "@/lib/electives/catalogue";
@@ -13,7 +13,7 @@ export function CoursesView() {
   const credits = COURSES.reduce((a, c) => a + c.credits, 0);
   return (
     <div>
-      <PageHeader eyebrow="BSc Computer Science, Year 1" title="Courses" sub="What you&rsquo;re taking now, what&rsquo;s coming, and the general electives you plan to take next."
+      <PageHeader eyebrow="BSc Computer Science, Year 1" title="Courses" sub="Tap a course for details."
         action={<a href="https://ac.xmu.edu.my/" target="_blank" rel="noreferrer" className="press btn btn-plain">Official handbook <ExternalLink size={15} /></a>} />
 
       <Stagger className="space-y-8">
@@ -22,17 +22,23 @@ export function CoursesView() {
             <h2 className="t-headline">This semester</h2>
             <p className="t-caption">{COURSES.length} courses, {credits} credits</p>
           </div>
-          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-2">
             {COURSES.map((c) => (
-              <article key={c.id} className="card min-w-0 p-3 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={`inline-flex items-center gap-2 text-[0.8rem] font-bold tracking-wide ${toneClass[c.tone].fg}`}><span className={`h-2 w-2 rounded-full ${toneClass[c.tone].dot}`} />{c.code}</span>
-                  <Pill tone={c.kind === "Core" ? "blue" : "teal"}>{c.kind}, {c.credits} cr</Pill>
+              <details key={c.id} className="card group min-w-0">
+                <summary className="press-row block cursor-pointer list-none rounded-[inherit] p-3 sm:p-5 [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-2 text-[0.8rem] font-bold tracking-wide ${toneClass[c.tone].fg}`}><span className={`h-2 w-2 rounded-full ${toneClass[c.tone].dot}`} />{c.code}</span>
+                    <ChevronDown size={18} className="shrink-0 text-label-2 transition-transform group-open:rotate-180" aria-hidden />
+                  </span>
+                  <h3 className="t-headline mt-2">{c.title}</h3>
+                  <span className="t-caption mt-1 block">{c.lecturer}</span>
+                </summary>
+                <div className="mx-3 border-t border-sep py-3 sm:mx-5">
+                  <p className="t-sub">{c.blurb}</p>
+                  <p className="t-caption mt-2">{c.assessment}</p>
+                  <Pill tone={c.kind === "Core" ? "blue" : "teal"} className="mt-2">{c.kind}, {c.credits} cr</Pill>
                 </div>
-                <h3 className="t-headline mt-3">{c.title}</h3>
-                <p className="t-sub mt-1">{c.blurb}</p>
-                <p className="t-caption mt-3 border-t border-sep pt-3">{c.lecturer}<br />{c.assessment}</p>
-              </article>
+              </details>
             ))}
           </div>
         </Item>

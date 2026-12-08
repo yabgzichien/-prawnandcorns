@@ -65,6 +65,8 @@ import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { useMobileHistorySwipe } from "./useMobileHistorySwipe";
 import { ActionIcon, ExploreToolsPopover } from "./ExploreToolsPopover";
 import { CampusTools } from "./CampusTools";
+import { ToolPage } from "./ToolPage";
+import { matchOpenTool } from "@/lib/tool-intent";
 import { SECTIONS, type HubSection } from "@/components/hub/sections";
 import { AbilityIntro, RoutineEditor } from "./AbilityCards";
 import { STUDENT } from "@/lib/data/academics";
@@ -130,6 +132,18 @@ function AgentText({ value }: { value: string }) {
   </div>;
 }
 
+/** A finished long reply shows its opening lines; the rest is one tap away, so the chat stays easy to scan. */
+function ShortText({ value, done }: { value: string; done: boolean }) {
+  const [open, setOpen] = useState(false);
+  const long = done && value.length > 240;
+  return <>
+    <div data-collapsed={long && !open ? "true" : undefined} className={long && !open ? "max-h-[6.5rem] overflow-hidden [mask-image:linear-gradient(#000_65%,transparent)]" : undefined}><AgentText value={value} /></div>
+    {long && <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="press min-h-11 text-[0.82rem] font-semibold text-accent">{open ? "Show less" : "Show more"}</button>}
+  </>;
+}
+
+type ToolPageState = { section: HubSection; conversationId: string; taskId?: string; focus?: string; from?: ToolPageState };
+
 export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolean; followUps?: readonly Notification[] }) {
   const { first: studentFirst } = useStudentName();
   const {
@@ -156,6 +170,17 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const pathname = usePathname() ?? "/";
   const [layoutMode, setLayoutMode] = useState<AssistantLayoutMode>(pathname === "/" || pathname === "/today" ? "fullscreen" : "side");
   const [todayFullscreen, setTodayFullscreen] = useState(false);
+  // the campus tool shown as a page beside the chat (wide screens only), and the task each tool keeps per conversation
+  const [toolPage, setToolPage] = useState<ToolPageState | null>(null);
+  const toolPageRef = useRef(toolPage);
+  useEffect(() => { toolPageRef.current = toolPage; }, [toolPage]);
+  // kept for the browser session like the tasks themselves, so a reload does not list them under Resume tasks
+  const [toolTasks, setToolTasks] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(window.sessionStorage.getItem("compass:tool-page-tasks") ?? "{}") ?? {}; } catch { return {}; }
+  });
+  useEffect(() => {
+    try { window.sessionStorage.setItem("compass:tool-page-tasks", JSON.stringify(toolTasks)); } catch {}
+  }, [toolTasks]);
   const todayWindow = useRef<HTMLDialogElement>(null);
   const todaySlot = useRef<HTMLElement>(null);
   const todayAnimation = useRef<Animation | null>(null);
@@ -723,7 +748,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const inlineTool = [...targetConv.messages].reverse().flatMap(message => message.role === "agent" ? message.cards.filter(card => card.kind === "tool") : [])[0];
     const inlineTaskIds = targetConv.messages.flatMap(message => message.role === "agent" ? message.cards.flatMap(card => card.kind === "tool" && card.taskId ? [card.taskId] : []) : []);
     const recentInlineTask = inlineTool?.taskId ? getTaskSnapshot().find(task => task.conversationId === targetConv.id && inlineTaskIds.includes(task.id)) : null;
-    const taskId = window.location.pathname === "/workspace" ? new URLSearchParams(window.location.search).get("task") : recentInlineTask?.id ?? null;
+    // a page open beside the chat is what the student is looking at, so it wins over an older card in the conversation
+    const openPage = toolPageRef.current;
+    const taskId = window.location.pathname === "/workspace" ? new URLSearchParams(window.location.search).get("task") : openPage?.conversationId === targetConv.id ? openPage.taskId ?? null : recentInlineTask?.id ?? null;
     const workspace = !reply && !attachFile && !guidedCompletion && !modelContinuation ? getWorkspaceTask(taskId) : null;
     const repairTask = workspace?.kind === "aska" && isRepairEditRequest(text) ? workspace : null;
     const paymentAction = workspace?.kind === "finance" && /^(?:please\s+)?(?:pay|make (?:a |the )?payment|submit payment|confirm payment|transfer)\b/i.test(text);
@@ -1049,6 +1076,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
   }, [agentProfile.name, studentFirst, cancelDictation, cancelReactionFeedback, campus.data, submitted, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
 
+  const openToolRef = useRef<((section: HubSection) => void) | null>(null);
   const run = useCallback(async (prompt: string, includeReply = false) => {
     const pic = picture;
     const text = prompt.trim() || (pic ? "Can I go to the event in this picture?" : "");
@@ -1059,13 +1087,34 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       setSessionNotice("The quoted message is no longer available. Cancel the reply or select another message.");
       return;
     }
+    // "open assignment tab" opens that page, the same as picking it from Campus tools
+    const section = !pic && !reference && !running && !liveConversationId ? matchOpenTool(text) : null;
+    if (section) {
+      setInput("");
+      setPrefillHint(null);
+      if (desktop) {
+        const createdAt = new Date().toISOString();
+        const title = SECTIONS.find((s) => s.id === section)!.title;
+        commitConversation({
+          ...current,
+          title: current.titleSource === "auto" && current.messages.length === 0 && !current.branchedFromId ? title : current.title,
+          updatedAt: createdAt,
+          messages: [...current.messages,
+            { id: ++idRef.current, role: "user", text, createdAt },
+            { id: ++idRef.current, role: "agent", text: `Opened ${title}.`, plan: [], step: -1, tools: [], cards: [], done: true, status: "complete", mode: "demo", model: "demo", createdAt },
+          ],
+        }, !current.temporary);
+      }
+      openToolRef.current?.(section);
+      return;
+    }
     if (pic) { URL.revokeObjectURL(pic.url); setPicture(null); setPictureError(null); }
     setInput("");
     setPrefillHint(null);
     setSessionNotice(null);
     setReplyDraft(null);
     await executePromptOnConv(current, text, pic?.file, undefined, undefined, undefined, reference);
-  }, [executePromptOnConv, picture, replyDraft]);
+  }, [executePromptOnConv, picture, replyDraft, running, liveConversationId, desktop, commitConversation]);
 
   const attachPicture = useCallback((file: File | null | undefined) => {
     if (!file) return;
@@ -1510,10 +1559,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (isInline || todayFullscreen || !desktop) setHistoryOpen(false);
     if (inline) todayStartRect.current = todayWindow.current?.getBoundingClientRect() ?? null;
     setTodayFullscreen(false);
+    setToolPage(null);
     closeAgent();
   };
 
   const switchLayoutMode = useCallback((nextMode: AssistantLayoutMode) => {
+    setToolPage(null);
     if (inline) {
       todayStartRect.current = todayWindow.current?.getBoundingClientRect() ?? null;
       setTodayFullscreen(nextMode === "fullscreen");
@@ -1544,25 +1595,35 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     });
   }, [run]);
 
-  // Campus tools open in the chat as a card with the live workspace, instead of a separate page. No model call.
-  const openTool = useCallback((section: HubSection) => {
+  // Wide screens show a campus tool as its own page beside the chat; narrow ones show it as a card in the chat. No model call.
+  const openTool = useCallback((section: HubSection, focus?: string, from?: ToolPageState) => {
     const tool = SECTIONS.find((s) => s.id === section);
-    if (!tool || running || abort.current || liveConversationId) return;
+    if (!tool) return;
+    const createTask = (conversationId: string) => section === "timetable" ? createWorkspaceTask(conversationId, { kind: "timetable", day: 0 })
+      : section === "assignments" ? createWorkspaceTask(conversationId, { kind: "assignments", assignmentIds: [] })
+      : section === "map" ? createWorkspaceTask(conversationId, { kind: "map", destination: null })
+      : section === "bookings" ? createWorkspaceTask(conversationId, { kind: "library", selection: null }) : null;
+    if (desktop) {
+      const conversationId = activeConvRef.current.id;
+      const key = `${conversationId}:${section}`;
+      const kept = getWorkspaceTask(toolTasks[key] ?? null);
+      const taskId = (kept ?? createTask(conversationId))?.id;
+      if (taskId) setToolTasks((all) => ({ ...all, [key]: taskId }));
+      setToolPage({ section, conversationId, taskId, focus, from });
+      setHistoryOpen(false);
+      return;
+    }
+    if (running || abort.current || liveConversationId) return;
     cancelReactionFeedback();
     setReplyDraft(null);
     setHelpOpen(false);
     setPrefillHint(null);
     // show the tool from its top, not the end of a long timetable
     nearBottomRef.current = false;
-    // the side chat is too narrow for a timetable or map, so a tool opens the chat full screen
-    if (inline ? desktop && !todayFullscreen : desktop && layoutMode !== "fullscreen") switchLayoutMode("fullscreen");
     const conv = activeConvRef.current;
     const nowIso = new Date().toISOString();
     const text = `Open ${tool.title}`;
-    const task = section === "timetable" ? createWorkspaceTask(conv.id, { kind: "timetable", day: 0 })
-      : section === "assignments" ? createWorkspaceTask(conv.id, { kind: "assignments", assignmentIds: [] })
-      : section === "map" ? createWorkspaceTask(conv.id, { kind: "map", destination: null })
-      : section === "bookings" ? createWorkspaceTask(conv.id, { kind: "library", selection: null }) : null;
+    const task = createTask(conv.id);
     const userMsg: PersistedChatMessage = { id: ++idRef.current, role: "user", text, createdAt: nowIso };
     const agentMsg: PersistedAgentMessage = {
       id: ++idRef.current, role: "agent", plan: [], step: -1, tools: [],
@@ -1587,7 +1648,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       });
     }, 350);
-  }, [commitConversation, inline, todayFullscreen, desktop, layoutMode, switchLayoutMode, running, liveConversationId, cancelReactionFeedback]);
+  }, [commitConversation, desktop, toolTasks, running, liveConversationId, cancelReactionFeedback]);
+  useEffect(() => { openToolRef.current = openTool; }, [openTool]);
   useEffect(() => {
     const select = (event: Event) => openTool((event as CustomEvent<HubSection>).detail);
     window.addEventListener("compass:select-tool", select);
@@ -1673,7 +1735,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
   };
 
-  const isExpanded = inline ? todayFullscreen : layoutMode === "fullscreen";
+  const split = desktop && !inline ? toolPage : null;
+  // beside a tool page the chat is a narrow column, so it takes the side panel styling
+  const isExpanded = split ? false : inline ? todayFullscreen : layoutMode === "fullscreen";
   const isFullscreenDesktop = desktop && isExpanded;
   const useSerifGreeting = isInline || isExpanded;
   const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
@@ -1703,6 +1767,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         data-assistant-mode={isInline ? "inline" : desktop ? (isFullscreenDesktop ? "fullscreen" : "side") : "mobile-fullscreen"}
         className="relative flex min-h-0 flex-1 overflow-hidden rounded-[inherit]"
       >
+        {split && <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => setToolPage(split.from ?? null)} onLeave={dismiss} />}
+        {/* "contents" keeps the normal layout; beside a tool page this wrapper is the chat column */}
+        <div className={split ? "relative flex min-h-0 w-[clamp(380px,21%,440px)] shrink-0 overflow-hidden" : "contents"}>
         {mobileHistory ? <>
           <motion.div aria-hidden="true" className="mobile-history-scrim" style={{ opacity: historyMotion.scrimOpacity, visibility: historyOpen ? "visible" : historyMotion.visibility, pointerEvents: historyOpen ? "auto" : "none" }} onClick={() => setHistoryOpen(false)} />
           <motion.div data-history-drawer className="mobile-history-drawer" style={{ x: historyMotion.drawerX, visibility: historyOpen ? "visible" : historyMotion.visibility }} inert={!historyOpen} aria-hidden={!historyOpen}>
@@ -1727,17 +1794,17 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               <motion.div
                 key="desktop-history"
                 data-desktop-history
-                className={isInline ? "absolute inset-0 z-30 overflow-hidden bg-surface" : "flex min-h-0 shrink-0 overflow-hidden"}
-                initial={isInline ? { x: "-100%" } : { width: 0, opacity: 0 }}
-                animate={isInline ? { x: 0 } : { width: isFullscreenDesktop ? 284 : 256, opacity: 1 }}
-                exit={isInline ? { x: "-100%" } : { width: 0, opacity: 0 }}
+                className={isInline || split ? "absolute inset-0 z-30 overflow-hidden bg-surface" : "flex min-h-0 shrink-0 overflow-hidden"}
+                initial={isInline || split ? { x: "-100%" } : { width: 0, opacity: 0 }}
+                animate={isInline || split ? { x: 0 } : { width: isFullscreenDesktop ? 284 : 256, opacity: 1 }}
+                exit={isInline || split ? { x: "-100%" } : { width: 0, opacity: 0 }}
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
               >
                 <ConversationHistoryPanel
                   conversations={conversations}
                   activeId={activeConv.id}
                   isTemporary={Boolean(activeConv.temporary)}
-                  mobileOverlay={isInline}
+                  mobileOverlay={isInline || Boolean(split)}
                   wide={isFullscreenDesktop}
                   onSelect={selectConversation}
                   onRename={renameConversation}
@@ -1813,7 +1880,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               <button type="button" aria-label="Temporary chat" aria-pressed={Boolean(activeConv.temporary)} title={activeConv.temporary ? "Exit temporary chat" : "Start a temporary chat. Messages are not saved."} onClick={() => newChat({ temporary: !activeConv.temporary })} className={`press grid h-11 w-11 shrink-0 place-items-center rounded-lg ${activeConv.temporary ? "bg-accent-soft text-accent" : "text-label-2 hover:bg-surface-2"}`}>
                 <EyeOff size={18} aria-hidden="true" />
               </button>
-            {desktop && (
+            {desktop && !split && (
               isFullscreenDesktop ? (
                 <button
                   type="button"
@@ -1917,7 +1984,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           )}
 
           {/* once the chat has started, the campus tools stay in reach as a bar above the conversation */}
-          {msgs.length > 0 && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
+          {msgs.length > 0 && !split && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
 
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
@@ -1998,7 +2065,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       <span>Explore tools</span>
                     </button>
                   </div>
-                  <CampusTools onOpen={openTool} featuredOnly={inline && !desktop} />
+                  {!split && <CampusTools onOpen={openTool} featuredOnly={inline && !desktop} />}
                   </>}
                 </div>
               ) : (
@@ -2130,7 +2197,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           <form onSubmit={(e) => { e.preventDefault(); if (!running && !dictationBusy) void run(input, true); }} data-chat-composer className="shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={isFullscreenDesktop ? "mx-auto w-full max-w-4xl" : "w-full"}>
             {feedbackPending && <div className="mb-1 flex items-center justify-between gap-2 px-2 text-xs text-label-2"><span role="status" className="flex items-center gap-1.5"><span className="compass-feedback-dot" aria-hidden="true" />Considering your reaction...</span><button type="button" onClick={cancelReactionFeedback} aria-label="Cancel reaction follow-up" className="press min-h-8 rounded-lg px-2 hover:bg-surface-2">Cancel</button></div>}
-            {pathname === "/" && !activeConv.temporary && !running && !pendingFlow && <ResumeTasks key={activeConv.id} conversationId={activeConv.id} onNavigate={dismiss} inlineTaskIds={activeConv.messages.flatMap(message => message.role === "agent" ? message.cards.flatMap(card => card.kind === "tool" && card.taskId ? [card.taskId] : []) : [])} />}
+            {pathname === "/" && !activeConv.temporary && !running && !pendingFlow && <ResumeTasks key={activeConv.id} conversationId={activeConv.id} onNavigate={dismiss} inlineTaskIds={[...Object.values(toolTasks), ...activeConv.messages.flatMap(message => message.role === "agent" ? message.cards.flatMap(card => card.kind === "tool" && card.taskId ? [card.taskId] : []) : [])]} />}
             {pendingFlow && pendingFlow.questions.length > 0 && (
               <>
                 {modelQuestionsUnavailable && <p className="mb-2 text-xs text-label-2" role="status">Select an available AI model to continue these questions.</p>}
@@ -2247,6 +2314,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           </form>
         </div>
         <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} onOpenTool={openTool} />
+        </div>
       </div>
   );
 
@@ -2267,11 +2335,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         onEscape={() => {
           if (!desktop && historyOpen) { setHistoryOpen(false); return true; }
           if (editingMsgId !== null) { setEditingMsgId(null); return true; }
+          if (split) { if (historyOpen) setHistoryOpen(false); else setToolPage(split.from ?? null); return true; }
           return false;
         }}
         label="Compass assistant"
         wide
-        expanded={isFullscreenDesktop}
+        expanded={isFullscreenDesktop || Boolean(split)}
         desktopEntrance="left"
         edgeToEdgeOnMobile
         panelWidthClass={panelWidthClass}
@@ -2414,7 +2483,7 @@ function AgentBubble({
       {m.segments?.length ? <div className="flex flex-col items-start gap-1">
         {m.segments.map((segment, index) => <div key={index} data-chat-segment-id={`${m.id}:${index}`} data-fresh={historical ? undefined : "true"} tabIndex={-1} className="compass-segment compass-message-group max-w-[96%] min-w-0 rounded-2xl">
           <div className="rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
-            <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><AgentText value={segment.text} /></MessageGestureSurface>
+            <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><ShortText value={segment.text} done={m.done} /></MessageGestureSurface>
           </div>
           <div className="compass-message-actions flex items-center gap-0.5">
             <MessageReplyButton onReply={() => onReply(index)} disabled={replyDisabled} />
@@ -2423,7 +2492,7 @@ function AgentBubble({
         </div>)}
       </div> : m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && (
         <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
-          <AgentText value={m.text} />
+          <ShortText value={m.text} done={m.done} />
         </MessageGestureSurface>
       )}
 

@@ -396,6 +396,46 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Typos are tolerated when no AI model is in use (local only)
+
+- User report: "open assignmnt" got "not sure how to help". This copy has no `.env.local`, so replies come from fixed keyword rules. New `web/src/lib/spelling.ts` matches near spellings (words of 4 letters or fewer must be exact, 1 edit for 5 to 7, 2 for 8 or more, same first letter). `matchOpenTool` uses it, accepts a mistyped "open", and now also opens a tool when its name is typed alone. `runAgent` corrects a short list of campus words only when the typed prompt matched no rule.
+- Type check, lint (changed source files) and copy check passed, unit tests 664 passed and 3 skipped. In the built-in Chromium pane at 1440 px: "open assignmnt" opened Assignments and "what are my deadlnes?" listed the deadlines. Narrow width, the AI mode, Playwright and a production build were not checked. Not covered: other languages, rephrasings the rules do not know, and typos outside the word list. Not committed or pushed.
+### 8 Dec 2026, Back returns to the previous tool page (local only)
+
+- User report: after opening an event venue on the map, Back went to the chat, not Clubs and events. A tool page reached through a link now keeps the page it came from; Back and Escape return there and the button names it. Picking a tool from the menu or typing a request starts afresh, so Back goes to the chat. Scroll position and filters on the previous page are not restored.
+- Type, lint and copy checks passed, unit tests 662 passed and 3 skipped. In the built-in Chromium pane at 1440 px: venue then Back, venue then Escape, and venue then a menu pick behaved as described. Narrow width uses the `/hub` route and was not changed or checked. Playwright and a production build were not run. Not committed or pushed.
+### 8 Dec 2026, Event venue is the map link; tool page links stay in view (local only)
+
+- User question: Where is it repeated the venue already shown on event cards. `ClubsView.tsx` now makes the venue itself the map link with a pin, and the separate link is gone.
+- Found while checking: on a tool page beside the chat, in-app links changed the route behind the assistant, so nothing visible happened. `ToolPage.tsx` now switches the page for plain tool links and passes the room or place to the map; other in-app links close the assistant before navigating.
+- Type, lint and copy checks passed, unit tests 662 passed and 3 skipped. In the built-in Chromium pane at 1440 px the A4-301 venue opened the map page on that room. The close-then-navigate case, narrow width, Playwright and a production build were not run. Not committed or pushed.
+### 8 Dec 2026, Course cards show details on click (local only)
+
+- User request: each course card shows only code, name and lecturer. Description, assessment split, type and credits open when the card is clicked. `CoursesView.tsx` uses native `details`, so it works with the keyboard. The page subtitle is now Tap a course for details.
+- Type, lint and copy checks passed, unit tests 662 passed and 3 skipped. Seen in the built-in Chromium pane at 1440 px, including one card opened. Narrow width, Playwright and a production build were not run. Not committed or pushed.
+### 8 Dec 2026, Fewer words on the Assignments page (local only)
+
+- User request: remove unnecessary wording from the assignment list. `AssignmentsView.tsx` no longer shows each row type or weight. The subtitle and the Moodle footnote are shorter and still say the data is demo and nothing is submitted. Type and weight remain in the data and in chat answers.
+- Type and copy checks passed, unit tests 662 passed and 3 skipped. Seen in the built-in Chromium pane at 1440 px. Playwright and a production build were not run. Not committed or pushed.
+### 8 Dec 2026, Typed open requests open the tool page (local only)
+
+- User report: typing "open assignment tab" answered with a deadline list in the chat. Only the menu and buttons opened pages. New `web/src/lib/tool-intent.ts` matches plain open commands for the nine tools, and `AgentPanel` opens the tool without calling the agent. On wide screens the chat adds the message and a one line reply; narrower screens open the card as before. Questions that only mention a tool still go to the agent. Voice calls are not covered.
+- Unit tests 662 passed and 3 skipped, including two new ones. Type check and lint of the changed source passed. In the built-in Chromium pane at 1440 px the typed request opened Assignments and the home ask box opened Timetable. Narrow width, Playwright and a production build were not run. Not committed or pushed.
+### 8 Dec 2026, Quieter chat: tool menu and short replies (local only, UX-ADR-033)
+
+- User requests: replace the tool button row with a dropdown (suggested name Check other things, renamed Campus tools at the user's request for a better name), and cut down the words shown in the chat. `CampusTools` bar is now a popover menu, used above the chat and on the tool page. Finished replies over 240 characters collapse with Show more. The first chat message is shorter and keeps its demo data label. On wide screens an older tool card in a saved chat is an Open button, which also removes the squashed card seen in the narrow chat column.
+- Checked in the built-in Chromium pane: all nine tools opened from the menu at 1440 px, the menu fitted at 375 px, and Show more expanded a deadlines reply. Unit tests 660 passed and 3 skipped (the welcome greeting assertion was updated), type and copy checks passed, lint 0 errors and 6 warnings. Playwright and a production build were not run: no Playwright browser is installed here. Specs that click the old tool buttons (`inline-live-context`, `chat-autoscroll`, `design-system`) need to open the menu first. The new first message was checked by unit test only. Not committed or pushed.
+- The dev overlay badge the user saw is a hydration warning in the server log, caused by browser extension attributes (Grammarly and a form filler), not by app markup.
+### 8 Dec 2026, Campus tools open as a page beside the chat (local only, UX-ADR-032)
+
+- User request: the nine campus tools should open as a page on the left taking about 80% of the space, with the chat on the right, instead of a card in the chat. From 1024 px, `openTool` now sets a split view (new `ToolPage.tsx`) and adds no messages. The chat column is 21% of the window, held between 380 and 440 px. The nine buttons move to the top of the page. Back to chat or Escape closes it. Below 1024 px tools still open as cards in the chat. Older cards in saved chats still render. Tool page task ids are kept in session storage so they are not listed under Resume tasks.
+- Checked in the built-in Chromium pane: all nine opened at 1600 px with no chat messages added; the Home Campus map shortcut opened the map page; a question about the open assignments view answered; Escape and Back to chat closed the page; layout looked at 1024 and 1600 px; at 375 px Courses still opened as a card. Copy and type checks passed, lint had 0 errors and 6 warnings, unit tests 660 passed and 3 skipped. Playwright and a production build were not run, so specs that expect tool cards at desktop width may need updating. Safari, Firefox and real devices are unverified. Not committed or pushed.
+### 8 Dec 2026, Ask Compass button to reopen the assistant on desktop (local only)
+
+- Problem reported by the user: after closing the assistant with the X on a wide window, there was no visible way to reopen it. The floating launcher was hidden from 1024 px up and on the home route, leaving only the home ask box arrow and Ctrl or Cmd+K.
+- `AppShell.tsx`: the floating button now shows at all widths whenever the assistant is closed, labelled Ask Compass on desktop and Ask below 1024 px. It stays hidden where the chat is already on the page (phone width home) and in mail or workspace tasks. `globals.css`: desktop bottom padding so content can scroll clear of it. A header button was the alternative; the floating button reuses the existing phone launcher.
+- Checked in the built-in Chromium pane at 1440 px: open, close with X, button returns and receives focus. It also showed on Connections at 1440 and 375 px and not on the 375 px home chat. Copy check, type check and lint of `AppShell.tsx` passed. Unit tests: 660 passed, 3 skipped, 0 failed. Production build and Playwright were not run; `desktop.spec.ts` expects no Ask Compass button on the desktop home page. Not committed or pushed.
+
 
 ### 9 Dec 2026, Publish Today page UI refinements
 

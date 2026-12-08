@@ -162,7 +162,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </nav>
 
-      <Suspense fallback={null}><MobileAskButton /></Suspense>
+      <Suspense fallback={null}><AskButton mobileChat={mobileChat} /></Suspense>
 
       <Sheet open={more} onClose={() => setMore(false)} label="More">
         <div className="overflow-y-auto px-4 pb-8 pt-2">
@@ -203,7 +203,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function MobileAskButton() {
+// The way back to a closed assistant on every screen size. Hidden where the chat is already on the page.
+function AskButton({ mobileChat }: { mobileChat: boolean }) {
   const path = usePathname();
   const params = useSearchParams();
   const task = useMailTask(path === "/mail" ? params.get("task") : null);
@@ -211,9 +212,9 @@ function MobileAskButton() {
   const workspace = useWorkspaceTask(path === "/workspace" ? params.get("task") : null);
   if (task || workspace) return null;
   return <AnimatePresence>
-    {path !== "/" && !agentOpen && (
-      <motion.button initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={SPRING} onClick={() => openAgent()} aria-label="Ask Compass" className="compass-ask-fab press fixed right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-4 pr-5 text-accent-fg shadow-lg lg:hidden" style={{ boxShadow: "var(--shadow-md)" }}>
-        <Sparkles size={20} strokeWidth={2.4} /> <span className="font-semibold">Ask</span>
+    {!mobileChat && !agentOpen && (
+      <motion.button initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={SPRING} onClick={() => openAgent()} aria-label="Ask Compass" className="compass-ask-fab press fixed right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-4 pr-5 text-accent-fg shadow-lg lg:bottom-6 lg:right-6" style={{ boxShadow: "var(--shadow-md)" }}>
+        <Sparkles size={20} strokeWidth={2.4} /> <span className="font-semibold">Ask<span className="max-lg:hidden"> Compass</span></span>
       </motion.button>
     )}
   </AnimatePresence>;

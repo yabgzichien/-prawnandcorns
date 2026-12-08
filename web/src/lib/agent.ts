@@ -1,4 +1,5 @@
 import { COURSE_BY_ID, STUDENT, type Assignment, type ClassSession, type Notice } from "./data/academics";
+import { fixCampusTypos } from "./spelling.ts";
 import { CLUBS, type Club } from "./data/life";
 import { getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
@@ -300,6 +301,11 @@ const todayIdx = TODAY_IDX;
 
 /* ───────────────── the runner ───────────────── */
 export async function* runAgent(prompt: string, ctx: AgentContext, signal?: AbortSignal): AsyncGenerator<AgentEvent> {
+  // a misspelt campus word should not end in "not sure how to help": if nothing matched, read it again corrected
+  if (detectIntent(prompt, ctx) === "help") {
+    const corrected = fixCampusTypos(prompt);
+    if (detectIntent(corrected, ctx) !== "help") prompt = corrected;
+  }
   const intent = detectIntent(prompt, ctx);
   const t = prompt.toLowerCase();
   // Read connected systems when there are any, otherwise the built-in example data.

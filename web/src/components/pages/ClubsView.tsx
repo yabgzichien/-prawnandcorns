@@ -30,10 +30,12 @@ export function ClubsView() {
               <article key={e.id} className="card w-[260px] shrink-0 p-4">
                 <p className="t-eyebrow text-accent">{e.when}</p>
                 <h3 className="t-headline mt-1.5">{e.title}</h3>
-                <p className="t-caption mt-1">{e.where}</p>
+                {/* the venue is its own map link, with the same pin on every card that has a room */}
+                {e.room
+                  ? <Link href={`/hub?section=map&q=${encodeURIComponent(e.room)}`} aria-label={`Show ${e.where} on the map`} className="press t-caption mt-1 inline-flex min-h-8 items-center gap-1 font-semibold !text-accent"><MapPin size={14} aria-hidden /> {e.where}</Link>
+                  : <p className="t-caption mt-1">{e.where}</p>}
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                   <button onClick={() => openAgent(`Can I go to this? ${e.link}`)} aria-label={`Does ${e.title} fit my timetable?`} className="press inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-accent"><CalendarCheck size={14} /> Does it fit?</button>
-                  {e.room && <Link href={`/hub?section=map&q=${encodeURIComponent(e.room)}`} className="press inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-accent"><MapPin size={14} /> Where is it?</Link>}
                 </div>
               </article>
             ))}

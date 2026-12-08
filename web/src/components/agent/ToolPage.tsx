@@ -1,0 +1,59 @@
+"use client";
+
+import { useState, type MouseEvent } from "react";
+import { ArrowLeft } from "lucide-react";
+import { SECTIONS, type HubSection } from "@/components/hub/sections";
+import { ToolView, type BookingTab } from "@/components/hub/ToolView";
+import { useWorkspaceTask } from "@/components/workspace/useWorkspaceTask";
+import { CampusTools } from "./CampusTools";
+
+/** A campus tool as its own page beside the chat, on screens wide enough for two columns. */
+export function ToolPage({ section, focus, taskId, conversationId, backTo, onOpen, onFollow, onBack, onLeave }: {
+  section: HubSection;
+  /** A room or place to show when the map opens. */
+  focus?: string;
+  taskId?: string;
+  conversationId: string;
+  /** The page a link here was followed from, which Back returns to. Without one, Back returns to the chat. */
+  backTo?: HubSection;
+  /** Picking from the menu starts afresh. */
+  onOpen: (section: HubSection) => void;
+  /** Following a link keeps this page to come back to. */
+  onFollow: (section: HubSection, focus?: string) => void;
+  onBack: () => void;
+  /** The assistant covers the app, so it closes when a link goes somewhere that is not a tool. */
+  onLeave: () => void;
+}) {
+  const stored = useWorkspaceTask(taskId ?? null);
+  const task = stored?.conversationId === conversationId ? stored : null;
+  const [bookingTab, setBookingTab] = useState<BookingTab>("library");
+  const title = SECTIONS.find((s) => s.id === section)?.title ?? "Campus tool";
+  const followLink = (event: MouseEvent) => {
+    const link = (event.target as Element).closest("a[href^='/']");
+    if (!link || link.getAttribute("target") === "_blank" || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const url = new URL(link.getAttribute("href")!, window.location.origin);
+    const asked = url.searchParams.get("section");
+    const tool = SECTIONS.find((s) => s.id === (asked === "library" ? "bookings" : asked));
+    // a plain tool link switches this page; one carrying more detail goes to its own route
+    if (url.pathname !== "/hub" || !tool || [...url.searchParams.keys()].some((key) => key !== "section" && key !== "q")) { onLeave(); return; }
+    event.preventDefault();
+    onFollow(tool.id, url.searchParams.get("q") ?? undefined);
+  };
+  const backTitle = SECTIONS.find((s) => s.id === backTo)?.title ?? "chat";
+  return (
+    <section aria-label={`${title} page`} data-tool-page={section} className="flex min-h-0 min-w-0 flex-1 flex-col border-r border-sep bg-surface">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-sep pl-3">
+        <button type="button" onClick={onBack} className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-[0.82rem] font-semibold text-label-2 hover:bg-surface-2">
+          <ArrowLeft size={16} aria-hidden="true" /> Back to {backTitle}
+        </button>
+        <div className="[&>nav]:border-b-0"><CampusTools bar onOpen={onOpen} current={section} /></div>
+      </div>
+      {/* keyed by tool, so each one starts at its top */}
+      <div key={`${section}:${focus ?? ""}`} onClickCapture={followLink} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="mx-auto w-full max-w-6xl">
+          <ToolView section={section} bookingTab={bookingTab} onBookingTab={setBookingTab} task={task} mapFocus={focus} />
+        </div>
+      </div>
+    </section>
+  );
+}
