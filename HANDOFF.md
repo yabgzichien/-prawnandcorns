@@ -397,6 +397,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 8 Dec 2026, campus knowledge merged to main
+
+- Yang asked to commit, push and merge. Commit 3487dfc on `feat/campus-knowledge` was pushed and fast-forwarded onto `origin/main` (main had no new commits, so there were no conflicts).
+- Ran in `web/` before pushing: `npm run check:copy` passed; `npm test` 663, 660 pass, 0 fail, 3 skipped; `npm run lint` 0 errors, 6 warnings (none in files this change added); `npm run build` passed; `npx playwright test tests-e2e/knowledge.spec.ts` 4 passed in Chromium. The full e2e suite was not rerun for this commit (last full run: 329 passed, 9 failed, of which 6 were failing on main already and 3 passed on rerun).
+- Now live on main: the daily `Knowledge refresh` workflow (opens a PR when a public page changes) and the `Knowledge embed` workflow (skips until repository secrets `OPENROUTER_API_KEY`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are added). Production stays keyword-only until `KB_EMBEDDINGS_ENABLED=true` is set on Vercel.
+- The main checkout still holds uncommitted copies of the 12-01 and 12-08 spec files and HANDOFF entries; pulling there needs those local copies set aside first.
+
 ### 8 Dec 2026, guide to what you can ask Compass, branch feat/campus-knowledge
 
 - Added `docs/WHAT_YOU_CAN_ASK.md`: every kind of question Compass handles, with example prompts, grouped as public XMUM information (schools, programmes, fees, admissions, accommodation, six handbooks) and fictional student data (timetable, planning, notices, campus life, money, drafts), plus what it cannot do. Built from the tool list in `web/src/lib/gemini-agent.ts`, the Demo intents in `web/src/lib/agent.ts` and `web/knowledge/sources.json`.
