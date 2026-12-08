@@ -63,7 +63,8 @@ test("configured transcription bypasses broken browser speech and preserves the 
   });
   await page.goto("/");
   const chat = page.getByRole("complementary", { name: "Compass assistant" });
-  await expect(chat.getByText("Gemini (demo data)")).toBeVisible();
+  // The provider label is gone from the header; voice dictation turning on shows the AI configuration loaded.
+  await expect(chat.getByRole("button", { name: "Start voice dictation" })).toBeEnabled();
   const input = chat.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Please");
   const form = chat.locator("form").filter({ has: page.getByRole("textbox", { name: "Message Compass" }) });

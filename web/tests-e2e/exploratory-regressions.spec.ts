@@ -30,7 +30,7 @@ test("P0.1 and P2: reading joined clubs vs waitlists and singular tool call gram
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
-  await assistant.getByLabel("Message").fill("what are the clubs that I join");
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("what are the clubs that I join");
   await assistant.getByRole("button", { name: "Send" }).click();
 
   const clubsCard = assistant.getByRole("region", { name: "Your saved clubs and waitlists" });
@@ -53,7 +53,7 @@ test("P0.2: relative date 'later' uses demo date 2026-11-23 and requires missing
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
 
-  await assistant.getByLabel("Message").fill("I need to go to swimming later");
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("I need to go to swimming later");
   await assistant.getByRole("button", { name: "Send" }).click();
 
   const dateInput = assistant.getByLabel("Date");
@@ -75,14 +75,14 @@ test("P0.3: user-reported lecturer absence asks for clarification, keeps officia
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
 
-  await assistant.getByLabel("Message").fill("my lecturer will absent this week");
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("my lecturer will absent this week");
   await assistant.getByRole("button", { name: "Send" }).click();
 
   await expect(assistant).toContainText("newly reported information");
   await expect(assistant).toContainText("nothing in your official timetable or saved plans was cancelled or changed");
   await expect(assistant).toContainText("Which course or lecturer is affected this week?");
 
-  await assistant.getByLabel("Message").fill("CST1101");
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("CST1101");
   await assistant.getByRole("button", { name: "Send" }).click();
 
   const simCard = assistant.getByRole("region", { name: "What-if simulation" });
@@ -92,7 +92,7 @@ test("P0.3: user-reported lecturer absence asks for clarification, keeps officia
   await expect(simCard).toContainText("official timetable entries remain unchanged");
 });
 
-test("P1: Daily Briefing clearly separates Next study session, Next class, and Next deadline", async ({ page }) => {
+test("P1: Daily Briefing clearly separates the next class, what is due soon and cancellations", async ({ page }) => {
   await page.addInitScript(() => {
     const seeded = {
       widgets: [
@@ -130,14 +130,13 @@ test("P1: Daily Briefing clearly separates Next study session, Next class, and N
   await page.goto("/", { waitUntil: "networkidle" });
   const briefing = page.getByRole("region", { name: "Daily briefing" });
   await expect(briefing).toBeVisible();
-  await expect(briefing.getByRole("listitem").filter({ hasText: "Active classes today" })).toContainText("2");
-  await expect(briefing).toContainText("1 cancelled class");
-  const next = briefing.getByRole("group", { name: "Next commitment" });
-  await expect(next).toContainText("Next study session");
-  await expect(next).toContainText("Lab 6: Loops & Arrays");
-  await expect(next).toContainText("13:30");
-  const nextClass = briefing.getByRole("group", { name: "Next class" });
+  // The briefing now shows the next class, what is due soon and today's cancellations in separate parts.
+  const nextClass = briefing.getByRole("region", { name: "Next Class" });
   await expect(nextClass).toContainText("ENG1101 Lecture");
   await expect(nextClass).toContainText("16:00");
-  await expect(briefing.getByRole("group", { name: "Next deadline" })).toContainText("Lab 6: Loops & Arrays");
+  await expect(nextClass).toContainText("Leave by");
+  await expect(briefing.getByRole("heading", { name: "Due Soon" })).toBeVisible();
+  await expect(briefing.getByRole("listitem").filter({ hasText: "Lab 6: Loops & Arrays" })).toContainText("23:59");
+  await expect(briefing).toContainText("Cancelled class:");
+  await expect(briefing).toContainText("MAT1101 Tutorial");
 });

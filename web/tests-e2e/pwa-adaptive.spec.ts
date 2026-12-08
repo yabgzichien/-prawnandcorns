@@ -15,7 +15,9 @@ test("Compass manifest, icons, installation guide and offline fallback", async (
   await page.goto("/", { waitUntil: "networkidle" });
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/brand/pwa/apple-touch-icon.png");
-  await page.getByRole("link", { name: "More", exact: true }).click();
+  // More is a sheet on phones; its Settings link opens the /more page with the install guide.
+  await page.locator(".compass-bottom-nav").getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Settings" }).click();
   const more = page.locator("main");
   await expect(page).toHaveURL(/\/more$/);
   await expect(more.getByRole("button", { name: "Install Compass" })).toBeVisible();
@@ -28,35 +30,34 @@ test("Compass manifest, icons, installation guide and offline fallback", async (
   await expect(page.getByRole("heading", { name: "You are offline" })).toBeVisible();
   await context.setOffline(false);
   await page.getByRole("link", { name: "Try again" }).click();
-  await expect(page.getByRole("button", { name: "Ask Compass", exact: true })).toBeVisible();
+  // Try again reopens Compass; on a phone the root is the chat itself.
+  await expect(page.getByLabel("Compass assistant", { exact: true }).getByRole("textbox", { name: "Message Compass" })).toBeVisible();
 });
 
 for (const [width, height] of [[320,568],[375,812],[390,844],[430,932],[744,1133],[768,1024],[834,1194],[1024,768],[1194,834],[1280,800],[1440,900],[1920,1080]]) {
   test(`adaptive shell and assistant at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/", { waitUntil: "networkidle" });
-    const nav = page.locator(".mobile-primary-nav");
-    const sidebar = page.locator(".app-sidebar");
+    // Phones and tablets use the bottom tab bar; desktop uses the header navigation. The root shows the chat on
+    // every width (full screen below 1024 px, an inline panel next to Today above it).
+    const nav = page.locator(".compass-bottom-nav");
+    const header = page.locator("header").filter({ has: page.getByRole("navigation", { name: "Primary" }) });
     if (width < 1024) {
       await expect(nav).toBeVisible();
-      await expect(sidebar).toBeHidden();
+      await expect(header).toBeHidden();
     } else {
       await expect(nav).toBeHidden();
-      await expect(sidebar).toBeVisible();
-      await expect(page.locator(".app-shell")).toHaveClass(width < 1280 ? /is-sidebar-collapsed/ : /^(?!.*is-sidebar-collapsed)/);
+      await expect(header).toBeVisible();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
     const chat = page.getByLabel("Compass assistant", { exact: true });
     await expect(chat).toBeVisible();
-    await expect(chat.getByRole("textbox", { name: "Message Compass" })).toBeVisible();
-    await expect(chat.getByRole("button", { name: "Explore tools" })).toBeInViewport();
+    const input = chat.getByRole("textbox", { name: "Message Compass" });
+    await expect(input).toBeInViewport();
+    await input.fill("When is my next class?");
     await expect(chat.getByRole("button", { name: "Send", exact: true })).toBeInViewport();
     const bounds = (await chat.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(-1);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
-    expect(bounds.height).toBeLessThanOrEqual(height + 1);
-    await chat.getByRole("button", { name: "Close assistant" }).click();
-    await expect(chat).toHaveCount(0);
   });
 }

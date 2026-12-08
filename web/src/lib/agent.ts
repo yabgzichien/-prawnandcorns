@@ -4,7 +4,7 @@ import { getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
 import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus, type Place, type Room } from "./data/campus";
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
-import { WIDGET_META, type WidgetId, type WidgetPref } from "./state";
+import { WIDGET_META, type WidgetPref } from "./state";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
 import { emailQuestions } from "./communication";
 import type { MessageReaction, ReplyReference } from "./chat-history/interactions";
@@ -61,6 +61,8 @@ import type { PersonalEvent } from "./updates/types";
 import { smartGap, recoverDay, isGapRequest, isRecoveryRequest, type GapOverrides, type GapResult, type RecoveryResult } from "./intelligence";
 import { isWhatIfRequest, parseWhatIfRequest, simulateScenario, type SimulationParams, type SimulationResult } from "./simulation";
 import type { AgentSessionMemory, MemoryGapOption } from "./agent-memory";
+import type { SearchResponse } from "./knowledge/search";
+import { isCampusInfoQuestion, offlineAnswer } from "./knowledge/offline";
 
 /* ───────────────────────────────────────────────────────────
    Agent runtime (front-end mock).
@@ -105,7 +107,9 @@ export type AgentCard =
   | { kind: "preference"; reading: PreferenceReading }
   /** A campus tool opened inside the chat from Campus tools; it shows the live workspace. */
   | { kind: "tool"; section: HubSection; taskId?: string }
-  | { kind: "suggest"; prompts: string[] };
+  | { kind: "suggest"; prompts: string[] }
+  /** Passages from public XMUM pages, built by code; the answer cites them as [n]. */
+  | { kind: "sources"; search: SearchResponse; query: string };
 
 export type AgentEvent =
   | { type: "plan"; steps: string[] }
@@ -159,7 +163,7 @@ export const SUGGESTIONS = [
   "Is my 2pm class still on?",
   "Where is A3-G01?",
   "Draft an email to Finance about my fee instalment",
-  "Add a finance widget and hide clubs",
+  "When is my next class?",
   "I like robotics and photography. Which clubs fit?",
   "The air-con in my room is leaking water",
   "Book a study room for 2 tomorrow at 3pm",
@@ -218,7 +222,7 @@ async function* say(text: string, signal?: AbortSignal): AsyncGenerator<AgentEve
 const money = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const has = (t: string, re: RegExp) => re.test(t);
 
-type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "help";
+type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
 
 function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (ctx?.intentOverride) return ctx.intentOverride;
@@ -240,6 +244,9 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (parseEventRequest(raw).isEventRequest) return "event";
   if (isEventStatusQuestion(raw)) return "eventstatus";
   if (isMyClubsQuery(raw)) return "my-clubs";
+  // "how much is tuition for software engineering", "how do I apply for a hostel room": about the university, so
+  // public-page search, before the fee, booking, dorm and room routes read the student's own records.
+  if (!detectDormIssue(raw) && isCampusInfoQuestion(raw)) return "campus-info";
   const bookingCtx =
     ctx?.memory?.entities.lastCardKind === "bookings" ||
     ctx?.memory?.entities.lastCardKind === "rooms" ||
@@ -590,7 +597,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         } else if (found.options.length === 0) {
           yield* say(`I understood **${req.summary}**, but no library room is free that fits, now or over the next two days. Try a different time, or open **Library rooms** to look yourself.`, signal);
         } else {
-          yield* say(`I understood **${req.summary}**. ${found.alternatives ? "Nothing matched exactly, so these are the closest free rooms." : "These rooms are free and fit the library's rules."} Tap **Book** on one to reserve it, or **Map** to see where it is. **Nothing is booked until you tap.**${req.people === null ? " I didn't hear how many people, so I looked for any size." : ""}`, signal);
+          yield* say(`I understood **${req.summary}**. ${found.alternatives ? "Nothing matched exactly, so these are the closest free rooms." : "These rooms are free and fit the library's rules."} Tap **Book** on one to reserve it, or **Review room** to see where it is on the map. **Nothing is booked until you tap.**${req.people === null ? " I didn't hear how many people, so I looked for any size." : ""}`, signal);
         }
         yield { type: "card", card: { kind: "rooms", summary: req.summary, options: found.options, alternatives: found.alternatives } };
         break;
@@ -1035,25 +1042,13 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       }
 
       case "layout": {
-        yield { type: "plan", steps: ["Read your current dashboard", "Work out the changes you asked for", "Apply them (you can undo)"] };
+        // Today has a fixed layout now (Daily briefing and Master calendar), so there are no cards to show or hide.
+        // Say so plainly and point to where each thing lives, instead of claiming a change that cannot happen.
+        yield { type: "plan", steps: ["Read your Today layout", "Point you to what you asked for"] };
         yield { type: "step", index: 0 };
-        const before = yield* tool("dashboard.get_layout", "home", () => {
-          const count = ctx.widgets.filter((w) => !w.hidden).length;
-          return { output: `${count} widget${count === 1 ? "" : "s"} visible`, value: ctx.widgets };
-        }, signal);
+        yield* tool("dashboard.get_layout", "home", () => ({ output: "Daily briefing and Master calendar", value: true }), signal);
         yield { type: "step", index: 1 };
-        const plan = yield* tool("dashboard.plan_changes", `"${prompt.slice(0, 48)}"`, () => {
-          const r = planLayout(prompt, before);
-          return { output: r.summary.length ? r.summary.join(", ") : "No change needed", value: r };
-        }, signal);
-        yield { type: "step", index: 2 };
-        if (!plan.summary.length) {
-          yield* say("Your dashboard already looks like that. You can name widgets like *fees*, *deadlines*, *clubs*, *map* or *progress*. Try “show only deadlines and fees”.", signal);
-        } else {
-          yield* tool("dashboard.apply", `${plan.summary.length} change${plan.summary.length > 1 ? "s" : ""}`, () => ({ output: "Saved to this device", value: true }), signal);
-          yield* say(`Done. Your dashboard is updated. Open **Home** to see it. If it isn't what you wanted, press **Undo**.`, signal);
-          yield { type: "card", card: { kind: "layout", summary: plan.summary, before, after: plan.after } };
-        }
+        yield* say("Today has a fixed layout: the **Daily briefing** and the **Master calendar**, so there is nothing to show or hide. Nothing was changed. Deadlines are in **Assignments**, fees in **Finance**, and clubs, the map and your progress are in the campus tools above this chat. Ask me about any of them, for example “what is due this week?”", signal);
         break;
       }
 
@@ -1115,12 +1110,36 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         break;
       }
 
+      case "campus-info":
       default: {
+        // Public-page search first; anything it cannot answer falls through to the usual help reply.
+        if (intent === "campus-info" || prompt.trim().length > 8) {
+          yield { type: "plan", steps: ["Search public XMUM pages", "Quote the best match"] };
+          yield { type: "step", index: 0 };
+          const found = yield* toolAsync("search_campus_info", "Public XMUM pages", async () => {
+            const res = await fetch("/api/knowledge/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: prompt }), signal }).catch(() => null);
+            const value = res?.ok ? ((await res.json()) as SearchResponse) : null;
+            return { value, output: !value ? "Search unavailable" : value.coverage === "none" ? "Nothing matched" : `${value.results.length} passages, best: ${value.results[0]?.title}` };
+          });
+          // Only the early route answers an uncertain match; the catch-all needs a clear one.
+          const answer = found && (intent === "campus-info" || found.coverage === "found") ? offlineAnswer(prompt, found) : null;
+          if (found && answer) {
+            yield { type: "step", index: 1 };
+            yield* say(answer, signal);
+            yield { type: "card", card: { kind: "sources", search: found, query: prompt } };
+            break;
+          }
+          if (found && intent === "campus-info") {
+            yield* say("I could not find that in the public XMUM pages I have.", signal);
+            yield { type: "card", card: { kind: "sources", search: found, query: prompt } };
+            break;
+          }
+        }
         yield { type: "plan", steps: ["Understand the request", "Check what I can do"] };
         yield { type: "step", index: 0 };
         await sleep(300, signal);
         yield { type: "step", index: 1 };
-        yield* say(`I'm not sure how to help with that yet, ${STUDENT.first}. I can read your **timetable**, **deadlines**, **fees** and **clubs**, find **rooms** on the map, **draft emails** to the right office, and **rearrange your dashboard**. Try one of these:`, signal);
+        yield* say(`I'm not sure how to help with that yet, ${STUDENT.first}. I can read your **timetable**, **deadlines**, **fees** and **clubs**, find **rooms** on the map, and **draft emails** to the right office. Try one of these:`, signal);
         yield { type: "card", card: { kind: "suggest", prompts: SUGGESTIONS.slice(0, 4) } };
       }
     }
@@ -1131,42 +1150,4 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
   }
 }
 
-/* ── dashboard prompt → layout diff ── */
-function planLayout(prompt: string, before: WidgetPref[]): { after: WidgetPref[]; summary: string[] } {
-  const t = prompt.toLowerCase();
-  const mentioned = (Object.keys(WIDGET_META) as WidgetId[]).filter((id) => WIDGET_META[id].aliases.some((a) => new RegExp(`\\b${a}\\b`).test(t)));
-  let after = before.map((w) => ({ ...w }));
-  const summary: string[] = [];
-  const clauses = t.split(/\b(?:and|then|but|,|;)\b|,/).map((c) => c.trim()).filter(Boolean);
-  const idsIn = (c: string) => mentioned.filter((id) => WIDGET_META[id].aliases.some((a) => new RegExp(`\\b${a}\\b`).test(c)));
-
-  if (has(t, /\bonly\b/) && mentioned.length) {
-    const keep = new Set(mentioned);
-    after = after.map((w) => ({ ...w, hidden: !keep.has(w.id) }));
-    summary.push(`Showing only ${mentioned.map((m) => WIDGET_META[m].title).join(", ")}`);
-  } else {
-    let verb: "show" | "hide" | null = null;
-    for (const c of clauses) {
-      if (has(c, /\b(hide|remove|drop|get rid|without|delete)\b/)) verb = "hide";
-      else if (has(c, /\b(add|show|bring|include|want|need|pin|put)\b/)) verb = "show";
-      const ids = idsIn(c);
-      for (const id of ids) {
-        const w = after.find((x) => x.id === id)!;
-        if (verb === "hide" && !w.hidden) { w.hidden = true; summary.push(`Hid ${WIDGET_META[id].title}`); }
-        else if (verb === "show" && w.hidden) { w.hidden = false; summary.push(`Added ${WIDGET_META[id].title}`); }
-      }
-    }
-  }
-  if (has(t, /\b(first|top|front|priority|above everything)\b/) && mentioned.length) {
-    const lead = mentioned[0];
-    const idx = after.findIndex((w) => w.id === lead);
-    const [w] = after.splice(idx, 1);
-    w.hidden = false;
-    const belowCalendar = lead !== "calendar" && after[0]?.id === "calendar";
-    after.splice(belowCalendar ? 1 : 0, 0, w);
-    summary.push(`Moved ${WIDGET_META[lead].title} ${belowCalendar && !after[0].hidden ? "below the calendar" : "to the top"}`);
-  }
-  const changed = JSON.stringify(after) !== JSON.stringify(before);
-  return { after, summary: changed ? summary : [] };
-}
 

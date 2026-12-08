@@ -109,12 +109,10 @@ async function setPose(page: Page, alpha: number, beta = 85, absolute = true) {
 async function openBridge(page: Page, mapOptions = "") {
   await page.goto("/map?walkTo=bridge-south&demoLocation=1" + mapOptions);
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await expect(page.locator("html")).toHaveAttribute("data-watches", "0");
-  await expect(page.locator("html")).toHaveAttribute("data-camera-requests", "0");
-  await map.getByRole("button", { name: "Start navigation" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
+  await expect(page.locator("html")).toHaveAttribute("data-camera-requests", "0");
   await fix(page, bridgeStart);
-  await expect(map.getByText("55 m mapped route via the lake footbridge")).toBeVisible();
+  await expect(map.getByText(/55 m, ~1 min/)).toBeVisible();
   await expect(page.locator('[data-walk-route="2d"]')).toBeVisible();
   return map;
 }
@@ -141,7 +139,6 @@ test("room selection starts location directly and arrival opens its existing flo
   await expect(map.getByText(/A2-203/)).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await fix(page, a1);
-  await expect(map.getByText("GPS ready")).toBeVisible();
   await fix(page, a2);
   await expect(map.getByText("You’ve reached the mapped outdoor stop.")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "0");
@@ -150,19 +147,16 @@ test("room selection starts location directly and arrival opens its existing flo
   await expect(page.getByText(/A2-203/).last()).toBeVisible();
 });
 
-test("location denial leaves a manual map preview and no AR or demo controls", async ({ page }, info) => {
+test("location denial leaves retry available and no AR or demo controls", async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 680 });
   await installSensors(page);
   await page.goto("/map?walkTo=bridge-south");
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await map.getByRole("button", { name: "Start navigation" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await page.evaluate(() => window.dispatchEvent(new Event("test-location-denied")));
-  await expect(map.getByText(/Location is blocked/)).toBeVisible();
+  await expect(map.getByText(/Allow location in browser settings/)).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "0");
-  await map.getByRole("button", { name: "Starting point" }).click();
-  await map.getByLabel("Map preview starting point").selectOption("bridge-north");
-  await expect(page.locator('[data-walk-route="2d"]')).toBeVisible();
+  await expect(map.getByRole("button", { name: "Retry location" })).toBeVisible();
   await expect(map.getByRole("button", { name: /AR Guidance/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const exit = map.getByRole("button", { name: "End navigation" });
@@ -263,16 +257,14 @@ test("Guard House position remains visible without a mapped route", async ({ pag
   await installSensors(page);
   await page.goto("/map?walkTo=bridge-south");
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await map.getByRole("button", { name: "Start navigation" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await fix(page, [93.3, 271.9], 10);
-  await expect(map.getByText(/no connected mapped footpath/)).toBeVisible();
-  await expect(map.getByText("Location received (accuracy: 10 m)")).toBeVisible();
+  await expect(map.getByText(/No connected mapped footpath nearby/)).toBeVisible();
   await expect(page.locator('[data-position="device"]')).toBeVisible();
   await expect(page.locator('[data-walk-route="2d"]')).toHaveCount(0);
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
   await fix(page, [93.3, 271.9], 65);
-  await expect(map.getByText(/accuracy: 65 m.*approximate/)).toBeVisible();
+  await expect(map.getByText(/GPS signal weak/)).toBeVisible();
   await expect(page.locator('[data-position="device"]')).toBeVisible();
   await map.getByRole("button", { name: "My location" }).click();
 });
@@ -281,14 +273,13 @@ test("Guard House outdoor road preview switches to walking guidance on a mapped 
   await installSensors(page);
   await page.goto("/map?walkTo=bridge-south");
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await map.getByRole("button", { name: "Start navigation" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await fix(page, [86, 272], 8);
   await expect(map.getByText(/Road preview only/)).toBeVisible();
   await expect(page.locator('[data-walk-route="2d"]')).toHaveAttribute("stroke-dasharray", "7 5");
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
   await fix(page, bridgeStart);
-  await expect(map.getByText("55 m mapped route via the lake footbridge")).toBeVisible();
+  await expect(map.getByText(/55 m, ~1 min/)).toBeVisible();
   await expect(map.getByRole("button", { name: "AR Guidance" })).toBeVisible();
 });
 
@@ -318,7 +309,7 @@ test("walking map follows GPS, preserves exploration and fades completed route",
   await expect(remaining).toBeVisible();
   await expect.poll(centered).toBeLessThan(8);
   const startPath = await remaining.getAttribute("d");
-  await map.getByRole("button", { name: "Route overview" }).click();
+  await map.getByRole("button", { name: "Overview" }).click();
   await expect(recenter).toHaveAttribute("aria-pressed", "false");
   await fix(page, [(bridgeStart[0] - 262.3) / 2, (bridgeStart[1] + 269.1) / 2], 8);
   await expect(remaining).not.toHaveAttribute("d", startPath!);
@@ -333,7 +324,7 @@ test("walking map follows GPS, preserves exploration and fades completed route",
 test("full screen walking and travel-up orientation preserve location and fall back when stationary", async ({ page }) => {
   await installSensors(page);
   const map = await openBridge(page);
-  await map.getByRole("button", { name: "Full screen navigation" }).click();
+  await map.getByRole("button", { name: "Full screen" }).click();
   await expect(page.locator('[data-map-fullscreen="true"]')).toBeVisible();
   await expect(page.locator("#campus-map-search")).toBeHidden();
   const direction = page.getByRole("button", { name: "Travel direction up" });
@@ -346,7 +337,7 @@ test("full screen walking and travel-up orientation preserve location and fall b
   await fix(page, bridgeStart, 4, 0, 90, 0);
   await expect(direction).toHaveText(/Waiting for direction/);
   await expect.poll(async () => Math.abs(Number((await world.getAttribute("transform"))!.split(/[ (]/)[1]))).toBeGreaterThan(0.1);
-  await map.getByRole("button", { name: "Exit navigation view" }).click();
+  await map.getByRole("button", { name: "Exit full screen" }).click();
   await expect(page.locator('[data-map-fullscreen="true"]')).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
 });
@@ -362,7 +353,7 @@ test("opt-in local voice announces a nearby maneuver once and stops when disable
     }});
   });
   const map = await openBridge(page);
-  const voice = map.getByRole("button", { name: "Voice guidance" });
+  const voice = map.getByRole("button", { name: "Voice", exact: true });
   await expect(page.locator("html")).not.toHaveAttribute("data-speech-count", /./);
   await voice.click();
   await expect(voice).toHaveAttribute("aria-pressed", "true");
@@ -381,30 +372,26 @@ test("new residence destinations use mapped paths, and road-only destinations ca
   await installSensors(page);
   await page.goto("/map?walkTo=LY1");
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await map.getByRole("button", { name: "Start navigation" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await fix(page, a1);
-  await expect(map.getByText(/Ends at a nearby outdoor path/)).toBeVisible();
-  await expect(map.getByText(/m mapped route/)).toBeVisible();
+  await expect(map.getByText(/\d+ m, ~\d+ min/)).toBeVisible();
   await expect(map.getByRole("button", { name: "AR Guidance" })).toBeVisible();
   await page.goto("/map?walkFrom=A3&walkTo=GATE");
-  await expect(map.getByText(/Road approach only/)).toBeVisible();
   await expect(map.getByText(/Road preview only/)).toBeVisible();
   await expect(page.locator('[data-walk-route="2d"]')).toHaveAttribute("stroke-dasharray", "7 5");
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
-  await expect(map.getByRole("button", { name: "Voice guidance" })).toHaveCount(0);
+  await expect(map.getByRole("button", { name: "Voice", exact: true })).toHaveCount(0);
 });
 
 test("stale and off-campus fixes cannot start a route", async ({ page }) => {
   await installSensors(page);
   await page.goto("/map?walkTo=bridge-south");
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await map.getByRole("button", { name: "Start navigation" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await fix(page, bridgeStart, 4, 26_000);
   await expect(map.getByText(/fresh GPS fix/)).toBeVisible();
   await fix(page, [1000, 1000]);
-  await expect(map.getByText(/outside the mapped campus/)).toBeVisible();
+  await expect(map.getByText(/Outside mapped campus/)).toBeVisible();
   await expect(page.locator('[data-walk-route="2d"]')).toHaveCount(0);
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
 });
@@ -436,19 +423,17 @@ test("two off-route fixes recalculate on mapped paths and the loaded route works
   const map = await openBridge(page);
   await context.setOffline(true);
   await fix(page, a1);
-  await expect(map.getByText("You’re off the route. Checking nearby mapped footpaths.")).toBeVisible();
-  await expect(map.getByText("55 m mapped route via the lake footbridge")).toBeVisible();
+  await expect(map.getByText(/Off route/)).toBeVisible();
+  await expect(map.getByText(/55 m, ~1 min/)).toBeVisible();
   await page.waitForTimeout(1_050);
   await fix(page, a1);
-  await expect(map.getByText("381 m mapped route")).toBeVisible();
-  await expect(map.getByText("GPS ready")).toBeVisible();
+  await expect(map.getByText(/381 m, ~6 min/)).toBeVisible();
 });
 
 test("a user already at the stop arrives without starting AR", async ({ page }) => {
   await installSensors(page);
   await page.goto("/map?walkTo=A2-203");
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await map.getByRole("button", { name: "Start navigation" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await fix(page, a2);
   await expect(map.getByText("You’ve reached the mapped outdoor stop.")).toBeVisible();
@@ -458,17 +443,14 @@ test("a user already at the stop arrives without starting AR", async ({ page }) 
   await expect(page.locator("html")).toHaveAttribute("data-camera-requests", "0");
 });
 
-test("an unsupported origin leaves manual map directions available", async ({ page }) => {
+test("an unsupported origin leaves retry available", async ({ page }) => {
   await installSensors(page);
   await page.addInitScript(() => Object.defineProperty(window, "isSecureContext", { value: false }));
   await page.goto("/map?walkTo=bridge-south");
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await map.getByRole("button", { name: "Start navigation" }).click();
   await expect(map.getByText(/Live location needs HTTPS and a supported browser/)).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "0");
-  await map.getByRole("button", { name: "Starting point" }).click();
-  await map.getByLabel("Map preview starting point").selectOption("bridge-north");
-  await expect(page.locator('[data-walk-route="2d"]')).toBeVisible();
+  await expect(map.getByRole("button", { name: "Starting point" })).toHaveCount(0);
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
 });
 

@@ -25,8 +25,14 @@ async function planAndConfirm(page: Page) {
   await expect(dialog.getByRole("heading", { name: "Proposed study plan" })).toBeVisible();
   await dialog.getByRole("button", { name: "Confirm & save" }).click();
   await expect(dialog.getByText(/Study sessions confirmed and saved/)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+}
+
+// The desktop assistant is an inline panel that stays open, and Compass starts the review of new
+// updates in chat by itself on Today. Elsewhere the banner offers Open Compass; press it if it is there.
+async function startReview(page: Page) {
+  const open = page.getByRole("button", { name: "Open Compass", exact: true });
+  // The banner can vanish while Compass marks the updates as reviewed, so a missed click is fine.
+  if (await open.isVisible().catch(() => false)) await open.click({ timeout: 2000 }).catch(() => {});
 }
 
 async function trigger(consolePage: Page, title: RegExp) {
@@ -39,7 +45,6 @@ test("console event reaches Compass, the offline agent proposes fixes, approval 
   await connectAll(page);
   await page.goto("/", { waitUntil: "networkidle" });
   await planAndConfirm(page);
-  await expect(page.getByRole("heading", { name: "Your study plan" })).toBeVisible();
   const before = await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions.map((s: { start: string }) => s.start));
   expect(before).toHaveLength(3);
 
@@ -51,33 +56,28 @@ test("console event reaches Compass, the offline agent proposes fixes, approval 
   await trigger(consolePage, /Extend the Lab 6 report deadline/);
 
   await expect(page.getByRole("status").filter({ hasText: /2 updates from Moodle and Email/ })).toBeVisible({ timeout: 8000 });
-  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await startReview(page);
   const dialog = page.getByLabel("Compass assistant", { exact: true });
-  await expect(dialog.getByRole("heading", { name: "Proposed updates" })).toBeVisible({ timeout: 15000 });
-  await expect(dialog.getByText(/You have 2 new updates/)).toBeVisible();
+  await expect(dialog.getByText("Review the impact", { exact: true })).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByText(/Moodle moved the Lab 6|Deadline for Lab 6/).first()).toBeVisible();
   await expect(dialog.getByText("Not saved").first()).toBeVisible();
 
-  await dialog.getByRole("button", { name: /Approve selected/ }).click();
-  await expect(dialog.getByText(/Saved in this browser: moved a study session, added a reminder/)).toBeVisible();
+  await dialog.getByRole("button", { name: /^Approve 2 changes/ }).click();
+  await expect(dialog.getByRole("button", { name: "Undo" }).first()).toBeVisible();
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}"));
   expect(after.studySessions.map((s: { start: string }) => s.start)).not.toEqual(before);
   expect(after.reminders).toHaveLength(1);
-  // Reviewed updates stop showing as new. Check the stored state, and the banner once the panel is closed
-  // (the banner hides itself while the assistant is open, so it would pass for the wrong reason).
+  // Reviewed updates stop showing as new. Check the stored state.
   const ack = await page.evaluate(() => JSON.parse(localStorage.getItem("compass:acknowledged:v1") ?? "[]"));
   expect(ack).toHaveLength(2);
 
   await dialog.getByRole("button", { name: "Undo" }).first().click();
-  await expect(dialog.getByRole("button", { name: /Approve selected/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Approve 2 changes/ })).toBeVisible();
   const restored = await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}"));
   expect(restored.studySessions.map((s: { start: string }) => s.start)).toEqual(before);
   expect(restored.reminders).toHaveLength(0);
   const ackAfterUndo = await page.evaluate(() => JSON.parse(localStorage.getItem("compass:acknowledged:v1") ?? "[]"));
   expect(ackAfterUndo).toHaveLength(0);
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: /2 updates from Moodle and Email/ })).toBeVisible(); // back, because Undo un-reviews them
   expect(errors).toEqual([]);
 });
 
@@ -89,9 +89,10 @@ test("noise emails and a planted instruction produce no change to the plan", asy
   const consolePage = await context.newPage();
   await consolePage.goto("/demo", { waitUntil: "networkidle" });
   await trigger(consolePage, /two noise emails/);
-  await expect(page.getByRole("status").filter({ hasText: /2 updates from Email/ })).toBeVisible({ timeout: 8000 });
-  await page.getByRole("button", { name: "Review", exact: true }).click();
+  // On Today, Compass reviews the two emails in chat by itself, so the banner may already be gone.
   const dialog = page.getByLabel("Compass assistant", { exact: true });
+  await expect(dialog.getByText(/You have won a RM500 voucher/).first()).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByText(/Possible unsafe credential request/).first()).toBeVisible();
   // Notes that only mark notices as reviewed save on their own, with an Undo.
   await expect(dialog.getByText(/marked as reviewed/).first()).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByRole("button", { name: /Approve selected/ })).toHaveCount(0);
@@ -107,7 +108,7 @@ test("an unclear email becomes a question with a draft, never a change", async (
   await consolePage.goto("/demo", { waitUntil: "networkidle" });
   await trigger(consolePage, /unclear email/);
   await expect(page.getByRole("status").filter({ hasText: /1 update from Email/ })).toBeVisible({ timeout: 8000 });
-  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await startReview(page);
   const dialog = page.getByLabel("Compass assistant", { exact: true });
   await expect(dialog.getByText("Not sure, so asking you")).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByText(/gives no exact date/i).first()).toBeVisible();
@@ -132,15 +133,21 @@ test("Moodle going down is reported once and Retry recovers", async ({ page, con
 });
 
 test("ticking a deadline in Compass warns that Moodle still shows it as not submitted", async ({ page }) => {
-  await page.goto("/", { waitUntil: "networkidle" });
-  const due = page.getByRole("region", { name: "Upcoming" });
-  await due.getByRole("button", { name: /^Mark Lab 6/ }).click();
-  await expect(due.getByText("Marked done here, but not submitted in Moodle yet")).toHaveCount(0); // Moodle not connected: nothing to compare
+  // Today now holds only the briefing and the master calendar, so the deadline list is on the Assignments page.
+  const warning = "Marked done here, but not submitted in Moodle yet";
+  const openAll = async () => {
+    await page.goto("/assignments", { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: "All" }).click();
+  };
+  const lab6 = () => page.getByRole("button", { name: /^Lab 6: Loops & Arrays/ });
+  await openAll();
+  await lab6().click();
+  await expect(page.getByText(warning)).toHaveCount(0); // Moodle not connected: nothing to compare
   await connectAll(page);
-  await page.goto("/", { waitUntil: "networkidle" });
-  await expect(due.getByText("Marked done here, but not submitted in Moodle yet")).toBeVisible();
-  await due.getByRole("button", { name: /^Mark Lab 6/ }).click(); // untick: the warning goes
-  await expect(due.getByText("Marked done here, but not submitted in Moodle yet")).toHaveCount(0);
+  await openAll();
+  await expect(page.getByText(warning)).toBeVisible();
+  await lab6().click(); // untick: the warning goes
+  await expect(page.getByText(warning)).toHaveCount(0);
 });
 
 test("the console is not linked from the student navigation and works without any student chrome", async ({ page }) => {

@@ -31,19 +31,36 @@ function scheduleTone(ctx: AudioContext, freq: number, startOffset: number, dura
 
 /** Synthesize gentle Web Audio cues for starting and ending a voice call. */
 export function playCallTone(kind: "start" | "end"): void {
-  const ctx = getAudioContext();
+  let ctx = getAudioContext();
   if (!ctx || typeof ctx.createOscillator !== "function" || typeof ctx.createGain !== "function") return;
+  const play = (activeCtx: AudioContext) => {
+    try {
+      if (kind === "start") {
+        scheduleTone(activeCtx, 440, 0, 0.12);
+        scheduleTone(activeCtx, 554.37, 0.13, 0.16);
+      } else {
+        scheduleTone(activeCtx, 480, 0, 0.11);
+        scheduleTone(activeCtx, 320, 0.11, 0.16);
+      }
+    } catch {
+      // Ignore audio context restrictions in muted/headless environments.
+    }
+  };
   try {
-    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
-      void ctx.resume().catch(() => {});
+    // On iOS Safari / PWA, getUserMedia in LiveClient can put an existing AudioContext into
+    // "interrupted" or "suspended" state; resume before scheduling so t0 uses live currentTime.
+    if (ctx.state !== "running" && typeof ctx.resume === "function") {
+      void ctx.resume().then(() => play(ctx!)).catch(() => {
+        try {
+          void ctx?.close().catch(() => {});
+          sharedCtx = null;
+          ctx = getAudioContext();
+          if (ctx) void ctx.resume().then(() => play(ctx!)).catch(() => {});
+        } catch {}
+      });
+      return;
     }
-    if (kind === "start") {
-      scheduleTone(ctx, 440, 0, 0.12);
-      scheduleTone(ctx, 554.37, 0.13, 0.16);
-    } else {
-      scheduleTone(ctx, 480, 0, 0.11);
-      scheduleTone(ctx, 320, 0.11, 0.16);
-    }
+    play(ctx);
   } catch {
     // Ignore audio context restrictions in muted/headless environments.
   }

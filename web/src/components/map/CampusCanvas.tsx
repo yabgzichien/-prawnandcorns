@@ -2,10 +2,11 @@
 
 import type { MapWalk } from "@/lib/navigation/route";
 import { animate, useMotionValue, useMotionValueEvent, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOUNDS, CAMPUS_BOUNDARY, GEO, type EN } from "@/lib/data/campus-geo";
 import { PLACES, footprintOf, placeCenter, placeRadius, type Place, type PlaceKind } from "@/lib/data/campus";
 import { LAKE_FOOTBRIDGE } from "@/lib/campus-trip";
+import { SHADOW_PER_M, courtMarkings, courtyardRoof, heightOf, hipRoof, niceScale, pitchStripes, roofKindOf, scaleRing, shadowRings, tieredRoof, trackMarkings, type RoofKind } from "@/lib/campus-map-2d";
 import { rubberband } from "@/lib/hooks";
 
 /* World → SVG: x = east (m), y = −north (m). All geometry is in metres; the <g> carries a scale in px/m. */
@@ -23,31 +24,142 @@ const KIND_COLOR: Record<PlaceKind, string> = {
   food: "var(--orange)",
   landmark: "var(--teal)",
 };
-const fillFor = (k: PlaceKind) => `color-mix(in srgb, ${KIND_COLOR[k]} 26%, var(--map-bldg))`;
 
-const treesPath = (() => {
-  const r = 3.2;
-  return GEO.trees.map((t) => `M${t[0] - r} ${-t[1]}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`).join("");
-})();
+/** Several rings as one path, so a nonzero fill paints their union once (soft shadows never double up). */
+const RINGS = (rings: readonly (readonly (readonly number[])[])[]) => rings.map((r) => D(r) + "Z").join("");
 
-const Static = memo(function Static() {
+/** Tree crowns as circles, sizes varied a little by position so the canopy does not look stamped. */
+const circlePath = (dx: number, dy: number, scale: number) =>
+  GEO.trees.map((t, i) => {
+    const r = (2.7 + ((i * 7919) % 13) / 10) * scale;
+    const x = t[0] + dx, y = -t[1] + dy;
+    return `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+  }).join("");
+// tree shade falls with the building shadows (south-west); the highlight sits on the side facing the sun
+const treeShade = circlePath(SHADOW_PER_M[0] * 6, -SHADOW_PER_M[1] * 6, 1);
+const treeCrowns = circlePath(0, 0, 1);
+const treeLight = circlePath(-SHADOW_PER_M[0] * 2.2, SHADOW_PER_M[1] * 2.2, 0.48);
+
+const ROADS = GEO.roads.map(D).join("");
+const PATHS = GEO.paths.map(D).join("");
+const TRACK = GEO.tracks[0] ? trackMarkings(GEO.tracks[0]) : null;
+/** Strokes in metres (they grow with zoom, like real paint). */
+const paint = { fill: "none", strokeLinejoin: "round", strokeLinecap: "round" } as const;
+/** Hairlines that stay one pixel wide at any zoom. */
+const hair = { ...paint, vectorEffect: "non-scaling-stroke" } as const;
+
+const Static = memo(function Static({ ids }: { ids: { lake: string; plantation: string } }) {
   return (
     <>
-      <polygon points={P(CAMPUS_BOUNDARY)} fill="var(--map-ground)" />
+      {/* the oil-palm plantation round the campus, as in the 3D diorama */}
+      <rect x={BOUNDS.minE - 2000} y={-BOUNDS.maxN - 2000} width={BOUNDS.maxE - BOUNDS.minE + 4000} height={BOUNDS.maxN - BOUNDS.minN + 4000} fill={`url(#${ids.plantation})`} />
+      <polygon points={P(CAMPUS_BOUNDARY)} fill="var(--map-ground)" stroke="var(--map-tree)" strokeOpacity={0.7} strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
       {GEO.park.map((r, i) => <polygon key={"p" + i} points={P(r)} fill="var(--map-grass)" />)}
       {GEO.grass.map((r, i) => <polygon key={"g" + i} points={P(r)} fill="var(--map-grass)" />)}
-      {GEO.water.map((r, i) => <polygon key={"w" + i} points={P(r)} fill="var(--map-water)" stroke="color-mix(in srgb, var(--map-water) 70%, var(--label))" strokeWidth={0.8} vectorEffect="non-scaling-stroke" strokeOpacity={0.5} />)}
-      {GEO.parking.map((r, i) => <polygon key={"k" + i} points={P(r)} fill="var(--map-road)" />)}
-      {GEO.roads.map((l, i) => <path key={"r" + i} d={D(l)} fill="none" stroke="var(--map-road)" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />)}
-      {GEO.paths.map((l, i) => <path key={"f" + i} d={D(l)} fill="none" stroke="var(--map-path)" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />)}
-      <path d={D(LAKE_FOOTBRIDGE)} fill="none" stroke="var(--map-ground)" strokeWidth={7} strokeLinecap="round" />
-      <path data-lake-bridge="true" d={D(LAKE_FOOTBRIDGE)} fill="none" stroke="var(--accent)" strokeWidth={3.5} strokeLinecap="round" />
-      {GEO.hedges.map((l, i) => <path key={"h" + i} d={D(l)} fill="none" stroke="color-mix(in srgb, var(--green) 40%, var(--map-grass))" strokeWidth={1.6} />)}
-      {GEO.tracks.map((r, i) => <polygon key={"t" + i} points={P(r)} fill="color-mix(in srgb, var(--red) 38%, var(--map-grass))" />)}
-      {GEO.pitches.map((p, i) => <polygon key={"c" + i} points={P(p.ring)} fill={p.sport === "soccer" || p.sport === "" ? "color-mix(in srgb, var(--green) 45%, var(--map-grass))" : "color-mix(in srgb, var(--accent) 30%, var(--map-road))"} stroke="color-mix(in srgb, var(--label) 30%, transparent)" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />)}
-      <path d={treesPath} fill="color-mix(in srgb, var(--green) 55%, var(--map-grass))" opacity={0.85} />
+      {/* a sandy shore, then water that deepens away from it */}
+      {GEO.water.map((r, i) => <polygon key={"s" + i} points={P(r)} fill="var(--map-shore)" stroke="var(--map-shore)" strokeWidth={5} strokeLinejoin="round" />)}
+      {GEO.water.map((r, i) => <polygon key={"w" + i} points={P(r)} fill={`url(#${ids.lake})`} stroke="var(--map-water-deep)" strokeOpacity={0.55} strokeWidth={1} vectorEffect="non-scaling-stroke" />)}
+      {GEO.parking.map((r, i) => <polygon key={"k" + i} points={P(r)} fill="var(--map-parking)" stroke="var(--map-road-edge)" strokeWidth={1} vectorEffect="non-scaling-stroke" />)}
+      {/* roads: kerb, carriageway and a dashed centre line */}
+      <path d={ROADS} stroke="var(--map-road-edge)" strokeWidth={8.4} {...paint} />
+      <path d={ROADS} stroke="var(--map-road-fill)" strokeWidth={6.6} {...paint} />
+      <path d={ROADS} stroke="var(--map-road-edge)" strokeWidth={0.35} strokeDasharray="3 4" {...paint} strokeLinecap="butt" />
+      {/* walkways in the 3D map's terracotta paving */}
+      <path d={PATHS} stroke="var(--map-walk-edge)" strokeWidth={3.4} {...paint} />
+      <path d={PATHS} stroke="var(--map-walk)" strokeWidth={2.5} {...paint} />
+      {/* the wooden footbridge across the lake, planks across it */}
+      <path d={D(LAKE_FOOTBRIDGE)} stroke="var(--map-wood-edge)" strokeWidth={5} {...paint} strokeLinecap="butt" />
+      <path data-lake-bridge="true" d={D(LAKE_FOOTBRIDGE)} stroke="var(--map-wood)" strokeWidth={3.8} {...paint} strokeLinecap="butt" />
+      <path d={D(LAKE_FOOTBRIDGE)} stroke="var(--map-wood-edge)" strokeOpacity={0.5} strokeWidth={3.8} strokeDasharray="0.3 0.9" {...paint} strokeLinecap="butt" />
+      {GEO.hedges.map((l, i) => <path key={"h" + i} d={D(l)} stroke="var(--map-tree)" strokeWidth={1.8} {...paint} />)}
+      {/* the 400 m track: eight lanes round the football pitch */}
+      {GEO.tracks.map((r, i) => <polygon key={"t" + i} points={P(r)} fill="var(--map-track)" />)}
+      {TRACK && <>
+        {TRACK.lines.map((l, i) => <polygon key={"lane" + i} points={P(l)} stroke="var(--map-line)" strokeOpacity={0.45} strokeWidth={0.6} {...hair} />)}
+        <polygon points={P(TRACK.infield)} fill="var(--map-pitch)" stroke="var(--map-line)" strokeWidth={0.9} vectorEffect="non-scaling-stroke" />
+      </>}
+      {GEO.pitches.map((p, i) => {
+        const grass = p.sport === "soccer" || p.sport === "";
+        const m = courtMarkings(p.ring);
+        return (
+          <g key={"c" + i}>
+            <polygon points={P(p.ring)} fill={grass ? "var(--map-pitch)" : "var(--map-court)"} />
+            {grass && pitchStripes(p.ring).map((s, j) => <polygon key={j} points={P(s)} fill="var(--map-pitch-light)" />)}
+            <polygon points={P(m.boundary)} stroke="var(--map-line)" strokeOpacity={0.85} strokeWidth={1} {...hair} />
+            <path d={D(m.half)} stroke="var(--map-line)" strokeOpacity={0.85} strokeWidth={1} {...hair} />
+            <circle cx={m.centre[0]} cy={-m.centre[1]} r={m.radius} stroke="var(--map-line)" strokeOpacity={0.85} strokeWidth={1} {...hair} />
+          </g>
+        );
+      })}
+      <path d={treeShade} fill="var(--map-tree-shade)" />
+      <path d={treeCrowns} fill="var(--map-tree)" />
+      <path d={treeLight} fill="var(--map-tree-light)" opacity={0.8} />
     </>
   );
+});
+
+/** Every footprint with its place (if it is one), roof style and sun shadow from its approximate height. */
+const BUILDINGS = GEO.buildings.map((b, i) => {
+  const ring = b.ring as unknown as EN[];
+  const place = b.name ? PLACES.find((p) => p.osm === b.name) : undefined;
+  return { key: `${b.name || "b"}-${i}`, ring, place, roof: roofKindOf(b.name), shadow: RINGS(shadowRings(ring, heightOf(b.name))) };
+});
+
+/** A roof seen from above, in the materials of the 3D campus. Purely visual: hit testing is the footprint above it. */
+const Roof = memo(function Roof({ ring, roof }: { ring: EN[]; roof: RoofKind }) {
+  const ridge = { stroke: "var(--map-ridge)", strokeWidth: 1.1, ...hair };
+  switch (roof) {
+    case "courtyard": {
+      if (ring.length !== 4) break;
+      const r = courtyardRoof(ring);
+      return <>
+        <polygon points={P(ring)} fill="var(--map-cream)" />
+        {r.corners.map((c, i) => <polygon key={i} points={P(c.tiles)} fill="var(--map-tile)" />)}
+        {r.corners.map((c, i) => <path key={"r" + i} d={D(c.ridge)} {...ridge} />)}
+        <polygon points={P(r.courtyard)} fill="var(--map-paving)" stroke="var(--map-tile-dark)" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
+      </>;
+    }
+    case "tiered": {
+      const r = tieredRoof(ring);
+      return <>
+        <polygon points={P(ring)} fill="var(--map-tile-dark)" />
+        <polygon points={P(r.upper)} {...ridge} fill="var(--map-tile)" />
+        {r.hips.map((h, i) => <path key={i} d={D(h)} {...ridge} />)}
+        <polygon points={P(r.top)} fill="var(--map-tile-dark)" stroke="var(--map-ridge)" strokeWidth={1.1} vectorEffect="non-scaling-stroke" />
+      </>;
+    }
+    case "hip": {
+      const r = hipRoof(ring);
+      return <>
+        <polygon points={P(ring)} fill="var(--map-tile)" />
+        {r.hips.map((h, i) => <path key={i} d={D(h)} stroke="var(--map-tile-dark)" strokeWidth={1.2} {...hair} />)}
+        <polygon points={P(r.top)} fill="var(--map-tile-dark)" />
+      </>;
+    }
+    case "crown": return <>
+      <polygon points={P(ring)} fill="var(--map-cream)" />
+      <polygon points={P(scaleRing(ring, 0.62))} fill="var(--map-tile)" />
+      <polygon points={P(scaleRing(ring, 0.3))} fill="var(--map-tile-dark)" />
+    </>;
+    case "brick": return <>
+      <polygon points={P(ring)} fill="var(--map-brick)" />
+      <polygon points={P(scaleRing(ring, 0.84))} fill="var(--map-roof-dark)" />
+    </>;
+    case "pavilion": return <>
+      <polygon points={P(ring)} fill="var(--map-ridge)" stroke="var(--map-tree)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+      <polygon points={P(scaleRing(ring, 0.78))} fill="var(--map-roof-grey)" />
+    </>;
+    case "hall": return <>
+      <polygon points={P(ring)} fill="var(--map-roof-grey)" />
+      {ring.length === 4 && pitchStripes(ring, 24).map((s, i) => <polygon key={i} points={P(s)} fill="var(--map-roof-grey-2)" />)}
+    </>;
+    case "dome": return <>
+      <polygon points={P(ring)} fill="var(--map-ridge)" />
+      <polygon points={P(scaleRing(ring, 0.7))} fill="var(--map-roof-grey)" />
+      <polygon points={P(scaleRing(ring, 0.32))} fill="var(--map-ridge)" />
+    </>;
+  }
+  return <polygon points={P(ring)} fill="var(--map-roof-grey)" />;
 });
 
 export type CanvasHandle = {
@@ -68,10 +180,12 @@ type Props = {
   pins: Pin[];
   /** screen space covered by floating UI, so fit/reset centre in the visible part */
   inset?: { right?: number; bottom?: number; top?: number };
+  /** show the north arrow and scale bar (the full campus map; small embedded maps leave them out) */
+  furniture?: boolean;
   onSelect: (placeId: string | null) => void;
 };
 
-export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, walk, follow, courseUp, onExplore, onSelect }, ref) {
+export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, walk, follow, courseUp, furniture, onExplore, onSelect }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const g = useRef<SVGGElement>(null);
@@ -87,6 +201,12 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const rotation = useRef({ course: 0, pivot: undefined as EN | undefined });
   const anims = useRef<AnimationPlaybackControls[]>([]);
   const reduceMotion = useReducedMotion();
+  // several canvases can be on one page (map, room locator), so gradient and pattern ids are per instance
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const ids = useMemo(() => ({ lake: `lake-${uid}`, plantation: `plantation-${uid}` }), [uid]);
+  const scaleBar = useRef<HTMLSpanElement>(null);
+  const scaleText = useRef<HTMLSpanElement>(null);
+  const northArrow = useRef<HTMLSpanElement>(null);
   const [ready, setReady] = useState(false);
   const [bucket, setBucket] = useState(0);
 
@@ -105,6 +225,11 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
       const [wx, wy] = el.dataset.world!.split(",").map(Number);
       el.setAttribute("transform", `translate(${s * (cos * wx - sin * wy) + ox} ${s * (sin * wx + cos * wy) + oy})`);
     });
+    // scale bar and north arrow follow the zoom and the travel-up rotation
+    const bar = niceScale(s);
+    if (scaleBar.current) scaleBar.current.style.width = `${bar.px}px`;
+    if (scaleText.current) scaleText.current.textContent = bar.metres >= 1000 ? `${bar.metres / 1000} km` : `${bar.metres} m`;
+    if (northArrow.current) northArrow.current.style.transform = `rotate(${-course}deg)`;
   }, [sc, tx, ty]);
   useLayoutEffect(() => { rotation.current = { course, pivot }; paint(); }, [course, pivot, paint]);
   useMotionValueEvent(tx, "change", paint);
@@ -320,29 +445,61 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   /* ── scene ── */
   const places = useMemo(() => PLACES.map((p) => ({ p, fp: footprintOf(p), c: placeCenter(p), r: placeRadius(p) })), []);
   const dim = (k: PlaceKind) => (kinds.has(k) ? 1 : 0.22);
+  // a hidden kind keeps a faint roof so the campus still reads, the rest stay full strength
+  const dimRoof = (k: PlaceKind) => (kinds.has(k) ? 1 : 0.35);
   const showLabel = (p: Place) => (p.kind === "teaching" || p.id === "B1" ? true : bucket >= 1 && (p.kind !== "residence" || bucket >= 2));
 
   return (
-    <div ref={box} className="absolute inset-0 touch-none select-none overflow-hidden" style={{ background: "var(--map-ground)", cursor: dragging ? "grabbing" : "grab", opacity: ready ? 1 : 0, transition: reduceMotion ? "none" : "opacity .18s" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDouble} role="application" aria-label="Interactive campus map. Use the list beside the map to browse places with a keyboard.">
+    <div ref={box} className="absolute inset-0 touch-none select-none overflow-hidden" style={{ background: "var(--map-outside)", cursor: dragging ? "grabbing" : "grab", opacity: ready ? 1 : 0, transition: reduceMotion ? "none" : "opacity .18s" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDouble} role="application" aria-label="Interactive campus map. Use the list beside the map to browse places with a keyboard.">
       <svg ref={svg} width="100%" height="100%" className="block" aria-hidden>
+        <defs>
+          <radialGradient id={ids.lake} cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stopColor="var(--map-water-deep)" />
+            <stop offset="100%" stopColor="var(--map-water)" />
+          </radialGradient>
+          {/* palm rows, 9 m apart, offset every other row (world metres: the pattern zooms with the map) */}
+          <pattern id={ids.plantation} patternUnits="userSpaceOnUse" width={9} height={15.6}>
+            <rect width={9} height={15.6} fill="var(--map-outside)" />
+            <circle cx={2.25} cy={3.9} r={2.6} fill="var(--map-outside-dot)" />
+            <circle cx={6.75} cy={11.7} r={2.6} fill="var(--map-outside-dot)" />
+          </pattern>
+        </defs>
         <g ref={g}>
-          <Static />
+          <Static ids={ids} />
+          {/* the walking route sits on the paths, under the buildings, with a light casing so it reads on any ground */}
+          {walk?.route && walk.route.points.length > 1 && <path d={D(walk.route.points)} fill="none" stroke="#ffffff" strokeOpacity={0.9} strokeWidth={7.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           {walk?.route && walk.route.points.length > 1 && (
             <path data-walk-route="2d" d={D(walk.route.points)} fill="none" stroke={walk.route.roadPreview ? "#d97706" : walk.remainingPath ? "#94a3b8" : "#146ada"} strokeDasharray={walk.route.roadPreview ? "7 5" : undefined} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
           {walk?.remainingPath && walk.remainingPath.length > 1 && <path data-walk-remaining="2d" d={D(walk.remainingPath)} fill="none" stroke="#146ada" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
-          {/* building shadows give a little depth without a 3D engine */}
-          {places.filter((x) => x.fp).map(({ p, fp }) => <polygon key={"s" + p.id} points={P(fp!.map((q) => [q[0] + 1.6, q[1] - 1.6] as EN))} fill="#000" opacity={0.16 * dim(p.kind)} />)}
-          {GEO.buildings.filter((b) => !b.name || !PLACES.some((p) => p.osm === b.name)).map((b, i) => <polygon key={"u" + i} points={P(b.ring)} fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" strokeWidth={0.8} vectorEffect="non-scaling-stroke" opacity={0.7} />)}
+          {/* sun shadows: length from each building's approximate height, direction from the 3D map's day sun */}
+          {BUILDINGS.map((b) => <path key={"s" + b.key} d={b.shadow} fill="var(--map-shadow)" opacity={b.place ? dim(b.place.kind) : 1} pointerEvents="none" />)}
+          {BUILDINGS.map((b) => (
+            <g key={"r" + b.key} opacity={b.place ? dimRoof(b.place.kind) : 0.9} style={{ transition: "opacity .25s" }} pointerEvents="none">
+              <Roof ring={b.ring} roof={b.roof} />
+            </g>
+          ))}
+          {/* the tappable footprint over each roof: a hairline edge, and the selection */}
           {places.filter((x) => x.fp).map(({ p, fp }) => {
             const sel = selected === p.id;
             return (
-              <polygon key={p.id} data-place={p.id} points={P(fp!)} fill={fillFor(p.kind)} stroke={sel ? "var(--accent)" : "var(--map-bldg-stroke)"} strokeWidth={sel ? 3 : 1} vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity={dim(p.kind)} style={{ cursor: "pointer", transition: "opacity .25s, stroke .15s" }} />
+              <polygon key={p.id} data-place={p.id} points={P(fp!)} fill={sel ? "color-mix(in srgb, var(--accent) 22%, transparent)" : "transparent"} stroke={sel ? "var(--accent)" : "var(--map-bldg-stroke)"} strokeOpacity={sel ? 1 : 0.75} strokeWidth={sel ? 3 : 0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" style={{ cursor: "pointer", transition: "stroke .15s, fill .15s" }} />
             );
           })}
-          {places.filter((x) => !x.fp).map(({ p, c }) => (
-            <circle key={p.id} data-place={p.id} cx={c[0]} cy={-c[1]} r={selected === p.id ? 14 : 10} fill={fillFor(p.kind)} stroke={selected === p.id ? "var(--accent)" : KIND_COLOR[p.kind]} strokeWidth={selected === p.id ? 3 : 1.5} vectorEffect="non-scaling-stroke" opacity={dim(p.kind)} style={{ cursor: "pointer", transition: "r .2s, opacity .25s" }} />
-          ))}
+          {places.filter((x) => !x.fp).map(({ p, c }) => {
+            const sel = selected === p.id;
+            // the track and the courts are drawn on the ground already, so their target is invisible until selected
+            const area = p.id === "TRACK" ? 48 : p.id === "COURTS" ? 34 : 9;
+            return (
+              <g key={p.id} opacity={dim(p.kind)}>
+                {p.id === "STATUE" && <>
+                  <circle cx={c[0]} cy={-c[1]} r={6} fill="var(--map-paving)" stroke="var(--map-ridge)" strokeWidth={1.2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                  <circle cx={c[0]} cy={-c[1]} r={2.4} fill="var(--map-bronze)" pointerEvents="none" />
+                </>}
+                <circle data-place={p.id} cx={c[0]} cy={-c[1]} r={area} fill={sel ? "color-mix(in srgb, var(--accent) 18%, transparent)" : "transparent"} stroke={sel ? "var(--accent)" : "none"} strokeWidth={3} vectorEffect="non-scaling-stroke" style={{ cursor: "pointer", transition: "fill .15s" }} />
+              </g>
+            );
+          })}
           {walk?.fix && <circle pointerEvents="none" cx={walk.fix.point[0]} cy={-walk.fix.point[1]} r={walk.fix.accuracy} fill="#449cff" fillOpacity={0.19} stroke="#146ada" strokeOpacity={0.6} vectorEffect="non-scaling-stroke" strokeDasharray={walk.fix.accuracy > 35 ? "4 4" : undefined} />}
         </g>
 
@@ -350,9 +507,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
         <g aria-hidden>
           {places.filter((x) => showLabel(x.p) && kinds.has(x.p.kind) && !pins.some((q) => q.place === x.p.id)).map(({ p, c }) => (
             <g key={"l" + p.id} data-world={`${c[0]},${-c[1]}`} style={{ pointerEvents: "none" }}>
-              <text textAnchor="middle" dy="0.35em" fontSize={p.kind === "teaching" ? 13 : 11} fontWeight={700} fill="var(--label)" stroke="var(--map-ground)" strokeWidth={3.5} paintOrder="stroke" strokeLinejoin="round" style={{ fontFamily: "var(--font-sans)", letterSpacing: "-0.01em" }}>
-                {p.id === "CANTEEN" ? "Canteen" : p.id === "CAFE" ? "Café" : p.id === "TRACK" ? "Track & Field" : p.id === "COURTS" ? "Courts" : p.id === "STATUE" ? "Statue" : p.id === "GATE" ? "East Gate" : p.id}
-              </text>
+              <PlaceLabel text={labelOf(p)} kind={p.kind} large={p.kind === "teaching"} selected={selected === p.id} />
             </g>
           ))}
           {pins.map((pin, i) => (
@@ -365,9 +520,41 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
           </g>}
         </g>
       </svg>
+      {furniture && (
+        // top right, below the travel-direction toggle when walking shows it
+        <div aria-hidden data-map-furniture="true" className="pointer-events-none absolute z-[1] flex flex-col items-end gap-1.5" style={{ top: (walk?.fix ? 56 : 0) + 12, right: (inset?.right ?? 0) + 12 }}>
+          <span className="glass grid h-9 w-9 place-items-center rounded-full shadow-sm" title="North">
+            <span ref={northArrow} className="flex flex-col items-center leading-none" style={{ transition: reduceMotion ? "none" : "transform .3s" }}>
+              <svg width="10" height="14" viewBox="0 0 12 16"><path d="M6 0 L11 9 L6 7 L1 9 Z" fill="var(--red)" /><path d="M6 16 L11 9 L6 11 L1 9 Z" fill="var(--label-3)" /></svg>
+              <span className="mt-[1px] text-[0.55rem] font-bold text-label">N</span>
+            </span>
+          </span>
+          <span data-map-scale="true" className="glass flex items-end gap-1.5 rounded-lg px-2 py-1 text-[0.65rem] font-semibold text-label-2">
+            <span ref={scaleBar} className="mb-[3px] block h-[5px] border-x-2 border-b-2 border-current" style={{ width: 40 }} />
+            <span ref={scaleText}>50 m</span>
+          </span>
+        </div>
+      )}
     </div>
   );
 });
+
+const LABEL_NAMES: Record<string, string> = { CANTEEN: "Canteen", CAFE: "Café", TRACK: "Track & Field", COURTS: "Courts", STATUE: "Statue", GATE: "East Gate" };
+const labelOf = (p: Place) => LABEL_NAMES[p.id] ?? p.id;
+
+/** A place name on a small pill with its kind's colour, readable over red tiles, grass or water. */
+function PlaceLabel({ text, kind, large, selected }: { text: string; kind: PlaceKind; large: boolean; selected: boolean }) {
+  const size = large ? 12.5 : 11;
+  // the font is not measured: an estimate of its advance keeps the pill snug enough
+  const w = Math.ceil(text.length * size * 0.6) + 22, h = size + 9;
+  return (
+    <g>
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} fill="var(--surface)" fillOpacity={0.92} stroke={selected ? "var(--accent)" : "var(--sep)"} strokeWidth={selected ? 1.5 : 1} style={{ filter: "drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.18))" }} />
+      <circle cx={-w / 2 + 9} cy={0} r={3.4} fill={KIND_COLOR[kind]} />
+      <text x={6} textAnchor="middle" dy="0.35em" fontSize={size} fontWeight={700} fill="var(--label)" style={{ fontFamily: "var(--font-sans)", letterSpacing: "-0.01em" }}>{text}</text>
+    </g>
+  );
+}
 
 function Marker({ label, tone, delay }: { label: string; tone: "accent" | "green" | "orange"; delay: number }) {
   const color = tone === "accent" ? "var(--accent)" : tone === "green" ? "var(--green)" : "var(--orange)";

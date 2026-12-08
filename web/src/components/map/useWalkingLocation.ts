@@ -17,19 +17,29 @@ export function useWalkingLocation(enabled: boolean, attempt: number, onFix: (fi
 
     const geo = navigator.geolocation;
     let watch: number | undefined;
+    let retryTimer: number | undefined;
     let generation = 0;
     let denied = false;
     let lastTimestamp = -Infinity;
     let previousFix: Fix | null = null;
 
+    function clearRetry() {
+      if (retryTimer !== undefined) {
+        window.clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+    }
+
     function stop() {
       generation++;
+      clearRetry();
       if (watch !== undefined) geo.clearWatch(watch);
       watch = undefined;
     }
 
     function resume() {
       if (document.hidden || watch !== undefined || denied) return;
+      clearRetry();
       const active = ++generation;
       lastTimestamp = -Infinity;
       previousFix = null;
@@ -52,10 +62,14 @@ export function useWalkingLocation(enabled: boolean, attempt: number, onFix: (fi
           if (error.code === 1) {
             denied = true;
             stop();
+          } else {
+            // On iOS Safari, a transient timeout or unavailable error can stall watchPosition; restart cleanly.
+            stop();
+            retryTimer = window.setTimeout(resume, 2_500);
           }
           publish({ kind: error.code === 1 ? "denied" : error.code === 3 ? "timeout" : "unavailable" });
         },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 12_000 },
+        { enableHighAccuracy: true, maximumAge: 5_000, timeout: 20_000 },
       );
     }
 

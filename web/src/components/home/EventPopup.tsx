@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
-import { ArrowUpRight, Clock, MapPin, X } from "lucide-react";
+import { ArrowUpRight, Clock, MapPin, Trash2, X } from "lucide-react";
 import { dateLabel } from "@/lib/events/checks";
 import { timeText, type TimelineItem } from "@/lib/calendar/timeline";
 import { Pill, toneClass } from "@/components/ui/kit";
@@ -24,8 +24,9 @@ const OPENS: Record<TimelineItem["kind"], string> = {
  * A quiet detail card for one calendar item. It floats on a glass material over a light scrim
  * (a bottom sheet on a phone, centred on a larger screen), so the student reads the facts first
  * and only goes to the page if they choose to.
+ * `onRemove` is passed only for something the student saved and may take away here (a study session).
  */
-export function EventPopup({ item, onClose }: { item: TimelineItem | null; onClose: () => void }) {
+export function EventPopup({ item, onClose, onRemove }: { item: TimelineItem | null; onClose: () => void; onRemove?: () => void }) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -103,7 +104,11 @@ export function EventPopup({ item, onClose }: { item: TimelineItem | null; onClo
               )}
             </dl>
 
-            <div className="mt-6 flex gap-2">
+            {onRemove && (
+              <button type="button" onClick={onRemove} className="press btn btn-plain mt-5 text-red"><Trash2 size={16} aria-hidden /> Remove study session</button>
+            )}
+
+            <div className={`${onRemove ? "mt-3" : "mt-6"} flex gap-2`}>
               <button type="button" onClick={onClose} className="press btn btn-plain flex-1">Close</button>
               <Link href={item.href} data-autofocus className="press btn btn-primary flex-[1.4]">{OPENS[item.kind]} <ArrowUpRight size={16} aria-hidden /></Link>
             </div>

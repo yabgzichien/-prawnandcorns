@@ -10,7 +10,7 @@ for (const width of [320, 390, 1440]) {
     await expect(name).toBeVisible();
     await expect(name).toHaveCSS("white-space","nowrap");
     await expect(name).toHaveCSS("text-overflow","ellipsis");
-    expect(await name.evaluate(e=>e.getBoundingClientRect().height)).toBeLessThan(30);
+    expect(await name.evaluate(e=>e.getBoundingClientRect().height)).toBeLessThan(36); // one line of the display face, not two
     await page.getByRole("button",{name:"Customize agent",exact:true}).click();
     await expect(page.getByRole("dialog",{name:"Customize agent"}).getByLabel("Agent name")).toHaveValue("CompassVeryLongAssistantName1234");
     await page.getByRole("button",{name:"Close agent settings"}).click();

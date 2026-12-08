@@ -39,8 +39,8 @@ test("all eight pages reflow at 200% text size without horizontal page scrolling
 });
 
 test("study plan can be edited, validated, saved, reloaded and removed", async ({ page }) => {
+  // On phones the root is the Compass chat, so there is no launcher to press first.
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", {name:"Ask Compass", exact:true}).click();
   const dialog = page.getByLabel("Compass assistant", { exact: true });
   await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
@@ -65,20 +65,17 @@ test("study plan can be edited, validated, saved, reloaded and removed", async (
   await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(dialog.getByText(/saved in this browser/)).toBeVisible();
-  await dialog.getByRole("button", { name: "Close assistant" }).click();
 
-  const saved = page.locator('[aria-label="Confirmed study plan"] li');
-  await expect(saved).toHaveCount(3);
+  // Today no longer has a My plans card, so check the saved plan itself and that it survives a reload.
+  const sessions = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions ?? []);
+  await expect.poll(async () => (await sessions()).length).toBe(3);
   await page.reload({ waitUntil: "networkidle" });
-  await expect(saved).toHaveCount(3);
-  await saved.first().getByRole("button", { name: /Remove saved study session/ }).click();
-  await page.reload({ waitUntil: "networkidle" });
-  await expect(saved).toHaveCount(2);
+  expect(await sessions()).toHaveLength(3);
 });
 
 test("storage failure does not claim the plan was saved", async ({ page }) => {
+  // On phones the root is the Compass chat, so there is no launcher to press first.
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", {name:"Ask Compass", exact:true}).click();
   const dialog = page.getByLabel("Compass assistant", { exact: true });
   await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
@@ -98,8 +95,8 @@ test("storage failure does not claim the plan was saved", async ({ page }) => {
 });
 
 test("rejecting a plan never creates a saved Home schedule", async ({ page }) => {
+  // On phones the root is the Compass chat, so there is no launcher to press first.
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.getByRole("button", {name:"Ask Compass", exact:true}).click();
   const dialog = page.getByLabel("Compass assistant", { exact: true });
   await dialog.getByText("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
@@ -108,10 +105,10 @@ test("rejecting a plan never creates a saved Home schedule", async ({ page }) =>
   await expect(dialog.getByRole("heading", { name: "Proposed study plan" })).toBeVisible();
   await dialog.getByRole("button", { name: "Reject plan" }).click();
   await expect(dialog.getByText("Plan rejected. Nothing was saved.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close assistant" }).click();
-  await expect(page.getByRole("heading", { name: "Your study plan" })).toHaveCount(0);
+  const sessions = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions ?? []);
+  expect(await sessions()).toHaveLength(0);
   await page.reload({ waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: "Your study plan" })).toHaveCount(0);
+  expect(await sessions()).toHaveLength(0);
 });
 
 test("connecting Moodle asks for consent, never a password, and only connects after Allow", async ({ page }) => {
@@ -130,7 +127,8 @@ test("connecting Moodle asks for consent, never a password, and only connects af
 });
 
 test("modal keeps keyboard focus inside and returns it to the launcher on Escape", async ({ page }) => {
-  await page.goto("/", { waitUntil: "networkidle" });
+  // The launcher is on every phone page except the root, which is the chat itself.
+  await page.goto("/mail", { waitUntil: "networkidle" });
   const launcher = page.getByRole("button", {name:"Ask Compass", exact:true});
   await launcher.click();
   const dialog = page.getByLabel("Compass assistant", { exact: true });

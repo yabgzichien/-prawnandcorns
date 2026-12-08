@@ -3,6 +3,7 @@ import { isSocialReactionCandidate, sanitizeInteractionContext, sanitizeReaction
 import { reactionBudget } from "@/lib/reaction-budget";
 import { runReactionFollowUp } from "@/lib/reaction-follow-up";
 import { runGeminiWithFallback } from "@/lib/gemini-agent";
+import { campusKnowledgeSearch } from "@/lib/knowledge/server";
 import { createDemoExecutor, prepareDemoMemoryContext } from "@/lib/gemini-tools";
 import { isAllowedAgentOrigin } from "@/lib/agent-origin";
 import { readJsonBodyWithinLimit, RequestBodyTooLargeError } from "@/lib/request-body";
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
       const result = await runGeminiWithFallback({
         prompt, apiKey: config.apiKey, provider: config.provider, model, fallbackModel, memoryContext, interactions, allowSocialReaction, addressName, agentName,
         signal: request.signal,
-        executeTool: createDemoExecutor({ prompt, context, apiKey: config.apiKey, provider: config.provider, model: config.model, signal: request.signal }),
+        executeTool: createDemoExecutor({ prompt, context, apiKey: config.apiKey, provider: config.provider, model: config.model, signal: request.signal, searchKnowledge: campusKnowledgeSearch }),
       });
       return Response.json({ ...result, saved: false, mode: "gemini", data: "fictional_demo" }, { headers });
     }
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
             allowSocialReaction,
             stream: true,
             signal: request.signal,
-            executeTool: createDemoExecutor({ prompt, context, apiKey: config.apiKey, provider: config.provider, model: config.model, signal: request.signal }),
+            executeTool: createDemoExecutor({ prompt, context, apiKey: config.apiKey, provider: config.provider, model: config.model, signal: request.signal, searchKnowledge: campusKnowledgeSearch }),
             onEvent: (ev) => send(ev as unknown as Record<string, unknown>),
           });
           send({ type: "final", ...result, saved: false, mode: "gemini", data: "fictional_demo" });

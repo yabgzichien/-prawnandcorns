@@ -33,15 +33,16 @@ test("A: a fictional campus update leads to an approval-gated repair", async ({ 
   await presenter.getByRole("listitem").filter({ hasText: /Extend the Lab 6 report deadline/ }).getByRole("button", { name: "Trigger" }).click();
   await expect(chat(page).getByText("I noticed a new campus update.", { exact: false })).toBeVisible({ timeout: 15000 });
   await expect(chat(page).getByText("Review my latest campus updates", { exact: true })).toHaveCount(0);
-  await expect(chat(page).getByRole("heading", { name: "Proposed updates" })).toBeVisible({ timeout: 15000 });
+  // The review is a Ripple card: the impact first, then the suggested changes and one approval button.
+  await expect(chat(page).getByText("Review the impact", { exact: true })).toBeVisible({ timeout: 15000 });
   expect((await snapshot(page)).studySessions).toEqual(before.studySessions);
-  await chat(page).getByRole("button", { name: /Approve selected/ }).click();
-  await expect(chat(page).getByText(/Saved in this browser: moved a study session, added a reminder/)).toBeVisible();
+  await chat(page).getByRole("button", { name: /^Approve 2 changes/ }).click();
+  await expect(chat(page).getByRole("button", { name: "Undo", exact: true }).first()).toBeVisible();
   const after = await snapshot(page);
   expect(after.studySessions).not.toEqual(before.studySessions);
   expect(after.reminders).toHaveLength(1);
   await chat(page).getByRole("button", { name: "Undo", exact: true }).first().click();
-  await expect(chat(page).getByRole("button", { name: /Approve selected/ })).toBeVisible();
+  await expect(chat(page).getByRole("button", { name: /^Approve 2 changes/ })).toBeVisible();
   expect((await snapshot(page)).studySessions).toEqual(before.studySessions);
   await presenter.close();
 });
@@ -70,13 +71,13 @@ test("B: a student reviews and simulates sending an email", async ({ page }) => 
 test("C: conversational next-class lookup opens the correct campus map", async ({ page }) => {
   await page.goto("/");
   await ask(page, "When is my next class?");
-  const mapLink = chat(page).getByRole("link", { name: "Show on map" });
-  await expect(mapLink).toBeVisible({ timeout: 15000 });
+  // Show on map is a button that opens the campus map workspace with the room as the destination.
+  const mapButton = chat(page).getByRole("button", { name: "Show on map" }).first();
+  await expect(mapButton).toBeVisible({ timeout: 15000 });
   await expect(chat(page).getByText("A3-601", { exact: true }).first()).toBeVisible();
-  const target = new URL((await mapLink.getAttribute("href"))!, page.url());
-  expect(target.searchParams.get("section")).toBe("map");
-  expect(target.searchParams.get("focus")).toBe("A3-601");
-  await mapLink.click();
-  await expect(page).toHaveURL(target.href);
-  await expect(page.getByRole("region", { name: "Campus map details" })).toBeVisible();
+  await mapButton.click();
+  await expect(page).toHaveURL(/\/workspace\?task=/);
+  await expect(page.getByRole("heading", { name: "Campus map" })).toBeVisible();
+  await expect(page.getByText("Destination: A3-601")).toBeVisible();
+  await expect(page.getByText("A3-601, Lecture Hall 601")).toBeVisible();
 });

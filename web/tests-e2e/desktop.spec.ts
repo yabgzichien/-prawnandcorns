@@ -64,20 +64,14 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   expect(requested).toEqual(["gemini-4-hydrogen", "gemini-2.5-flash"]);
 });
 
-test("default desktop summary cards align beside the assistant and above the calendar", async ({ page }) => {
+test("desktop Today puts the briefing beside the assistant and the calendar below it", async ({ page }) => {
+  // Today is the Daily briefing and the Master calendar beside the inline assistant (the summary cards were retired).
   await page.goto("/");
-  const cards = page.locator(".today-summary > section");
-  await expect(cards).toHaveCount(3);
-  const boxes = await cards.evaluateAll(elements => elements.map(el => el.getBoundingClientRect().toJSON()));
-  for (const box of boxes) {
-    expect(box.y).toBe(boxes[0].y);
-    expect(Math.abs(box.width - boxes[0].width)).toBeLessThan(1);
-    expect(box.height).toBe(boxes[0].height);
-  }
-  const chat = await page.getByRole("complementary", { name: "Compass assistant" }).boundingBox();
-  const calendar = await page.getByRole("region", { name: "Master calendar" }).boundingBox();
-  expect(chat!.x + chat!.width).toBeLessThan(boxes[0].x);
-  expect(calendar!.y).toBeGreaterThanOrEqual(boxes[0].bottom);
+  const chat = (await page.getByRole("complementary", { name: "Compass assistant" }).boundingBox())!;
+  const briefing = (await page.getByRole("region", { name: "Daily briefing" }).boundingBox())!;
+  const calendar = (await page.getByRole("region", { name: "Master calendar" }).boundingBox())!;
+  expect(chat.x + chat.width).toBeLessThan(briefing.x);
+  expect(calendar.y).toBeGreaterThanOrEqual(briefing.y + briefing.height);
 });
 
 test("Today reflows during dragging and supports keyboard resize and reset", async ({ page }) => {
@@ -103,8 +97,6 @@ test("Today reflows during dragging and supports keyboard resize and reset", asy
       )).toBe(true);
     }
     await page.mouse.up();
-    const cards = await page.locator(".today-summary > section").evaluateAll(els => els.map(el => el.getBoundingClientRect().top));
-    expect(cards[2]).toBeGreaterThan(cards[0]);
     await divider.focus();
     await page.keyboard.press("Home");
     await expect.poll(async () => (await chat.boundingBox())!.width).toBe(304);
@@ -114,21 +106,16 @@ test("Today reflows during dragging and supports keyboard resize and reset", asy
     await expect.poll(async () => (await chat.boundingBox())!.width).toBe(initial);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(divider).toBeHidden();
-  expect((await dashboard.boundingBox())!.y).toBeGreaterThan((await chat.boundingBox())!.y);
+  await expect(divider).toBeHidden(); // on phones the root is the chat alone; Today is its own tab
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("calendar, chat, customization and navigation", async ({page}) => {
+test("calendar, chat and navigation", async ({page}) => {
   await page.goto("/");
   await page.getByRole("button",{name:"Plan a break",exact:true}).click();
   await expect(page.getByLabel("Smart gap planner")).toBeVisible();
   await page.getByText("Month",{exact:true}).first().click();
   await expect(page.getByRole("button",{name:"Next month"})).toBeVisible();
-  await page.getByRole("button",{name:"Customise",exact:true}).click();
-  await page.getByRole("switch",{name:"Show My plans"}).click();
-  await page.getByRole("button",{name:"Done",exact:true}).click();
-  await expect(page.locator('[data-widget="plans"]')).toHaveCount(0);
   await expect(page.getByRole("link",{name:"Student hub",exact:true})).toHaveCount(0);
   // mid-conversation, the campus tools are in Explore tools
   await page.getByRole("button",{name:"Add attachments or tools"}).click();

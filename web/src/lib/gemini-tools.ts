@@ -16,6 +16,7 @@ import { makeModelGuidedRequest } from "./model-guided-questions.ts";
 import { composeEmail } from "./email.ts";
 import { cleanStudentName } from "./onboarding.ts";
 import { draftTicket } from "./aska.ts";
+import type { SearchResponse } from "./knowledge/search.ts";
 import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, leaveWarnings, rangeLabel } from "./leave.ts";
 import { findRooms, parseRoomRequest } from "./library/search.ts";
 import { checkApplication, problemsOf, warningsOf } from "./events/checks.ts";
@@ -133,6 +134,8 @@ export type DemoExecutorOptions = {
   model: string;
   fetcher?: typeof fetch;
   signal?: AbortSignal;
+  /** Public-page search, injected by the route so this file stays loadable in Node tests. */
+  searchKnowledge?: (query: string) => Promise<SearchResponse>;
 };
 
 /**
@@ -557,6 +560,17 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
           },
           summary: `Prepared a leave slip for ${rangeLabel(made.draft.start, made.draft.end)}; ${missed.length} class${missed.length === 1 ? "" : "es"}; not confirmed`,
           card: { kind: "leave", draft: made.draft, datesAssumed: made.datesAssumed, reasonAssumed: made.reasonAssumed },
+        };
+      }
+      case "search_campus_info": {
+        const query = typeof args.query === "string" ? args.query.trim().slice(0, 300) : "";
+        if (!query || !options.searchKnowledge) return { value: { error: "Public page search is not available. Say so; do not answer from memory." }, summary: "Public page search unavailable" };
+        const found = await options.searchKnowledge(query);
+        const best = found.results[0];
+        return {
+          value: { coverage: found.coverage, mode: found.mode, suggestedOffice: found.suggestedOffice, results: found.results.map((r) => ({ n: r.n, title: r.title, section: r.section, owner: r.owner, fetchedOn: r.fetchedOn, stale: r.stale, text: r.text })) },
+          summary: `${found.mode === "hybrid" ? "Hybrid" : "Keyword"} search of public pages: ${found.coverage === "none" ? "nothing matched" : `${found.results.length} passage${found.results.length === 1 ? "" : "s"}, best ${best?.title}`}`,
+          card: { kind: "sources", search: found, query },
         };
       }
       case "prepare_aska_ticket": {

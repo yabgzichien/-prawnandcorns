@@ -883,3 +883,19 @@ Acceptance checks: each of the five cards opens its own list without opening cha
 Use animated flex growth on the desktop tile row so a hovered tile widens and gently shifts its neighbours. Scaling alone would overlap adjacent tiles. Keep the existing compact grid on narrower screens and disable this movement for reduced motion and touch input. No new interaction state or dependencies.
 
 Acceptance checks: each desktop tile expands smoothly, neighbours move without overlap, the row returns on pointer exit, actions and keyboard focus remain available, and narrow layouts retain their grid.
+## UX-ADR-031: A 2D campus map drawn in the 3D campus's materials
+
+**Date:** 7 December 2026
+**Status:** Accepted for the current branch, pending team review
+
+**Problem:** The 2D map was flat pastel shapes. Students who had seen the 3D map, or the campus itself, could not match its blocks to what they saw: every building was the same tinted box, the track and courts had no markings, and nothing told them which way was north or how far a place was.
+
+**Options reviewed:**
+
+- Render the 3D scene from straight above as the 2D map. Most faithful, but it loads three.js for every map visit and loses the crisp vector labels, routes and fast pan the 2D map exists for.
+- Use satellite tiles. Real, but needs a remote tile service and licence, shows no labels or demo data boundaries, and would not work offline.
+- Keep the SVG map and redraw it in the 3D campus's materials, from the same OpenStreetMap geometry. Cheap to render, no new dependency, and keeps every interaction.
+
+**Decision:** The third option. A pure geometry module (`web/src/lib/campus-map-2d.ts`) gives each footprint a roof style taken from `components/map3d` (red tiled corners round a courtyard on A1, A2, A4 and A5, A3's two-tier roof, the Lingyun crowns, the D blocks' brick, B1's ribbed hall roof, the canteen's white ring with greenery) and a sun shadow whose length comes from the place's storeys and whose direction comes from the 3D day sun. The ground gets roads with kerbs and centre lines, terracotta walkways, a wooden footbridge, a shore round a lake that deepens, an eight-lane track and marked courts, shaded trees, and a palm plantation pattern outside the boundary. Labels become small pills with the kind's colour dot, because the roofs now carry material colour instead of kind colour. The full map gains a north arrow, which turns with travel-up walking, and a scale bar. Smaller embedded maps (room locator, journey lab) leave both out.
+
+**Acceptance:** Tapping any building, the track, the courts, the statue and the gate still selects it. Filters still fade hidden kinds. Walking routes, the location dot and pins stay on top and readable, with a light casing under the route. Light and dark themes both have tokens. Heights and roof styles are approximate and the attribution line is unchanged. Checked in Chromium at 1280 and 390 px, light and dark. Not checked: Safari, Firefox, real phones, screen readers.

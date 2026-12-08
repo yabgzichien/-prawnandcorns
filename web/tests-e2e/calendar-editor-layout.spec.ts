@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 540 }]) {
   test(`calendar editor fits content and keeps actions reachable at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/", { waitUntil: "networkidle" });
+    // The calendar lives on Today: /today on every width (on phones the root is the chat).
+    await page.goto("/today", { waitUntil: "networkidle" });
     const calendar = page.getByRole("region", { name: "Master calendar" });
     await calendar.getByRole("button", { name: "Add to calendar or to-do" }).click();
     const modal = page.getByRole("dialog", { name: "Add to calendar" });

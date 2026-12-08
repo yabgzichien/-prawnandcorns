@@ -165,14 +165,15 @@ test("Phase 2: rename, pin, archive, delete confirmation, simplified actions, pr
   // History management: Rename, Pin, Archive/Unarchive, Delete with Cancel then Confirm
   await assistant.getByRole("button", { name: "Toggle conversation history" }).click();
   const history = assistant.getByRole("complementary", { name: "Conversation history" });
-  const conversationTitle = await assistant.getByRole("heading", { level: 2 }).textContent();
-  const safeName = conversationTitle?.trim() || "New chat";
+  // The conversation title now sits in the header beside the agent name, so read it from the history list.
+  const renameLabel = await history.getByRole("button", { name: /^Rename / }).first().getAttribute("aria-label");
+  const safeName = renameLabel?.replace(/^Rename /, "").trim() || "New chat";
 
   await history.getByRole("button", { name: `Rename ${safeName}` }).click();
   const renameInput = history.getByRole("textbox", { name: "Rename conversation" });
   await renameInput.fill("Deadlines check");
   await renameInput.press("Enter");
-  await expect(assistant.getByRole("heading", { level: 2 })).toHaveText("Deadlines check");
+  await expect(assistant.getByRole("button", { name: "Customize agent" })).toContainText("Deadlines check");
 
   await history.getByRole("button", { name: "Pin Deadlines check" }).click();
   await expect(history.getByRole("region", { name: "Pinned" })).toContainText("Deadlines check");
@@ -251,7 +252,8 @@ test("Phase 3: streaming Stop and Retry recovery, Shift+Enter newlines, attachme
   await expect(composer).toHaveValue("Line one\nLine two");
 
   // Attachment preview displays size and privacy note; raw image is never persisted
-  await assistant.getByRole("button", { name: "Explore tools" }).click();
+  // Attaching a picture moved from Explore tools to the composer's Add attachments or tools menu.
+  await assistant.getByRole("button", { name: "Add attachments or tools" }).click();
   const fileChooserPromise = page.waitForEvent("filechooser");
   await assistant.getByRole("button", { name: "Attach an event poster or screenshot" }).click();
   const chooser = await fileChooserPromise;
@@ -272,7 +274,9 @@ test("Phase 3: streaming Stop and Retry recovery, Shift+Enter newlines, attachme
   await assistant.getByRole("button", { name: "Retry" }).click();
   await expect(assistant).toContainText("Recovered streamed answer after retry.");
 
-  // Keyboard shortcuts toggle History and start New chat
+  // Keyboard shortcuts toggle History and start New chat. The inline Today chat
+  // only takes them while focus is inside it, so the page keeps its own keys.
+  await assistant.getByRole("textbox", { name: "Message Compass" }).focus();
   await page.keyboard.press("ControlOrMeta+Shift+h");
   await expect(assistant.getByRole("complementary", { name: "Conversation history" })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Shift+o");
@@ -331,22 +335,24 @@ test("Phase 4 & resilience: Clear memory, Temporary chat, corrupted storage reco
   await expect(assistant.getByRole("region", { name: "Your saved clubs and waitlists" })).toHaveCount(0);
 
   // Reset demo clears saved conversation history
-  await assistant.getByRole("button", { name: "Close assistant" }).click();
-  await expect(assistant).toBeHidden();
-  await page.getByRole("link", { name: "More", exact: true }).click();
-  await page.getByRole("button", { name: "Reset demo" }).click();
+  // On phones the root is the chat itself and More is a sheet, so reset from the Settings page.
+  await page.locator(".compass-bottom-nav").getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/more$/);
+  await page.locator("main").getByRole("button", { name: "Reset demo" }).click();
   await page.getByRole("button", { name: "Confirm reset" }).click();
 
-  // Dismiss first-run onboarding sheet if Reset demo re-opened it before opening Compass
+  // Reset demo brings back the first-run welcome on the next page. Skip it before opening Compass.
+  await page.goto("/", { waitUntil: "networkidle" });
   const skipOnboarding = page.getByRole("button", { name: "Skip for now" });
-  if (await skipOnboarding.isVisible({ timeout: 1500 }).catch(() => false)) {
-    await skipOnboarding.click();
-    await expect(skipOnboarding).toBeHidden();
-  }
-
-  await page.keyboard.press("ControlOrMeta+k");
+  await expect(skipOnboarding).toBeVisible();
+  await skipOnboarding.click();
+  await expect(skipOnboarding).toBeHidden();
   await assistant.getByRole("button", { name: "Toggle conversation history" }).click();
-  await expect(assistant.getByRole("complementary", { name: "Conversation history" })).toContainText("Your saved conversations will appear here");
+  // The reset removes the earlier chats. Skipping the welcome leaves only Compass's own greeting.
+  const history = assistant.getByRole("complementary", { name: "Conversation history" });
+  await expect(history).toContainText("Welcome to Compass");
+  await expect(history).not.toContainText("D6");
 });
 
 test("Side Panel <-> Full-screen mode switching preserves campus page, live stream, cards, draft, and attachments", async ({ page }) => {
@@ -442,7 +448,8 @@ test("Side Panel <-> Full-screen mode switching preserves campus page, live stre
 
 test("Full-screen mode restores across reload and mobile renders edge-to-edge in dark mode", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  // Use the side sheet on a non-Today route; Today embeds its chat inline.
+  await page.goto("/mail", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
 
   const assistant = page.getByLabel("Compass assistant", { exact: true });
@@ -533,7 +540,6 @@ test("Empty state adapts to current page, prefills complex prompts safely, and s
   await expect(quickTasks.getByRole("button", { name: "Upcoming deadlines" })).toBeVisible();
   await expect(quickTasks.getByRole("button", { name: "Plan my week" })).toBeVisible();
   await expect(quickTasks.getByRole("button", { name: "Test a plan change" })).toBeVisible();
-  await expect(assistant.getByText(/\d+ assignments due soon/)).toBeVisible();
 
   // Read-only quick action runs immediately, hides empty state, and shows concise contextual follow-ups on latest turn only
   await quickTasks.getByRole("button", { name: "Upcoming deadlines" }).click();

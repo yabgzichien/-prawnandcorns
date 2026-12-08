@@ -30,6 +30,7 @@ import { RoomsCard } from "./RoomsCard";
 import { BookingsCard } from "./BookingsCard";
 import { MyClubsCard } from "./MyClubsCard";
 import { DocumentsCard } from "./DocumentsCard";
+import { SourcesCard } from "./SourcesCard";
 import { EventFitCard } from "./EventFitCard";
 import { PlanEntryCard } from "./PlanEntryCard";
 import { GoalPlanCard } from "./GoalPlanCard";
@@ -309,6 +310,9 @@ export function AgentCardView({
 
     case "tool":
       return <ToolCard section={card.section} taskId={card.taskId} conversationId={lifecycle?.conversationId} />;
+
+    case "sources":
+      return <SourcesCard card={card} onNavigate={onNavigate} />;
 
     case "model-questions":
     case "guided-questions":

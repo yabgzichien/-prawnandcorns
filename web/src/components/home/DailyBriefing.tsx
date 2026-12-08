@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Check, ChevronDown, MapPin, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { TODO_CATEGORIES } from "@/lib/plans/entries";
 import { timeAlerts } from "@/lib/calendar/alerts";
@@ -14,6 +14,16 @@ import { suggestTodayPlan } from "@/lib/today-plan";
 import { useTimeline } from "./useTimeline";
 
 
+function subscribePreferences(listener: () => void) {
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
+}
+
+function readPreferences() {
+  try { return localStorage.getItem("compass:briefing-blocks") || "[]"; }
+  catch { return "[]"; }
+}
+
 export function DailyBriefing() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -26,13 +36,16 @@ export function DailyBriefing() {
     document.body.style.overflow = "hidden";
     return () => { node?.close(); document.body.style.overflow = overflow; invoker?.focus(); };
   }, [active]);
-  const [hidden, setHidden] = useState<string[]>([]);
-  useEffect(() => {
+  const storedPreferences = useSyncExternalStore(subscribePreferences, readPreferences, () => "[]");
+  const [localHidden, setHidden] = useState<string[] | null>(null);
+  const hidden = useMemo(() => {
+    if (localHidden) return localHidden;
     try {
-      const saved: unknown = JSON.parse(localStorage.getItem("compass:briefing-blocks") || "[]");
-      if (Array.isArray(saved)) setHidden(saved.filter(item => typeof item === "string"));
+      const saved: unknown = JSON.parse(storedPreferences);
+      return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string") : [];
     } catch { /* Local storage is optional. */ }
-  }, []);
+    return [];
+  }, [localHidden, storedPreferences]);
   const { studySessions, personalEvents, todos, bookings, submitted, preferences } = useApp();
   const campus = useCampus();
 

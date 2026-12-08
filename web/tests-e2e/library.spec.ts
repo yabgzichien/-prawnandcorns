@@ -64,8 +64,9 @@ test("the booking shows on Home and is saved across a reload", async ({ page }) 
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("tab", { name: /My bookings \(1\)/ }).click();
   await expect(page.getByRole("list", { name: "My library bookings" })).toContainText("N205");
+  // Today shows saved bookings in the Master calendar (Week view opens by default).
   await page.goto("/", { waitUntil: "networkidle" });
-  await expect(page.getByRole("region", { name: "Reminders and calendar entries" })).toContainText("Silent study room N205");
+  await expect(page.getByRole("region", { name: "Master calendar" })).toContainText("N205");
 });
 
 test("when the library closes a room the student booked, the booking is flagged in Compass", async ({ page, context }) => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { proposeStudyPlan, reconcileStudySessionTitles, validateStudySessions, sanitizeStudySessions, tryConfirmStudyPlan, type BusyBlock, type StudyTask, type StudySession } from "../src/lib/planning.ts";
+import { proposeStudyPlan, reconcileStudySessionTitles, validateStudySessions, sanitizeStudySessions, tryConfirmStudyPlan, tryRemoveStudySession, type BusyBlock, type StudyTask, type StudySession } from "../src/lib/planning.ts";
 
 const now = "2026-11-23T13:20:00+08:00";
 const monday = "2026-11-23T00:00:00+08:00";
@@ -102,4 +102,21 @@ test("confirmation saves only a fresh, valid proposal, leaving existing sessions
   const conflicting = tryConfirmStudyPlan([{ ...newSession, id: "changed", start: "2026-11-23T16:00:00+08:00", end: "2026-11-23T17:00:00+08:00" }], ok.sessions, tasks, classes, [], now);
   assert.equal(conflicting.ok, false);
   assert.deepEqual(ok.sessions, [newSession]);
+});
+
+test("removing a saved study session takes out only that one and leaves the input untouched", () => {
+  const saved = proposal().sessions;
+  assert.equal(saved.length, 3);
+  const copy = structuredClone(saved);
+  const removed = tryRemoveStudySession(saved, saved[1].id);
+  assert.equal(removed.ok, true);
+  if (!removed.ok) return;
+  assert.deepEqual(removed.removed, saved[1]);
+  assert.deepEqual(removed.sessions, [saved[0], saved[2]]);
+  // the list the caller still holds is the one Undo puts back, so it must not change
+  assert.deepEqual(saved, copy);
+
+  const again = tryRemoveStudySession(removed.sessions, saved[1].id);
+  assert.deepEqual(again, { ok: false, error: "That study session is no longer saved." });
+  assert.equal(tryRemoveStudySession([], "anything").ok, false);
 });

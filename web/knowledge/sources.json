@@ -1,0 +1,493 @@
+[
+  {
+    "id": "school-sem",
+    "url": "https://www.xmu.edu.my/index.php/SEM",
+    "scope": "programmes",
+    "owner": "School of Economics and Management",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School overview."
+  },
+  {
+    "id": "school-soc",
+    "url": "https://www.xmu.edu.my/index.php/SOC",
+    "scope": "programmes",
+    "owner": "School of Communication",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School overview."
+  },
+  {
+    "id": "school-cams",
+    "url": "https://www.xmu.edu.my/CAMS",
+    "scope": "programmes",
+    "owner": "China-ASEAN College of Marine Sciences",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School overview. No programme pages linked from it."
+  },
+  {
+    "id": "school-sass",
+    "url": "https://www.xmu.edu.my/SASS",
+    "scope": "programmes",
+    "owner": "School of Arts and Social Science",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School overview."
+  },
+  {
+    "id": "school-scds",
+    "url": "https://www.xmu.edu.my/SCDS",
+    "scope": "programmes",
+    "owner": "School of Computing and Data Science",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School overview. The alumni testimonial slider is removed by kb-fetch."
+  },
+  {
+    "id": "school-stcm",
+    "url": "https://www.xmu.edu.my/STCM",
+    "scope": "programmes",
+    "owner": "School of Traditional Chinese Medicine",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School overview. The alumni slider is removed by kb-fetch."
+  },
+  {
+    "id": "school-sair",
+    "url": "https://www.xmu.edu.my/SAIR",
+    "scope": "programmes",
+    "owner": "School of Artificial Intelligence and Robotics",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School overview."
+  },
+  {
+    "id": "school-somp",
+    "url": "https://www.xmu.edu.my/SOMP",
+    "scope": "programmes",
+    "owner": "School of Mathematics and Physics",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School overview."
+  },
+  {
+    "id": "school-sece",
+    "url": "https://sece.xmu.edu.my/",
+    "scope": "programmes",
+    "owner": "School of Energy and Chemical Engineering",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School home page on the separate SECE site. Award teasers and the banner slider (which name students) are removed by kb-fetch."
+  },
+  {
+    "id": "school-sfs",
+    "url": "https://www.xmu.edu.my/SFS/About-Us",
+    "scope": "programmes",
+    "owner": "School of Foundation Studies",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School overview."
+  },
+  {
+    "id": "sece-facilities",
+    "url": "https://sece.xmu.edu.my/facilities-infrastructure-platform",
+    "scope": "programmes",
+    "owner": "School of Energy and Chemical Engineering",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School facilities."
+  },
+  {
+    "id": "sece-contact",
+    "url": "https://sece.xmu.edu.my/contact-us",
+    "scope": "programmes",
+    "owner": "School of Energy and Chemical Engineering",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "School contact page. The staff name before the office mailbox is removed by kb-fetch."
+  },
+  {
+    "id": "course-bachelor-economics-finance-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-economics-finance-honours",
+    "scope": "programmes",
+    "owner": "School of Economics and Management",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-management-accounting-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-management-accounting-honours",
+    "scope": "programmes",
+    "owner": "School of Economics and Management",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-management-e-commerce-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-management-e-commerce-honours",
+    "scope": "programmes",
+    "owner": "School of Economics and Management",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-management-international-business-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-management-international-business-honours",
+    "scope": "programmes",
+    "owner": "School of Economics and Management",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-management-hospitality-management-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-management-hospitality-management-honours",
+    "scope": "programmes",
+    "owner": "School of Economics and Management",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-arts-advertising-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-arts-advertising-honours",
+    "scope": "programmes",
+    "owner": "School of Communication",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-arts-communication-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-arts-communication-honours",
+    "scope": "programmes",
+    "owner": "School of Communication",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-arts-journalism-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-arts-journalism-honours",
+    "scope": "programmes",
+    "owner": "School of Communication",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-arts-chinese-studies-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-arts-chinese-studies-honours",
+    "scope": "programmes",
+    "owner": "School of Arts and Social Science",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-arts-honours-english-language-and-literature",
+    "url": "https://www.xmu.edu.my/courses/bachelor-arts-honours-english-language-and-literature",
+    "scope": "programmes",
+    "owner": "School of Arts and Social Science",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-engineering-computer-science-and-technology-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-engineering-computer-science-and-technology-honours",
+    "scope": "programmes",
+    "owner": "School of Computing and Data Science",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-engineering-cyber-security-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-engineering-cyber-security-honours",
+    "scope": "programmes",
+    "owner": "School of Computing and Data Science",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-engineering-digital-media-technology-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-engineering-digital-media-technology-honours",
+    "scope": "programmes",
+    "owner": "School of Computing and Data Science",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-engineering-software-engineering-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-engineering-software-engineering-honours",
+    "scope": "programmes",
+    "owner": "School of Computing and Data Science",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-medicine-traditional-chinese-medicine-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-medicine-traditional-chinese-medicine-honours",
+    "scope": "programmes",
+    "owner": "School of Traditional Chinese Medicine",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-electrical-and-electronics-engineering-hons",
+    "url": "https://www.xmu.edu.my/courses/bachelor-electrical-and-electronics-engineering-hons",
+    "scope": "programmes",
+    "owner": "School of Artificial Intelligence and Robotics",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-engineering-artificial-intelligence-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-engineering-artificial-intelligence-honours",
+    "scope": "programmes",
+    "owner": "School of Artificial Intelligence and Robotics",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-robotics-and-automation-engineering-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-robotics-and-automation-engineering-honours",
+    "scope": "programmes",
+    "owner": "School of Artificial Intelligence and Robotics",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-science-mathematics-and-applied-mathematics-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-science-mathematics-and-applied-mathematics-honours",
+    "scope": "programmes",
+    "owner": "School of Mathematics and Physics",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-science-physics-honours",
+    "url": "https://www.xmu.edu.my/courses/bachelor-science-physics-honours",
+    "scope": "programmes",
+    "owner": "School of Mathematics and Physics",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-foundation-arts-and-social-science",
+    "url": "https://www.xmu.edu.my/courses/foundation-arts-and-social-science",
+    "scope": "programmes",
+    "owner": "School of Foundation Studies",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-foundation-information-technology",
+    "url": "https://www.xmu.edu.my/courses/foundation-information-technology",
+    "scope": "programmes",
+    "owner": "School of Foundation Studies",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-foundation-science",
+    "url": "https://www.xmu.edu.my/courses/foundation-science",
+    "scope": "programmes",
+    "owner": "School of Foundation Studies",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-of-chemical-engineering-with-honours",
+    "url": "https://sece.xmu.edu.my/academic-programmes/undergraduate/bachelor-of-chemical-engineering-with-honours",
+    "scope": "programmes",
+    "owner": "School of Energy and Chemical Engineering",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "course-bachelor-of-engineering-in-new-energy-science-and-engineering",
+    "url": "https://sece.xmu.edu.my/academic-programmes/undergraduate/bachelor-of-engineering-in-new-energy-science-and-engineering",
+    "scope": "programmes",
+    "owner": "School of Energy and Chemical Engineering",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Programme page."
+  },
+  {
+    "id": "tuition-fees",
+    "url": "https://www.xmu.edu.my/admissions/tuition-fees",
+    "scope": "campus-life",
+    "owner": "Finance Office",
+    "office": "finance",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "University fee page. Contains the university's published bank account details for fee payment (institutional, not personal)."
+  },
+  {
+    "id": "admissions-faq",
+    "url": "https://www.xmu.edu.my/admissions/faq",
+    "scope": "campus-life",
+    "owner": "Admissions Office",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Admissions FAQ."
+  },
+  {
+    "id": "student-handbook",
+    "url": "https://www.xmu.edu.my/campus-life/student-handbook",
+    "scope": "campus-life",
+    "owner": "Student Affairs Office",
+    "office": "affairs",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "HTML page only: it lists the handbooks as PDFs. Each PDF is a separate entry (handbook-ug-2027, handbook-ug-2026, handbook-foundation-2026, handbook-international-2025, handbook-postgraduate-2026, handbook-mba-2026)."
+  },
+  {
+    "id": "handbook-ug-2027",
+    "url": "https://www.xmu.edu.my/sites/default/files/2026-09/Xmum%20Student%20Book%202027%20FA.pdf",
+    "type": "pdf",
+    "ocr": true,
+    "title": "XMUM Student Handbook 2027 (Undergraduate)",
+    "scope": "campus-life",
+    "owner": "Academic Affairs Office",
+    "office": "aao",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Image-only PDF with no text layer, read by OCR (macOS Vision, scripts/kb-ocr.swift). Only a Mac can refresh it; the daily refresh on Linux skips it and keeps the committed copy. The replace pairs cut a staff member's personal email and mobile in the English Lounge table.",
+    "replace": [
+      [
+        " 017-674 0300 jennymaganran@xmu.edu.my",
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "handbook-ug-2026",
+    "url": "https://www.xmu.edu.my/sites/default/files/2025-10/Xmum%20Student%20Book%202026%20%282%29.pdf",
+    "type": "pdf",
+    "ocr": true,
+    "title": "XMUM Student Handbook 2026 (Undergraduate)",
+    "scope": "campus-life",
+    "owner": "Academic Affairs Office",
+    "office": "aao",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Image-only PDF with no text layer, read by OCR (macOS Vision, scripts/kb-ocr.swift). Only a Mac can refresh it; the daily refresh on Linux skips it and keeps the committed copy. The replace pairs cut a staff member's personal email and mobile in the English Lounge table, and the student wifi key, as in the MBA handbook.",
+    "replace": [
+      [
+        " 017-674 0300 jennymaganran@xmu.edu.my",
+        ""
+      ],
+      [
+        " with the security key/password \"xmustudent*. i Stackers",
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "handbook-foundation-2026",
+    "url": "https://www.xmu.edu.my/sites/default/files/2026-11/SFS%20Student%20Handbook%202026%20%28August%202026%20Semester%29.pdf",
+    "type": "pdf",
+    "title": "SFS Student Handbook 2026 (Foundation, August 2026 Semester)",
+    "scope": "campus-life",
+    "owner": "School of Foundation Studies",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "PDF. Cover, contents and the photo gallery are dropped by kb-fetch."
+  },
+  {
+    "id": "handbook-international-2025",
+    "url": "https://www.xmu.edu.my/sites/default/files/2025-07/International-Student-Handbook%28March-2025%29.pdf",
+    "type": "pdf",
+    "title": "International Student Handbook 2025 (March 2025)",
+    "scope": "campus-life",
+    "owner": "International Student Affairs Office",
+    "office": "affairs",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "PDF. Cover and index are dropped by kb-fetch. The replace pair rejoins the ISAO mailbox that PDF extraction splits.",
+    "replace": [
+      [
+        "international office@xmu.edu.my",
+        "internationaloffice@xmu.edu.my"
+      ]
+    ]
+  },
+  {
+    "id": "handbook-postgraduate-2026",
+    "url": "https://www.xmu.edu.my/sites/default/files/2026-01/Postgraduate%20Student%20Handbook%202026.pdf",
+    "type": "pdf",
+    "title": "Postgraduate Student Handbook 2026",
+    "scope": "campus-life",
+    "owner": "Postgraduate Studies Unit",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "PDF. Cover, contents and the repeated page header are dropped by kb-fetch. A table header that came out as a heading is demoted.",
+    "replace": [
+      [
+        "## GRADE DEFINITION DESCRIPTION\n\n",
+        "Grade, definition and description: "
+      ]
+    ]
+  },
+  {
+    "id": "handbook-mba-2026",
+    "url": "https://www.xmu.edu.my/sites/default/files/2026-02/MBA%20Student%20Handbook%202026.pdf",
+    "type": "pdf",
+    "title": "MBA Student Handbook 2026",
+    "scope": "campus-life",
+    "owner": "School of Economics and Management",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "PDF. Cover and contents are dropped by kb-fetch. Staff names before phone numbers become \"Staff line\". The replace pairs cut a staff member's personal email and mobile in the English Lounge contact table, and the student wifi key (judgment call: the assistant should not hand out the network key even though the PDF prints it). Two table or diagram lines that came out as headings are demoted.",
+    "replace": [
+      [
+        " or jennymaganran@xmu.edu.my",
+        ""
+      ],
+      [
+        " 017-6740300",
+        ""
+      ],
+      [
+        " with the security key/password \"xmustudent\"",
+        ""
+      ],
+      [
+        "## MAINTENANCE REQUEST WORKFLOW\n\n",
+        ""
+      ],
+      [
+        "## In case of EMERGENCY",
+        "In case of EMERGENCY"
+      ]
+    ]
+  },
+  {
+    "id": "student-helpdesk",
+    "url": "https://www.xmu.edu.my/campus-life/student-helpdesk",
+    "scope": "campus-life",
+    "owner": "Student Affairs Office",
+    "office": "affairs",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Helpdesk contacts."
+  },
+  {
+    "id": "accommodation-services",
+    "url": "https://www.xmu.edu.my/campus-life/accommodation-services",
+    "scope": "campus-life",
+    "owner": "Accommodation Office",
+    "office": "accom",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Accommodation overview."
+  },
+  {
+    "id": "accommodation-apply",
+    "url": "https://www.xmu.edu.my/campus-life/accommodation-services/apply-accommodation",
+    "scope": "campus-life",
+    "owner": "Accommodation Office",
+    "office": "accom",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "How to apply."
+  },
+  {
+    "id": "accommodation-documents",
+    "url": "https://www.xmu.edu.my/campus-life/accommodation-services/accommodation-related-documents",
+    "scope": "campus-life",
+    "owner": "Accommodation Office",
+    "office": "accom",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Related documents page."
+  },
+  {
+    "id": "accommodation-enquiries",
+    "url": "https://www.xmu.edu.my/campus-life/accommodation-services/accommodation-enquiries",
+    "scope": "campus-life",
+    "owner": "Accommodation Office",
+    "office": "accom",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Enquiry contacts. Keeps office mailboxes and official office hotlines (warden, security, maintenance); the mobile-format hotlines may trip the kb:build mobile number check."
+  },
+  {
+    "id": "accommodation-faq",
+    "url": "https://www.xmu.edu.my/campus-life/accommodation-services/accommodation-faq",
+    "scope": "campus-life",
+    "owner": "Accommodation Office",
+    "office": "accom",
+    "reviewedBy": "agent 2026-12-08",
+    "notes": "Accommodation FAQ."
+  }
+]

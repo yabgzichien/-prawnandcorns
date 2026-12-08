@@ -1,0 +1,28 @@
+# Re-embeds changed passages after a knowledge refresh is merged (spec section 6.7).
+# Needs repository secrets OPENROUTER_API_KEY, SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY; without them it skips.
+name: Knowledge embed
+on:
+  push:
+    branches: [main]
+    paths: [web/knowledge/index.json]
+  workflow_dispatch:
+
+jobs:
+  embed:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Embed
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then echo "Secrets not set; run npm run kb:embed by hand."; exit 0; fi
+          npm run kb:embed

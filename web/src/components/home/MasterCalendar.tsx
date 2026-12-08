@@ -38,7 +38,7 @@ type Editor = { draft: EntryDraft; mode: "create" | "edit"; key: number };
 
 /** Everything that is going to happen, in a week grid or a month grid, with a categorized to-do list. The student can add, edit and tick things off; everything else opens the page that owns it. */
 export function MasterCalendar() {
-  const { personalEvents, reminders, todos, saveEntry, deleteEntry, setTodoDone } = useApp();
+  const { personalEvents, reminders, todos, saveEntry, deleteEntry, setTodoDone, removeStudySession } = useApp();
   const items = useTimeline();
   // Keep the initial server and hydration render visible and motion-free.
   const reduce = useMediaQuery("(prefers-reduced-motion: reduce)", true);
@@ -91,6 +91,8 @@ export function MasterCalendar() {
   }, [personalEvents, reminders, todos]);
   const actions: CalendarActions = useMemo(() => ({ onEdit: openEdit, onCreate: openCreate, onToggleTodo: setTodoDone, onOpen: setDetail }), [openEdit, openCreate, setTodoDone]);
   const addDate = view === "week" && !days.includes(TODAY) ? days[0] : TODAY;
+  // A saved study session is not editable here, but the student can take it away, with the same Undo a deleted entry gets.
+  const removableSession = detail?.sessionId;
 
   return (
     <div ref={calendarRoot} className="flex min-h-0 min-w-0 flex-col">
@@ -135,16 +137,16 @@ export function MasterCalendar() {
         </CardInfo>
       </div>
 
-      {inBrowser && createPortal(<EventPopup item={detail} onClose={() => setDetail(null)} />, document.body)}
+      {inBrowser && createPortal(<EventPopup item={detail} onClose={() => setDetail(null)} onRemove={removableSession ? () => { removeStudySession(removableSession); setDetail(null); } : undefined} />, document.body)}
       {inBrowser && createPortal(
-        <Sheet open={!!editor} onClose={() => setEditor(null)} label={editor?.mode === "edit" ? "Edit entry" : "Add to calendar"} modalOnDesktop>
+        <Sheet open={!!editor} onClose={() => setEditor(null)} label={editor?.mode === "edit" ? "Edit entry" : "Add to calendar"} modalOnDesktop fitContent>
           {editor && (
             <>
               <div className="flex items-center justify-between px-5 pb-2 pt-3 lg:pt-5">
                 <h2 className="t-headline">{editor.mode === "edit" ? (editor.draft.kind === "todo" ? "Edit to-do" : editor.draft.kind === "reminder" ? "Edit reminder" : "Edit event") : "Add to your calendar"}</h2>
                 <button type="button" onClick={() => setEditor(null)} className="press btn btn-sm btn-plain">Close</button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
                 <EntryEditor
                   key={editor.key}
                   initial={editor.draft}

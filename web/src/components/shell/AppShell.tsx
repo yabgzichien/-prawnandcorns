@@ -80,21 +80,29 @@ export function AppShell({ children }: { children: ReactNode }) {
       const editing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
       const keyboard = !!viewport && viewport.scale === 1 && editing && window.innerHeight - viewport.height > 120;
       shell.toggleAttribute("data-mobile-keyboard", keyboard);
-      if (keyboard) shell.style.setProperty("--agent-viewport-height", Math.round(viewport.height) + "px");
-      else shell.style.removeProperty("--agent-viewport-height");
+      if (keyboard) {
+        shell.style.setProperty("--agent-viewport-height", Math.round(viewport.height) + "px");
+        shell.style.setProperty("--agent-viewport-top", Math.round(viewport.offsetTop) + "px");
+      } else {
+        shell.style.removeProperty("--agent-viewport-height");
+        shell.style.removeProperty("--agent-viewport-top");
+      }
     };
     viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
     window.addEventListener("resize", update);
     document.addEventListener("focusin", update);
     document.addEventListener("focusout", update);
     update();
     return () => {
       viewport?.removeEventListener("resize", update);
+      viewport?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       document.removeEventListener("focusin", update);
       document.removeEventListener("focusout", update);
       shell.removeAttribute("data-mobile-keyboard");
       shell.style.removeProperty("--agent-viewport-height");
+      shell.style.removeProperty("--agent-viewport-top");
     };
   }, [mobileChat]);
 
@@ -144,7 +152,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           return (
             <Link key={href} href={href} onClick={() => { closeAgent(); setMoreAt(null); }} aria-label={label} aria-current={on ? "page" : undefined} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: on ? "var(--accent)" : "var(--label-2)" }}>
               <Icon size={22} strokeWidth={on ? 2.4 : 1.9} />
-              <span className="max-w-full whitespace-nowrap text-center leading-tight">{label === "Mail assistant" ? "Mail" : label}</span>
+              <span className="max-w-full truncate text-center leading-tight" data-tab-label>{label === "Mail assistant" ? "Mail" : label}</span>
             </Link>
           );
         })}
@@ -204,7 +212,7 @@ function MobileAskButton() {
   if (task || workspace) return null;
   return <AnimatePresence>
     {path !== "/" && !agentOpen && (
-      <motion.button initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={SPRING} onClick={() => openAgent()} aria-label="Ask Compass" className="press fixed bottom-4 right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-4 pr-5 text-accent-fg shadow-lg lg:hidden" style={{ boxShadow: "var(--shadow-md)" }}>
+      <motion.button initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={SPRING} onClick={() => openAgent()} aria-label="Ask Compass" className="compass-ask-fab press fixed right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-accent pl-4 pr-5 text-accent-fg shadow-lg lg:hidden" style={{ boxShadow: "var(--shadow-md)" }}>
         <Sparkles size={20} strokeWidth={2.4} /> <span className="font-semibold">Ask</span>
       </motion.button>
     )}

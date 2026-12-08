@@ -1,0 +1,40 @@
+# Daily check of the public XMUM pages behind campus knowledge search (spec section 6.7).
+# Only page changes count (index.json carries a build date). Changed pages arrive as a pull request for a person to review; nothing reaches the app until it is merged.
+name: Knowledge refresh
+on:
+  schedule:
+    - cron: "17 1 * * *" # 09:17 Malaysia time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci # kb:fetch reads the handbook PDFs with pdfjs-dist
+      - run: npm run kb:fetch
+      - run: npm run kb:build
+      - name: Open a pull request if any page changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- knowledge/pages && [ -z "$(git ls-files --others --exclude-standard knowledge/pages)" ]; then echo "No page changed."; exit 0; fi
+          branch="kb-refresh/$(date -u +%Y-%m-%d)"
+          git config user.name "knowledge-refresh"
+          git config user.email "knowledge-refresh@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add knowledge
+          git commit -m "chore(knowledge): refresh public pages"
+          git push -u origin "$branch"
+          changed=$(node -e "const r=require('./knowledge/fetch-report.json');console.log(r.changed.length+r.added.length)")
+          gh pr create --title "Knowledge refresh: $changed pages changed" --body "$(node -e "const r=require('./knowledge/fetch-report.json');console.log(['Changed: '+(r.changed.join(', ')||'none'),'Added: '+(r.added.join(', ')||'none'),'Missing (old copy kept): '+(r.missing.map(m=>m.id+' ('+m.reason+')').join(', ')||'none'),'Unchanged: '+r.unchanged.length,'','Read every changed page before merging. After merge, the embed workflow re-embeds only changed passages.'].join('\n'))")"
