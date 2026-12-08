@@ -396,6 +396,10 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Push the tool page and quieter UI work to branch local-changes
+
+- The user asked to push. The entries below marked "local only" are now on `origin/local-changes`, rebased onto `main` at `adc170e`. Both sides of the conflicts in this file and `docs/ux/DECISIONS.md` were kept. Not merged into `main` and not deployed.
+- After the rebase: type and copy checks passed, lint had 0 errors and 6 warnings, unit tests 664 passed and 3 skipped, and the production build succeeded. Playwright was not run, and these specs are expected to need updates before they pass: `inline-live-context`, `chat-autoscroll`, `design-system`, `desktop`. The merged Today page was not checked in a browser.
 ### 9 Dec 2026, Typos are tolerated when no AI model is in use (local only)
 
 - User report: "open assignmnt" got "not sure how to help". This copy has no `.env.local`, so replies come from fixed keyword rules. New `web/src/lib/spelling.ts` matches near spellings (words of 4 letters or fewer must be exact, 1 edit for 5 to 7, 2 for 8 or more, same first letter). `matchOpenTool` uses it, accepts a mistyped "open", and now also opens a tool when its name is typed alone. `runAgent` corrects a short list of campus words only when the typed prompt matched no rule.
