@@ -878,11 +878,35 @@ Acceptance checks: shortcuts retain their actions, the dropdown opens with keybo
 Use focused modal lists instead of chat prompts or inline expansion. Inline expansion would shift the dashboard; a modal keeps the selected list readable with the page blurred behind it. Reuse the cream surface, dark outline and offset shadow of the main panel. Cards grow with their content within a bounded grey container. Use existing user and campus data, the three existing to-do categories, date-only deadline labels and map destination links. Study suggestions remain read-only and explicitly unsaved.
 
 Acceptance checks: each of the five cards opens its own list without opening chat; Escape, close and backdrop dismissal restore focus; only today's schedule appears; urgent names match the count; all outstanding deadlines and all three to-do categories are available; map links select the destination; small screens and long content remain scrollable within their containers.
+### 8 December 2026, Briefing popup motion
+
+Use a short transform and opacity animation from the selected card, with a narrow stretched midpoint. On dismissal, shrink directly back to the card without skew or overshoot; reversing the stretched opening felt wobbly in user review. A plain fade would lose the requested genie feel; a mesh distortion would add unnecessary complexity. Keep the native modal, existing styling and focus restoration. Reduced motion opens and closes immediately.
+
+Acceptance checks: all five popups animate from their own card, close button, Escape and backdrop use a steady shrink, dismissal during opening works, focus returns to the card, and reduced motion skips the stretch.
+
 ### 8 December 2026, Explore tile hover expansion
 
 Use animated flex growth on the desktop tile row so a hovered tile widens and gently shifts its neighbours. Scaling alone would overlap adjacent tiles. Keep the existing compact grid on narrower screens and disable this movement for reduced motion and touch input. No new interaction state or dependencies.
 
 Acceptance checks: each desktop tile expands smoothly, neighbours move without overlap, the row returns on pointer exit, actions and keyboard focus remain available, and narrow layouts retain their grid.
+### 8 December 2026, Schedule cancellation notice and room placement
+
+Show today's cancelled classes in a compact notice above the active schedule rather than hiding them or mixing them with classes to attend. Enlarge schedule titles and place each room and existing map link beside its class, wrapping on narrow screens. Reuse the current timeline and destination links without new state.
+
+Acceptance checks: the cancelled class and original time are visible in words, cancelled classes have no map action and never become Next Class, active rooms link to the correct map destination, and the layout fits desktop and phone widths.
+
+### 8 December 2026, Deadline urgency badges
+
+Place due dates in rounded badges to the right of assignment names instead of above them. Use red for Overdue, amber for Urgent and teal for Upcoming, always with visible words so colour is not the only signal. Reuse the existing urgent assignment IDs and compare due times with the demo clock for overdue items. This outstanding-deadlines list does not invent completion progress.
+
+Acceptance checks: the three labels and distinct colours match the existing demo deadlines, dates remain visible beside names on desktop, and badges wrap without overflowing on phones.
+
+### 8 December 2026, Visual Smart Breaks summary
+
+Replace the repeated time sentence with a labelled free-window timeline, a prominent duration, and a separate suggested task using the briefing's structured urgentTask. A decorative illustration would not clarify when the window starts or ends. A segmented study and rest chart would imply a plan that this free-window calculation has not produced. Keep the graphic as one uninterrupted window, with endpoint labels and an explanation beneath. Preserve the cream, sage and outlined Compass style. Suggestions stay read-only and explicitly not saved.
+
+Acceptance checks: start, end and duration match the computed gap; the task title appears without repeating the timing sentence; the reason remains visible; no save action is implied; no-gap and no-task states remain understandable; the dialog fits 320 px, desktop and enlarged text; Escape restores focus.
+
 ## UX-ADR-031: A 2D campus map drawn in the 3D campus's materials
 
 **Date:** 7 December 2026
@@ -899,3 +923,23 @@ Acceptance checks: each desktop tile expands smoothly, neighbours move without o
 **Decision:** The third option. A pure geometry module (`web/src/lib/campus-map-2d.ts`) gives each footprint a roof style taken from `components/map3d` (red tiled corners round a courtyard on A1, A2, A4 and A5, A3's two-tier roof, the Lingyun crowns, the D blocks' brick, B1's ribbed hall roof, the canteen's white ring with greenery) and a sun shadow whose length comes from the place's storeys and whose direction comes from the 3D day sun. The ground gets roads with kerbs and centre lines, terracotta walkways, a wooden footbridge, a shore round a lake that deepens, an eight-lane track and marked courts, shaded trees, and a palm plantation pattern outside the boundary. Labels become small pills with the kind's colour dot, because the roofs now carry material colour instead of kind colour. The full map gains a north arrow, which turns with travel-up walking, and a scale bar. Smaller embedded maps (room locator, journey lab) leave both out.
 
 **Acceptance:** Tapping any building, the track, the courts, the statue and the gate still selects it. Filters still fade hidden kinds. Walking routes, the location dot and pins stay on top and readable, with a light casing under the route. Light and dark themes both have tokens. Heights and roof styles are approximate and the attribution line is unchanged. Checked in Chromium at 1280 and 390 px, light and dark. Not checked: Safari, Firefox, real phones, screen readers.
+
+
+### 8 December 2026, Campus information in the daily briefing
+
+Replace the Study Planner briefing card with On Campus. Use existing demo events ordered by date and start time, excluding ended events against the app demo clock. Preview two event names and the upcoming count; the popup shows all upcoming events with stored dates, times and locations, followed by administrative notices from the campus provider. Reusing class notices here would repeat the schedule; adding a feed would require information the app does not have. Keep the current card style, modal and demo disclosure.
+
+Acceptance checks: previews and details match existing records, no invented events or registration links appear, demo data is labelled, the popup fits 320 px and desktop widths, and Escape returns focus.
+
+
+### 9 December 2026, Next Class information hierarchy
+
+Replace the two preview bullets with a single class summary. Keep the prominent start time, place an icon-labelled room beside it, and give the class name its own semibold line below. Keeping both details as bullets suggests separate items; leading with the class name would weaken the existing at-a-glance time cue. Allow the time and room to wrap independently when the card is narrow or text is enlarged. Retain the paper styling and existing details action without adding a second click target.
+
+Acceptance checks: the existing time, class and room remain visible; time and room share a row when space permits; the class name appears below without bullets; no card content overflows at 320, 390, 768, 1024 or 1440 px or enlarged text; keyboard activation still opens today's schedule and Escape restores focus. Keep the no-more-classes fallback understandable.
+
+### 8 December 2026, Compact campus event presentation
+
+Use a vertical event list with large calendar date tiles, a pastel accent for the next event, and compact time and location lines. This retains the Compass visual identity while making dates easier to scan. A photo carousel would introduce unsupported imagery and hide events. Remove the nested section boxes; keep notice titles visible with native expandable details for source and full text. No new data or dependencies.
+
+Acceptance checks: event names, dates, times and venues still match existing data; notices expand with keyboard input; full notice text remains available; layouts fit 320 px and enlarged text; existing modal dismissal and focus restoration remain.

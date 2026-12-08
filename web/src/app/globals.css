@@ -116,6 +116,7 @@
 }
 
 html {
+  scrollbar-gutter: stable;
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: 5rem;
@@ -1844,7 +1845,11 @@ button:disabled,
   }
   .today-tools nav button:hover { flex-grow: 1.28; scale: 1 1.07; translate: 0 -3px; }
 }
-.today-tools summary { padding:14px 0; border-top:1px solid #dedbd0; text-align:right; color:#24251f; font-weight:650; }
+.today-tools > details { padding-top:18px; border-top:1px solid #dedbd0; }
+.today-tools > details > summary { width:fit-content; max-width:100%; min-height:44px; margin:0 auto; padding:10px 20px; border:1.5px solid #a0a396; border-radius:14px; background:#fffef9; box-shadow:2px 3px 0 #a0a396; text-align:center; color:#24251f; font-weight:650; }
+.today-tools > details > summary:hover { background:#f4efdf; }
+.today-tools > details > summary:focus-visible { outline:2px solid #24251f; outline-offset:4px; }
+.today-tools > details[open] > summary { margin-bottom:18px; }
 @media (prefers-reduced-motion:no-preference) {
   .brief-blocks button { animation:brief-land .88s backwards; }
   .brief-blocks button:nth-child(even) { animation-delay:80ms; }
@@ -1904,8 +1909,17 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
 .heading-highlight { background:linear-gradient(transparent 58%, #ffd361 58%, #ffd361 94%, transparent 94%); -webkit-box-decoration-break:clone; box-decoration-break:clone; }
 
 /* Content-sized briefing cards and focused detail lists. */
-.brief-blocks { align-items:flex-end; max-height:460px; overflow:auto; }
-.brief-blocks > button { min-height:0; max-height:390px; overflow:auto; padding:18px 16px; gap:12px; box-shadow:1px 2px 0 #a0a396; }
+.brief-blocks { align-items:flex-end; max-height:460px; overflow:auto; border:0; border-radius:0; background:transparent; }
+.brief-blocks > button { position:relative; isolation:isolate; min-height:0; max-height:390px; overflow:auto; padding:34px 16px 18px; gap:12px; border-radius:2px; box-shadow:4px 5px 0 color-mix(in srgb, var(--block,#c3dff0) 65%, #858b80); }
+.brief-blocks > button::before, .brief-blocks > button::after { content:""; position:absolute; pointer-events:none; }
+/* Five paper finishes, with the headline divider kept clear of the decoration. */
+.brief-blocks > [data-tone="0"]::before { top:7px; left:calc(50% - 6px); width:12px; height:12px; border:1px solid #9d864f; border-radius:50%; background:#f7d779; box-shadow:1px 3px 0 rgb(36 37 31 / .2); }
+.brief-blocks > [data-tone="1"]::before { top:7px; left:14px; width:52px; height:14px; background:#f6d77e; border:1px solid #ad955e; transform:rotate(-9deg); box-shadow:1px 1px 0 rgb(36 37 31 / .12); }
+.brief-blocks > [data-tone="2"] { border-bottom-right-radius:20px; }
+.brief-blocks > [data-tone="2"]::after { right:0; bottom:0; width:18px; height:18px; background:linear-gradient(135deg, #eee5fa 48%, #999085 50%, #c6b8dc 54%); border-top-left-radius:3px; }
+.brief-blocks > [data-tone="2"]::before { top:0; right:22px; width:13px; height:24px; background:#c792ad; border-inline:1px solid #987287; clip-path:polygon(0 0,100% 0,100% 100%,50% 77%,0 100%); }
+.brief-blocks > [data-tone="3"]::before { top:9px; left:16px; right:16px; height:12px; background:radial-gradient(circle at 6px 6px, #f3f0e7 4px, #858b80 4px, #858b80 5px, transparent 5px) 0 0 / 24px 12px repeat-x; }
+.brief-blocks > [data-tone="4"]::before { top:8px; left:16px; right:16px; height:17px; background:radial-gradient(ellipse at 7px 7px, transparent 3px, #a38b53 3px, #a38b53 4px, #f7d779 4px, #f7d779 6px, #a38b53 6px, #a38b53 7px, transparent 7px) 0 0 / 28px 17px repeat-x; }
 .brief-blocks > button[data-tone] { min-height:0; }
 .brief-blocks > button > span { border-bottom:1px solid rgb(36 37 31 / .15); padding-bottom:10px; width:100%; }
 .brief-blocks > button > strong { font-size:clamp(1.2rem,2vw,1.7rem); letter-spacing:-.035em; }

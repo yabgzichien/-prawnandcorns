@@ -396,6 +396,99 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 9 Dec 2026, Publish Today page UI refinements
+
+- Committing the previously recorded Today page changes in docs/ux/DECISIONS.md, web/src/app/globals.css, web/src/components/home/DailyBriefing.tsx, web/src/components/home/HomeView.tsx and web/tests-e2e/briefing-dialogs.spec.ts. These cover the date and semester row, briefing card and popup layout, campus events, badges, motion and the centred calendar control. Excluded the pre-existing untracked web/debug.log.
+- Copy check passed. Unit tests: 660 passed and 3 skipped. Lint: 0 errors and 6 warnings. Production build passed with existing xr-overlay CSS warnings. Playwright Chromium installed and all 8 focused briefing dialog tests passed against the existing localhost:3000 server.
+- The default full e2e startup encountered the existing Next.js dev-server lock. A sandbox run against that server could not launch Chromium. Outside the sandbox, the full suite stopped after two existing academic-workspace tests timed out waiting for the Message Compass textbox: 1 passed, 2 failed, 344 did not run. Other browsers and real devices remain unverified.
+
+### 9 Dec 2026, Centre the Master Calendar control
+
+- Changed only the calendar disclosure styling in web/src/app/globals.css: centred the control in a rounded box with the existing colours, border and shadow, a 44 px minimum target and visible keyboard focus. Kept native calendar expansion and prior uncommitted work.
+- Copy check passed. Unit tests: 660 passed, 3 skipped. Build passed. Lint rerun passed with 6 warnings after an initial concurrent test-results directory error. Chromium installed after retrying outside the sandbox. Focused Chromium checks confirmed exact centring, 14 px corners and keyboard expansion at 1440, 390 and 320 px. No overflow at 1440 or 390 px; at 320 px, existing briefing customisation and footer content overflow, while the calendar control fits.
+- Full e2e attempt encountered the existing dev-server lock; full suite remains unverified. Other browsers and real devices unverified. Stopped further checks at the user's request. No push, merge or deployment.
+
+
+### 9 Dec 2026, Group Next Class time and location
+
+- DailyBriefing.tsx now places the start time and icon-labelled room in a wrapping row, with the class name on its own semibold line below. Removed preview bullets from this card and kept the existing paper styling, details popup and no-more-classes fallback. Added the alternatives and acceptance checks to docs/ux/DECISIONS.md and a responsive keyboard regression to briefing-dialogs.spec.ts. Preserved earlier uncommitted work.
+- Copy check passed. Unit tests: 660 passed and 3 skipped. Full lint: 0 errors and 6 existing warnings. Production build passed with existing xr-overlay warnings. Chromium installation initially failed sandbox DNS, then succeeded outside the sandbox. Default e2e startup encountered the existing localhost:3000 server lock; preserved that server and used COMPASS_TEST_BASE_URL. All 8 focused briefing tests passed on installed Chromium, including card overflow at 1440, 1024, 768, 390 and 320 px and 200% text, desktop time/room alignment and keyboard popup activation. Corrected the initial test's assumption that a narrow two-column phone card could keep the room beside the time; wrapping is intentional. Captured the final desktop card preview.
+- Full e2e suite, other browsers, real devices, screen readers and the no-more-classes fallback browser scenario remain unverified. No push, merge or deployment performed.
+
+### 9 Dec 2026, Align shortcut date with the demo calendar
+
+- HomeView.tsx now formats DEMO_NOW instead of the real current date, matching the Master Calendar. Removed the live-date subscription and timer. Uses the full stored student semester, including Week 10. Following user refinements, shortened the row to Mon, 23 Nov 2026 and Year 1, Sem 1, Week 10, and removed the row-specific demo suffix. The existing page-level Demo campus data disclosure remains. This supersedes the live-clock behaviour in the preceding date-row entry. Preserved other uncommitted work.
+- Copy check, scoped ESLint and TypeScript passed after the calendar alignment. Focused Chromium checks passed for the aligned full date and then abbreviated date and semester, including row overflow at 1440, 390 and 320 px. Final suffix removal was code checked. Full unit, lint, build and e2e suites were not repeated for this copy and date-source correction. Other browsers and devices remain unverified. No publication performed.
+
+
+### 9 Dec 2026, Current date before the home shortcuts
+
+- HomeView.tsx adds the current Malaysia weekday, date and year ahead of the three existing shortcuts, followed by the stored demo student year and semester. The row is centred with small CSS dot separators as explicitly requested. At narrower widths it wraps into centred rows without orphan separators. The current date hydrates safely and refreshes every minute and on window focus. Semester data remains labelled demo; no academic dates were invented. Kept prior uncommitted work.
+- Copy check passed, unit tests 660 passed and 3 skipped, full lint 0 errors and 6 existing warnings, and build passed with existing xr-overlay warnings. These full checks preceded moving the same row styles into the component. Final scoped ESLint, copy and whitespace checks passed. Installed Chromium and ran all 7 focused briefing tests against existing localhost:3000, all passed. A separate final Chromium check verified the actual Malaysia date, desktop placement before the buttons, and wrapping without row overflow at 390 and 320 px. Captured and inspected the desktop row screenshot.
+- Full e2e suite, other browsers, physical devices and screen readers were not exercised. No push, merge or deployment performed.
+
+
+### 9 Dec 2026, More visual and compact On Campus popup
+
+- Applied the requested apple-design guidance to DailyBriefing.tsx: pastel calendar tiles, stronger title hierarchy, compact icon-labelled times and venues, a soft highlight for the next event, and expandable notice details. Removed nested section boxes and shortened the campus footer. Existing event and notice data is unchanged. Notice disclosure uses native details with keyboard support and immediate press feedback. Added responsive wrapping for 320 px with 200% text. Preserved previous uncommitted work. Recorded alternatives and acceptance checks in docs/ux/DECISIONS.md; updated briefing-dialogs.spec.ts for date tiles, keyboard notice expansion and enlarged text.
+- Copy check passed. Unit tests: 660 passed, 3 skipped. Full lint: 0 errors, 6 existing warnings. Build passed with existing xr-overlay warnings before the final CSS corrections; build was not repeated for those CSS-only adjustments. Final scoped ESLint and whitespace checks passed. Installed Chromium and ran the focused briefing suite outside the sandbox against existing localhost:3000. After correcting a missed CSS insertion, a disclosure test selector and enlarged-text wrapping, all 7 tests passed, including 1440, 390 and 320 px and 200% text. Captured and inspected the desktop popup screenshot.
+- Full e2e suite, other browsers, real devices and screen readers remain unverified. No push, merge or deployment performed.
+
+
+### 8 Dec 2026, Replace briefing Study Planner with On Campus
+
+- DailyBriefing.tsx replaces the Study Planner card and popup with On Campus, previewing two upcoming event names and showing all upcoming dates, times and locations plus administrative campus notices. All information comes from existing EVENTS records and campus.data.notices. Ended events are excluded using the existing demo clock. Removed unused study suggestion calculation; kept the existing visuals, popup behaviour and demo label. Preserved earlier uncommitted work. Recorded the choice in docs/ux/DECISIONS.md and updated briefing-dialogs.spec.ts.
+- Copy check passed. Unit tests: 660 passed, 3 skipped, 0 failed. Lint: 0 errors and 6 existing warnings. Production build passed with existing xr-overlay CSS warnings. Chromium installation failed DNS resolution in the sandbox, then succeeded outside it. All 7 focused briefing-dialogs tests passed on installed Chromium against existing localhost:3000, including stored campus records, popup overflow at 1440, 390 and 320 px, and Escape focus restoration. The initial sandbox browser run failed before launching.
+- Full e2e suite, other browsers, physical devices and screen readers were not exercised. No push, merge or deployment performed.
+
+
+### 8 Dec 2026, Visual Smart Breaks and shorter card copy
+
+- Updated DailyBriefing.tsx to replace repeated gap prose with a prominent duration, one uninterrupted timeline with start and end labels, a suggested focus card using structured urgentTask data, and the existing reason. The compact briefing card now shows only duration, time range and task name. No-task and no-gap fallbacks remain; suggestions are read-only and explicitly not saved. Preserved all earlier uncommitted work. Recorded the alternatives and acceptance checks in docs/ux/DECISIONS.md and added coverage in briefing-dialogs.spec.ts.
+- Ran copy check, unit tests (660 passed, 3 skipped), lint (0 errors, 6 existing warnings) and production build (passed with existing xr-overlay CSS warnings). Chromium installation failed DNS resolution inside the sandbox and succeeded outside it. The initial sandbox e2e run could not find the browser; rerunning outside the sandbox passed all 6 briefing-dialogs tests against existing localhost:3000. Repeated the 6 tests after adding compact-card assertions, all passed. Covered timeline content, unsaved state, task copy, no dialog overflow at 1440, 390 and 320 px and 200% root text size, keyboard focus and prior popup behaviour. Captured a local desktop screenshot.
+- Full e2e suite, fallback-state browser scenarios, Safari, Firefox, physical devices and screen readers were not exercised. No push, merge or deployment performed.
+
+### 8 Dec 2026, Soften only To-do task and date outlines
+
+- DailyBriefing.tsx gives To-do task rows pale borders and their nested due-date badges a faint translucent border. Scoped the change to To-do rows, including the final row's bottom border. Deadline and schedule styling remains unchanged, as requested. Preserved prior uncommitted work.
+- Copy and whitespace checks passed. Both focused To-do and deadline badge tests passed on installed Chromium against localhost:3000. Full suites, build, other browsers and real devices were not rerun for this CSS-only change. No publication performed.
+
+### 8 Dec 2026, Match To-do dates to smaller deadline badges
+
+- DailyBriefing.tsx reuses the rounded due-date badge design beside each To-do title, with a smaller uniform 128 px width, padding and font. Overdue and urgent tasks reuse deadline colours; completed tasks keep a Completed label, and undated tasks show a neutral No due date badge. Date-only tasks use the end of their due day for urgency. Added a focused case in briefing-dialogs.spec.ts. Preserved prior uncommitted work.
+- Copy check, TypeScript and scoped component ESLint passed. The focused test passed on installed Chromium against localhost:3000, checking the smaller width, upcoming date, completed state and no dialog overflow at 390 px. Full suites, build, other browsers and real devices were not rerun. No publication performed.
+
+### 8 Dec 2026, Align deadline badge sizes
+
+- Set the existing due-date badges in DailyBriefing.tsx to the same 140 px border-box width and prevent flex shrinking. Their existing padding and two-line content keep heights consistent. Extended the existing deadline browser check to compare all six badges' width, height and horizontal position. Preserved previous uncommitted work.
+- Copy and whitespace checks passed. The focused deadline test passed on installed Chromium against localhost:3000, confirming identical badge sizes and alignment on desktop, existing urgency colours and labels, and no dialog overflow at 390 px. Full suites, build, other browsers and real devices were not rerun for this small CSS adjustment. No publication performed.
+
+### 8 Dec 2026, Put deadline dates in coloured side badges
+
+- DailyBriefing.tsx places due dates beside assignment names in rounded badges: red Overdue, amber Urgent and teal Upcoming. Labels accompany colours; existing urgent IDs and the demo clock determine urgency. Names and badges wrap on small screens. No completion progress is invented. Added the decision in docs/ux/DECISIONS.md and a regression in briefing-dialogs.spec.ts, preserving the prior schedule and popup changes.
+- Copy check, TypeScript and scoped ESLint passed. All four focused briefing-dialogs tests passed on installed Chromium outside the sandbox against the existing localhost:3000 server, covering three distinct badge colours and labels, dates, rounded corners, desktop placement, phone-width overflow and the previous schedule and popup behaviours. Full unit tests, full lint, build, full e2e, other browsers and real devices were not run. No merge or publication proposed.
+
+### 8 Dec 2026, Show cancelled classes in the expanded schedule
+
+- DailyBriefing.tsx now shows today's cancelled classes with their original times and a clear Class cancelled notice above the active schedule. Cancelled classes remain excluded from Next Class and have no map action. Enlarged active schedule titles and moved each room and existing map link beside its class, with wrapping for small screens. No new state or dependencies. Added a focused browser regression to briefing-dialogs.spec.ts and recorded the layout decision in docs/ux/DECISIONS.md. Preserved the existing uncommitted popup, CSS and documentation changes and web/debug.log.
+- Copy check, TypeScript, scoped ESLint and git diff --check passed. Sandbox Chromium installation failed DNS resolution and the initial browser run could not launch. Installation outside the sandbox succeeded; all three focused briefing-dialogs tests passed on installed Chromium against the existing localhost:3000 server, including cancellation details, title sizing, map destination, side-by-side desktop placement and overflow at 390 px. Full unit tests, full lint, build, full e2e, other browsers and real devices were not run for this small change. No merge or publication proposed.
+
+### 8 Dec 2026, Keep the background still while briefing dialogs open
+
+- User clarified that the reported vibration was the whole website moving sideways. Added scrollbar-gutter: stable to the existing html rule in globals.css so body scroll locking does not change the available page width. Preserved the previous card styling edits. Extended the focused popup spec to compare background position and width before, during and after each popup.
+- Final motion adjustment passed scoped ESLint, copy check, TypeScript and both focused Chromium specs. After the scrollbar fix, both Chromium specs passed again, including background position and width checks for all five popups. Updated the centering assertion to use the available page width with the reserved gutter and calculated the closing destination from the dialog's layout position. Copy and whitespace checks passed. Full unit tests, lint and build results for the initial animation are in the following entry; these full checks were not repeated after the closing and scrollbar refinements. Full e2e suite, other browsers and real devices remain unverified; no publication performed.
+
+### 8 Dec 2026, Briefing popup animation and smoother dismissal
+
+- DailyBriefing.tsx adds lightweight native transform and opacity animations from each of the five source cards. After user feedback that reversing the stretched opening felt like vibration, dismissal now shrinks directly toward the card in 240 ms with no skew or overshoot. Close button, Escape and backdrop use the same dismissal; opening can be interrupted, native modal focus and scroll locking remain, and reduced motion skips animation. No dependencies added. Recorded the decision in docs/ux/DECISIONS.md and extended briefing-dialogs.spec.ts. Preserved prior globals.css, HANDOFF.md entries and web/debug.log.
+- Initial implementation: copy passed, unit tests 660 passed and 3 skipped, lint 0 errors and 6 existing warnings, production build passed with existing xr-overlay CSS warnings. Installed Chromium outside the sandbox after sandbox DNS failure. Both focused Chromium specs passed against the existing localhost:3000 server, covering all five popups, dismissal methods, interrupted opening, focus restoration and reduced motion. Full e2e suite, other browsers and real devices were not exercised. Final closing adjustment verification is recorded below. No push, merge or deployment performed.
+### 8 Dec 2026, Clean sticky-note briefing cards
+
+- Changed web/src/app/globals.css only for the five briefing cards: squared paper edges, subtle offset shadows, a pin, tape, folded corner and ribbon, punched holes, and ring binding. Retained pastel colors, headline dividers and existing card actions. Following user feedback, removed the surrounding panel border and background and all grid, ruled and dotted paper patterns. No dependencies or component logic added. Preserved the pre-existing untracked web/debug.log.
+- Copy and whitespace checks passed after the final edit. Before the final pattern removal, unit tests passed (660 passed, 3 skipped), lint completed with 0 errors and 6 existing warnings, and production build passed with existing xr-overlay CSS warnings. These full checks were not repeated for the final CSS removal.
+- Chromium installation succeeded outside the sandbox after sandbox DNS failure. Default e2e startup was blocked by the existing localhost:3000 server lock; that server was preserved. The focused briefing-dialogs spec passed on installed Chromium outside the sandbox against that server. Desktop screenshot captured after the final edit; computed styles confirm a transparent borderless container and no background images on all five notes. Before pattern removal, Chromium found no page overflow at 1440 or 390 px, but did find page overflow at 320 px; its source is uninvestigated. Full e2e, other browsers and real devices remain unverified. No push, merge or deployment performed.
+
 ### 8 Dec 2026, Rename the calendar task tab to To-do
 
 - Changed only the MasterCalendar view label from Today to To-do, preserving its internal value and behavior. Updated existing e2e selectors that use this tab label. The pre-existing untracked web/debug.log is excluded.
