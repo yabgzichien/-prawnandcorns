@@ -61,6 +61,8 @@ import type { PersonalEvent } from "./updates/types";
 import { smartGap, recoverDay, isGapRequest, isRecoveryRequest, type GapOverrides, type GapResult, type RecoveryResult } from "./intelligence";
 import { isWhatIfRequest, parseWhatIfRequest, simulateScenario, type SimulationParams, type SimulationResult } from "./simulation";
 import type { AgentSessionMemory, MemoryGapOption } from "./agent-memory";
+import type { SearchResponse } from "./knowledge/search";
+import { isCampusInfoQuestion, offlineAnswer } from "./knowledge/offline";
 
 /* ───────────────────────────────────────────────────────────
    Agent runtime (front-end mock).
@@ -105,7 +107,9 @@ export type AgentCard =
   | { kind: "preference"; reading: PreferenceReading }
   /** A campus tool opened inside the chat from Campus tools; it shows the live workspace. */
   | { kind: "tool"; section: HubSection; taskId?: string }
-  | { kind: "suggest"; prompts: string[] };
+  | { kind: "suggest"; prompts: string[] }
+  /** Passages from public XMUM pages, built by code; the answer cites them as [n]. */
+  | { kind: "sources"; search: SearchResponse; query: string };
 
 export type AgentEvent =
   | { type: "plan"; steps: string[] }
@@ -218,7 +222,7 @@ async function* say(text: string, signal?: AbortSignal): AsyncGenerator<AgentEve
 const money = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const has = (t: string, re: RegExp) => re.test(t);
 
-type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "help";
+type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
 
 function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (ctx?.intentOverride) return ctx.intentOverride;
@@ -240,6 +244,9 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (parseEventRequest(raw).isEventRequest) return "event";
   if (isEventStatusQuestion(raw)) return "eventstatus";
   if (isMyClubsQuery(raw)) return "my-clubs";
+  // "how much is tuition for software engineering", "how do I apply for a hostel room": about the university, so
+  // public-page search, before the fee, booking, dorm and room routes read the student's own records.
+  if (!detectDormIssue(raw) && isCampusInfoQuestion(raw)) return "campus-info";
   const bookingCtx =
     ctx?.memory?.entities.lastCardKind === "bookings" ||
     ctx?.memory?.entities.lastCardKind === "rooms" ||
@@ -1103,7 +1110,31 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         break;
       }
 
+      case "campus-info":
       default: {
+        // Public-page search first; anything it cannot answer falls through to the usual help reply.
+        if (intent === "campus-info" || prompt.trim().length > 8) {
+          yield { type: "plan", steps: ["Search public XMUM pages", "Quote the best match"] };
+          yield { type: "step", index: 0 };
+          const found = yield* toolAsync("search_campus_info", "Public XMUM pages", async () => {
+            const res = await fetch("/api/knowledge/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: prompt }), signal }).catch(() => null);
+            const value = res?.ok ? ((await res.json()) as SearchResponse) : null;
+            return { value, output: !value ? "Search unavailable" : value.coverage === "none" ? "Nothing matched" : `${value.results.length} passages, best: ${value.results[0]?.title}` };
+          });
+          // Only the early route answers an uncertain match; the catch-all needs a clear one.
+          const answer = found && (intent === "campus-info" || found.coverage === "found") ? offlineAnswer(prompt, found) : null;
+          if (found && answer) {
+            yield { type: "step", index: 1 };
+            yield* say(answer, signal);
+            yield { type: "card", card: { kind: "sources", search: found, query: prompt } };
+            break;
+          }
+          if (found && intent === "campus-info") {
+            yield* say("I could not find that in the public XMUM pages I have.", signal);
+            yield { type: "card", card: { kind: "sources", search: found, query: prompt } };
+            break;
+          }
+        }
         yield { type: "plan", steps: ["Understand the request", "Check what I can do"] };
         yield { type: "step", index: 0 };
         await sleep(300, signal);

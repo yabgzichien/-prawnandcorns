@@ -625,7 +625,7 @@ export function updateMemoryFromTurn(
       { role: "user" as const, text: cleanStr(input.userText, MAX_TURN_TEXT), intent: input.intent, ...(toolFree ? { toolFree: true } : {}) },
       {
         role: "assistant" as const,
-        text: cleanStr(input.assistantText, MAX_TURN_TEXT),
+        text: cleanStr(sourcesSummary(input.cards) ?? input.assistantText, MAX_TURN_TEXT),
         ...(toolFree ? { toolFree: true } : {}),
         intent: input.intent,
         cardKind: input.cards[0]?.kind,
@@ -835,6 +835,14 @@ export function sanitizeAgentMemory(raw: unknown, expectedProfileId = STUDENT.id
       .slice(-MAX_MEMORY_TURNS);
   }
   return base;
+}
+
+/** A public-page answer quotes outside text; memory keeps only which pages it used, never the passages. */
+function sourcesSummary(cards: Array<{ kind: string; [key: string]: unknown }>): string | undefined {
+  const card = cards.find((c) => c.kind === "sources") as { search?: { results?: { title?: unknown }[] } } | undefined;
+  if (!card) return undefined;
+  const titles = [...new Set((card.search?.results ?? []).map((r) => String(r.title ?? "")).filter(Boolean))];
+  return titles.length ? `Answered from public XMUM pages: ${titles.join("; ")}.` : "Searched public XMUM pages and found nothing matching.";
 }
 
 export function formatMemoryForGemini(memory: AgentSessionMemory | null, scheduleChanged: boolean): string {

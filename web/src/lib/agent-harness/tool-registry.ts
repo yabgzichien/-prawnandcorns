@@ -30,6 +30,7 @@ export const TOOL_EFFECTS = Object.freeze({
   check_event_fit: "compute",
   prepare_calendar_entry: "propose",
   get_semester_status: "read",
+  search_campus_info: "read",
   prepare_leave_slip: "propose",
   draft_email: "propose",
 } as const satisfies Record<string, ToolEffect>);

@@ -1,14 +1,21 @@
 import { sanitizeMessageReaction, sanitizeMessageSegments, sanitizeReplyReference, resolveDirectedReply, type ReplyReference, type ConversationInteractionContext } from "./chat-history/interactions";
 import type { AgentContext, AgentEvent, AgentCard } from "./agent";
 import { presentGeminiAnswer } from "./agent-presentation";
+import { checkCitations } from "./knowledge/cite";
 import { campusRequest } from "./agent-tools/request";
 import type { SelectableGeminiModel } from "./gemini-model-selection";
 
 const SUPPORTED_CARDS = new Set([
   "smart-gap", "what-if", "day-recovery", "study-plan", "updates", "email", "aska", "leave",
   "rooms", "bookings", "my-clubs", "documents", "event", "event-fit", "plan-entry",
-  "ge-plan", "exams", "suggest", "goal-plan", "advice", "preference", "model-questions",
+  "ge-plan", "exams", "suggest", "goal-plan", "advice", "preference", "model-questions", "sources",
 ]);
+
+/** Drops any [n] the model wrote that no public-page passage in this answer carries (spec 6.6). */
+function checkedCitations(text: string, cards: AgentCard[]): string {
+  const valid = cards.flatMap((c) => (c.kind === "sources" ? c.search.results.map((r) => r.n) : []));
+  return cards.some((c) => c.kind === "sources") ? checkCitations(text, valid).text : text;
+}
 
 function isSupportedCard(card: unknown): card is AgentCard {
   return Boolean(card && typeof card === "object" && "kind" in card && SUPPORTED_CARDS.has(String((card as { kind: unknown }).kind)));
@@ -85,7 +92,7 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
         if (typeof ev.model === "string") activeModel = ev.model;
         if (typeof ev.fallbackFrom === "string") fallbackFrom = ev.fallbackFrom;
         if (typeof ev.text === "string") {
-          yield { type: "text", text: presentGeminiAnswer(ev.text, streamedCards, activeModel, fallbackFrom) };
+          yield { type: "text", text: presentGeminiAnswer(checkedCitations(ev.text, streamedCards), streamedCards, activeModel, fallbackFrom) };
         }
         yield { type: "step", index: 2 };
       } else if (ev.type === "done") {

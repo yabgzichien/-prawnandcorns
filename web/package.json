@@ -9,7 +9,11 @@
     "test": "npm run check:copy && node --experimental-strip-types --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "check:copy": "node scripts/check-copy-style.mjs",
-    "lint": "eslint"
+    "lint": "eslint",
+    "kb:fetch": "node scripts/kb-fetch.mjs",
+    "kb:build": "node --experimental-strip-types scripts/kb-build.ts",
+    "kb:embed": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/kb-embed.ts",
+    "kb:eval": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/kb-eval.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -38,6 +42,7 @@
     "@types/three": "^0.186.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "pdfjs-dist": "6.5.438",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

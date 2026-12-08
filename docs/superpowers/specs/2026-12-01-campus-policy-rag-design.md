@@ -1,6 +1,6 @@
 # Campus policy retrieval (RAG): Design
 
-Status: proposed, not implemented
+Status: superseded on 8 Dec 2026 by `docs/superpowers/specs/2026-12-08-campus-knowledge-rag-design.md` (hybrid search over public school and campus pages). Kept for its reasoning; do not build from this one.
 Date: 1 Dec 2026
 Builds on: `docs/superpowers/specs/2026-11-24-campus-connectors-agent-design.md` (tools, untrusted text, approval card) and `docs/superpowers/specs/2026-11-30-agentic-capabilities-design.md` (trace, code checks)
 Base code: `origin/main` at `0bfd13e` (local `main` was 9 commits behind when this was written)
