@@ -398,6 +398,159 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 8 Dec 2026, Preserve local UI for main integration and deployment
+
+- Preserved the existing local design changes and briefing dialog regression spec for the user-authorized merge with the latest main backend and Vercel deployment. Local debug.log and environment files are excluded.
+- Ran copy check and unit tests before integration: copy passed, 629 tests passed and 3 skipped. Lint and build are in progress. Initial Chromium download failed DNS resolution; the approved installation retry completed successfully. Integration and deployment are pending and will be recorded separately.
+### 8 Dec 2026, Space student card and collapse access information
+
+- OnboardingSheet.tsx increases the sign-in card's top margin from mt-1 to mt-5. Replaces the persistent read-only information block with an info button in the connection section's top-right corner. Clicking toggles the same text, with an accessible label, expanded state and controlled content. No dependencies added.
+- Copy check, TypeScript and scoped whitespace check passed. Chromium installation failed with DNS errors. Targeted onboarding e2e runs failed before launch because Chromium is missing. No browser was exercised; spacing, info interaction and device appearance remain visually unverified. Full unit tests, lint and build were not run. No merge is proposed.
+
+### 8 Dec 2026, Add visible detail cues to briefing cards
+
+- DailyBriefing.tsx adds a persistent View details label and a small outlined circular arrow at the bottom of all five cards. The arrow nudges diagonally on hover with normal motion preferences. Added a pointer cursor. Existing card actions and dialog contents remain unchanged; no dependencies added.
+- Copy check, TypeScript and scoped whitespace check passed. Chromium installation failed with DNS errors; the targeted briefing-dialogs e2e failed before launch because Chromium is missing. No browser was exercised. Live appearance, narrow layouts and hover motion remain unverified. Full unit tests, lint and build were not run. No merge is proposed.
+
+### 8 Dec 2026, Explore tiles expand and move neighbours on hover
+
+- globals.css uses a flex row above 900 px for fine-pointer hover with normal motion preferences. Each tile smoothly grows in width and slightly in height on hover, moving the other tiles within the existing row. The original grid remains on narrower screens, touch and reduced motion. Existing tile actions, colors and keyboard focus remain. Documented the choice over overlapping scale effects and acceptance checks in docs/ux/DECISIONS.md. No dependencies or component state added.
+- Copy check, TypeScript and scoped whitespace checks passed. Chromium installation failed with DNS resolution errors; targeted Today clarity e2e had three browser launch failures because Chromium is missing. Native Chrome observation also failed because the previously selected window could not be captured. No browser exercised this change; hover appearance, pointer transitions and devices remain unverified. Full unit tests, lint and build were not run. No merge is proposed.
+
+### 8 Dec 2026, Stagger background doodles and strengthen floating motion
+
+- FloatingIconBackground.tsx now varies edge offsets, heights, sizes and shape order independently on each side instead of using aligned columns. Added component-local float keyframes with 6 to 11 second alternating movement, small sideways drift and rotation. Reduced-motion preferences disable the animation.
+- Copy check and TypeScript passed. The live Chrome window was narrow during the final check and showed mobile chat, so the revised desktop composition and animation remain visually unverified. Earlier desktop verification applies only to the preceding aligned layout. Other browsers, full unit tests, lint, build and Playwright were not exercised for this adjustment.
+
+### 8 Dec 2026, Transparent geometric doodles on both background edges
+
+- FloatingIconBackground.tsx replaces campus line icons with simple SVG semicircles, crosses, triangles, waves, zigzags and dotted circles inspired by the supplied reference. Twelve shapes sit in two edge columns at 28 percent opacity, with responsive sizing and the existing gentle float and reduced-motion support. No dependencies added.
+- Observed the transparent shapes clearly on both white margins in native Chrome on localhost:3000 at 90 percent zoom. Copy check, TypeScript and scoped whitespace checks passed. Mobile, other browsers and animation timing remain unverified. Full unit tests, lint, build and Playwright were not rerun; the prior Chromium download DNS blocker remains.
+
+### 8 Dec 2026, Make floating background icons visible on localhost
+
+- FloatingIconBackground.tsx increases icon sizes to 36 to 58 px, uses pastel colors at explicit 40 percent opacity and slightly thicker strokes. The previous combined color transparency and CSS opacity made them too faint. Existing motion and content layering remain.
+- Observed the updated pastel icons in the white margins on localhost:3000 using native Chrome at 90 percent zoom. Copy check and TypeScript passed. Animation timing, mobile and other browsers remain unverified. Full unit tests, lint, build and Playwright were not rerun; the preceding missing Chromium download blocker remains.
+
+### 8 Dec 2026, Faint floating icons behind the Today page
+
+- AppShell.tsx now reuses FloatingIconBackground on Today instead of the plain white layer. FloatingIconBackground.tsx connects its existing duration, delay and drift values to the existing CSS animation and uses faint pastel icon strokes. globals.css keeps the Today icons at low opacity. Existing reduced-motion support remains. No dependencies or interaction changes were added; prior uncommitted work was preserved.
+- Copy check, TypeScript and scoped whitespace checks passed. Chromium installation failed because cdn.playwright.dev could not resolve. The targeted Today clarity e2e run had three launch failures because Chromium is missing. No browser was exercised; live appearance, animation and devices remain unverified. Full unit tests, lint and build were not run. No merge is proposed.
+
+### 8 Dec 2026, Extend the Today visual identity across the website
+
+- Added shared styling in web/src/app/globals.css for cream surfaces, dark outlines, offset shadows, yellow heading highlights, pastel campus tiles and teal controls. Applies to shared page cards, settings, mail, connections, campus subpages, dialogs, mobile navigation, assistant history, messages and composer. Removed the expanded chat's blue background visually through its existing background hook. Existing layouts, actions, study-plan confirmation and validation remain unchanged. Light and dark appearance controls retain their behavior with coordinated semantic colors.
+- Updated web/src/components/portal/ui.tsx so presenter subpages share cream cards, teal accents and framed shadows. Preserved prior uncommitted work. No dependencies added.
+- Copy check, TypeScript and scoped whitespace check passed. Unit tests: 629 passed, 3 skipped, no failures. Production build passed with three xr-overlay CSS warnings. Full lint reported the previously documented DailyBriefing.tsx setHidden-in-effect error and six warnings. Chromium installation failed because cdn.playwright.dev could not resolve. The targeted npm run test:e2e Today clarity run failed before browser launch because Chromium is unavailable, with two tests not run. No browser was exercised; visual, device and other browser checks remain unverified. No merge is proposed.
+### 8 Dec 2026, Make popup styles visible and verify in Chrome
+
+- Confirmed the user's localhost popup was still unstyled through native Chrome screenshots. DailyBriefing.tsx now includes the shared scoped stylesheet with the component and applies essential dialog geometry and frame inline. Removed the now unused DailyBriefing.module.css. After localhost finished compiling, observed the Deadlines popup centered in Chrome with a cream frame, offset dark shadow, separate outlined rows and a blurred background. All five use this shared styling. The precise cause of the previous missing styles was not established.
+- TypeScript and copy checks passed. Native Chrome at 90 percent zoom was exercised and the deadline popup appearance was observed. Other four popup contents, animation timing, full desktop and mobile device checks remain unverified. No full unit, lint, build or repeat Playwright run was performed; the earlier missing Chromium/DNS blocker remains.
+
+### 8 Dec 2026, Center and restyle all five briefing popups
+
+- DailyBriefing.tsx now imports DailyBriefing.module.css so the shared popup design is bundled directly with the component. Added explicit viewport centering and content height, cream surfaces, a dark rounded frame with offset shadow, a muted header strip, outlined list rows, clearer spacing and a framed close button, following the user's reference. All five use the same design. Added a 240 ms scale and fade entrance and backdrop fade, disabled for reduced motion. Existing contents and independent chat-free behavior remain.
+- Extended briefing-dialogs.spec.ts with viewport-centering and cream-background assertions. TypeScript, copy check and scoped whitespace check passed. Chromium installation failed with DNS errors and the targeted e2e failed before browser launch because Chromium is unavailable. No browser was exercised; visual layout, animation, keyboard and mobile checks remain unverified. Full unit tests, lint and build were not run.
+
+### 8 Dec 2026, Independent briefing lists and content-sized cards
+
+- Updated DailyBriefing.tsx and globals.css so all five cards open native modal content lists, without opening or prompting chat. Popups use the main panel's cream surface, dark frame and offset shadow with a blurred backdrop. Added today's schedule and applicable map destination links, all outstanding assignment deadlines with date-only labels, Study, Activities and Personal to-do lists, the existing free-window suggestion, and saved or explicitly unsaved study plans. Urgent deadline names appear as a list on the card. Cards size to content with bounded scrolling inside the grey container. Existing uncommitted work was preserved.
+- Added the interaction choice and acceptance checks to docs/ux/DECISIONS.md and a focused five-card, category and Escape/focus regression spec in web/tests-e2e/briefing-dialogs.spec.ts.
+- TypeScript and copy checks passed. Scoped git diff --check passed. Targeted ESLint reports the existing setHidden-in-effect error in preference loading. Chromium installation failed with DNS resolution errors; the targeted npm run test:e2e command then failed at browser launch because Chromium is missing. No browser was exercised. Live appearance, map navigation, keyboard and device checks remain unverified. Full unit tests, full lint and build were not run. No merge is proposed.
+### 8 Dec 2026, Remove gear and bell boxes and apply heading highlight directly
+
+- Updated globals.css, AppShell.tsx and NotificationCenter.tsx so the desktop gear and bell have transparent backgrounds, no borders and no shadows, retaining their click targets and accessible names. HomeView.tsx and DailyBriefing.tsx apply the existing marker gradient directly to the three heading spans after the user reported it missing on localhost. The cause of the missing style was not established.
+- Copy check, TypeScript and scoped whitespace checks passed during this edit. A localhost:3000 HTTP request timed out, so live appearance remains unverified. E2e was not rerun following the previously documented missing Chromium and DNS failure. Full unit tests, lint and build were not run.
+
+### 8 Dec 2026, Highlight Today section heading words
+
+- HomeView.tsx and DailyBriefing.tsx wrap only What's next, Daily briefing and Explore in a shared heading-highlight span. globals.css adds a warm yellow marker strip behind the lower part of those words, following the supplied reference. Existing typography, name, remaining heading text and interactions are preserved.
+- Copy check, TypeScript and scoped whitespace checks passed. Browser appearance remains unverified. E2e was not rerun because Chromium remains unavailable after the earlier DNS-blocked download. Unit tests, lint and build were not run for this styling adjustment.
+
+### 8 Dec 2026, Smooth navigation shrinking
+
+- AppShell.tsx keeps navigation labels mounted so globals.css can fade and collapse them smoothly. Added 320 ms transitions for bar width, label width, gaps, padding and logo size, reusing the existing scroll state. Intrinsic width animation uses interpolate-size in supporting browsers. Reduced-motion preferences disable these transitions.
+- Copy check, TypeScript and scoped whitespace checks passed. Browser appearance and scroll animation remain unverified. E2e was not rerun because the prior Chromium installation failed with DNS errors and the browser remains unavailable. Unit tests, lint and build were not run.
+
+### 8 Dec 2026, Render icon-only notifications and fix dashboard scroll compaction
+
+- AppShell.tsx now listens to captured scroll events and checks the Today dashboard scroll position as well as the window. Compact mode removes the brand, route and reset words from the rendered output and explicitly sizes the centered bar to its contents. NotificationCenter.tsx accepts an iconOnly option for the desktop bell, preserving accessible labels and unread indicators. globals.css gives the bell and gear matching pale yellow rounded buttons and preserves the bell icon in compact mode.
+- Copy check, TypeScript and scoped whitespace checks passed. The targeted today-clarity.spec.ts run had three launch failures because Chromium remains unavailable after the earlier DNS-blocked installation attempt. No browser was exercised. Visual appearance, dashboard scrolling and device checks remain unverified. Full unit tests, lint and build were not run.
+
+### 8 Dec 2026, Soften navigation and compact it to icons
+
+- Updated AppShell.tsx and globals.css: thinner muted rounded outline, no navigation shadows, removed the Student super-app subtitle, black navigation and reset text, gear-only Settings and bell-only Notifications. Reused the existing scroll threshold to hide brand and navigation words and shrink the bar to its mascot and icons. Accessible control names remain. The scroll listener now initializes from the current scroll position.
+- Copy check, TypeScript and scoped git diff --check passed. Chromium installation failed with DNS errors. The first e2e title filter matched no tests; the targeted today-clarity.spec.ts run then had three browser launch failures because Chromium is missing. No browser was exercised; appearance, scrolling and devices remain unverified. Full unit tests, lint and build were not run. No merge is proposed.
+
+### 8 Dec 2026, Apply navigation frame directly
+
+- Removed the old glass-thick class from the desktop header in AppShell.tsx and applied the cream background, dark frame, corner radius, shadow and shared font directly to the header after the user reported no visible update. Existing scoped navigation CSS remains.
+- Copy check and scoped whitespace check passed. Inspected the existing Chrome localhost tab; reliable visual confirmation was blocked by native window geometry and user input interference. No browser appearance claim or e2e pass is made. Other tests were not run.
+
+
+### 8 Dec 2026, Match desktop navigation to the Today design
+
+- Updated scoped topbar CSS in globals.css: warm cream surface, dark outline and small offset shadow, shared bold typography, sage active navigation and a muted yellow Settings button. Preserved the logo, links, controls, compact-on-scroll behavior and mobile navigation.
+- Copy check and scoped CSS whitespace check passed. Chromium installation failed with DNS resolution errors. The targeted Today clarity suite against localhost:3000 reported three launch failures because the Chromium executable is missing. No browser was exercised; visual appearance, devices and keyboard interactions remain unverified. Unit tests, lint and build were not run for this styling-only change.
+
+
+### 8 Dec 2026, Update the three shortcut destinations
+
+- HomeView.tsx now shows Plan my day, Upcoming club events and Campus map, with matching icons. The first two send their prompts to the assistant; Campus map opens the existing map tool. Oval styling remains unchanged.
+- Copy check, TypeScript and scoped whitespace checks passed. Browser interactions remain unverified. No e2e, full lint, unit tests or build were run for this small shortcut update.
+
+
+### 8 Dec 2026, Soften the three chat shortcuts
+
+- Updated globals.css only for the shortcut styling: smaller translucent white oval buttons, thin subtle borders, smaller icons and no hard shadow. Kept the existing actions and position below the composer. Customise retains its existing style.
+- Copy check and scoped CSS git diff --check passed. Browser appearance and devices remain unverified. No e2e or other tests were run for this small styling adjustment.
+
+
+### 8 Dec 2026, Enlarge Today hero and briefing, style controls
+
+- Updated HomeView.tsx, DailyBriefing.tsx and globals.css: larger greeting and composer shifted upward, three pastel outlined shortcut buttons beneath the composer, Daily briefing heading with a square icon highlight, taller cards and a smaller gap above the briefing. Customise is an outlined button-style disclosure with a rounded floating panel, a pointer and five styled native checkboxes. Existing actions and local visibility preferences remain. Escape closes the disclosure and returns focus. Documented the choice and acceptance checks in docs/ux/DECISIONS.md.
+- TypeScript, copy check and scoped git diff --check passed. Chromium installation failed because cdn.playwright.dev could not resolve. The targeted Today clarity e2e command was blocked by the existing Next dev server on port 3000. No browser was exercised; visual appearance, keyboard interaction and responsive layouts remain unverified. Unit tests, full lint and build were not run.
+
+
+### 8 Dec 2026, Apply reference-inspired typography site-wide
+
+- Updated layout.tsx to load DM Sans as a close visual match to the supplied screenshot, not a verified identification of its font. globals.css uses it throughout with heavy tightly tracked main headings, bold subheadings and regular body copy, retaining responsive sizes. Replaced explicit serif font assignments in AgentPanel.tsx, AgentPanel.module.css and ui/kit.tsx with the shared font. Physical campus signage textures remain unchanged.
+- Copy, TypeScript and scoped whitespace checks passed. Browser appearance, font loading, devices and e2e remain unverified. Font delivery uses the existing Google Fonts mechanism and falls back to system sans-serif offline. Unit tests, lint and build were not run. The earlier Chromium installation was blocked by DNS failure.
+
+### 8 Dec 2026, Remove Full daily briefing
+
+- Removed the Full daily briefing disclosure and its contents from DailyBriefing.tsx, together with imports and logic used only by that section. The five prepared cards and their customisation remain unchanged.
+- TypeScript, copy and scoped whitespace checks passed. Targeted ESLint reported the existing setHidden call inside the preference-loading effect (react-hooks/set-state-in-effect); that unrelated behaviour was preserved. Browser and e2e checks were not run and remain unverified.
+
+### 8 Dec 2026, Restore strong outer panel frames
+
+- Restored the original 2 px dark borders and 6 px by 7 px hard offset shadows on today-surface and today-tools in globals.css. Inner card colours, outlines and shadows are unchanged.
+- Scoped CSS whitespace check passed. Browser appearance and devices remain unverified. No other tests were run for this two-rule styling restoration.
+
+### 8 Dec 2026, Balance card colour and definition
+
+- Updated globals.css with muted medium pastel briefing colours, firmer grey-green borders and small offset shadows. Explore tiles have restrained colour tints and richer icon badges. This follows the request for more presence without restoring the original saturated colours. Text, layout and actions remain unchanged.
+- Copy and scoped CSS whitespace checks passed. Browser appearance and device checks remain unverified. E2e, unit tests, lint and build were not run for this CSS-only adjustment; the earlier Chromium download was blocked by DNS failure.
+
+### 8 Dec 2026, Soften Today cards for content readability
+
+- Updated globals.css to replace saturated briefing surfaces with pale tints, heavy outlines with thin neutral borders and hard shadows with subtle depth. Briefing descriptions have slightly larger text and more line spacing. Explore tiles use cream surfaces with colour confined to muted icon badges. Main panel widths and all actions are unchanged.
+- Copy and scoped CSS whitespace checks passed. Browser appearance, devices and e2e remain unverified; Chromium installation was blocked earlier in this session by DNS failure. Unit tests, lint and build were not run for this CSS-only adjustment.
+
+### 8 Dec 2026, Match Explore with Compass to the Today panel
+
+- Updated globals.css only: Explore uses the same widened frame, ivory background, dark outlines and hard shadows as the main panel. Colourful tool tiles have cream icon badges, stronger labels and visible keyboard focus. Added simple header and calendar dividers. Existing actions, calendar and responsive column counts are preserved.
+- Copy check and scoped CSS whitespace check passed. Browser appearance and device checks remain unverified. E2e was not rerun following this session's Chromium download failure and dev-server conflict. Unit tests, lint and build were not run for this styling-only adjustment.
+
+### 8 Dec 2026, Widen the main Today box
+
+- Added one scoped CSS rule in globals.css to widen the main Today surface by 5% per side, capped at the viewport width minus 48 px to preserve screen-edge space. Other boxes retain their widths.
+- Ran the copy check and scoped whitespace check, both passed. Browser and device appearance and e2e remain unverified; no browser was exercised for this adjustment.
+
+### 8 Dec 2026, Restyle the Today panel to the supplied graphic reference
+
+- Updated only the Today styling in globals.css: warm ivory panel, dark outlines, hard offset shadows, clean sans-serif heading and brighter blue, coral, lavender, teal and yellow briefing cards. Existing layout, content and behaviour remain intact.
+- Copy check passed. Git diff --check reported an existing blank line at EOF in AgentPanel.tsx outside this change. Chromium installation failed because cdn.playwright.dev could not resolve. The targeted today-clarity e2e attempt was blocked by the existing Next dev server on port 3000 and was stopped. No browser was exercised. Visual appearance, other browsers and devices remain unverified. Unit tests, lint and build were not run for this CSS-only change.
 
 ### 6 Dec 2026, Restore the briefing chat button
 
@@ -2346,3 +2499,10 @@ Entry format: **date, title.** Files. What and why. Verified. Not verified or un
 - Audit result: study plan, goal plan, routine, calendar entry, leave slip, event application, library booking, event fit, updates and cancellation already end in a button that makes the change. Information-only cards (deadlines, class, schedule, room, fees, clubs, exams, my bookings, advice) have no change to make. Not changed: general electives (the student registers in the AC system), and the demo console does not receive sent emails.
 - Ran in `web/`: `tsc --noEmit` clean; eslint on changed files clean; `check:copy` passed; new unit tests pass; Playwright `campus`, `helpdesk`, `mobile-today-mail`, `events` specs: 23 passed, 1 failed (the same "unclear email" test as before, which stops before reaching the new Send assertions, so those lines are not exercised). Clicked Send once on the Mail assistant page in the built-in browser: button became "Sent in the demo", the Sent list showed the entry; test data removed.
 - Not run: full unit suite, whole-repo lint, build, the agent email card and lecturer draft Send in a browser, narrow widths, other browsers.
+
+### 8 Dec 2026, Today redesign
+
+- Replaced the desktop split view with the approved assistant hero, five configurable briefing blocks, nine campus tools and a collapsible Master Calendar. The Today tab uses the responsive layout on phones. The Compass tab keeps its dedicated mobile chat.
+- Reused briefing calculations and the existing assistant tool handler. Added staggered landing motion with reduced-motion support and compact sticky navigation.
+- TypeScript and copy checks passed. Chromium on localhost rendered five blocks and nine tiles, expanded the calendar, opened and closed the assistant from all nine tiles, and fit the Today page at 390px without horizontal overflow. The sandboxed Playwright suite could not launch its browser. Used the installed Chromium for these targeted checks.
+- Full regression suite, build, other browsers, real devices and frame-by-frame motion were not verified.

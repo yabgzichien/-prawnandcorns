@@ -21,7 +21,7 @@ const ICON: Record<NotifIcon, { Icon: LucideIcon; tone: "accent" | "green" }> = 
 };
 
 /** The bell. One in the sidebar on wide screens and a small floating one above the Ask button on phones. */
-export function NotificationBell({ unread, onOpen, variant }: { unread: number; onOpen: () => void; variant: "sidebar" | "floating" }) {
+export function NotificationBell({ unread, onOpen, variant, iconOnly = false }: { unread: number; onOpen: () => void; variant: "sidebar" | "floating"; iconOnly?: boolean }) {
   const label = unread ? `Notifications, ${unread} unread` : "Notifications";
   const badge = unread > 0 && (
     <span aria-hidden className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red px-1 text-[0.68rem] font-bold leading-none text-white">{unread > 9 ? "9+" : unread}</span>
@@ -30,9 +30,9 @@ export function NotificationBell({ unread, onOpen, variant }: { unread: number; 
     return <button type="button" onClick={onOpen} aria-label={label} className="compass-bell-fab press lg:hidden"><span className="relative grid place-items-center"><Bell size={20} strokeWidth={1.9} aria-hidden />{badge}</span></button>;
   }
   return (
-    <button type="button" onClick={onOpen} aria-label={label} title={label} className="sidebar-bell press relative mb-1 flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[0.9rem] font-medium text-label-2">
+    <button type="button" onClick={onOpen} aria-label={label} title={label} style={iconOnly ? { background: "transparent", border: 0, boxShadow: "none", color: "#000" } : undefined} className={iconOnly ? "topbar-bell press btn btn-sm btn-plain" : "sidebar-bell press relative mb-1 flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[0.9rem] font-medium text-label-2"}>
       <span className="relative shrink-0"><Bell size={19} strokeWidth={1.9} aria-hidden />{badge}</span>
-      <span className="whitespace-nowrap">Notifications</span>
+      {!iconOnly && <span className="whitespace-nowrap">Notifications</span>}
     </button>
   );
 }

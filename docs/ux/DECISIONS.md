@@ -864,3 +864,22 @@ Use the calendar width to switch between equal columns and a stacked schedule fo
 Expand the categorized Today list to the full card width and put optional date and time fields in its add form. The calendar editor could collect those fields in a separate step, but that would interrupt quick entry in the chosen category. Keep the shared task record as the source for each view. A second list below each grid would repeat dated tasks and put undated tasks on calendar views. Use the existing Week all-day strip and timed layout, and make task titles and selected times visible in Month at every width. Selecting a Month day still opens its week. After adding a dated task, open the corresponding period the next time a grid is selected. The briefing's plan shortcut opens Week so it still shows scheduled commitments.
 
 Check the Today form at desktop and phone widths, including time without a date, and confirm dated tasks appear once in each grid regardless of category. Check date-only and timed placement, rescheduling, completion, undated tasks and older saved tasks after reload. Check that existing events still work.
+
+### 8 December 2026, Today layout
+Use the approved single-surface layout in place of the desktop split view. Keep the dedicated Compass tab on phones. Check that prompts open the assistant, tool tiles open their workspaces, cards settle on a shared baseline, and calendar controls remain reachable.
+
+### 8 December 2026, Today briefing controls and sizing
+
+Use three outlined pastel shortcut buttons beneath the larger composer, and a square highlight behind Daily briefing. Increase card heights while retaining their staggered baseline and colours. Use a rounded anchored Customise disclosure with a pointer and five styled native checkboxes, rather than an inline fieldset that shifts the cards. Keep the existing visibility preferences and assistant actions.
+
+Acceptance checks: shortcuts retain their actions, the dropdown opens with keyboard input, all five visibility choices remain available, cards have more content space, and narrow layouts wrap without horizontal overflow.
+### 8 December 2026, Briefing detail popups
+
+Use focused modal lists instead of chat prompts or inline expansion. Inline expansion would shift the dashboard; a modal keeps the selected list readable with the page blurred behind it. Reuse the cream surface, dark outline and offset shadow of the main panel. Cards grow with their content within a bounded grey container. Use existing user and campus data, the three existing to-do categories, date-only deadline labels and map destination links. Study suggestions remain read-only and explicitly unsaved.
+
+Acceptance checks: each of the five cards opens its own list without opening chat; Escape, close and backdrop dismissal restore focus; only today's schedule appears; urgent names match the count; all outstanding deadlines and all three to-do categories are available; map links select the destination; small screens and long content remain scrollable within their containers.
+### 8 December 2026, Explore tile hover expansion
+
+Use animated flex growth on the desktop tile row so a hovered tile widens and gently shifts its neighbours. Scaling alone would overlap adjacent tiles. Keep the existing compact grid on narrower screens and disable this movement for reduced motion and touch input. No new interaction state or dependencies.
+
+Acceptance checks: each desktop tile expands smoothly, neighbours move without overlap, the row returns on pointer exit, actions and keyboard focus remain available, and narrow layouts retain their grid.

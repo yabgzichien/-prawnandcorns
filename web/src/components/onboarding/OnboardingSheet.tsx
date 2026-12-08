@@ -3,7 +3,7 @@
 import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarX2, ChevronLeft, ClipboardCheck, FlaskConical, Info, Lock, MapPin, Footprints, RefreshCw, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarX2, ChevronLeft, ClipboardCheck, FlaskConical, Info, MapPin, Footprints, RefreshCw, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { SYSTEM_ICON } from "@/components/connections/ConnectionsView";
 import { Pill } from "@/components/ui/kit";
 import { ASSIGNMENTS, CLASSES, COURSES, COURSE_BY_ID, DEMO_NAME, STUDENT, type Tone } from "@/lib/data/academics";
@@ -305,7 +305,7 @@ function SignIn({ name, setName, onNext }: { name: string; setName: (v: string) 
         />
         <p hidden={!showInfo} id="onb-name-info" className="t-caption mt-2">Use a fictional name for this demo. Your name is stored in this browser and used in demo requests. Your first name helps the AI address you. Reset demo clears the local name.</p>
       </form>
-      <Rise i={3} className="mt-1"><StudentCard name={typed} /></Rise>
+      <Rise i={3} className="mt-5"><StudentCard name={typed} /></Rise>
     </Frame>
   );
 }
@@ -491,6 +491,7 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
   const name = STUDENT.name;
   const [picked, setPicked] = useState<SystemId[]>(() => [...SYSTEM_IDS]);
   const [result, setResult] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const [error, setError] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -526,7 +527,15 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
     <Frame footer={footer}>
       {!result ? (
         <>
-          <p className="t-eyebrow">Read-only access</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="t-eyebrow">Read-only access</p>
+            <button type="button" aria-label="About read-only access" aria-expanded={showInfo} aria-controls="onb-access-info" onClick={() => setShowInfo(!showInfo)} className="grid size-8 shrink-0 place-items-center rounded-full text-label-2 focus-visible:outline-2 focus-visible:outline-accent">
+              <Info size={18} aria-hidden />
+            </button>
+          </div>
+          <p hidden={!showInfo} id="onb-access-info" className="mt-2 rounded-2xl bg-surface-3 p-2.5 text-[0.85rem] leading-snug text-label-2">
+            Read only. Compass cannot change anything in these systems, and no real XMUM system is contacted. What it reads stays in this browser, and you can disconnect at any time.
+          </p>
           <h2 ref={headingRef} tabIndex={-1} className="t-title mt-2 outline-none">Connect your campus systems</h2>
           <p className="t-sub mt-2.5">Signed in as {name} (demo student). These four systems are invented, so there is no password to enter.</p>
 
@@ -556,10 +565,6 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
             })}
           </ul>
 
-          <p className="mt-3 flex gap-2 rounded-2xl bg-surface-3 p-2.5 text-[0.85rem] leading-snug text-label-2">
-            <Lock size={16} className="mt-0.5 shrink-0" aria-hidden />
-            <span>Read only. Compass cannot change anything in these systems, and no real XMUM system is contacted. What it reads stays in this browser, and you can disconnect at any time.</span>
-          </p>
           {error && <p role="alert" className="mt-3 text-[0.85rem] font-semibold text-red">{error}</p>}
         </>
       ) : (

@@ -151,7 +151,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [activeConv, setActiveConv] = useState<ConversationRecord>(() => createConversation(STUDENT.id));
   const [restoredIds, setRestoredIds] = useState<Set<string>>(() => new Set());
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [layoutMode, setLayoutMode] = useState<AssistantLayoutMode>("side");
+  const pathname = usePathname() ?? "/";
+  const [layoutMode, setLayoutMode] = useState<AssistantLayoutMode>(pathname === "/" || pathname === "/today" ? "fullscreen" : "side");
   const [todayFullscreen, setTodayFullscreen] = useState(false);
   const todayWindow = useRef<HTMLDialogElement>(null);
   const todaySlot = useRef<HTMLElement>(null);
@@ -282,7 +283,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       window.removeEventListener("scroll", position, true);
     };
   }, [composerMenuId, toolsPopoverId, isInline, isOpen]);
-  const pathname = usePathname() ?? "/";
+
   useEffect(() => { const clear = () => { clearMailTasks(); clearWorkspaceTasks(); }; window.addEventListener("compass:reset", clear); return () => window.removeEventListener("compass:reset", clear); }, []);
   const searchStr = useSyncExternalStore(subscribeLocationSearch, readLocationSearch, serverLocationSearch);
   const hubSection = pathname === "/hub" ? new URLSearchParams(searchStr).get("section") : null;
@@ -1564,6 +1565,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       });
     }, 350);
   }, [commitConversation, inline, todayFullscreen, desktop, layoutMode, switchLayoutMode, running, liveConversationId, cancelReactionFeedback]);
+  useEffect(() => {
+    const select = (event: Event) => openTool((event as CustomEvent<HubSection>).detail);
+    window.addEventListener("compass:select-tool", select);
+    return () => window.removeEventListener("compass:select-tool", select);
+  }, [openTool]);
 
   const urgentDeadlinesCount = useMemo(
     () =>
@@ -1926,7 +1932,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                   <h3
                     className={`t-title ${isInline ? "!text-[1.8rem]" : isExpanded ? "" : "!text-[1.75rem]"}`}
                     style={useSerifGreeting ? {
-                      fontFamily: '"Instrument Serif", Georgia, serif',
+                      fontFamily: 'var(--font-sans)',
                       fontSynthesis: "weight",
                       fontSize: activeConv.temporary ? "clamp(1.5rem, 3vw, 2.25rem)" : inline ? "1.8rem" : isExpanded ? "clamp(1.75rem, calc((100vw - 24px) * 0.0465), 8.5rem)" : undefined,
                       wordSpacing: "0.06em",
@@ -2470,3 +2476,4 @@ function AgentBubble({
     </div>
   );
 }
+

@@ -5,12 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Home, Mail, MessageCircle, MoreHorizontal, Plug, RotateCcw, Sparkles, Undo2 } from "lucide-react";
+import { BookOpen, Home, Mail, MessageCircle, MoreHorizontal, Plug, RotateCcw, Settings, Sparkles, Undo2 } from "lucide-react";
 import { useApp } from "@/lib/state";
 import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { Sheet } from "@/components/ui/Sheet";
 import { AgentPanel } from "@/components/agent/AgentPanel";
-import { TodayDivider } from "./TodayDivider";
+
 import { UpdatesBanner } from "./UpdatesBanner";
 import { AskaTicketSheet } from "@/components/helpdesk/AskaTicketSheet";
 import { EventApplicationSheet } from "@/components/events/EventApplicationSheet";
@@ -40,12 +40,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const mobile = useMediaQuery("(max-width: 1023px)");
   const mobileChat = mobile && path === "/";
-  const [chatCollapsed, setChatCollapsed] = useState(false);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const scrollTop = Math.max(window.scrollY, document.querySelector(".today-dashboard")?.scrollTop ?? 0);
+      if (scrollTop > 72) setCompact(true);
+      else if (scrollTop < 12) setCompact(false);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true, capture: true });
+    return () => window.removeEventListener("scroll", update, true);
+  }, []);
   const shellRef = useRef<HTMLDivElement>(null);
   const notif = useNotifications(!path.startsWith("/demo"));
   const [notifOpen, setNotifOpen] = useState(false);
   const { openAgent, agentOpen, closeAgent, toast, resetDemo, askaDraft, closeAskaTicket, eventDraft, closeEventApplication } = useApp();
-  if (path === "/" && agentOpen && chatCollapsed) setChatCollapsed(false);
   const [moreAt, setMoreAt] = useState<string | null>(null);
   const more = moreAt === path; // the sheet belongs to the page it was opened on, so navigating closes it
   const setMore = (v: boolean) => setMoreAt(v ? path : null);
@@ -94,12 +103,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div ref={shellRef} className="app-shell relative isolate min-h-dvh" data-mobile-agent-home={path === "/" ? "true" : undefined}>
-      {path === "/" ? (
-        <div className="fixed inset-0 z-0 pointer-events-none bg-bg" aria-hidden="true" />
-      ) : <FloatingIconBackground />}
+      <FloatingIconBackground />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg">Skip to content</a>
 
-      <header className="glass-thick relative z-[1] [&:has(details[open])]:z-30 mx-3 mt-3 hidden flex-wrap items-center gap-2 rounded-[28px] px-3 lg:flex">
+      <header data-compact={compact} style={{ background: "#faf7ed", color: "#24251f", border: "1px solid #a5a59b", borderRadius: 28, boxShadow: "none", fontFamily: "var(--font-sans)" }} className="compass-topbar relative z-[1] [&:has(details[open])]:z-30 mx-3 mt-3 hidden flex-wrap items-center gap-2 rounded-[28px] px-3 lg:flex">
         <Link href="/" aria-label="XMUM Compass home" className="press flex items-center gap-3 rounded-2xl px-3 py-3">
           <Image
             src="/brand/corn-prawn-logo.png"
@@ -109,9 +116,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             priority
             className="h-11 w-11 shrink-0 object-contain"
           />
-          <span className="leading-tight">
+          <span className="topbar-label leading-tight">
             <span className="block text-[1.05rem] font-bold tracking-[-0.02em]">XMUM Compass</span>
-            <span className="t-caption">Student super-app</span>
           </span>
         </Link>
         <nav aria-label="Primary" className="flex flex-1 flex-wrap gap-1">
@@ -121,14 +127,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link key={href} href={href} aria-label={label} aria-current={on ? "page" : undefined} className="press relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[0.9rem] font-medium tracking-[-0.006em]" style={{ color: on ? "var(--accent)" : "var(--label)" }}>
                 {on && <motion.span layoutId="nav-pill" transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="absolute inset-0 rounded-xl bg-accent-soft" />}
                 <Icon size={19} strokeWidth={on ? 2.4 : 1.9} className="relative shrink-0" />
-                <span className="relative whitespace-nowrap">{label}</span>
+                <span className="topbar-label relative whitespace-nowrap">{label}</span>
               </Link>
             );
           })}
         </nav>
-        <Link className="press btn btn-sm btn-plain" href="/more">Settings</Link>
-        <NotificationBell variant="sidebar" unread={notif.unread} onOpen={() => setNotifOpen(true)} />
-        <button onClick={resetDemo} className="press flex min-h-[36px] items-center justify-center gap-2 rounded-xl text-[0.8rem] font-semibold text-label-2"><RotateCcw size={14} /> Reset demo</button>
+        <Link className="press btn btn-sm btn-plain" href="/more" aria-label="Settings" title="Settings" style={{ background: "transparent", border: 0, boxShadow: "none", color: "#000" }}><Settings size={19} aria-hidden="true" /></Link>
+        <NotificationBell variant="sidebar" iconOnly unread={notif.unread} onOpen={() => setNotifOpen(true)} />
+        <button onClick={resetDemo} aria-label="Reset demo" title="Reset demo" className="press flex min-h-[44px] items-center justify-center gap-2 rounded-xl text-[0.8rem] font-semibold text-label-2"><RotateCcw size={19} /><span className="topbar-label">Reset demo</span></button>
       </header>
 
       {/* Tab bar (phone): translucent layer, content scrolls under it */}
@@ -169,10 +175,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <NotificationSheet open={notifOpen} onClose={() => { setNotifOpen(false); notif.markAllRead(); }} state={notif} />
       <UpdatesBanner suppress={mobileChat} followUps={notif.items.filter(n => (n.assignmentChangeId || (n.watchAssignmentId && n.action)) && notif.isUnread(n.key))} onFollowUpSeen={notif.markRead} />
-      <main id="main" data-chat-collapsed={chatCollapsed && !mobile || undefined} className={`app-main relative z-10 mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${path === "/" ? "home-main today-workspace" : ""}`}>
-        <AgentPanel inline={path === "/"} followUps={notif.items.filter(n => (n.assignmentChangeId || n.watchAssignmentId) && notif.isUnread(n.key))} />
-        {path === "/" && <TodayDivider collapsed={chatCollapsed} onToggle={() => setChatCollapsed(!chatCollapsed)} />}
-        {path === "/" ? <div className="today-dashboard hidden lg:block">{children}</div> : children}
+      <main id="main" className={`app-main relative z-10 mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${mobileChat ? "today-workspace" : ""}`}>
+        <AgentPanel inline={mobileChat} followUps={notif.items.filter(n => (n.assignmentChangeId || n.watchAssignmentId) && notif.isUnread(n.key))} />
+        {!mobileChat && children}
       </main>
       <OnboardingSheet enabled={path === "/"} />
       <AskaTicketSheet draft={askaDraft} onClose={closeAskaTicket} />

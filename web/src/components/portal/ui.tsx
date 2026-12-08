@@ -6,19 +6,19 @@ import { X } from "lucide-react";
 
 /**
  * A small kit for the presenter portal. It borrows the layout and structure of a university e-services site
- * (dark sidebar, light page, white cards, blue primary) without any real logo, crest, name or link.
+ * with the shared cream and pastel identity, without any real logo, crest, name or link.
  * The portal is always light, whatever the student app's theme is.
  */
 export const PORTAL_VARS: CSSProperties = {
-  ["--p-bg" as string]: "#f5f8fa",
-  ["--p-surface" as string]: "#ffffff",
-  ["--p-ink" as string]: "#181c32",
-  ["--p-muted" as string]: "#6b7186",
-  ["--p-line" as string]: "#e6ebf0",
-  ["--p-primary" as string]: "#1b6ef3",
-  ["--p-primary-soft" as string]: "#e8f1ff",
-  ["--p-sidebar" as string]: "#1e1e2d",
-  ["--p-sidebar-ink" as string]: "#a3a6bd",
+  ["--p-bg" as string]: "#ffffff",
+  ["--p-surface" as string]: "#faf7ed",
+  ["--p-ink" as string]: "#24251f",
+  ["--p-muted" as string]: "#56594e",
+  ["--p-line" as string]: "#c7c7b9",
+  ["--p-primary" as string]: "#08766c",
+  ["--p-primary-soft" as string]: "#bfe0d1",
+  ["--p-sidebar" as string]: "#24251f",
+  ["--p-sidebar-ink" as string]: "#d2d5c7",
   ["--p-success" as string]: "#13a54b",
   ["--p-success-soft" as string]: "#e5f7ec",
   ["--p-danger" as string]: "#d6194f",
@@ -45,7 +45,7 @@ export function Badge({ tone = "gray", children, className = "" }: { tone?: PTon
 
 export function PCard({ title, subtitle, action, children, className = "", bodyClass = "p-5" }: { title?: ReactNode; subtitle?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; bodyClass?: string }) {
   return (
-    <section className={`rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] shadow-[0_1px_3px_rgba(24,28,50,0.04)] ${className}`}>
+    <section className={`rounded-[22px] border-2 border-[var(--p-ink)] bg-[var(--p-surface)] shadow-[4px_5px_0_#24251f] ${className}`}>
       {(title || action) && (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--p-line)] px-5 py-3.5">
           <div className="min-w-0">

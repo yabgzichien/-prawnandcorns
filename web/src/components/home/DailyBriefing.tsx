@@ -1,66 +1,40 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CalendarDays,
-  ChevronDown,
-  Clock,
-  Footprints,
-  MapPin,
-  Sparkles,
-} from "lucide-react";
-import { campusRequest } from "@/lib/agent-tools/request";
-import { buildDailyBriefing, type BriefingAction } from "@/lib/briefing";
+import { ArrowUpRight, Check, ChevronDown, MapPin, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { TODO_CATEGORIES } from "@/lib/plans/entries";
+import { timeAlerts } from "@/lib/calendar/alerts";
+import { dateLabel } from "@/lib/events/checks";
+import { placeId } from "@/lib/intelligence";
+import { buildDailyBriefing } from "@/lib/briefing";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
-import { useTimeline } from "./useTimeline";
-import { estimateWalk } from "@/lib/intelligence";
-import { dateLabel } from "@/lib/events/checks";
-import { DEMO_NOW, timeOf, dueLabel } from "@/lib/time";
+import { DEMO_NOW, timeOf } from "@/lib/time";
 import { suggestTodayPlan } from "@/lib/today-plan";
-import { NoticeRow } from "./NoticeRows";
-import { SuggestedPlan } from "./SuggestedPlan";
+import { useTimeline } from "./useTimeline";
 
-type CachedAiSummary = {
-  fingerprint: string;
-  summary: string;
-  model: string;
-};
-
-const aiSummaryCache = new Map<string, CachedAiSummary>();
-let agentConfigPromise: Promise<boolean> | null = null;
-
-function checkGeminiConfigured(): Promise<boolean> {
-  if (!agentConfigPromise) {
-    agentConfigPromise = fetch("/api/briefing", { cache: "no-store" })
-      .then(async (res) => {
-        if (!res.ok) {
-          await res.text().catch(() => {});
-          return { configured: false };
-        }
-        return (await res.json()) as { configured?: boolean };
-      })
-      .then((data) => data.configured === true)
-      .catch(() => false);
-  }
-  return agentConfigPromise;
-}
 
 export function DailyBriefing() {
-  const router = useRouter();
-  const { studySessions, personalEvents, reminders, todos, bookings, submitted, preferences, openAgent, hydrated } = useApp();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [active, setActive] = useState<string | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const node = dialog.current;
+    const invoker = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const overflow = document.body.style.overflow;
+    node?.showModal();
+    document.body.style.overflow = "hidden";
+    return () => { node?.close(); document.body.style.overflow = overflow; invoker?.focus(); };
+  }, [active]);
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem("compass:briefing-blocks") || "[]");
+      if (Array.isArray(saved)) setHidden(saved.filter(item => typeof item === "string"));
+    } catch { /* Local storage is optional. */ }
+  }, []);
+  const { studySessions, personalEvents, todos, bookings, submitted, preferences } = useApp();
   const campus = useCampus();
-  const [expanded, setExpanded] = useState(false);
-  const [updatesOpen, setUpdatesOpen] = useState(false);
-  const [aiRequested, setAiRequested] = useState(false);
-  const [aiSummary, setAiSummary] = useState<CachedAiSummary | null>(null);
-  const [aiStatus, setAiStatus] = useState<"idle" | "loading" | "ready" | "offline">("idle");
-  const lastFetchedFingerprint = useRef<string | null>(null);
-  const reqCtxRef = useRef<ReturnType<typeof campusRequest> | null>(null);
 
   const briefing = useMemo(
     () =>
@@ -84,252 +58,109 @@ export function DailyBriefing() {
     classes: campus.data.classes, assignments: campus.data.assignments, studySessions, personalEvents, bookings, submitted, now: DEMO_NOW,
   }, preferences), [briefing, campus.data.classes, campus.data.assignments, studySessions, personalEvents, bookings, submitted, preferences]);
 
-  useEffect(() => {
-    reqCtxRef.current = campusRequest({
-      submitted,
-      studySessions,
-      library: { events: [], bookings },
-      personalEvents,
-      campus: campus.snapshot
-        ? {
-            data: campus.data,
-            items: campus.snapshot.items,
-            changes: campus.changes,
-            failed: campus.failed.map((f) => ({ system: f.system, message: f.error.message })),
-            plan: { studySessions, reminders, personalEvents },
-            submitted,
-            now: DEMO_NOW,
-            asOf: campus.snapshot.asOf,
-          }
-        : undefined,
-    });
-  });
-
-  useEffect(() => {
-    if (!hydrated || !expanded || !aiRequested) return;
-    const cached = aiSummaryCache.get(briefing.fingerprint);
-    if (cached) {
-      queueMicrotask(() => {
-        setAiSummary(cached);
-        setAiStatus("ready");
-      });
-      return;
-    }
-    if (lastFetchedFingerprint.current === briefing.fingerprint) return;
-    let active = true;
-    const controller = new AbortController();
-
-    checkGeminiConfigured().then((configured) => {
-      if (!active) return;
-      if (!configured) {
-        setAiStatus("offline");
-        setAiSummary(null);
-        return;
-      }
-      if (lastFetchedFingerprint.current === briefing.fingerprint) return;
-      lastFetchedFingerprint.current = briefing.fingerprint;
-      setAiStatus("loading");
-
-      fetch("/api/briefing", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ context: reqCtxRef.current ?? {} }),
-        signal: controller.signal,
-        cache: "no-store",
-      })
-        .then(async (res) => {
-          if (!res.ok) {
-            await res.text().catch(() => {});
-            throw new Error(`HTTP ${res.status}`);
-          }
-          return res.json() as Promise<{ mode?: string; summary?: string; model?: string; fingerprint?: string }>;
-        })
-        .then((data) => {
-          if (!active) return;
-          if (data.mode === "gemini" && typeof data.summary === "string" && data.summary.trim()) {
-            const entry: CachedAiSummary = {
-              fingerprint: briefing.fingerprint,
-              summary: data.summary,
-              model: typeof data.model === "string" ? data.model : "Gemini",
-            };
-            aiSummaryCache.set(briefing.fingerprint, entry);
-            setAiSummary(entry);
-            setAiStatus("ready");
-          } else {
-            setAiStatus("offline");
-            setAiSummary(null);
-          }
-        })
-        .catch(() => {
-          if (!active) return;
-          setAiStatus("offline");
-          setAiSummary(null);
-        });
-    });
-
-    return () => {
-      active = false;
-      controller.abort();
-      if (lastFetchedFingerprint.current === briefing.fingerprint) lastFetchedFingerprint.current = null;
-    };
-  }, [hydrated, expanded, aiRequested, briefing.fingerprint]);
-
-  const handleAction = (action: BriefingAction) => {
-    if (action.id === "view-plan") {
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("compass:calendar-view", { detail: "week" }));
-        const el = document.querySelector<HTMLElement>('[data-widget="calendar"]');
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-        else router.push("/hub?section=timetable");
-      }
-      return;
-    }
-    if (action.id === "ask-compass") {
-      openAgent();
-      return;
-    }
-    if (action.prompt) openAgent(action.prompt);
-  };
-
   const timeline = useTimeline();
   const today = briefing.dateIso.slice(0, 10);
-  const schedule = timeline.filter(i => ["class", "event", "exam", "saved"].includes(i.kind) && i.state !== "cancelled");
+  const schedule = timeline.filter(i => ["class", "event", "exam", "saved"].includes(i.kind) && i.state !== "cancelled" && i.date === today);
   const next = schedule.find(i => i.kind === "class" && Date.parse(i.start) > DEMO_NOW.getTime());
-  const following = schedule.filter(i => next && Date.parse(i.start) > Date.parse(next.start)).slice(0, 3);
-  const deadlines = timeline.filter(i => (i.kind === "deadline" || i.kind === "todo") && !i.done &&
-    (i.allDay ? i.date >= today : Date.parse(i.start) >= DEMO_NOW.getTime())).slice(0, 5);
   const todayTodos = timeline.filter(i => i.kind === "todo" && i.date === today);
-  const cancelled = timeline.filter(i => i.date === today && i.state === "cancelled");
-  const previous = next && schedule.filter(i => i.date === next.date && i.location && i.end &&
-    Date.parse(i.end) <= Date.parse(next.start)).sort((a, b) => Date.parse(b.end!) - Date.parse(a.end!))[0];
-  const walk = previous?.location && next?.location ? estimateWalk(previous.location, next.location) : null;
-  const mapLink = (room: string, showName = false) => (
-    <Link href={`/hub?section=map&focus=${encodeURIComponent(room)}`} aria-label={`Find room ${room} on campus map`}
-      className={`press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full font-semibold text-accent ${showName ? "max-w-full bg-surface px-3 ring-1 ring-accent/20 hover:bg-surface-2" : "shrink-0 hover:bg-accent-soft"}`}>
-      <MapPin size={17} className="shrink-0" aria-hidden />{showName && <span>{room}</span>}
-    </Link>
-  );
-  const todayNotices = campus.data.notices.filter(n => campus.data.classes.some(c => c.noticeId === n.id && c.day === (new Date(DEMO_NOW.getTime() + 8 * 3600_000).getUTCDay() + 6) % 7 && c.status !== "normal"));
-  const showingAi = aiStatus === "ready" && aiSummary?.fingerprint === briefing.fingerprint;
+  const remaining = todayTodos.filter(item => !item.done).length;
+  const gap = briefing.freeOpportunity;
+  const study = suggestedPlan?.segments.find(segment => segment.kind === "study");
+  const deadlines = campus.data.assignments.filter(a => a.status !== "submitted" && (!submitted.includes(a.id) || campus.data.live.includes("moodle"))).sort((a, b) => a.due.localeCompare(b.due));
+  const urgentIds = new Set(timeAlerts({ assignments: campus.data.assignments, markedDone: submitted, now: DEMO_NOW }).filter(a => a.level === "urgent" && ["deadline", "overdue", "unsubmitted"].includes(a.kind)).map(a => a.id.slice(2)));
+  const urgent = deadlines.filter(a => urgentIds.has(a.id));
+  const savedStudy = studySessions.filter(s => s.start.slice(0, 10) === today);
+  const blocks = [
+    { title: "Next Class", value: next ? timeOf(new Date(next.start)) : "All clear", lines: next ? [next.title, next.location].filter(Boolean) : ["No more classes today"] },
+    { title: "Deadlines", value: `${urgent.length} urgent`, lines: urgent.length ? urgent.map(a => a.title) : [deadlines.length ? `${deadlines.length} upcoming deadlines` : "No outstanding deadlines"] },
+    { title: "To-do", value: remaining ? `${remaining} left today` : "All clear today", lines: todayTodos.filter(t => !t.done).map(t => t.title) },
+    { title: "Smart Breaks", value: gap ? `${gap.minutes} min` : "No gap", lines: gap ? [`${gap.start} to ${gap.end}`, gap.suggestion] : ["No free window found today"] },
+    { title: "Study Planner", value: study ? `${study.minutes} min` : `${savedStudy.length} saved`, lines: study ? [suggestedPlan!.session.title, "Suggested, not saved"] : savedStudy.map(s => s.title) },
+  ];
+  const empty = (text: string) => <p className="brief-empty">{text}</p>;
+  return (<>
+    <style>{`
+.brief-blocks button { cursor: pointer; }
+.brief-blocks button .brief-card-hint { display: flex; align-items: center; justify-content: space-between; gap: 12px; align-self: stretch; margin-top: auto; padding: 14px 0 0; border: 0; font-size: .72rem; font-weight: 600; }
+.brief-card-hint svg { box-sizing: border-box; width: 25px; height: 25px; padding: 4px; border: 1px solid currentColor; border-radius: 50%; background: rgb(255 255 255 / .3); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .brief-card-hint svg { transition: transform 180ms ease; }
+  .brief-blocks button:hover .brief-card-hint svg { transform: translate(2px, -2px); }
+}
+.brief-dialog.brief-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(580px, calc(100vw - 40px));
+  height: fit-content;
+  max-height: min(780px, calc(100dvh - 56px));
+  padding: 0;
+  color: #24251f;
+  background: #faf7ed;
+  border: 2px solid #24251f;
+  border-radius: 20px;
+  box-shadow: 7px 8px 0 #24251f;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
 
-  return (
-    <section aria-label="Daily briefing" className="home-briefing mb-4 min-w-0 max-w-full p-4 sm:p-5">
-      <div className="briefing-heading mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h2 className="t-headline !text-[clamp(1.75rem,3.5vw,2.35rem)]">Daily Briefing</h2>
-        <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => openAgent()} className="press btn btn-sm btn-tint"><Sparkles size={15} aria-hidden /> Open assistant</button>
-        <button type="button" onClick={() => { setExpanded((v) => !v); setAiRequested(false); }} aria-expanded={expanded}
-          className="press briefing-details-trigger shrink-0 text-label-2">
-          {expanded ? "Hide details" : "Why & details"}
-          <ChevronDown size={14} className={expanded ? "rotate-180 transition-transform" : "transition-transform"} />
-        </button>
-      </div>
-      </div>
-      <div className="grid gap-3 @min-[46rem]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <section aria-label="Next Class" className="grid min-w-0 overflow-hidden rounded-2xl border border-sep bg-surface @min-[32rem]:grid-cols-2">
-          <div className="flex min-w-0 flex-col justify-center gap-2 bg-accent-soft p-4">
-            <h3 className="t-headline text-accent">Next Class</h3>
-            {next ? <>
-              <div className="flex min-w-0 items-center">
-                <strong className="tnum shrink-0 pr-2.5 text-[clamp(1.95rem,4cqi,2.4rem)] leading-none" style={{ fontFamily: '"Times New Roman", serif' }}>{timeOf(new Date(next.start))}</strong>
-                <strong className="min-w-0 flex-1 border-l border-sep pl-2.5 text-lg leading-tight" style={{ fontFamily: '"Newsreader", Georgia, serif' }}>{next.title}</strong>
-              </div>
-              {next.date !== today && <p className="t-caption">{dateLabel(next.date)}</p>}
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                {next.location && mapLink(next.location, true)}
-                {walk !== null && <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface/85 px-3 text-label-2 ring-1 ring-sep/80"><Footprints size={15} aria-hidden />Leave by <strong>{timeOf(new Date(Date.parse(next.start) - (walk + 5) * 60000))}</strong></span>}
-              </div>
-            </> : <p className="t-sub">No upcoming classes.</p>}
-          </div>
-          <div className="border-t border-sep px-4 py-3 @min-[32rem]:border-t-0 @min-[32rem]:border-l">
-            <h4 className="t-caption font-semibold">Up next</h4>
-            <ul className="divide-y divide-sep">{following.map(i => <li key={i.id} className="flex min-h-11 items-center gap-2 py-1 text-sm">
-              <span className="tnum shrink-0 text-xs text-label-2">{i.date !== today && <span className="block">{dateLabel(i.date)}</span>}{timeOf(new Date(i.start))}</span>
-              <span className="min-w-0 flex-1" style={i.kind === "class" ? { fontFamily: '"Newsreader", Georgia, serif' } : undefined}>{i.title}</span>{i.location && mapLink(i.location)}
-            </li>)}</ul>
-            {!following.length && <p className="t-sub">No later items scheduled.</p>}
-          </div>
-        </section>
-        <section className="min-w-0 rounded-2xl border border-sep bg-surface p-4 @min-[46rem]:col-start-1">
-          <h3 className="t-headline">Due Soon</h3>
-          <ul className="mt-1 divide-y divide-sep">{deadlines.map(i => <li key={i.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-            <span className="min-w-0 font-medium">{i.title}</span>
-            <span className="tnum max-w-[46%] shrink-0 text-right text-label-2">{i.allDay ? (i.date === today ? "Today" : dateLabel(i.date)) : dueLabel(new Date(i.start))}</span>
-          </li>)}</ul>
-          {!deadlines.length && <p className="t-sub">No upcoming deadlines.</p>}
-        </section>
-        <div className="flex min-w-0 flex-col rounded-2xl border border-sep bg-surface p-4 @min-[46rem]:col-start-2 @min-[46rem]:row-span-2 @min-[46rem]:row-start-1">
-          <div className="flex-1">
-            <h3 className="t-headline">To-do List</h3>
-            {todayTodos.length ? <ul className="mt-1 divide-y divide-sep">
-              {todayTodos.map(i => <li key={i.id} className="flex justify-between gap-2 py-2 text-sm">
-                <span className={i.done ? "line-through" : undefined}>{i.title}</span>
-                <span className="tnum shrink-0 text-label-2">{i.done ? "Done" : i.allDay ? "" : timeOf(new Date(i.start))}</span>
-              </li>)}
-            </ul> : <p className="t-sub mt-2">No to-dos due today.</p>}
-          </div>
-          {!!cancelled.length && <div className="mt-4 border-t border-sep pt-3 text-sm">{cancelled.map(i => <p key={i.id} className="flex items-baseline gap-2">
-            <AlertTriangle size={15} className="shrink-0 self-center text-orange" /><span><strong>Cancelled class:</strong> {i.title}, {timeOf(new Date(i.start))}</span>
-          </p>)}</div>}
-        </div>
-      </div>
-      {expanded && <>
-      {(briefing.metrics.cancelledToday > 0 || briefing.metrics.conflictsCount > 0 || briefing.changesToday.length > 0) && (
-        <button type="button" onClick={() => setUpdatesOpen(v => !v)} aria-expanded={updatesOpen} className="briefing-updates press mt-3 flex min-h-10 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface-2 px-3 py-2 text-left text-[0.8rem]">
-          <AlertTriangle size={15} className="shrink-0 text-orange" aria-hidden />
-          {briefing.metrics.cancelledToday > 0 && <span className="font-medium text-orange">{briefing.metrics.cancelledToday} cancelled class{briefing.metrics.cancelledToday === 1 ? "" : "es"}</span>}
-          {briefing.metrics.conflictsCount > 0 && <span className="font-semibold text-red">{briefing.metrics.conflictsCount} schedule conflict{briefing.metrics.conflictsCount === 1 ? "" : "s"}</span>}
-          {briefing.changesToday.length > 0 && <span className="text-label-2">{briefing.changesToday.length} update{briefing.changesToday.length === 1 ? "" : "s"}</span>}
-          <ChevronDown size={14} className={`ml-auto shrink-0 text-label-2 transition-transform ${updatesOpen ? "rotate-180" : ""}`} aria-hidden />
-        </button>
-      )}
-      {updatesOpen && <section aria-label="Schedule updates" className="mt-2 divide-y divide-sep px-1">
-        {todayNotices.map(n => <NoticeRow key={n.id} notice={n} classes={campus.data.classes} />)}
-        {briefing.changesToday.filter(c => !todayNotices.some(n => n.courseId && campus.data.classes.some(x => x.noticeId === n.id && c.title.startsWith(x.courseId.toUpperCase())))).map(c => <details key={c.title} className="group py-2">
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium"><span className="min-w-0 flex-1">{c.title}</span><ChevronDown size={15} className="shrink-0 text-label-2 group-open:rotate-180" aria-hidden /></summary>
-          <p className="mt-2 text-sm text-label-2">{c.detail}</p>
-        </details>)}
-        {briefing.conflicts.map((c, i) => <div key={i} className="py-2"><p className="text-sm font-semibold text-red">{c.label} overlaps {c.withLabel}</p><p className="text-xs text-label-2">{c.resolution}</p></div>)}
-      </section>}
-      <div className="today-brief-actions" role="group" aria-label="Briefing actions">
-        {briefing.actions.filter(a => a.id === "view-plan" || a.id === "resolve-conflict").map(action => (
-          <button key={action.id} type="button" onClick={() => handleAction(action)} className={`press briefing-action ${action.id === "resolve-conflict" ? "text-red" : "text-accent"}`}>
-            {action.label}{action.id === "view-plan" && <ArrowRight size={14} aria-hidden />}
-          </button>
-        ))}
-        <details className="briefing-more-actions group">
-          <summary className="press briefing-action cursor-pointer text-label-2">More <ChevronDown size={13} aria-hidden /></summary>
-          <div className="briefing-extra-actions">
-            {briefing.actions.filter(a => a.id === "find-study" && !suggestedPlan).map(action => (
-              <button key={action.id} type="button" onClick={() => handleAction(action)} className="press btn btn-sm btn-plain">{action.label}</button>
-            ))}
-          </div>
-        </details>
-      </div>
+.brief-dialog.brief-dialog[open] { display: flex; flex-direction: column; }
+.brief-dialog.brief-dialog::backdrop { background: rgb(30 35 31 / .28); backdrop-filter: blur(9px); }
+.brief-dialog.brief-dialog > header { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 16px; padding: 20px 24px; background: #eee9d8; border-bottom: 2px solid #24251f; }
+.brief-dialog.brief-dialog > header p { margin: 0 0 6px; color: #586253; font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.brief-dialog.brief-dialog h2 { margin: 0; font-size: clamp(1.35rem, 4vw, 1.75rem); font-weight: 800; letter-spacing: -.035em; }
+.brief-dialog.brief-dialog > header button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; min-height: 40px; padding: 0; border: 1.5px solid #24251f; border-radius: 10px; background: #fffef9; box-shadow: 2px 2px 0 #24251f; cursor: pointer; }
+.brief-dialog.brief-dialog > header button:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #24251f; }
+.brief-dialog.brief-dialog > div { min-height: 0; padding: 22px; overflow-y: auto; overscroll-behavior: contain; }
+.brief-dialog.brief-dialog ul { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.brief-dialog.brief-dialog li { padding: 14px 16px; background: #fffef9; border: 1px solid #777b6d; border-radius: 10px; overflow-wrap: anywhere; }
+.brief-dialog.brief-dialog li:last-child { border-bottom: 1px solid #777b6d; }
+.brief-dialog.brief-dialog li > span { display: block; margin-bottom: 5px; color: #586253; font-size: .76rem; font-weight: 600; line-height: 1.5; }
+.brief-dialog.brief-dialog h3 { margin: 0; font-size: .96rem; font-weight: 700; line-height: 1.5; }
+.brief-dialog.brief-dialog p { margin: 4px 0 0; font-size: .86rem; line-height: 1.6; }
+.brief-dialog.brief-dialog section { margin: 0 0 14px; padding: 16px; border: 1px solid #a3a694; border-radius: 12px; background: #eeeee3; }
+.brief-dialog.brief-dialog section:last-child { margin-bottom: 0; }
+.brief-dialog.brief-dialog section > h3 { margin-bottom: 8px; }
+.brief-dialog.brief-dialog section > ul { margin-top: 12px; }
+.brief-dialog.brief-dialog a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 8px; padding: 6px 10px; color: #294e54; background: #dcebe4; border: 1px solid #899b8e; border-radius: 8px; font-size: .78rem; font-weight: 700; text-decoration: none; }
+.brief-dialog.brief-dialog footer { flex: none; padding: 13px 24px; border-top: 1px solid #d6d3c6; color: #586253; font-size: .7rem; line-height: 1.5; }
+.brief-dialog.brief-dialog :is(button, a):focus-visible { outline: 3px solid #385772; outline-offset: 3px; }
 
-      <SuggestedPlan plan={suggestedPlan} />
-      </>}
+@media (prefers-reduced-motion: no-preference) {
+  .brief-dialog.brief-dialog[open] { animation: arrive 240ms cubic-bezier(.2,.8,.2,1) both; }
+  .brief-dialog.brief-dialog[open]::backdrop { animation: veil 240ms ease-out both; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes veil { from { opacity: 0; } to { opacity: 1; } }
+}
 
-      {expanded && <section aria-label="Briefing details" className="mt-3 divide-y divide-sep border-t border-sep">
-        {briefing.urgentTask && <details className="group py-2">
-          <summary className="flex cursor-pointer list-none items-center gap-2"><Clock size={16} className="shrink-0 text-orange" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-xs text-label-2">Most urgent academic task</span><strong className="block text-sm">{briefing.urgentTask.title}</strong></span><ChevronDown size={16} className="shrink-0 text-label-2 group-open:rotate-180" aria-hidden /></summary>
-          <div className="mt-2 rounded-xl bg-surface-2 p-3 text-sm"><p>{briefing.urgentTask.courseCode}, {briefing.urgentTask.weight}% of course</p><p className="font-semibold">Due {briefing.urgentTask.dueLabel}</p><p className="mt-1 text-label-2">{briefing.urgentTask.why}</p>{briefing.urgentTask.markedHereOnly && <p className="mt-1 text-orange">Marked done in Compass only. Moodle still shows it open.</p>}</div>
-        </details>}
-        {briefing.freeOpportunity && <details className="group py-2">
-          <summary className="flex cursor-pointer list-none items-center gap-2"><Sparkles size={16} className="shrink-0 text-teal" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-xs text-label-2">Free-time opportunity</span><strong className="block text-sm">{briefing.freeOpportunity.start} to {briefing.freeOpportunity.end}</strong></span><span className="text-sm font-medium">{briefing.freeOpportunity.minutes}m</span><ChevronDown size={16} className="shrink-0 text-label-2 group-open:rotate-180" aria-hidden /></summary>
-          <p className="mt-2 text-sm text-label-2">{briefing.freeOpportunity.why}</p>
-        </details>}
-        {briefing.nextCommitment?.departure && <details className="group py-2">
-          <summary className="flex cursor-pointer list-none items-center gap-2"><Footprints size={16} className="shrink-0 text-accent" aria-hidden /><span className="flex-1 text-sm font-medium">Leave by {briefing.nextCommitment.departure.leaveAt}</span><ChevronDown size={16} className="text-label-2 group-open:rotate-180" aria-hidden /></summary><p className="mt-2 text-sm text-label-2">{briefing.nextCommitment.departure.note}</p>
-        </details>}
-        {briefing.changesToday.length > 0 && <button type="button" className="press flex w-full items-center gap-2 py-3 text-left text-sm font-medium" onClick={() => setUpdatesOpen(true)}><CalendarDays size={16} className="text-accent" aria-hidden /><span className="flex-1">Relevant changes today</span><span>{briefing.changesToday.length}</span><ArrowRight size={15} aria-hidden /></button>}
-        {briefing.campusEventSoon && <details className="group py-2"><summary className="flex cursor-pointer list-none items-center gap-2 text-sm"><CalendarDays size={16} className="text-accent" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-xs text-label-2">Upcoming campus event</span><strong>{briefing.campusEventSoon.title}</strong></span><ChevronDown size={16} aria-hidden /></summary><p className="mt-2 text-sm text-label-2">{briefing.campusEventSoon.when} at {briefing.campusEventSoon.where}</p></details>}
-        <div className="py-2">
-          <button type="button" className="press flex w-full items-center gap-2 py-1 text-left text-sm font-medium text-accent" aria-expanded={aiRequested} onClick={() => setAiRequested(v => !v)}><Sparkles size={16} aria-hidden /><span className="flex-1">{aiRequested ? "Hide AI explanation" : "Explain with AI"}</span><ChevronDown size={16} aria-hidden /></button>
-          {aiRequested && <div className="mt-2 rounded-xl bg-surface-2 p-3 text-sm" aria-live="polite"><p className="t-caption font-semibold">{showingAi ? "Gemini insight" : aiStatus === "loading" ? "Preparing AI insight" : "Deterministic brief"}</p>{showingAi ? <p className="mt-1 leading-relaxed">{aiSummary.summary}</p> : <p className="mt-1 leading-relaxed text-label-2">{briefing.fallbackRecommendation}</p>}</div>}
-        </div>
-        <details className="py-2"><summary className="cursor-pointer text-xs text-label-2">Data sources</summary><p className="mt-1 text-xs text-label-2">{briefing.sourcesSummary} Nothing modifies your schedule automatically.</p></details>
-      </section>}
-    </section>
-  );
+@media (max-width: 480px) {
+  .brief-dialog.brief-dialog > header { padding: 16px; }
+  .brief-dialog.brief-dialog > div { padding: 16px; }
+  .brief-dialog.brief-dialog footer { padding-inline: 16px; }
+}
+`}</style>
+    <div className="brief-title"><h2><span className="brief-title-icon"><Sparkles size={21} /></span> <span className="heading-highlight" style={{ background: "linear-gradient(transparent 58%, #ffd361 58%, #ffd361 94%, transparent 94%)", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>Daily briefing</span></h2>
+      <details className="brief-customise" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
+        <summary><SlidersHorizontal size={16} /> Customise <ChevronDown size={15} /></summary>
+        <fieldset className="brief-options"><legend>Include in your briefing</legend>{blocks.map(({title}) => <label key={title}><input type="checkbox" checked={!hidden.includes(title!)} onChange={() => {
+      const updated = hidden.includes(title!) ? hidden.filter(value => value !== title) : [...hidden, title!];
+      setHidden(updated);
+      try { localStorage.setItem("compass:briefing-blocks", JSON.stringify(updated)); } catch { /* Keep this session preference. */ }
+    }} /><span className="brief-option-check" aria-hidden="true"><Check size={15} /></span> {title}</label>)}</fieldset>
+      </details></div>
+    <div className="brief-blocks">{blocks.map(({title,value,lines}, index) => hidden.includes(title) ? null : <button key={title} data-tone={index} aria-haspopup="dialog" onClick={() => setActive(title)}>
+      <span>{title}</span><strong>{value}</strong><ul>{lines.map((line, i) => <li key={i}>{line}</li>)}</ul>
+      <span className="brief-card-hint">View details <ArrowUpRight aria-hidden="true" size={17} /></span>
+    </button>)}</div>
+    <dialog ref={dialog} className="brief-dialog" style={{ position: "fixed", inset: 0, margin: "auto", width: "min(580px, calc(100vw - 40px))", height: "fit-content", maxHeight: "calc(100dvh - 56px)", padding: 0, background: "#faf7ed", color: "#24251f", border: "2px solid #24251f", borderRadius: 20, boxShadow: "7px 8px 0 #24251f", overflow: "hidden" }} aria-labelledby="brief-dialog-title" onCancel={() => setActive(null)} onClick={event => { if (event.target === event.currentTarget) { const r = event.currentTarget.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) setActive(null); } }}>
+      <header><div><p>Daily briefing</p><h2 id="brief-dialog-title">{active === "Next Class" ? "Today's schedule" : active}</h2></div><button type="button" aria-label="Close briefing" onClick={() => setActive(null)} autoFocus><X size={20} /></button></header>
+      <div className="brief-dialog-content">
+        {active === "Next Class" && (schedule.length ? <ul className="brief-detail-list">{schedule.map(item => <li key={item.id}><span className="brief-detail-meta">{timeOf(new Date(item.start))}{item.end && ` to ${timeOf(new Date(item.end))}`}</span><h3>{item.title}</h3>{item.location && <p>{item.location}</p>}{item.location && placeId(item.location) && <a className="brief-map-link" href={`/hub?section=map&focus=${encodeURIComponent(item.location)}`}><MapPin size={15} /> View on campus map</a>}</li>)}</ul> : empty("No scheduled commitments today."))}
+        {active === "Deadlines" && (deadlines.length ? <ul className="brief-detail-list">{deadlines.map(item => <li key={item.id}><span className="brief-detail-meta">{urgentIds.has(item.id) ? "Urgent: " : "Due: "}{dateLabel(item.due.slice(0, 10))}</span><h3>{item.title}</h3></li>)}</ul> : empty("No outstanding deadlines."))}
+        {active === "To-do" && TODO_CATEGORIES.map(category => <section className="brief-detail-group" key={category}><h3>{category}</h3>{todos.some(t => (t.category ?? "Study") === category) ? <ul className="brief-detail-list">{todos.filter(t => (t.category ?? "Study") === category).map(t => <li key={t.id}><p className={t.done ? "brief-completed" : undefined}>{t.title}</p><span className="brief-detail-meta">{t.done ? "Completed" : t.due ? `Due ${dateLabel(t.due)}` : "No due date"}</span></li>)}</ul> : empty("No tasks in this section.")}</section>)}
+        {active === "Smart Breaks" && (gap ? <section className="brief-detail-group"><span className="brief-detail-meta">{gap.start} to {gap.end}, {gap.minutes} minutes</span><h3>{gap.suggestion}</h3><p>{gap.why}</p></section> : empty("No free window found today."))}
+        {active === "Study Planner" && <>{savedStudy.length > 0 && <section className="brief-detail-group"><h3>Saved in this browser</h3><ul className="brief-detail-list">{savedStudy.map(s => <li key={s.id}><span className="brief-detail-meta">{timeOf(new Date(s.start))} to {timeOf(new Date(s.end))}</span><h3>{s.title}</h3></li>)}</ul></section>}{suggestedPlan && <section className="brief-detail-group"><h3>{suggestedPlan.session.title}</h3><p>Suggested, not saved</p><ul className="brief-detail-list">{suggestedPlan.segments.map(s => <li key={s.start}><span className="brief-detail-meta">{timeOf(new Date(s.start))} to {timeOf(new Date(s.end))}</span><h3>{s.kind === "study" ? "Focus session" : s.kind === "free" ? "Free time" : "Time to get ready"}</h3><p>{s.minutes} minutes</p></li>)}</ul></section>}{!savedStudy.length && !suggestedPlan && empty("No study sessions or suitable suggestions for today.")}</>}
+      </div><footer>Demo campus data. Personal lists are held in this browser.</footer>
+    </dialog>
+  </>);
 }

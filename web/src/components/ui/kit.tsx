@@ -15,7 +15,7 @@ export const toneClass: Record<Tone, { bg: string; fg: string; dot: string }> = 
 };
 
 export const featureTitleStyle: CSSProperties = {
-  fontFamily: '"Abril Fatface", Georgia, serif',
+  fontFamily: 'var(--font-sans)',
   fontSize: "clamp(2.7rem, 5.2vw, 4rem)",
   fontWeight: 700,
   lineHeight: 1.12,
