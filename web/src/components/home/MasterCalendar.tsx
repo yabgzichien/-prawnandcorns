@@ -22,7 +22,7 @@ import { CardTitle, Segmented } from "@/components/ui/kit";
 
 type View = "today" | "week" | "month";
 const VIEWS: { value: View; label: string }[] = [
-  { value: "today", label: "Today" },
+  { value: "today", label: "To-do" },
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
 ];

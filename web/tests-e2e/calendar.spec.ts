@@ -8,8 +8,8 @@ test("a fresh visit opens Week and Today shows the to-do list", async ({ page })
   await expect(page.locator(".home-widget")).toHaveCount(1);
   for (const name of ["Up next", "Due soon", "Class changes", "Today", "Find a room", "Clubs & events"]) await expect(page.getByRole("region", { name, exact: true })).toHaveCount(0);
   await expect(cal.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
-  await cal.getByRole("tab", { name: "Today" }).click();
-  await expect(cal.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+  await cal.getByRole("tab", { name: "To-do" }).click();
+  await expect(cal.getByRole("tab", { name: "To-do" })).toHaveAttribute("aria-selected", "true");
   await expect(cal.getByRole("region", { name: "To-do list" })).toBeVisible();
 });
 
@@ -93,7 +93,7 @@ test("no view scrolls sideways on a 320 px phone, and the week shows three days"
   await cal.getByRole("tab", { name: "Month" }).click();
   await expect(cal.getByRole("heading", { name: "November 2026" })).toBeVisible();
   await fits();
-  await cal.getByRole("tab", { name: "Today" }).click();
+  await cal.getByRole("tab", { name: "To-do" }).click();
   await expect(cal.getByRole("region", { name: "To-do list" })).toBeVisible();
   await fits();
 });

@@ -56,7 +56,7 @@ test("mobile Today agenda is accessible and fits the screen", async ({ page }) =
   await expect(page.getByRole("region", { name: "Daily briefing" })).toBeVisible();
   const calendar = page.getByRole("region", { name: "Master calendar" });
   await expect(calendar.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
-  await calendar.getByRole("tab", { name: "Today" }).click();
-  await expect(calendar.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+  await calendar.getByRole("tab", { name: "To-do" }).click();
+  await expect(calendar.getByRole("tab", { name: "To-do" })).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -34,7 +34,7 @@ test("P0.2 daily briefing prioritises today's commitments, explains why, and upd
   await expect(briefing.getByRole("region", { name: "Schedule updates" })).toContainText("MAT1101 Tutorial");
 
   const cal = page.getByRole("region", { name: "Master calendar" });
-  await cal.getByRole("tab", { name: "Today" }).click();
+  await cal.getByRole("tab", { name: "To-do" }).click();
   await briefing.getByRole("button", { name: "View today's plan" }).click();
   await expect(cal.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
 

@@ -86,7 +86,7 @@ Student app (shell: `web/src/components/shell/AppShell.tsx`, providers in `Provi
 
 | Route | What it is |
 | --- | --- |
-| `/today` and desktop `/` | Daily briefing and Master calendar are the two dashboard blocks. Mobile `/` opens Compass chat, with Today in the bottom navigation. Week opens by default and from the briefing's plan shortcut. The calendar's Today tab shows categorized to-dos, and Week and Month show dated tasks beside calendar events. |
+| `/today` and desktop `/` | Daily briefing and Master calendar are the two dashboard blocks. Mobile `/` opens Compass chat, with Today in the bottom navigation. Week opens by default and from the briefing's plan shortcut. The calendar's To-do tab shows categorized to-dos, and Week and Month show dated tasks beside calendar events. |
 | `/hub` | Student hub: tiles for Timetable, Assignments, Campus map (2D and 3D), Courses, Clubs, Finance, **Library rooms**, **Help desk**. Sections open under the tiles (`?section=...`) |
 | `/mail` | Mail assistant: drafts emails to the right university office. Shows an AskA pointer for hostel faults |
 | `/connections` | Connect or disconnect the four mock systems through a mock consent screen. Shows last read time and failures. On a first visit to `/`, a full-screen welcome (`components/onboarding/OnboardingSheet.tsx`, UX-ADR-029) asks for a display name, introduces the demo student, then offers to connect all four at once, see 15 |
@@ -396,6 +396,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 8 Dec 2026, Rename the calendar task tab to To-do
+
+- Changed only the MasterCalendar view label from Today to To-do, preserving its internal value and behavior. Updated existing e2e selectors that use this tab label. The pre-existing untracked web/debug.log is excluded.
+- Copy check passed after the edit. Unit tests: 660 passed, 3 skipped, 0 failed. Lint completed with 0 errors and 6 existing warnings. Production build passed with existing xr-overlay CSS warnings. A focused installed Chromium check confirmed that the To-do tab opens the task list. Full e2e is running against the existing localhost:3000 server because default startup encounters its project lock. Sandbox browser launch failed; the installed Chromium check succeeded outside the sandbox. Other browsers and real devices are unverified. User-authorized main push and Vercel production deployment are in progress.
+
 ### 8 Dec 2026, Main published and Vercel production ready
 
 - Pushed integrated release 0cdc6a7 to origin/main without force and fast-forwarded the local main checkout. Merge adc7f78 combines the preserved localhost UI with origin/main backend 32e26f4. Updated the handoff title and current branch status. The only untracked working file is the pre-existing web/debug.log, excluded from both the commit and deployment upload.

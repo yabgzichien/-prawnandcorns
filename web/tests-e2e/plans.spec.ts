@@ -58,7 +58,7 @@ test("tell Compass a task: it becomes a to-do with a due date, on the list and o
   await expect(card.getByLabel(/^Due date/)).toHaveValue("2026-11-24");
   await card.getByRole("button", { name: "Add to-do" }).click();
   await expect(calendar(page).getByRole("button", { name: /^To-do: Print my lab report, Due, saved in this browser\. Edit$/ })).toBeVisible();
-  await calendar(page).getByRole("tab", { name: "Today" }).click();
+  await calendar(page).getByRole("tab", { name: "To-do" }).click();
   await expect(calendar(page).getByRole("button", { name: /^Print my lab report, Tue 24 Nov\. Edit$/ })).toBeVisible();
   expect(await stored(page, "todos")).toEqual([{ id: expect.any(String), title: "Print my lab report", done: false, due: "2026-11-24" }]);
 });
@@ -130,7 +130,7 @@ test("edit an event, delete it, and bring it back with Undo", async ({ page }) =
 
 test("the to-do list: quick add, tick, completed, edit a due date, and it survives a reload", async ({ page }) => {
   await openCalendar(page);
-  const today = calendar(page).getByRole("tab", { name: "Today" });
+  const today = calendar(page).getByRole("tab", { name: "To-do" });
   await today.click();
   const input = calendar(page).getByRole("textbox", { name: "New to-do" });
   await input.fill("Buy pens");
@@ -189,7 +189,7 @@ test("on a 320 px phone the sheet, the grid and the to-do list fit without sidew
   await dialog.getByLabel("Starts").fill("11:00");
   await dialog.getByRole("button", { name: "Add to calendar" }).click();
   await expect(dialog).toHaveCount(0);
-  await calendar(page).getByRole("tab", { name: "Today" }).click();
+  await calendar(page).getByRole("tab", { name: "To-do" }).click();
   await calendar(page).getByRole("textbox", { name: "New to-do" }).fill("Phone todo with a rather long title to check that it wraps instead of overflowing the card");
   await calendar(page).getByRole("textbox", { name: "New to-do" }).press("Enter");
   await expect(calendar(page).getByRole("button", { name: /^Phone todo/ })).toBeVisible();
@@ -211,7 +211,7 @@ for (const width of [320, 1360]) {
     await page.reload({ waitUntil: "networkidle" });
     const cal = calendar(page);
     const selectView = (view: string) => cal.getByRole("tab", { name: view, exact: true }).click();
-    await selectView("Today");
+    await selectView("To-do");
     const panel = cal.getByRole("region", { name: "To-do list" });
     await expect(cal.getByRole("heading", { name: "Daily Schedule" })).toHaveCount(0);
     const [tasks, tabs] = await Promise.all([panel.boundingBox(), cal.getByRole("button", { name: "Add to calendar or to-do" }).boundingBox()]);
@@ -285,7 +285,7 @@ for (const width of [320, 1360]) {
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(tick).toHaveAttribute("aria-checked", "true");
-    await selectView("Today");
+    await selectView("To-do");
     await expect(panel.getByText("Legacy task", { exact: true })).toBeVisible();
     await category("Activities").click();
     await panel.getByRole("button", { name: "Completed (1)" }).click();

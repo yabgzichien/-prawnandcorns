@@ -15,7 +15,7 @@ for (const width of [1360, 390]) {
     if (width >= 1024) await expect(page.locator("#today-chat")).toBeVisible();
     await expect(dashboard.getByRole("heading", { level: 1 })).toContainText("Alex");
     await expect(dashboard.getByRole("button", { name: "Customise" })).toHaveCount(0);
-    await calendar.getByRole("tab", { name: "Today" }).click();
+    await calendar.getByRole("tab", { name: "To-do" }).click();
     await expect(calendar.getByRole("region", { name: "To-do list" })).toBeVisible();
     await calendar.getByRole("tab", { name: "Week" }).click();
     await expect(calendar.getByRole("button", { name: /^Class: MAT1101 Tutorial, .*Cancelled$/ })).toBeVisible();
