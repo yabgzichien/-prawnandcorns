@@ -42,7 +42,7 @@ test("study plan can be edited, validated, saved, reloaded and removed", async (
   // On phones the root is the Compass chat, so there is no launcher to press first.
   await page.goto("/", { waitUntil: "networkidle" });
   const dialog = page.getByLabel("Compass assistant", { exact: true });
-  await dialog.getByText("Assistant settings", { exact: true }).click();
+  await dialog.getByTitle("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week. I have a meeting on Wednesday evening.");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();
@@ -77,7 +77,7 @@ test("storage failure does not claim the plan was saved", async ({ page }) => {
   // On phones the root is the Compass chat, so there is no launcher to press first.
   await page.goto("/", { waitUntil: "networkidle" });
   const dialog = page.getByLabel("Compass assistant", { exact: true });
-  await dialog.getByText("Assistant settings", { exact: true }).click();
+  await dialog.getByTitle("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week. I have a meeting on Wednesday evening.");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();
@@ -98,7 +98,7 @@ test("rejecting a plan never creates a saved Home schedule", async ({ page }) =>
   // On phones the root is the Compass chat, so there is no launcher to press first.
   await page.goto("/", { waitUntil: "networkidle" });
   const dialog = page.getByLabel("Compass assistant", { exact: true });
-  await dialog.getByText("Assistant settings", { exact: true }).click();
+  await dialog.getByTitle("Assistant settings", { exact: true }).click();
   await dialog.getByRole("button", { name: "Demo", exact: true }).click();
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Help me plan my week. I have a meeting on Wednesday evening.");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();

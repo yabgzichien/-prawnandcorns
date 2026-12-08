@@ -9,7 +9,7 @@ async function ask(page: import("@playwright/test").Page, text: string) {
   await page.goto("/");
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByLabel("Compass assistant", { exact: true });
-  await assistant.getByText("Assistant settings", { exact: true }).click();
+  await assistant.getByTitle("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill(text);
   await assistant.getByRole("button", { name: "Send", exact: true }).click();

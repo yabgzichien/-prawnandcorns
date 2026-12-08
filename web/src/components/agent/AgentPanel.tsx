@@ -11,6 +11,7 @@ import {
   AlertCircle, ArrowDown, ArrowUp, Phone, Check, ChevronDown, ChevronLeft, ChevronRight,
   Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Square, X,
+  Settings2,
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
@@ -1837,7 +1838,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               transition={reduceMotion ? { duration: 0 } : { duration: 24, ease: "easeInOut", repeat: Infinity, repeatType: "reverse" }}
             />
           )}
-          <header style={activeConv.temporary ? { background: "transparent" } : undefined} className={`agent-identity-header flex shrink-0 items-center gap-1 px-2 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-3 lg:pt-3 ${isInline ? "today-agent-header" : ""}`}>
+          <header style={activeConv.temporary ? { background: "transparent" } : undefined} className={`agent-identity-header relative flex shrink-0 items-center gap-1 px-2 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-3 lg:pt-3 ${isInline ? "today-agent-header" : ""}`}>
             <button
               type="button"
               onClick={() => setHistoryOpen((v) => !v)}
@@ -1856,8 +1857,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 <button type="button" aria-label="Customize agent" title={"Customize " + agentProfile.name} className="press agent-identity-trigger w-full min-w-0 overflow-hidden" style={{ minWidth: 0, maxWidth: "100%", whiteSpace: "nowrap" }} onClick={() => setProfileOpen(true)}>
                   <Image src={avatarSource(agentProfile)} unoptimized={agentProfile.avatar === "custom"} alt="" width={38} height={38} className="agent-identity-avatar"/>
                   <span className="agent-identity-copy min-w-0 flex-1 overflow-hidden" style={{ flex: "1 1 0%", minWidth: 0, overflow: "hidden" }}>
-                    <span className="agent-identity-name min-w-0 overflow-hidden whitespace-nowrap" style={{ minWidth: 0, whiteSpace: "nowrap", overflow: "hidden" }}><span className="agent-identity-name-text block min-w-0 truncate" style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", overflowWrap: "normal", wordBreak: "normal", flex: "1 1 0%" }} title={agentProfile.name}>{agentProfile.name}</span><ChevronDown size={13} aria-hidden="true"/></span>
-                    <span className="agent-identity-subtitle truncate" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{activeConv.temporary ? "Temporary chat" : msgs.length > 0 && !isInline ? activeConv.title : "Your campus agent"}</span>
+                    <span className="agent-identity-name min-w-0 overflow-hidden whitespace-nowrap" style={{ minWidth: 0, whiteSpace: "nowrap", overflow: "hidden" }}><span className="agent-identity-name-text block min-w-0 truncate" style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", overflowWrap: "normal", wordBreak: "normal", flex: "0 1 auto" }} title={agentProfile.name}>{agentProfile.name}</span><ChevronDown size={13} aria-hidden="true"/></span>
+                    {(activeConv.temporary || msgs.length === 0) && <span className="agent-identity-subtitle truncate" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{activeConv.temporary ? "Temporary chat" : "Your campus agent"}</span>}
                   </span>
                 </button>
                 {activeConv.temporary && (
@@ -1880,39 +1881,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               <button type="button" aria-label="Temporary chat" aria-pressed={Boolean(activeConv.temporary)} title={activeConv.temporary ? "Exit temporary chat" : "Start a temporary chat. Messages are not saved."} onClick={() => newChat({ temporary: !activeConv.temporary })} className={`press grid h-11 w-11 shrink-0 place-items-center rounded-lg ${activeConv.temporary ? "bg-accent-soft text-accent" : "text-label-2 hover:bg-surface-2"}`}>
                 <EyeOff size={18} aria-hidden="true" />
               </button>
-            {desktop && !split && (
-              isFullscreenDesktop ? (
-                <button
-                  type="button"
-                  onClick={() => switchLayoutMode("side")}
-                  aria-label="Return to side panel"
-                  aria-pressed={true}
-                  title="Restore window"
-                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
-                >
-                  {inline ? <Minimize2 size={17} aria-hidden="true" /> : <PanelRight size={14} aria-hidden="true" />}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => switchLayoutMode("fullscreen")}
-                  aria-label="Full screen"
-                  aria-pressed={false}
-                  title="Open full-screen workspace"
-                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
-                >
-                  <Maximize2 size={14} aria-hidden="true" />
-                </button>
-              )
-            )}
-            {!isInline && !inline && <button type="button" onClick={dismiss} aria-label="Close assistant" title="Close assistant" className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2">
-              <X size={17} />
-            </button>}
-          </header>
-
-          {inline && <p className="mobile-chat-disclosure hidden px-4 pb-1 text-[0.7rem] text-label-2">Demo campus data</p>}
-          <details style={activeConv.temporary ? { background: "transparent" } : undefined} className="shrink-0 bg-surface px-4 pb-1.5 text-xs sm:px-5">
-            <summary className="w-fit cursor-pointer rounded-md px-1 py-1 font-medium text-label-2 hover:bg-surface-2">Assistant settings</summary>
+          <details className="shrink-0 text-xs" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.removeAttribute("open"); }}>
+            <summary aria-label="Assistant settings" title="Assistant settings" className="press grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg text-label-2 hover:bg-surface-2 [&::-webkit-details-marker]:hidden"><Settings2 size={17} aria-hidden="true" /></summary>
+            <div tabIndex={-1} className="absolute inset-x-0 top-full z-30 max-h-[60dvh] overflow-y-auto border-b border-sep bg-surface px-4 pb-3 shadow-lg sm:px-5">
             <div className="flex flex-wrap items-center gap-2 pt-2 text-[0.8rem]" role="group" aria-label="Assistant model mode">
               <button type="button" onClick={(event) => { setMode("gemini"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={geminiConfigured !== "ready" || running} aria-pressed={mode === "gemini"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "gemini" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"} disabled:cursor-not-allowed disabled:opacity-40`}>AI</button>
               <button type="button" onClick={(event) => { setMode("demo"); event.currentTarget.closest("details")?.removeAttribute("open"); }} disabled={running} aria-pressed={mode === "demo"} className={`press rounded-full px-3 py-1.5 font-semibold ${mode === "demo" ? "bg-accent text-accent-fg" : "bg-surface-2 text-label-2"}`}>Demo</button>
@@ -1967,7 +1938,39 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             </div>
           )}
 
+            </div>
           </details>
+            {desktop && !split && (
+              isFullscreenDesktop ? (
+                <button
+                  type="button"
+                  onClick={() => switchLayoutMode("side")}
+                  aria-label="Return to side panel"
+                  aria-pressed={true}
+                  title="Restore window"
+                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
+                >
+                  {inline ? <Minimize2 size={17} aria-hidden="true" /> : <PanelRight size={14} aria-hidden="true" />}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => switchLayoutMode("fullscreen")}
+                  aria-label="Full screen"
+                  aria-pressed={false}
+                  title="Open full-screen workspace"
+                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
+                >
+                  <Maximize2 size={14} aria-hidden="true" />
+                </button>
+              )
+            )}
+            {!isInline && !inline && <button type="button" onClick={dismiss} aria-label="Close assistant" title="Close assistant" className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2">
+              <X size={17} />
+            </button>}
+          </header>
+
+          {inline && <p className="mobile-chat-disclosure hidden px-4 pb-1 text-[0.7rem] text-label-2">Demo campus data</p>}
 
           {storageNotice && (
             <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-orange-soft px-3 py-2 text-[0.76rem] text-orange sm:mx-5">
@@ -1982,9 +1985,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               <button type="button" onClick={() => setSessionNotice(null)} aria-label="Dismiss notice" className="press shrink-0 text-accent underline">Dismiss</button>
             </div>
           )}
-
-          {/* once the chat has started, the campus tools stay in reach as a bar above the conversation */}
-          {msgs.length > 0 && !split && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
 
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
@@ -2267,6 +2267,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                   <button type="button" onClick={() => { document.getElementById(composerMenuId)?.hidePopover(); fileInput.current?.click(); }} aria-label="Attach an event poster or screenshot" className="press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-surface-2"><ImagePlus size={18} /> Add photo</button>
                   <button type="button" onClick={() => { document.getElementById(composerMenuId)?.hidePopover(); composerTriggerRef.current?.focus({ preventScroll: true }); document.getElementById(toolsPopoverId)?.showPopover(); }} aria-label="Explore tools" className="press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-surface-2"><LayoutGrid size={18} /> Explore tools</button>
                 </div>
+                {/* once the chat has started, the campus tools stay in reach beside the add button */}
+                {msgs.length > 0 && !split && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
                 <span className="flex-1" />
               <div className="group/mic relative shrink-0" data-mic-anchor>
               <button
@@ -2427,9 +2429,9 @@ function AgentBubble({
 
   const traceDisclosure = hasTrace ? (
         <div className="overflow-hidden rounded-xl">
-          <button type="button" onClick={() => setOpen(!open)} aria-label={m.done ? `Execution trace: ${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed` : activity.label} aria-expanded={open} className="press-row inline-flex min-h-[44px] max-w-full items-center gap-2 px-1 text-left text-[0.8rem] font-medium text-label-2">
+          <button type="button" onClick={() => setOpen(!open)} aria-label={m.done ? `Execution trace: ${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed` : activity.label} aria-expanded={open} className={`press-row inline-flex min-h-[44px] max-w-full items-center gap-2 px-1 text-left text-[0.8rem] font-medium ${m.done ? "text-label-3" : "text-label-2"}`}>
             {!m.done && activity.orbState && <AgentOrb state={activity.orbState} />}
-            <span className="flex-1">{m.done ? `${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed` : activity.label}</span>
+            <span className="flex-1">{m.done ? `${doneToolCount} step${doneToolCount === 1 ? "" : "s"}` : activity.label}</span>
             <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .25s" }} />
           </button>
           {!m.done && <span role="status" className="sr-only">{activity.label}</span>}
@@ -2476,7 +2478,6 @@ function AgentBubble({
         </ActiveProcessingRegion>
       )}
 
-      {m.done && traceDisclosure}
       {m.directedReply && <div className="max-w-[92%]"><ReplyQuote reference={m.directedReply} onJump={onJumpDirected} /></div>}
       {m.reactionFollowUp && <div className="max-w-[92%]"><div className="mb-1 text-xs text-label-2">Following up on your {m.reactionFollowUp.emoji} reaction</div><ReplyQuote reference={m.reactionFollowUp.target} onJump={onJumpFeedback} /></div>}
 
@@ -2543,14 +2544,12 @@ function AgentBubble({
       )}
 
       {m.done && (
-        <div className={`flex flex-wrap items-center gap-0.5 text-[0.75rem] text-label-3 ${m.text.trim() && !m.segments?.length ? "compass-message-actions" : ""}`}>
-          {m.text.trim() && !m.segments?.length && <>
+        <div className="flex flex-wrap items-start gap-x-2">
+          {m.text.trim() && !m.segments?.length && <div className="compass-message-actions flex items-center gap-0.5">
             <MessageReplyButton onReply={onReply} disabled={replyDisabled} />
             <MessageReactionControl reaction={m.reaction} onReact={onReact} disabled={running} />
-          </>}
-          {m.elapsedMs !== undefined && (
-            <span className="ml-auto tabular-nums text-label-3">{m.elapsedMs < 1000 ? `${m.elapsedMs} ms` : `${(m.elapsedMs / 1000).toFixed(1)} s`}</span>
-          )}
+          </div>}
+          {traceDisclosure}
         </div>
       )}
 

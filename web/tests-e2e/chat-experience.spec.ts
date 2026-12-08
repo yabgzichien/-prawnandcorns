@@ -310,7 +310,7 @@ test("Phase 4 & resilience: Clear memory, Temporary chat, corrupted storage reco
   await expect(assistant.getByLabel("Active conversation context")).toContainText("To D6");
 
   // Clear memory wipes context chips while keeping visible messages
-  await assistant.getByText("Assistant settings", { exact: true }).click();
+  await assistant.getByTitle("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Clear memory" }).click();
   await expect(assistant).toContainText("Session memory cleared. Previous messages stay visible.");
   await expect(assistant.getByLabel("Smart gap planner")).toBeVisible();
@@ -393,7 +393,7 @@ test("Side Panel <-> Full-screen mode switching preserves campus page, live stre
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   const workspace = assistant.locator("[data-assistant-mode]");
   await expect(workspace).toHaveAttribute("data-assistant-mode", "side");
-  await assistant.getByText("Assistant settings", { exact: true }).click();
+  await assistant.getByTitle("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "Demo", exact: true }).click();
 
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
@@ -427,7 +427,7 @@ test("Side Panel <-> Full-screen mode switching preserves campus page, live stre
   await assistant.getByRole("button", { name: "Remove picture" }).click();
 
   // Trigger live NDJSON stream and switch to Full-screen mid-stream without duplicating requests
-  await assistant.getByText("Assistant settings", { exact: true }).click();
+  await assistant.getByTitle("Assistant settings", { exact: true }).click();
   await assistant.getByRole("button", { name: "AI", exact: true }).click();
   await composer.fill("Check my streamed deadlines");
   await composer.press("Enter");

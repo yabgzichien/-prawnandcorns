@@ -977,3 +977,15 @@ Acceptance checks: event names, dates, times and venues still match existing dat
 **Decision:** The menu, plus display changes: finished replies over 240 characters show their opening lines with Show more, the first message is shortened while keeping its demo data label, and on wide screens a tool card from an older chat is a single Open button.
 
 **Acceptance:** The menu lists all nine tools and marks the open one, and closes on selection, Escape or an outside tap. Show more reveals the whole reply and Show less folds it. No reply text is removed. Suggestion buttons on an empty chat are unchanged.
+
+## UX-ADR-034: One header, one composer, and quieter replies
+
+Context: after UX-ADR-033 the chat still had two rows between the header and the messages (Assistant settings and Campus tools), a repeated conversation title, a response timer, a tool call line above every reply, always visible reply and reaction icons, and deadline rows that repeated the status.
+
+Alternatives:
+
+- Remove settings, tool results and reactions. Rejected: the mode switch, the disclosure and the record of what Compass actually did are needed.
+- Hide everything behind one overflow menu. Rejected: campus tools would be two taps away and hard to find.
+- Move controls into rows that already exist, and show detail on demand. Chosen.
+
+Acceptance: settings open from a gear button in the header with the same content; Campus tools sits in the composer row and its menu opens fully on screen; the trace opens from a short "N steps" button under the reply; reply and reaction buttons appear on hover or keyboard focus with a mouse and stay visible on touch; deadline rows state each fact once.

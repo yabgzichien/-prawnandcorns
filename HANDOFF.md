@@ -396,6 +396,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Release the cleaner chat to main
+
+- The user asked to commit and push, which replaces the "not committed or pushed" note below. Unit tests rerun before the commit: 664 passed, 3 skipped. Playwright was not run.
+### 9 Dec 2026, Cleaner chat: one header, one composer, quieter replies (local only, UX-ADR-034)
+
+- Assistant settings is a gear button in the header with a drop panel that closes when focus leaves it. Campus tools moved into the composer row. The header drops the subtitle once a chat starts. Replies lose the timer, the tool trace is a short "N steps" button under the reply, and with a mouse the reply and reaction buttons show on hover or focus. Deadline rows drop the weight, "(live status)", repeated "Overdue" and the "To do" pill.
+- Type check, lint on `components/agent`, copy check, production build and unit tests (664 passed, 3 skipped, run before the final focus-closing edit) passed. In the built-in Chromium pane at 1440 px: settings, Campus tools menu, steps and the tool page worked; at 375 px the layout and settings panel were checked. Browser specs now find settings with `getByTitle`, and were not run. Not committed or pushed.
 ### 9 Dec 2026, Release the tool page and quieter UI work to main
 
 - The user asked to push to main. `main` fast-forwarded from `adc170e` to `1115625`, which replaces the "not merged and not deployed" note below. GitHub reported the Vercel status for `1115625` as successful.

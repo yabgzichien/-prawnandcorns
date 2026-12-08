@@ -46,7 +46,7 @@ export function ToolPage({ section, focus, taskId, conversationId, backTo, onOpe
         <button type="button" onClick={onBack} className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-[0.82rem] font-semibold text-label-2 hover:bg-surface-2">
           <ArrowLeft size={16} aria-hidden="true" /> Back to {backTitle}
         </button>
-        <div className="[&>nav]:border-b-0"><CampusTools bar onOpen={onOpen} current={section} /></div>
+        <CampusTools bar onOpen={onOpen} current={section} />
       </div>
       {/* keyed by tool, so each one starts at its top */}
       <div key={`${section}:${focus ?? ""}`} onClickCapture={followLink} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">

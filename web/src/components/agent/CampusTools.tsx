@@ -27,7 +27,7 @@ export function CampusTools({
   const menuId = useId();
   if (bar) {
     return (
-      <nav aria-label="Campus tools" className="border-b border-sep px-4 py-2 sm:px-5">
+      <nav aria-label="Campus tools">
         <button
           type="button"
           popoverTarget={menuId}
@@ -45,9 +45,12 @@ export function CampusTools({
             if (event.newState !== "open") return;
             const menu = event.currentTarget;
             const trigger = menu.previousElementSibling!.getBoundingClientRect();
-            menu.style.top = `${trigger.bottom + 4}px`;
+            // open upwards from the composer, downwards from a page header
+            const up = trigger.top > window.innerHeight / 2;
+            menu.style.top = up ? "auto" : `${trigger.bottom + 4}px`;
+            menu.style.bottom = up ? `${window.innerHeight - trigger.top + 4}px` : "auto";
             menu.style.left = `${Math.max(8, Math.min(trigger.left, window.innerWidth - 248))}px`;
-            menu.style.maxHeight = `${window.innerHeight - trigger.bottom - 12}px`;
+            menu.style.maxHeight = `${(up ? trigger.top : window.innerHeight - trigger.bottom) - 12}px`;
           }}
           className="fixed inset-auto m-0 w-60 overflow-y-auto rounded-2xl border border-sep bg-surface p-1.5 text-label shadow-lg"
         >

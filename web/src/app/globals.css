@@ -1578,7 +1578,7 @@ button:disabled,
 .compass-message-actions { min-height: 44px; }
 .compass-message-actions button { transition: opacity var(--motion-press) ease-out, background-color var(--motion-press) ease-out; }
 @media (hover: hover) and (pointer: fine) {
-  .compass-message-actions button:not([data-has-reaction="true"]) { opacity: .65; }
+  .compass-message-actions button:not([data-has-reaction="true"]) { opacity: 0; }
   .compass-message-group:hover > .compass-message-actions button,
   .compass-message-group:focus-within > .compass-message-actions button,
   .compass-message-actions button:focus-visible,

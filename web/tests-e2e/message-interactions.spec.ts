@@ -330,9 +330,9 @@ test("directed quotes use real historical user messages and automatic reaction f
   expect(requests[1].interactions?.replyCandidates?.[0].text).toBe("I prefer studying in the library.");
   await answer.getByRole("button", { name: "Jump to quoted message" }).click();
   await expect(assistant.locator("[data-chat-message-id]").first()).toBeFocused();
-  await assistant.getByText("Assistant settings", { exact: true }).click();
+  await assistant.getByTitle("Assistant settings", { exact: true }).click();
   await assistant.getByRole("checkbox", { name: /Automatic reaction follow-ups/ }).uncheck();
-  await assistant.getByText("Assistant settings", { exact: true }).click();
+  await assistant.getByTitle("Assistant settings", { exact: true }).click();
   await answer.getByRole("button", { name: "React to response" }).click();
   await answer.getByRole("button", { name: "React: Thinking", exact: true }).click();
   await page.waitForTimeout(1400);
@@ -340,10 +340,10 @@ test("directed quotes use real historical user messages and automatic reaction f
   await page.reload({ waitUntil: "networkidle" });
   await expect(answer.getByRole("button", { name: "Jump to quoted message" })).toBeVisible();
   await expect(answer.getByRole("button", { name: "Change reaction: Thinking" })).toBeVisible();
-  await assistant.getByText("Assistant settings", { exact: true }).click();
+  await assistant.getByTitle("Assistant settings", { exact: true }).click();
   await expect(assistant.getByRole("checkbox", { name: /Automatic reaction follow-ups/ })).not.toBeChecked();
   await assistant.getByRole("button", { name: "Clear memory" }).click();
-  await assistant.getByText("Assistant settings", { exact: true }).click();
+  await assistant.getByTitle("Assistant settings", { exact: true }).click();
   await send("What else can we do?");
   await expect.poll(() => requests.length).toBe(3);
   expect(requests[2].interactions?.replyCandidates ?? []).toHaveLength(0);

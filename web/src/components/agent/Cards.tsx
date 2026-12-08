@@ -133,7 +133,7 @@ export function AgentCardView({
     case "documents":
       return <DocumentsCard card={card} onNavigate={onNavigate} />;
     case "deadlines":
-      return <DeadlinesCard items={card.items} historical={lifecycle?.historical} onNavigate={onNavigate} conversationId={lifecycle?.conversationId} />;
+      return <DeadlinesCard items={card.items} onNavigate={onNavigate} conversationId={lifecycle?.conversationId} />;
 
     case "class": {
       const c = card.session;
@@ -323,12 +323,10 @@ export function AgentCardView({
 
 function DeadlinesCard({
   items,
-  historical,
   onNavigate,
   conversationId,
 }: {
   items: Extract<AgentCard, { kind: "deadlines" }>["items"];
-  historical?: boolean;
   onNavigate: () => void;
   conversationId?: string;
 }) {
@@ -343,13 +341,12 @@ function DeadlinesCard({
             <div className="min-w-0 flex-1">
               <p className="break-words text-[0.95rem] font-semibold tracking-[-0.01em]">{a.title}</p>
               <p className="t-caption break-words">
-                {COURSE_BY_ID[a.courseId].code}, {liveStatus === "submitted" ? "Submitted" : liveStatus === "overdue" ? "Overdue" : dueLabel(new Date(a.due))}, {a.weight}%
-                {historical ? " (live status)" : ""}
+                {COURSE_BY_ID[a.courseId].code}{liveStatus === "submitted" || liveStatus === "overdue" ? "" : `, ${dueLabel(new Date(a.due))}`}
               </p>
             </div>
-            <Pill tone={statusTone[liveStatus]}>
-              {liveStatus === "progress" ? "In progress" : liveStatus === "todo" ? "To do" : liveStatus === "overdue" ? "Overdue" : "Done"}
-            </Pill>
+            {liveStatus !== "todo" && <Pill tone={statusTone[liveStatus]}>
+              {liveStatus === "progress" ? "In progress" : liveStatus === "overdue" ? "Overdue" : "Done"}
+            </Pill>}
           </li>
         );
       })}

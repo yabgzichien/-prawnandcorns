@@ -29,7 +29,7 @@ async function ask(page: Page, text: string) {
 async function openDemo(page: Page) {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  await assistant(page).getByText("Assistant settings", { exact: true }).click();
+  await assistant(page).getByTitle("Assistant settings", { exact: true }).click();
   await assistant(page).getByRole("button", { name: "Demo", exact: true }).click();
 }
 

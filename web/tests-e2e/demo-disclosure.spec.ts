@@ -14,7 +14,7 @@ for (const width of [320, 390, 1440]) {
     await page.getByRole("button",{name:"Customize agent",exact:true}).click();
     await expect(page.getByRole("dialog",{name:"Customize agent"}).getByLabel("Agent name")).toHaveValue("CompassVeryLongAssistantName1234");
     await page.getByRole("button",{name:"Close agent settings"}).click();
-    await page.getByText("Assistant settings",{exact:true}).click();
+    await page.getByTitle("Assistant settings", { exact: true }).click();
     await expect(page.getByText(/Campus records are fictional/)).toBeVisible();
     await page.goto("/more");
     await expect(page.getByText(/not connected to real Moodle/)).toBeVisible();
