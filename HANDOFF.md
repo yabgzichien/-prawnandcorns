@@ -396,6 +396,10 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Release the tool page and quieter UI work to main
+
+- The user asked to push to main. `main` fast-forwarded from `adc170e` to `1115625`, which replaces the "not merged and not deployed" note below. GitHub reported the Vercel status for `1115625` as successful.
+- Checked in the built-in Chromium pane at 1440 px on https://xmum-compass.vercel.app: the Ask Compass button showed and "open assignmnt" opened Assignments. Seen there and not fixed: on a first visit the welcome message arrives below the "Opened Assignments." reply. Narrow width, Playwright and AI replies were not checked.
 ### 9 Dec 2026, Push the tool page and quieter UI work to branch local-changes
 
 - The user asked to push. The entries below marked "local only" are now on `origin/local-changes`, rebased onto `main` at `adc170e`. Both sides of the conflicts in this file and `docs/ux/DECISIONS.md` were kept. Not merged into `main` and not deployed.
