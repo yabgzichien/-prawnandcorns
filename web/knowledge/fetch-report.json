@@ -1,6 +1,8 @@
 {
-  "ranOn": "2026-12-08",
-  "changed": [],
+  "ranOn": "2026-12-09",
+  "changed": [
+    "admissions-faq"
+  ],
   "unchanged": [
     "school-sem",
     "school-soc",
@@ -40,8 +42,11 @@
     "course-bachelor-of-chemical-engineering-with-honours",
     "course-bachelor-of-engineering-in-new-energy-science-and-engineering",
     "tuition-fees",
-    "admissions-faq",
     "student-handbook",
+    "handbook-foundation-2026",
+    "handbook-international-2025",
+    "handbook-postgraduate-2026",
+    "handbook-mba-2026",
     "student-helpdesk",
     "accommodation-services",
     "accommodation-apply",
@@ -52,17 +57,12 @@
   "missing": [
     {
       "id": "handbook-ug-2027",
-      "reason": "image-only PDF, no text layer"
+      "reason": "OCR source: run kb:fetch on a Mac to refresh it"
     },
     {
       "id": "handbook-ug-2026",
-      "reason": "image-only PDF, no text layer"
+      "reason": "OCR source: run kb:fetch on a Mac to refresh it"
     }
   ],
-  "added": [
-    "handbook-foundation-2026",
-    "handbook-international-2025",
-    "handbook-postgraduate-2026",
-    "handbook-mba-2026"
-  ]
+  "added": []
 }

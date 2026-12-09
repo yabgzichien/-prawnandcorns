@@ -5,8 +5,8 @@ url: https://www.xmu.edu.my/admissions/faq
 scope: campus-life
 owner: Admissions Office
 office: 
-fetchedOn: 2026-12-08
-hash: 04fbdb60de4edcac2d4c63bde357e04ea97f6bded55efd30b4f68df7c13cf6bc
+fetchedOn: 2026-12-09
+hash: 0ded8a9e2ef9e568cd3f7886ea91b6ac0f0ce88579aab7f25446c30b17f9cd91
 ---
 ## Frequently Asked Questions (FAQ)
 
@@ -26,7 +26,7 @@ The motto of XMUM is "Pursuing Excellence, Striving for Perfection".
 
 • How is XMUM’s parent university –XMU ranked globally?
 
-XMU, founded in 1921 by Mr. Tan Kah Kee, was the first Chinese higher educational institution established by an overseas Chinese. According to the “2025–2026 Best Global Universities Rankings,” XMU is ranked 189th globally.
+XMU, founded in 1921 by Mr. Tan Kah Kee, was the first Chinese higher educational institution established by an overseas Chinese. According to the "2026–2027 Best Global Universities Rankings,” XMU is ranked 176th globally.
 
 • Where is XMUM located?
 
@@ -34,7 +34,7 @@ XMUM is located at Jalan Sunsuria, Bandar Sunsuria, Sepang, only a 5-minute driv
 
 • How is the campus of XMUM?
 
-XMUM has a purpose-built campus occupying an area of 150 acres with an estimated total investment of RM 1.3 billion. The maximum capacity of the campus is 10,000 students.
+XMUM has a purpose-built campus occupying an area of 150 acres with an estimated total investment of RM 1.3 billion. The maximum capacity of the campus is 12,000 students.
 
 • What are the facilities available to students?
 
@@ -56,7 +56,7 @@ Except for some Chinese Studies and Traditional Chinese Medicine courses conduct
 
 • Where are the teaching faculty from?
 
-About 30% of our teaching faculty are from Xiamen University in China, while the rest are recruited from around the globe. In addition, 80% of our academic staff hold doctoral degrees.
+80% of our academic staff are doctoral degree holders; some are seconded from XMU China, while other high-calibre talents are recruited from Malaysia and other countries and regions.
 
 • Are the programmes at XMUM recognised internationally?
 
