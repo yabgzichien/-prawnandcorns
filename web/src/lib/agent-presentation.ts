@@ -14,6 +14,8 @@ export function presentGeminiAnswer(
   if (cards.some(c => c.kind === "smart-gap")) return fallback + "Here is the deterministic gap check using fictional data and approximate walking estimates. Nothing has been saved.";
   if (cards.some(c => c.kind === "what-if")) return fallback + normalizeGeneratedCopy(modelText || "Here is the isolated what-if comparison. Adjust parameters below without changing your saved schedule.");
   if (cards.some(c => c.kind === "day-recovery")) return fallback + "Here is the conflict check and any proposed moves. Review the results below; nothing has been saved.";
+  // The model tends to restate the requested day and time, but a closest match can be another day.
+  if (cards.some(c => c.kind === "rooms" && c.alternatives)) return fallback + "No free room matches that exact day and time, so these are the closest free rooms. Check the date and time on each room, then tap Book. Nothing is booked yet.";
   const bookingsCard = cards.find((card): card is Extract<AgentCard, { kind: "bookings" }> => card.kind === "bookings");
   if (bookingsCard) return fallback + normalizeGeneratedCopy(modelText || bookingsCard.result.message);
   const studyCard = cards.find((card): card is Extract<AgentCard, { kind: "study-plan" }> => card.kind === "study-plan");
@@ -32,6 +34,8 @@ export function normalizeGeneratedCopy(text: string): string {
   return text
     // Drop stray card placeholders such as "[Acknowledge updates: ENG1101 make-up lecture]".
     .replace(/^[ \t]*\[[^\]\n:]{2,40}: [^\]\n]{1,120}\][ \t]*$\n?/gm, "")
+    // Drop stray card placeholders such as "(Card provided below)" or "(Approval card for leave slip)".
+    .replace(/^[ \t]*[(\[][ \t]*(?:the[ \t]+)?(?:[\w-]+[ \t]+){0,3}card\b[^)\]\n:]{0,40}[)\]][ \t]*$\n?/gim, "")
     .replace(/(^|\n)[ \t]*[\u00b7\u2022\u2027\u2219\u30fb\u22c5][ \t]+/g, "$1- ")
     .replace(/[ \t]*[\u00b7\u2022\u2027\u2219\u30fb\u22c5][ \t]*/g, ", ")
     .replace(/(\d)[ \t]*[\u2013\u2014\u2015][ \t]*(?=\d)/g, "$1 to ")

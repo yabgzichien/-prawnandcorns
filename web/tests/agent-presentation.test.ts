@@ -53,3 +53,16 @@ test("generated prose removes long dashes while preserving time ranges and lists
   const en = String.fromCodePoint(0x2013);
   assert.equal(normalizeGeneratedCopy(`Class ${dash} A3, 14:00${en}15:00\n${dash} Review`), "Class, A3, 14:00 to 15:00\n- Review");
 });
+
+test("a closest-match rooms card replaces model prose that repeats the requested day", () => {
+  const closest = { kind: "rooms", summary: "Tue 24 Nov, at 15:00, for 2", options: [], alternatives: true } as never;
+  const exact = { kind: "rooms", summary: "Tue 24 Nov, at 15:00, for 2", options: [], alternatives: false } as never;
+  assert.match(presentGeminiAnswer("Rooms free tomorrow at 3 PM.", [closest], "m"), /closest free rooms/);
+  assert.equal(presentGeminiAnswer("Rooms free tomorrow at 3 PM.", [exact], "m"), "Rooms free tomorrow at 3 PM.");
+});
+
+test("generated copy drops lines that only announce a card", () => {
+  assert.doesNotMatch(normalizeGeneratedCopy("Review below.\n\n(Card provided below)\n\nDone"), /Card provided/);
+  assert.equal(normalizeGeneratedCopy("(Approval card for leave slip)\nOk"), "Ok");
+  assert.equal(normalizeGeneratedCopy("(Note: use the card to confirm)"), "(Note: use the card to confirm)");
+});

@@ -34,7 +34,7 @@ import { parseGeRequest, plannerHref } from "./electives/request.ts";
 import { ALLOWED_STREAMS, DEFAULT_PREFS } from "./electives/types.ts";
 import { demoStudyProposal, sanitizeDemoStudySessions, tasksFrom } from "./planning-demo.ts";
 import { sanitizeGoals, sanitizePreferences } from "./goals/sanitize.ts";
-import { goalFromReading, readingFromGoalArgs } from "./goals/request.ts";
+import { goalFromReading, parseGoalRequest, readingFromGoalArgs } from "./goals/request.ts";
 import { planGoal } from "./goals/plan.ts";
 import { describeGoalPlan } from "./goals/summary.ts";
 import { parsePreferenceRequest } from "./goals/preferences-request.ts";
@@ -150,6 +150,8 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
   return async function executeDemoTool(name: string, args: Record<string, unknown>, attemptSignal?: AbortSignal): Promise<GeminiToolResult> {
     switch (name) {
       case "ask_guided_questions": {
+        // With earlier turns in memory the model asks for the effort itself and skips plan_goal, whose card is the real control.
+        if (parseGoalRequest(prompt, DEMO_NOW, ctx.data.assignments).isGoal) return executeDemoTool("plan_goal", { request: prompt }, attemptSignal);
         const request = makeModelGuidedRequest(prompt, args.questions);
         return request
           ? { value: { pending: true }, summary: "Waiting for the student's answers", card: { kind: "model-questions", request } }
@@ -546,7 +548,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "prepare_leave_slip": {
         const request = typeof args.request === "string" ? args.request.slice(0, 400) : "";
-        if (!isLeaveRequest(request)) return { value: { error: "That is not about missing class. Do not prepare a leave slip." }, summary: "Not a leave request" };
+        if (!isLeaveRequest(request)) return { value: { error: "That is not about missing class, or it is not in English. If the student did write about missing class in another language, call again once with an English translation of their words. Otherwise do not prepare a leave slip." }, summary: "Not a leave request" };
         const made = draftLeave(request, DEMO_NOW);
         const missed = classesMissed(made.draft.start, made.draft.end).filter((m) => !m.cancelled);
         const info = LEAVE_REASON_INFO[made.draft.reason];
@@ -562,7 +564,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       case "prepare_aska_ticket": {
         const problem = typeof args.problem === "string" ? args.problem.slice(0, 400) : "";
         const draft = draftTicket(problem, {}, context.studentName);
-        if (!draft) return { value: { error: "That does not look like a hostel fault. Do not prepare a help desk ticket." }, summary: "Not a hostel fault" };
+        if (!draft) return { value: { error: "That does not look like a hostel fault, or it is not in English. If the student did describe a fault in another language, call prepare_aska_ticket again right now with an English translation of their words, and do not use draft_email. Otherwise do not prepare a help desk ticket." }, summary: "Not a hostel fault" };
         return {
           value: { ticket: { path: draft.path, location: draft.block && draft.room ? `${draft.block}-${draft.room}` : "missing, ask the student to add it", urgent: draft.urgent, title: draft.title }, submitted: false, questions: [!draft.block || !draft.room ? "Which block and room?" : null, needsSymptom(problem) ? "What exactly happens?" : null, needsOnset(problem) ? "When did it start?" : null].filter(Boolean), note: "The student can provide these details in the review form, then review and submit. Nothing is sent." },
           summary: `Prepared a help desk ticket: ${draft.path}; not submitted`,
