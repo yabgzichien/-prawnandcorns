@@ -396,6 +396,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Push the mobile assistant UI fix and deploy production
+
+- Pushed the existing UI fix commit 372bc48 to origin/main as a fast-forward. No pulled commits were edited. Left the pre-existing untracked web/debug.log untouched.
+- Deployed the linked web project to Vercel Production. Deployment dpl_7G6Qpww8gNfutUJ3DZugPL7uGFsu reached READY and was aliased to https://web-five-sepia-w75v311yeg.vercel.app. Vercel reports authentication protection. No live browser interaction or other device check was performed. The application checks remain as recorded in the preceding entry; they were not rerun this session.
+
 ### 9 Dec 2026, Update local main and repair mobile assistant width
 
 - Fast-forwarded local main from adc170e to origin/main a8e0d87. Left the pre-existing untracked web/debug.log untouched. Updated web/tests-e2e/chat-experience.spec.ts to verify renamed conversations in history after the new header layout. Changed web/src/components/ui/Sheet.tsx and web/src/app/globals.css to size the mobile assistant and tools popover against the viewport.
