@@ -25,9 +25,9 @@ export function ClubsView() {
       <Stagger className="space-y-8">
         <Item>
           <h2 className="t-headline mb-3 px-1">Coming up</h2>
-          <div className="rail flex min-w-0 max-w-full gap-3 overflow-x-auto">
+          <div className="rail -mx-1 -mb-2 -mt-1 p-1 pb-2 pr-2 flex min-w-0 max-w-full gap-2.5 overflow-x-auto">
             {EVENTS.map((e) => (
-              <article key={e.id} className="card w-[260px] shrink-0 p-4">
+              <article key={e.id} className="card w-[216px] shrink-0 p-3.5">
                 <p className="t-eyebrow text-accent">{e.when}</p>
                 <h3 className="t-headline mt-1.5">{e.title}</h3>
                 {/* the venue is its own map link, with the same pin on every card that has a room */}
@@ -44,7 +44,7 @@ export function ClubsView() {
 
         <Item>
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <div className="rail flex min-w-0 max-w-full gap-1.5 overflow-x-auto" role="tablist" aria-label="Category">
+            <div className="rail -mx-1 -mb-2 -mt-1 p-1 pb-2 pr-2 flex min-w-0 max-w-full gap-1.5 overflow-x-auto" role="tablist" aria-label="Category">
               {CATS.map((c) => (
                 <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)} className="press min-h-[38px] shrink-0 rounded-full px-4 text-[0.88rem] font-semibold" style={{ background: cat === c ? "var(--label)" : "var(--surface)", color: cat === c ? "var(--bg)" : "var(--label)", boxShadow: "var(--shadow-sm)" }}>{c}</button>
               ))}

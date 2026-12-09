@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { asMalaysiaIso, tryConfirmStudyPlan, tryRemoveStudySession, type BusyBlock, type StudySession } from "./planning";
 import { classBlocksFrom, sanitizeDemoStudySessions, tasksWithGoals } from "./planning-demo";
@@ -236,6 +237,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toastId = useRef(0);
   const applySeq = useRef(0);
   const campus = useCampus();
+  const router = useRouter();
   const latest = useRef({ state, campus });
   useEffect(() => { latest.current = { state, campus }; });
 
@@ -613,8 +615,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       campus.resetAll();
       dispatch({ type: "reset" });
       showToast("Demo reset to its starting state");
+      // the welcome flow only shows on Today, so a reset anywhere else goes back there to start again
+      if (window.location.pathname !== "/") router.push("/");
     },
-  }), [state, showToast, campus, undoApply]);
+  }), [state, showToast, campus, undoApply, router]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

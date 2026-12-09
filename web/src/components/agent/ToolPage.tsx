@@ -49,7 +49,7 @@ export function ToolPage({ section, focus, taskId, conversationId, backTo, onOpe
         <CampusTools bar onOpen={onOpen} current={section} />
       </div>
       {/* keyed by tool, so each one starts at its top */}
-      <div key={`${section}:${focus ?? ""}`} onClickCapture={followLink} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+      <div key={`${section}:${focus ?? ""}`} onClickCapture={followLink} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
         <div className="mx-auto w-full max-w-6xl">
           <ToolView section={section} bookingTab={bookingTab} onBookingTab={setBookingTab} task={task} mapFocus={focus} />
         </div>

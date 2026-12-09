@@ -396,6 +396,19 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Reset demo returns to the welcome flow from any page (local only)
+
+- User report: Reset demo did not show the welcome flow. The welcome only shows on Today, so a reset from any other page (Clubs, Timetable, Hub, More) cleared the data but stayed on that page. `resetDemo` in `state.tsx` now goes to Today when the current page is not Today.
+- Type check, lint (0 errors, 6 existing warnings), copy check, unit tests (664 passed, 3 skipped) and the production build passed. In the built-in Chromium pane at 1440 px: Reset demo on Today and on Clubs both ended on Today with the welcome dialog open. The phone menu reset button uses the same function and was not clicked. Playwright was not run.
+### 9 Dec 2026, Clubs and events scroll rows no longer crop shadows (local only)
+
+- The Coming up event cards and the category buttons sat in scroll boxes that cut off their hard shadows. Both now have padding with matching negative margins, so the layout does not move. The event cards are also narrower (216 px instead of 260 px, tighter padding and gap) so all four fit at 1100 px without the last one being cut off. Other scroll rows (`WeekPreview`, `LecturerDeskPage`, the map building list) were not changed or checked.
+- Type check passed. In the built-in Chromium pane at 1440 px and 1100 px, both rows showed complete shadows and all four event cards were visible. Narrow width, lint, unit tests and Playwright were not rerun for this edit. Not committed or pushed.
+### 9 Dec 2026, Day boxes no longer cropped; page behind the assistant no longer scrolls (local only)
+
+- Timetable day picker: the scroll box cut off each day's shadow and the last day. It now has padding, shrinks the day boxes to fit and wraps to its own line when narrow. `Sheet` locks page scrolling while a scrim is shown (phone, full screen or tool page beside the chat) and restores it on close, and the tool page scroller no longer passes scrolling to the page.
+- Type check, lint on the changed files and unit tests were run. In the built-in Chromium pane: day boxes complete at 1440 px beside the chat, at 1440 px on the page and at 340 px; the page scroll lock turned on when the assistant opened and off on Escape. Real wheel and touch scrolling, other browsers and Playwright were not checked. Not committed or pushed.
+
 ### 9 Dec 2026, Push the mobile assistant UI fix and deploy production
 
 - Pushed the existing UI fix commit 372bc48 to origin/main as a fast-forward. No pulled commits were edited. Left the pre-existing untracked web/debug.log untouched.

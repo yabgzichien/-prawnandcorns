@@ -74,6 +74,17 @@ export function Sheet({
   const showScrim = !desktop || modalOnDesktop || (desktop && expanded);
   const off = desktop ? (fitContent ? { opacity: 0, scale: 0.98 } : { x: desktopEntrance === "left" ? "-108%" : "108%", y: 0 }) : { x: 0, y: "104%" };
 
+  // With a scrim the page is behind a modal, so scrolling must stay inside the sheet and never move the page under it.
+  useEffect(() => {
+    if (!open || !showScrim) return;
+    const html = document.documentElement;
+    const { overflow, paddingRight } = html.style;
+    const gutter = window.innerWidth - html.clientWidth;
+    html.style.overflow = "hidden";
+    if (gutter > 0) html.style.paddingRight = `${gutter}px`;
+    return () => { html.style.overflow = overflow; html.style.paddingRight = paddingRight; };
+  }, [open, showScrim]);
+
   const restoreFocus = () => {
     // Another dialog opened while this one closed (for example the assistant after the first-run sheet): leave focus there.
     if (document.querySelector('[role="dialog"]')) return;
