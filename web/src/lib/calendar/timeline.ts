@@ -1,6 +1,6 @@
 import { COURSE_BY_ID, sessionDate, type Assignment, type ClassSession, type Tone } from "../data/academics.ts";
 import { EVENTS, type Dues, type EventItem } from "../data/life.ts";
-import { addDays, dateLabel } from "../events/checks.ts";
+import { addDays, dateLabel, isTime } from "../events/checks.ts";
 import { LIBRARY_ROOM_BY_ID, whereIs } from "../library/rooms.ts";
 import { SLOTS, slotWindow, ymd, type LibraryBooking } from "../library/policy.ts";
 import type { StudySession } from "../planning.ts";
@@ -23,6 +23,7 @@ export type TimelineItem = {
   label: string;
   title: string;
   detail: string;
+  description?: string;
   location?: string;
   /** ISO 8601 with +08:00. For an all-day item this is midnight of the day. */
   start: string;
@@ -169,6 +170,7 @@ function todoItems(todos: readonly Todo[], now: Date): TimelineItem[] {
     const late = !t.done && (t.time ? Date.parse(start) < now.getTime() : due < ymd(now.getTime()));
     return {
       id: `todo:${t.id}`, kind: "todo" as const, label: "To-do", title: t.title,
+      description: t.description,
       detail: t.done ? "Done" : "Your to-do, saved in this browser",
       start, allDay: !t.time, date: due, href: "/", tone: late ? "red" as const : "green" as const, saved: true, done: t.done, edit: { kind: "todo" as const, id: t.id },
       ...(late ? { state: "overdue" as const, stateLabel: "Overdue" } : {}),
@@ -314,6 +316,35 @@ export function layoutDay(items: readonly TimelineItem[]): GridBlock[] {
   }
   if (cluster.length) flush();
   return out;
+}
+
+/** Scheduled commitments that share time. A due time is a point, not occupied time. */
+export function overlappingScheduledIds(items: readonly TimelineItem[]): Set<string> {
+  const blocks = items.filter((item) => isBlock(item) && item.kind !== "todo" && item.state !== "cancelled");
+  const ids = new Set<string>();
+  for (let a = 0; a < blocks.length; a++) {
+    const first = span(blocks[a]);
+    for (let b = a + 1; b < blocks.length; b++) {
+      if (blocks[a].date !== blocks[b].date) continue;
+      const second = span(blocks[b]);
+      if (first.startMin < second.endMin && second.startMin < first.endMin) {
+        ids.add(blocks[a].id);
+        ids.add(blocks[b].id);
+      }
+    }
+  }
+  return ids;
+}
+
+/** Scheduled commitments occupying the instant a to-do is due. */
+export function scheduledAt(items: readonly TimelineItem[], date: string, time: string): TimelineItem[] {
+  if (!date || !isTime(time)) return [];
+  const minute = toMin(time);
+  return items.filter((item) => {
+    if (item.date !== date || !isBlock(item) || item.kind === "todo" || item.state === "cancelled") return false;
+    const { startMin, endMin } = span(item);
+    return startMin <= minute && minute < endMin;
+  });
 }
 
 /** The hours the week grid shows: 08:00 to 20:00 at least, widened to hold any block outside that. */

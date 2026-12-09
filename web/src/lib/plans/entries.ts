@@ -12,14 +12,14 @@ import type { PersonalEvent, Reminder } from "../updates/types.ts";
 
 export const TODO_CATEGORIES = ["Study", "Activities", "Personal"] as const;
 export type TodoCategory = typeof TODO_CATEGORIES[number];
-export type Todo = { category?: TodoCategory; id: string; title: string; /** YYYY-MM-DD, optional */ due?: string; /** HH:MM, only together with a due date */ time?: string; done: boolean };
+export type Todo = { category?: TodoCategory; id: string; title: string; description?: string; /** YYYY-MM-DD, optional */ due?: string; /** HH:MM, only together with a due date */ time?: string; done: boolean };
 
 export type EntryKind = "event" | "todo" | "reminder";
 
 /** One shape for the editor. For a to-do, `date` and `start` are the optional due date and time. For a reminder they are the day and time. */
-export type EntryDraft = { category?: TodoCategory; kind: EntryKind; id?: string; title: string; date: string; start: string; end: string; place: string };
+export type EntryDraft = { category?: TodoCategory; kind: EntryKind; id?: string; title: string; description?: string; date: string; start: string; end: string; place: string };
 
-export const LIMITS = { title: 120, place: 60, events: 100, reminders: 100, todos: 200 } as const;
+export const LIMITS = { title: 120, description: 500, place: 60, events: 100, reminders: 100, todos: 200 } as const;
 
 export const emptyDraft = (kind: EntryKind, date = "", start = "", end = ""): EntryDraft => ({ kind, title: "", date, start, end, place: "" });
 
@@ -36,6 +36,7 @@ export function validateDraft(d: EntryDraft): string | null {
   if (!title) return "Give it a title.";
   if (title.length > LIMITS.title) return `Keep the title to ${LIMITS.title} characters.`;
   if (d.kind === "todo") {
+    if (d.description && d.description.trim().length > LIMITS.description) return `Keep the description to ${LIMITS.description} characters.`;
     if (d.date && !isDate(d.date)) return "Choose a valid due date.";
     if (d.start && !d.date) return "Choose a due date for that time, or clear the time.";
     if (d.start && !isTime(d.start)) return "Choose a valid time.";
@@ -53,14 +54,14 @@ export function validateDraft(d: EntryDraft): string | null {
 
 export const draftFromEvent = (e: PersonalEvent): EntryDraft => ({ kind: "event", id: e.id, title: e.title, date: e.start.slice(0, 10), start: e.start.slice(11, 16), end: e.end.slice(11, 16), place: e.place ?? "" });
 export const draftFromReminder = (r: Reminder): EntryDraft => ({ kind: "reminder", id: r.id, title: r.title, date: r.at.slice(0, 10), start: r.at.slice(11, 16), end: "", place: "" });
-export const draftFromTodo = (t: Todo): EntryDraft => ({ kind: "todo", id: t.id, category: t.category, title: t.title, date: t.due ?? "", start: t.time ?? "", end: "", place: "" });
+export const draftFromTodo = (t: Todo): EntryDraft => ({ kind: "todo", id: t.id, category: t.category, title: t.title, description: t.description ?? "", date: t.due ?? "", start: t.time ?? "", end: "", place: "" });
 
 /** A new id that is the same on the server and the client for the same input, so tests can rely on it. */
 export const newEntryId = (kind: EntryKind, seed: string): string => `${kind === "event" ? "pe" : kind === "reminder" ? "rm" : "td"}-${seed}`;
 
 export const eventFromDraft = (d: EntryDraft, id: string): PersonalEvent => ({ id, title: d.title.trim().slice(0, LIMITS.title), start: isoOf(d.date, d.start), end: isoOf(d.date, d.end), ...(d.place.trim() ? { place: d.place.trim().slice(0, LIMITS.place) } : {}) });
 export const reminderFromDraft = (d: EntryDraft, id: string, keep?: Reminder): Reminder => ({ ...(keep ?? {}), id, title: d.title.trim().slice(0, LIMITS.title), at: isoOf(d.date, d.start) });
-export const todoFromDraft = (d: EntryDraft, id: string, done = false): Todo => ({ id, title: d.title.trim().slice(0, LIMITS.title), done, ...(d.category ? { category: d.category } : {}), ...(d.date ? { due: d.date, ...(d.start ? { time: d.start } : {}) } : {}) });
+export const todoFromDraft = (d: EntryDraft, id: string, done = false): Todo => ({ id, title: d.title.trim().slice(0, LIMITS.title), done, ...(d.description?.trim() ? { description: d.description.trim().slice(0, LIMITS.description) } : {}), ...(d.category ? { category: d.category } : {}), ...(d.date ? { due: d.date, ...(d.start ? { time: d.start } : {}) } : {}) });
 
 /** Replace the entry with the same id, or add it at the end. */
 export function upsert<T extends { id: string }>(list: readonly T[], item: T): T[] {
@@ -76,7 +77,7 @@ export function sanitizeTodos(raw: unknown): Todo[] {
     if (typeof r.id !== "string" || r.id.length > 150 || typeof r.title !== "string" || !r.title.trim() || r.title.length > 120) continue;
     const due = typeof r.due === "string" && isDate(r.due) ? r.due : undefined;
     const time = due && typeof r.time === "string" && isTime(r.time) ? r.time : undefined;
-    out.push({ id: r.id, title: r.title, done: r.done === true, ...(TODO_CATEGORIES.includes(r.category as TodoCategory) ? { category: r.category as TodoCategory } : {}), ...(due ? { due, ...(time ? { time } : {}) } : {}) });
+    out.push({ id: r.id, title: r.title, done: r.done === true, ...(typeof r.description === "string" && r.description.trim() ? { description: r.description.trim().slice(0, LIMITS.description) } : {}), ...(TODO_CATEGORIES.includes(r.category as TodoCategory) ? { category: r.category as TodoCategory } : {}), ...(due ? { due, ...(time ? { time } : {}) } : {}) });
     if (out.length >= LIMITS.todos) break;
   }
   return out;

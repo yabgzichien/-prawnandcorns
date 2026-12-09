@@ -22,11 +22,9 @@ export function TimetableView({ initialDay, onDayChange }: { initialDay?: number
   const { showToast } = useApp();
   const { data } = useCampus();
   const list = classesOn(day, data.classes);
-  const changed = data.classes.filter((c) => c.status !== "normal").length;
-
   return (
     <div>
-      <PageHeader eyebrow="Semester 1, Week 10" title="Timetable" sub={`${changed} change${changed === 1 ? "" : "s"} this week. Cancelled, moved and make-up classes are flagged so you never turn up to an empty room.`}
+      <PageHeader eyebrow="Semester 1, Week 10" title="Timetable"
         action={<button onClick={() => { download("xmum-timetable.ics", timetableICS(data.classes)); showToast("Timetable exported to calendar file"); }} className="press btn btn-plain"><CalendarPlus size={17} /> Export .ics</button>} />
 
       <ReplacementPanel onShowDay={(d) => { setView("day"); setDay(d); onDayChange?.(d); }} />

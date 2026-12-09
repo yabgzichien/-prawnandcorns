@@ -86,7 +86,7 @@ export function ElectivesView() {
 
   return (
     <div>
-      <PageHeader eyebrow="Semester 2, from 1 March 2027 (demo dates)" title="General electives" sub="The AC lists elective times as text. Compass reads each one, checks it against your Semester 2 core classes and your other choices, and suggests sets that add up to the credits you need." />
+      <PageHeader eyebrow="Semester 2, from 1 March 2027 (demo dates)" title="General electives" />
 
       <Stagger className="space-y-6">
         {/* the summary stays in view while choosing */}

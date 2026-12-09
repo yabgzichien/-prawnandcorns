@@ -59,8 +59,9 @@ test("To-do uses smaller matching due-date badges", async ({ page }) => {
     const key = "xmum-compass:v1";
     const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
     saved.todos = [
-      { id: "badge-task", title: "Demo task", due: "2026-11-27", category: "Activities", done: false },
+      { id: "badge-task", title: "Demo task", description: "Bring the club notes", due: "2026-11-27", category: "Activities", done: false },
       { id: "badge-done", title: "Demo completed task", due: "2026-11-22", done: true },
+      { id: "overlap-task", title: "Interview", due: "2026-11-24", time: "09:00", done: false },
     ];
     localStorage.setItem(key, JSON.stringify(saved));
   });
@@ -68,10 +69,14 @@ test("To-do uses smaller matching due-date badges", async ({ page }) => {
   await page.locator(".brief-blocks > button").filter({ has: page.locator("span", { hasText: /^To-do$/ }) }).click();
   const dialog = page.getByRole("dialog");
   const row = dialog.getByRole("listitem").filter({ hasText: "Demo task" });
+  await expect(row.locator(".brief-todo-description")).toHaveText("Bring the club notes");
   await expect(row.locator(".brief-due-badge-small")).toHaveCSS("width", "128px");
   await expect(row.locator(".brief-due-badge-small")).toContainText("Upcoming");
   await expect(row.locator(".brief-due-badge-small")).toContainText("Due Fri 27 Nov");
   await expect(dialog.getByRole("listitem").filter({ hasText: "Demo completed task" })).toContainText("Completed");
+  const conflict = dialog.getByRole("button", { name: "Show schedule overlap for Interview" });
+  await conflict.click();
+  await expect(dialog.getByRole("status")).toContainText("Due during MAT1101 Lecture, 09:00 to 11:00.");
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
 });

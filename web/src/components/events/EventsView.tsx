@@ -31,7 +31,7 @@ export function EventsView() {
 
   return (
     <div>
-      <PageHeader eyebrow="Club events" title="Rooms and items for your event" sub="Ask for every room and item in one application. Each office answers its own lines, so you see one page instead of a pile of emails. This demo sends nothing to a real office." />
+      <PageHeader eyebrow="Club events" title="Rooms and items for your event" />
 
       <section className="card mb-6 p-5" aria-label="Start an application">
         <h2 className="t-headline mb-1 flex items-center gap-2"><CalendarRange size={18} className="text-accent" /> Start an application</h2>

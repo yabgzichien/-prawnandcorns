@@ -26,6 +26,28 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test("Upcoming club events shortcut matches the On Campus event list in AI mode", async ({ page }) => {
+  let aiRequests = 0;
+  await page.route("**/api/agent", async route => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: true, model: "gemini-2.5-flash" }) });
+    } else {
+      aiRequests += 1;
+      await route.fulfill({ status: 500, body: "Unexpected AI request" });
+    }
+  });
+  await page.goto("/today");
+  const card = page.locator(".brief-blocks > button").filter({ has: page.locator("span", { hasText: /^On Campus$/ }) });
+  await card.click();
+  const titles = await page.getByRole("dialog").locator(".brief-campus-event h3").allTextContents();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Upcoming club events" }).click();
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
+  for (const title of titles) await expect(assistant).toContainText(title);
+  await expect(assistant).toContainText(`${titles.length} fictional campus events`);
+  expect(aiRequests).toBe(0);
+});
+
 test("Phase 1: multi-conversation history, search, date grouping, reload recovery, and context isolation", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/", { waitUntil: "networkidle" });

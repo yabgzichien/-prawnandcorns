@@ -101,7 +101,7 @@ test("a past day is never shown except as overdue", () => {
   assert.ok(!groupTimeline(past, DEMO_NOW, "all").flatMap((g) => g.items).some((i) => i.id === "saved:entry:old"));
 });
 
-import { hourRange, isBlock, itemsOnDate, layoutDay, monthLabel, monthStartOf, monthWeeks, stripItems, weekStartOf, daysFrom } from "../src/lib/calendar/timeline.ts";
+import { hourRange, isBlock, itemsOnDate, layoutDay, monthLabel, monthStartOf, monthWeeks, overlappingScheduledIds, scheduledAt, stripItems, weekStartOf, daysFrom } from "../src/lib/calendar/timeline.ts";
 
 test("weeks start on Monday and months fill whole weeks", () => {
   assert.equal(weekStartOf("2026-11-23"), "2026-11-23");
@@ -138,6 +138,27 @@ test("overlapping blocks get their own lanes and touching ones do not", () => {
   assert.equal(by.b.lanes, 2);
   assert.equal(by.c.lanes, 1, "a block that starts as another ends is not a clash");
   assert.equal(by.c.lane, 0);
+});
+
+test("only overlapping scheduled time is marked, not due times or cancelled classes", () => {
+  const items = buildTimeline({ ...base, personalEvents: [
+    { id: "during", title: "Meeting", start: "2026-11-23T10:30:00+08:00", end: "2026-11-23T11:30:00+08:00" },
+    { id: "after", title: "Next meeting", start: "2026-11-23T12:00:00+08:00", end: "2026-11-23T13:00:00+08:00" },
+  ], todos: [{ id: "due", title: "Submit notes", due: "2026-11-23", time: "10:45", done: false }] });
+  const marked = overlappingScheduledIds(itemsOnDate(items, "2026-11-23"));
+  assert.ok(marked.has("class:c1"));
+  assert.ok(marked.has("saved:entry:during"));
+  assert.ok(!marked.has("saved:entry:after"));
+  assert.ok(!marked.has("todo:due"));
+  assert.ok(!marked.has("class:c2"));
+});
+
+test("a to-do due during class gets a warning, but one due at its end does not", () => {
+  const items = buildTimeline(base);
+  assert.ok(scheduledAt(items, "2026-11-23", "10:30").some((item) => item.id === "class:c1"));
+  assert.ok(!scheduledAt(items, "2026-11-23", "12:00").some((item) => item.id === "class:c1"));
+  assert.ok(!scheduledAt(items, "2026-11-23", "14:30").some((item) => item.id === "class:c2"), "cancelled classes do not warn");
+  assert.deepEqual(scheduledAt(items, "", "10:30"), []);
 });
 
 test("a reminder is a half hour block and the hour range grows to fit", () => {

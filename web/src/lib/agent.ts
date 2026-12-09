@@ -1,6 +1,7 @@
 import { COURSE_BY_ID, STUDENT, type Assignment, type ClassSession, type Notice } from "./data/academics";
 import { fixCampusTypos } from "./spelling.ts";
 import { CLUBS, type Club } from "./data/life";
+import { isUpcomingCampusEventsQuery, upcomingCampusEvents } from "./events/upcoming.ts";
 import { getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
 import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus, type Place, type Room } from "./data/campus";
@@ -223,7 +224,7 @@ async function* say(text: string, signal?: AbortSignal): AsyncGenerator<AgentEve
 const money = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const has = (t: string, re: RegExp) => re.test(t);
 
-type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
+type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "upcoming-events" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
 
 function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (ctx?.intentOverride) return ctx.intentOverride;
@@ -241,6 +242,7 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (!ctx?.attachment && isWhatIfRequest(raw)) return "what-if";
   // going to an event someone else runs, before organising one: a poster reads a lot like an organiser's request
   if (ctx?.attachment || isEventFitQuestion(raw)) return "eventfit";
+  if (isUpcomingCampusEventsQuery(raw)) return "upcoming-events";
   // club events first: "book rooms and chairs for our event" is not a library study room
   if (parseEventRequest(raw).isEventRequest) return "event";
   if (isEventStatusQuestion(raw)) return "eventstatus";
@@ -1072,6 +1074,17 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield* say(`You've paid **${money(FINANCE.paid)}** of ${money(FINANCE.tuitionTotal)} tuition. The next instalment of **${money(next.amount)}** is due **${dateShort(new Date(next.due))}** (${relative(new Date(next.due))}). ${FINANCE.dues.some((d) => d.id === "f3") ? `A hostel payment of ${money(1200)} follows on 15 Dec. ` : ""}If you need more time, I can draft an email to the Finance Office.`, signal);
         yield { type: "card", card: { kind: "fees", due: next.amount, label: next.label, dueIso: next.due, paid: FINANCE.paid, total: FINANCE.tuitionTotal } };
         yield { type: "card", card: { kind: "suggest", prompts: ["Draft an email to Finance about my fee instalment"] } };
+        break;
+      }
+
+      case "upcoming-events": {
+        const events = upcomingCampusEvents();
+        yield { type: "plan", steps: ["Read demo campus events", "Keep events after the demo time"] };
+        yield { type: "step", index: 0 };
+        yield { type: "step", index: 1 };
+        yield* say(events.length
+          ? `These ${events.length} fictional campus events are coming up as of the demo date, 23 November 2026:\n\n${events.map(event => `- **${event.title}**: ${dateShort(new Date(`${event.date}T${event.start}:00+08:00`))}, ${event.start} to ${event.end}, ${event.where}`).join("\n")}`
+          : "No upcoming fictional campus events are listed as of the demo date, 23 November 2026.", signal);
         break;
       }
 

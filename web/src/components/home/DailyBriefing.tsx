@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUpRight, BookOpen, Check, ChevronDown, Clock3, MapPin, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BookOpen, Check, ChevronDown, Clock3, MapPin, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { TODO_CATEGORIES } from "@/lib/plans/entries";
+import { scheduledAt, timeText } from "@/lib/calendar/timeline";
 import { timeAlerts } from "@/lib/calendar/alerts";
 import { dateLabel } from "@/lib/events/checks";
 import { placeId } from "@/lib/intelligence";
@@ -10,7 +11,7 @@ import { buildDailyBriefing } from "@/lib/briefing";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { DEMO_NOW, timeOf } from "@/lib/time";
-import { EVENTS } from "@/lib/data/life";
+import { upcomingCampusEvents } from "@/lib/events/upcoming";
 import { useTimeline } from "./useTimeline";
 
 
@@ -29,9 +30,11 @@ export function DailyBriefing() {
   const sourceCard = useRef<HTMLButtonElement>(null);
   const popupMotion = useRef<Animation | null>(null);
   const [active, setActive] = useState<string | null>(null);
+  const [openConflict, setOpenConflict] = useState<string | null>(null);
   function closePopup() {
     const motion = popupMotion.current;
     if (!motion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setOpenConflict(null);
       setActive(null);
       return;
     }
@@ -48,7 +51,7 @@ export function DailyBriefing() {
       from,
       { transform: `translate(${x}px, ${y}px) scale(.08, .18)`, opacity: 0 },
     ], { duration: 240, easing: "cubic-bezier(.4,0,1,1)", fill: "both" });
-    popupMotion.current.onfinish = () => setActive(null);
+    popupMotion.current.onfinish = () => { setOpenConflict(null); setActive(null); };
   }
   useEffect(() => {
     if (!active) return;
@@ -119,8 +122,7 @@ export function DailyBriefing() {
   const deadlines = campus.data.assignments.filter(a => a.status !== "submitted" && (!submitted.includes(a.id) || campus.data.live.includes("moodle"))).sort((a, b) => a.due.localeCompare(b.due));
   const urgentIds = new Set(timeAlerts({ assignments: campus.data.assignments, markedDone: submitted, now: DEMO_NOW }).filter(a => a.level === "urgent" && ["deadline", "overdue", "unsubmitted"].includes(a.kind)).map(a => a.id.slice(2)));
   const urgent = deadlines.filter(a => urgentIds.has(a.id));
-  const campusEvents = EVENTS.filter(event => Date.parse(`${event.date}T${event.end}:00+08:00`) > DEMO_NOW.getTime())
-    .sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
+  const campusEvents = upcomingCampusEvents();
   const campusNotices = campus.data.notices.filter(notice => notice.kind === "admin" && Date.parse(notice.posted) <= DEMO_NOW.getTime())
     .sort((a, b) => b.posted.localeCompare(a.posted));
   const blocks = [
@@ -195,7 +197,12 @@ export function DailyBriefing() {
 .brief-dialog.brief-dialog .brief-todo-row,
 .brief-dialog.brief-dialog .brief-todo-row:last-child { border-color: #d9dace; }
 .brief-dialog.brief-dialog .brief-todo-row .brief-due-badge { border-color: rgb(88 98 83 / .18); }
-.brief-dialog.brief-dialog .brief-todo-row > p { flex: 1 1 120px; margin: 0; }
+.brief-dialog.brief-dialog .brief-todo-copy { flex: 1 1 120px; min-width: 0; }
+.brief-dialog.brief-dialog .brief-todo-copy > p { margin: 0; }
+.brief-dialog.brief-dialog .brief-todo-copy > .brief-todo-description { margin-top: 3px; color: #586253; font-size: .76rem; line-height: 1.5; white-space: pre-wrap; }
+.brief-dialog.brief-dialog .brief-todo-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.brief-dialog.brief-dialog .brief-conflict-button { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 5px 8px; border: 1px solid #b58b38; border-radius: 9px; background: #fff0c5; color: #725015; font-size: .72rem; font-weight: 700; cursor: pointer; }
+.brief-dialog.brief-dialog .brief-conflict-note { flex: 1 0 100%; padding: 8px 10px; border: 1px solid #b58b38; border-radius: 9px; background: #fff0c5; color: #725015; font-size: .78rem; line-height: 1.45; }
 .brief-dialog.brief-dialog .brief-due-badge-small { flex-basis: 128px; width: 128px; padding: 6px 8px; border-radius: 10px; font-size: .68rem; }
 .brief-dialog.brief-dialog .brief-due-badge[data-urgency="none"] { border-color: #a3a694; background: #eeeee3; color: #586253; }
 .brief-dialog.brief-dialog a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 8px; padding: 6px 10px; color: #294e54; background: #dcebe4; border: 1px solid #899b8e; border-radius: 8px; font-size: .78rem; font-weight: 700; text-decoration: none; }
@@ -298,7 +305,8 @@ export function DailyBriefing() {
         {active === "To-do" && TODO_CATEGORIES.map(category => <section className="brief-detail-group" key={category}><h3>{category}</h3>{todos.some(t => (t.category ?? "Study") === category) ? <ul className="brief-detail-list">{todos.filter(t => (t.category ?? "Study") === category).map(t => {
           const dueIn = t.due ? Date.parse(`${t.due}T${t.time ?? "23:59"}:00+08:00`) - DEMO_NOW.getTime() : Infinity;
           const urgency = t.done ? "completed" : !t.due ? "none" : dueIn <= 0 ? "overdue" : dueIn <= 86_400_000 ? "urgent" : "upcoming";
-          return <li key={t.id} className="brief-todo-row"><p className={t.done ? "brief-completed" : undefined}>{t.title}</p><span className="brief-due-badge brief-due-badge-small" data-urgency={urgency}><strong>{t.done ? "Completed" : urgency === "none" ? "No due date" : urgency === "overdue" ? "Overdue" : urgency === "urgent" ? "Urgent" : "Upcoming"}</strong>{t.due && <span>Due {dateLabel(t.due)}</span>}</span></li>;
+          const conflict = !t.done && t.due && t.time ? scheduledAt(timeline, t.due, t.time)[0] : undefined;
+          return <li key={t.id} className="brief-todo-row"><div className="brief-todo-copy"><p className={t.done ? "brief-completed" : undefined}>{t.title}</p>{t.description && <p className="brief-todo-description">{t.description}</p>}</div><div className="brief-todo-actions">{conflict && <button type="button" className="brief-conflict-button" aria-label={`Show schedule overlap for ${t.title}`} aria-expanded={openConflict === t.id} onClick={() => setOpenConflict(openConflict === t.id ? null : t.id)}><AlertTriangle size={15} aria-hidden /> Overlap</button>}<span className="brief-due-badge brief-due-badge-small" data-urgency={urgency}><strong>{t.done ? "Completed" : urgency === "none" ? "No due date" : urgency === "overdue" ? "Overdue" : urgency === "urgent" ? "Urgent" : "Upcoming"}</strong>{t.due && <span>Due {dateLabel(t.due)}</span>}</span></div>{conflict && openConflict === t.id && <div className="brief-conflict-note" role="status">Due during {conflict.title}, {timeText(conflict)}.</div>}</li>;
         })}</ul> : empty("No tasks in this section.")}</section>)}
         {active === "Smart Breaks" && (gap ? <section className="brief-gap" aria-label="Free time today">
           <p className="brief-gap-label"><Clock3 size={16} aria-hidden="true" /> Free time today</p>

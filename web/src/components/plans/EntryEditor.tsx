@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CalendarDays, CheckSquare, Trash2 } from "lucide-react";
 import { dateLabel, isTime } from "@/lib/events/checks";
-import { hourAfter, overlapsFor, validateDraft, type EntryDraft, type EntryKind } from "@/lib/plans/entries";
-import { timeText } from "@/lib/calendar/timeline";
+import { hourAfter, overlapsFor, validateDraft, LIMITS, type EntryDraft, type EntryKind } from "@/lib/plans/entries";
+import { scheduledAt, timeText } from "@/lib/calendar/timeline";
 import { useTimeline } from "@/components/home/useTimeline";
 import { Segmented } from "@/components/ui/kit";
 
@@ -49,6 +49,7 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
   const setKind = (kind: EntryKind) => { if (stickyActions) formRef.current?.parentElement?.scrollTo({ top: 0 }); setError(""); setD((cur) => ({ ...cur, kind, end: kind === "event" ? cur.end || hourAfter(cur.start) : "" })); };
 
   const overlaps = useMemo(() => overlapsFor(items, d), [items, d]);
+  const dueConflict = d.kind === "todo" ? scheduledAt(items, d.date, d.start)[0] : undefined;
   const blocking = touched ? validateDraft(d) : null;
 
   const submit = (e: React.FormEvent) => {
@@ -73,6 +74,11 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
         <input id={id("title")} ref={titleRef} value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={120} autoComplete="off" enterKeyHint="done" placeholder={d.kind === "todo" ? "e.g. Buy a calculator" : d.kind === "reminder" ? "e.g. Bring my ID" : "e.g. Dentist appointment"} className={`${field}${titleError ? " ring-red" : ""}`} aria-invalid={titleError} aria-describedby={titleError ? id("title-error") : undefined} />
         {titleError && <p id={id("title-error")} role="alert" className="mt-1 text-sm font-medium text-red">{shownError}</p>}
       </div>
+
+      {d.kind === "todo" && <div>
+        <label htmlFor={id("description")} className={label}>Description <span className="font-normal text-label-3">(optional)</span></label>
+        <textarea id={id("description")} value={d.description ?? ""} onChange={(e) => set({ description: e.target.value })} maxLength={LIMITS.description} rows={3} placeholder="Add details about this task" className={`${field} block resize-y py-2`} />
+      </div>}
 
       {d.kind === "todo" ? (
         <div className="grid grid-cols-2 gap-2.5">
@@ -118,6 +124,10 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
           <p className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold">Overlaps:</span> {overlaps.map((i) => `${i.title}, ${timeText(i)}`).join("; ")}. You can still save it.</p>
         </div>
       )}
+      {dueConflict && <div role="status" className="flex items-start gap-2 rounded-xl bg-orange-soft px-3 py-2.5 text-[0.85rem] text-orange">
+        <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
+        <p>Due during {dueConflict.title}. You can still save it.</p>
+      </div>}
       {notes.length > 0 && <p className="t-caption [overflow-wrap:anywhere]">{notes.join(" ")}</p>}
       {shownError && !titleError && <p role="alert" className="text-[0.88rem] font-semibold text-red [overflow-wrap:anywhere]">{shownError}</p>}
 

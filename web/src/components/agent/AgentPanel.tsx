@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
+import { isUpcomingCampusEventsQuery } from "@/lib/events/upcoming";
 import {
   formatFollowUpAction, selectQuickActions,
   type QuickActionContext,
@@ -757,7 +758,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const paymentAction = workspace?.kind === "finance" && /^(?:please\s+)?(?:pay|make (?:a |the )?payment|submit payment|confirm payment|transfer)\b/i.test(text);
     const contextReply = workspaceContextReply(workspace, targetConv.id, text, { ...campus.data, submitted });
     const guidedRequest = !reply && !contextReply && !repairTask && !paymentAction && !mailTask && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
-    const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion);
+    const eventListing = !reply && !attachFile && !modelContinuation && isUpcomingCampusEventsQuery(text);
+    const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion || eventListing);
     const effectiveMode = mailTask && hasMailTaskConsent(mailTask.id) && geminiConfigured === "ready" && mode === "gemini" ? "gemini" : localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
 
     let liveBookings = ctxRef.current.library?.bookings ?? [];
@@ -977,6 +979,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             streamedCards.push(card);
             patchCurrentAgent(m => ({ ...m, text: streamedText, cards: [card], done: true }));
           }
+        } else if (eventListing) {
+          await consume(runAgent(text, { ...ctx, intentOverride: undefined }, ac.signal));
         } else if (resolution.intentOverride === "clarify" && !modelContinuation && !reply && !socialEligible) {
           await consume(runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal));
         } else {

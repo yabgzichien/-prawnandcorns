@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
-import { ArrowUpRight, Clock, MapPin, Trash2, X } from "lucide-react";
+import { AlignLeft, ArrowUpRight, Clock, MapPin, Trash2, X } from "lucide-react";
 import { dateLabel } from "@/lib/events/checks";
 import { timeText, type TimelineItem } from "@/lib/calendar/timeline";
 import { Pill, toneClass } from "@/components/ui/kit";
@@ -87,6 +87,11 @@ export function EventPopup({ item, onClose, onRemove }: { item: TimelineItem | n
             {pillTone && item.stateLabel && <div className="mt-2"><Pill tone={pillTone}>{item.stateLabel}</Pill></div>}
 
             <dl className="mt-5 space-y-3">
+              {item.description && <div className="flex items-start gap-3">
+                <dt className="sr-only">Description</dt>
+                <AlignLeft size={18} className="mt-0.5 shrink-0 text-label-2" aria-hidden />
+                <dd className="min-w-0 whitespace-pre-wrap text-[0.98rem] leading-snug text-label [overflow-wrap:anywhere]">{item.description}</dd>
+              </div>}
               <div className="flex items-start gap-3">
                 <dt className="sr-only">When</dt>
                 <Clock size={18} className="mt-0.5 shrink-0 text-label-2" aria-hidden />
@@ -109,7 +114,9 @@ export function EventPopup({ item, onClose, onRemove }: { item: TimelineItem | n
             )}
 
             <div className={`${onRemove ? "mt-3" : "mt-6"} flex gap-2`}>
-              <button type="button" onClick={onClose} className="press btn btn-plain flex-1">Close</button>
+              {item.kind === "class" && item.location && !cancelled
+                ? <Link href={`/hub?section=map&focus=${encodeURIComponent(item.location)}`} className="press btn btn-plain flex-1"><MapPin size={16} aria-hidden /> Map</Link>
+                : <button type="button" onClick={onClose} className="press btn btn-plain flex-1">Close</button>}
               <Link href={item.href} data-autofocus className="press btn btn-primary flex-[1.4]">{OPENS[item.kind]} <ArrowUpRight size={16} aria-hidden /></Link>
             </div>
           </motion.div>

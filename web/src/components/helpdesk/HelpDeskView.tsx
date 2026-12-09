@@ -34,7 +34,7 @@ export function HelpDeskView() {
 
   return (
     <div>
-      <PageHeader eyebrow="Help desk" title="Hostel problems" sub="Leaks, air-conditioners, lights and broken fittings in your hostel room are reported to the AskA help desk, not by email. Compass prepares the ticket and you check it. This demo sends nothing to a real help desk." />
+      <PageHeader eyebrow="Help desk" title="Hostel problems" />
 
       <section className="card mb-6 p-5" aria-label="Report a hostel problem">
         <h2 className="t-headline mb-1 flex items-center gap-2"><Wrench size={18} className="text-accent" /> What is wrong?</h2>

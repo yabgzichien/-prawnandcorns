@@ -123,7 +123,7 @@ test("connecting Moodle asks for consent, never a password, and only connects af
   await expect(page.getByText("Moodle demo connected", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Connect Moodle" }).click();
   await dialog.getByRole("button", { name: "Allow" }).click();
-  await expect(page.getByText("Moodle demo connected", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sync Moodle" })).toBeVisible();
 });
 
 test("modal keeps keyboard focus inside and returns it to the launcher on Escape", async ({ page }) => {

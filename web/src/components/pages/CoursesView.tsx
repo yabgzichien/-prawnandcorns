@@ -13,7 +13,7 @@ export function CoursesView() {
   const credits = COURSES.reduce((a, c) => a + c.credits, 0);
   return (
     <div>
-      <PageHeader eyebrow="BSc Computer Science, Year 1" title="Courses" sub="Tap a course for details."
+      <PageHeader eyebrow="BSc Computer Science, Year 1" title="Courses"
         action={<a href="https://ac.xmu.edu.my/" target="_blank" rel="noreferrer" className="press btn btn-plain">Official handbook <ExternalLink size={15} /></a>} />
 
       <Stagger className="space-y-8">

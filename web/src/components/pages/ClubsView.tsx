@@ -19,7 +19,7 @@ export function ClubsView() {
 
   return (
     <div>
-      <PageHeader eyebrow="ECA" title="Clubs & events" sub="Find your people. Meeting times are checked against your timetable."
+      <PageHeader eyebrow="ECA" title="Clubs & events"
         action={<button onClick={() => openAgent("I like robotics and photography. Which clubs fit?")} className="press btn btn-primary"><Sparkles size={17} /> Match me</button>} />
 
       <Stagger className="space-y-8">

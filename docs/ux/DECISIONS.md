@@ -989,3 +989,36 @@ Alternatives:
 - Move controls into rows that already exist, and show detail on demand. Chosen.
 
 Acceptance: settings open from a gear button in the header with the same content; Campus tools sits in the composer row and its menu opens fully on screen; the trace opens from a short "N steps" button under the reply; reply and reaction buttons appear on hover or keyboard focus with a mouse and stay visible on touch; deadline rows state each fact once.
+
+## UX-ADR-035: Mark overlapping scheduled blocks
+
+Context: Week view places overlapping commitments side by side, but their shared time is easy to miss. The event editor already warns before saving an overlapping event.
+
+Options: A new conflict panel would repeat the week grid. A warning on every due task would imply a due time occupies a study slot. Marking only scheduled blocks in the grid keeps the warning next to the affected items.
+
+Decision: Add a small amber warning mark to scheduled blocks whose time intervals overlap. Keep the existing editor warning and saving behavior. Exclude cancelled items and to-do due times from the grid mark because they do not occupy a time interval.
+
+Acceptance: Both sides of a real overlap are marked in Week view, including on a narrow screen. Adjacent times, cancelled classes and to-do due times are not marked. The mark has an accessible name and does not prevent opening the item.
+
+## UX-ADR-036: Warn when a to-do is due during a commitment
+
+Context: the Week grid mark covers overlapping scheduled blocks, but a to-do due time has no duration and is easy to miss in the to-do list.
+
+Options: Treat each due time as a scheduled block, or show a contextual warning. A block would imply the task occupies time that the student did not set aside.
+
+Decision: Show a short "Due during" warning while entering a timed to-do and beneath the saved to-do in its list. Mark its Week block with the same amber outline and warning icon used for scheduled clashes. Show the task title without repeating its time inside the Week block; the time scale already gives that context. In the daily briefing to-do popup, an Overlap button expands a small note naming the commitment. Keep saving available. Do not warn for undated tasks, tasks with a date only, completed tasks, cancelled classes or a commitment that ends exactly at the due time.
+
+Acceptance: The warning updates with date and time edits, appears after saving and after reload, and disappears when the due time moves outside the commitment. The shared editor uses the same warning for to-dos. The Week view visibly marks a timed to-do due during a class. The briefing button reveals a short named conflict without leaving its popup.
+
+## UX-ADR-037: Show the same upcoming events in briefing and chat
+
+**Date:** 9 December 2026
+**Status:** Accepted for the local prototype
+
+**Problem:** On Campus listed dated demo events, while the Upcoming club events shortcut asked the assistant for clubs and received recruiting club recommendations.
+
+**Options reviewed:** Open the Events page from the shortcut, or keep its chat interaction and answer from the same event list as On Campus. The page would show events but change what the shortcut does. A model-generated listing can drift from the fixed demo records.
+
+**Decision:** Keep the chat interaction. Both surfaces call one upcoming-event filter using the fixed demo clock. Explicit upcoming club or campus event questions use a deterministic local answer even when AI mode is selected. General club recommendations still use the existing assistant route.
+
+**Acceptance:** The shortcut names every event in the On Campus popup in the same order, with its stored date, time and venue. It sends no model request for that listing. Ended events are excluded against the demo clock, and the answer labels the records fictional.

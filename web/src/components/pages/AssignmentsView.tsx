@@ -2,8 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
-import { CalendarPlus, Check, CheckCircle2, Link2, RefreshCw, Unplug } from "lucide-react";
-import { AgentOrb } from "@/components/agent/AgentStatusIndicator";
+import { CalendarPlus, Check, RefreshCw, Unplug } from "lucide-react";
 import { COURSE_BY_ID, type Assignment } from "@/lib/data/academics";
 import { dueLabel, relative, atDay } from "@/lib/time";
 import { deadlinesICS, download } from "@/lib/ics";
@@ -18,12 +17,11 @@ type Filter = "open" | "done" | "all";
 
 export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialFilter, onContextChange }: { initialAssignmentIds?: string[]; initialShowAll?: boolean; initialFilter?: Filter; onContextChange?: (showAll: boolean, filter: Filter) => void } = {}) {
   const { submitted, toggleSubmitted, showToast } = useApp();
-  const { data, connections, disconnect, syncNow, syncing, failed, snapshot } = useCampus();
+  const { data, connections, disconnect, syncNow, syncing, failed } = useCampus();
   const [focused, setFocused] = useState(Boolean(initialAssignmentIds?.length) && !initialShowAll);
   const ASSIGNMENTS = useMemo(() => focused && initialAssignmentIds ? data.assignments.filter(a => initialAssignmentIds.includes(a.id)) : data.assignments, [data.assignments, focused, initialAssignmentIds]);
   const moodle = connections.moodle ? "connected" : "disconnected";
-  const moodleProblem = failed.find((f) => f.system === "moodle");
-  const lastRead = snapshot?.fetchedAt.moodle;
+  const moodleProblem = failed.some((f) => f.system === "moodle");
   const [filter, setFilter] = useState<Filter>(initialFilter ?? (initialAssignmentIds?.length ? "all" : "open"));
   const [asking, setAsking] = useState(false);
 
@@ -42,33 +40,16 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter, submitted, ASSIGNMENTS]);
 
-  const openCount = ASSIGNMENTS.filter((a) => !isDone(a)).length;
-
   return (
     <div>
-      <PageHeader eyebrow="Coursework" title="Assignments" sub={`${openCount} open. ${moodle === "connected" ? "Demo Moodle data." : "Example data until the Moodle demo is connected."}`}
-        action={<button onClick={() => { download("xmum-deadlines.ics", deadlinesICS(ASSIGNMENTS)); showToast("Deadlines exported with reminders"); }} className="press btn btn-plain"><CalendarPlus size={17} /> Export .ics</button>} />
-
-      {/* Moodle connection: a mock consent screen, then real reads from the mock Moodle service */}
-      <section className="card mb-6 flex flex-wrap items-center gap-4 p-4 sm:p-5">
-        <span className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: moodleProblem ? "var(--orange-soft)" : moodle === "connected" ? "var(--green-soft)" : "var(--orange-soft)", color: moodleProblem ? "var(--orange)" : moodle === "connected" ? "var(--green)" : "var(--orange)" }}>
-          {moodle === "connected" && !moodleProblem ? <CheckCircle2 size={22} /> : <Link2 size={22} />}
-        </span>
-        <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-          <p className="t-headline break-words">{moodleProblem ? "Moodle is unavailable" : moodle === "connected" ? "Moodle demo connected" : "Connect the Moodle demo"}</p>
-          <p className="t-sub break-words">{moodleProblem
-            ? `Showing what Compass read ${lastRead ? `at ${new Date(lastRead).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "earlier"}. Try again in a moment.`
-            : moodle === "connected" ? "Deadlines come from an invented Moodle service. Read only; nothing is submitted." : "Allow Compass to read invented courses and deadlines. No password is needed and no real Moodle is contacted."}</p>
-        </div>
-        {moodle === "connected" ? (
-          <div className="flex gap-2">
-            <button onClick={() => { void syncNow(); showToast("Reading Moodle again"); }} disabled={syncing} className="press btn btn-sm btn-plain disabled:opacity-40">{syncing ? <AgentOrb state="connecting" /> : <RefreshCw size={14} />} Sync now</button>
+      <PageHeader eyebrow="Coursework" title="Assignments"
+        action={<div className="flex flex-wrap gap-2">
+          {moodle === "connected" ? <>
+            <button onClick={() => { void syncNow(); showToast("Reading Moodle again"); }} disabled={syncing} className="press btn btn-sm btn-plain disabled:opacity-40"><RefreshCw size={14} /> {moodleProblem ? "Retry Moodle" : "Sync Moodle"}</button>
             <button onClick={() => disconnect("moodle")} className="press btn btn-sm btn-plain"><Unplug size={14} /> Disconnect</button>
-          </div>
-        ) : (
-          <button onClick={() => setAsking(true)} className="press btn btn-primary">Connect Moodle</button>
-        )}
-      </section>
+          </> : <button onClick={() => setAsking(true)} className="press btn btn-sm btn-tint">Connect Moodle</button>}
+          <button onClick={() => { download("xmum-deadlines.ics", deadlinesICS(ASSIGNMENTS)); showToast("Deadlines exported with reminders"); }} className="press btn btn-sm btn-plain"><CalendarPlus size={16} /> Export .ics</button>
+        </div>} />
 
       <div className="mb-4"><Segmented label="Filter" value={filter} onChange={v => { setFilter(v); onContextChange?.(!focused, v); }} options={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} /></div>
 

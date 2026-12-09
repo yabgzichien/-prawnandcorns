@@ -22,7 +22,7 @@ export function FinanceView() {
   const outstanding = FINANCE.tuitionTotal - FINANCE.paid;
   return (
     <div>
-      <PageHeader eyebrow="Semester 1" title="Finance" sub={`What you owe, when, and what you've already paid. Figures here are invented for the demo.${FINANCE.live ? " Read from the Finance Office demo connection." : ""}`} />
+      <PageHeader eyebrow="Semester 1" title="Finance" />
       <Stagger className="space-y-6">
         <Item>
           <section className="card grid min-w-0 grid-cols-1 gap-6 p-6 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">

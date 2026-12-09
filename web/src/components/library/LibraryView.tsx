@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, CalendarClock, ChevronDown, DoorClosed, MapPin, Users, Wrench, X } from "lucide-react";
 import { fetchLibraryDay, type LibraryDay } from "@/lib/library/client";
 import { overlapWith } from "@/lib/library/overlap";
-import { bookableDates, BOOKING_RULES, cancelDeadline, checkBooking, checkCancel, hasStarted, isDate, MAX_DAYS_AHEAD, SLOTS, type LibraryBooking } from "@/lib/library/policy";
+import { bookableDates, BOOKING_RULES, cancelDeadline, checkBooking, checkCancel, hasStarted, isDate, SLOTS, type LibraryBooking } from "@/lib/library/policy";
 import { CATEGORIES, CATEGORY_INFO, LIBRARY_ROOM_BY_ID, whereIs, type LibraryRoom, type RoomCategory } from "@/lib/library/rooms";
 import { classBlocksFrom } from "@/lib/planning-demo";
 import { DEMO_NOW, dateShort, dayShort } from "@/lib/time";
@@ -82,7 +82,6 @@ export function LibraryView({ initialMine = false, initialDate, onBrowseChange, 
       <PageHeader
         eyebrow="Block A3 library"
         title="Study rooms"
-        sub={`Book a two-hour slot up to ${MAX_DAYS_AHEAD} days ahead, counting today. One slot per day. Availability is invented demo data, and bookings are saved in this browser only.`}
         action={<button onClick={() => setRulesOpen((v) => !v)} aria-expanded={rulesOpen} className="press btn btn-plain">Booking rules <ChevronDown size={15} style={{ transform: rulesOpen ? "rotate(180deg)" : "none", transition: "transform .25s" }} /></button>}
       />
 

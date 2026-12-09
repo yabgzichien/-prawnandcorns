@@ -1908,6 +1908,9 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
 .compass-topbar > a:first-child, .compass-topbar nav > a, .compass-topbar > button { transition:gap 320ms ease, padding 320ms ease; }
 .compass-topbar[data-compact=true] > a:first-child, .compass-topbar[data-compact=true] nav > a, .compass-topbar[data-compact=true] > button { gap:0; }
 .compass-topbar > a:first-child img { transition:width 320ms ease, height 320ms ease; }
+@media (min-width: 1024px) {
+  .connection-consent-sheet { top: 120px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .compass-topbar, .compass-topbar .topbar-label, .compass-topbar > a:first-child, .compass-topbar nav > a, .compass-topbar > button, .compass-topbar > a:first-child img { transition:none; }
 }
@@ -1964,6 +1967,8 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
   --sep: light-dark(#c7c7b9, #626957);
   --accent: light-dark(#08766c, #79d4bd);
   --accent-soft: light-dark(#bfe0d1, #304e43);
+  --calendar-blue: light-dark(#245b94, #a9d3ff);
+  --calendar-blue-soft: light-dark(#d7e9fb, #29435d);
   --accent-fg: light-dark(#fffef9, #20211d);
   --green: light-dark(#386b50, #a5d5ad);
   --green-soft: light-dark(#bfe0d1, #304936);

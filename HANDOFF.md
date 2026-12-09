@@ -396,6 +396,70 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Release calendar, connections and campus event updates
+
+- Committed the pending calendar overlap and to-do improvements, concise Campus tools and Connections UI, and shared upcoming campus event behavior on `main`. Included their tests and UX decision notes. Excluded the untracked `web/debug.log`.
+- Ran `npm run check:copy` and `npm test`: copy check passed; 668 tests passed and 3 were skipped. `npm run lint` exited successfully with 6 warnings. `npm run build` exited successfully with 3 existing `xr-overlay` CSS parser warnings. `git diff --check` passed. `npm run test:e2e` could not start because an existing Next dev server owns port 3000. Browser and device release checks remain unverified.
+- Push and Vercel deployment status will be recorded after release.
+### 9 Dec 2026, Move Moodle connection into the Assignments header
+
+- Replaced the large Moodle connection banner in `web/src/components/pages/AssignmentsView.tsx` with a compact Connect Moodle button beside Export. Connected state keeps compact Sync Moodle and Disconnect controls, and a failed read offers Retry Moodle. The existing consent flow remains. Updated `web/tests-e2e/mobile.spec.ts` to check the compact connected control.
+- Copy check, focused ESLint and production build passed. Build showed 3 CSS parser warnings. Playwright Chromium installation failed because `cdn.playwright.dev` could not resolve. `npm run test:e2e` could not start because another Next dev server owns this checkout. Unit tests and browser or device layout checks were not run. No push or deployment.
+
+### 9 Dec 2026, Remove descriptions under Campus tools headings
+
+- Removed the short line below the heading in Assignments, Timetable, Courses, Clubs and events, Finance, Help desk, GE planner, and both Bookings tabs. Campus map already had no such line. Removed variables and an import used only by those lines. Changed `web/src/components/pages/AssignmentsView.tsx`, `TimetableView.tsx`, `CoursesView.tsx`, `ClubsView.tsx`, `FinanceView.tsx`, `web/src/components/library/LibraryView.tsx`, `web/src/components/events/EventsView.tsx`, `web/src/components/helpdesk/HelpDeskView.tsx`, and `web/src/components/electives/ElectivesView.tsx`.
+- Copy check passed. Unit tests: 668 passed, 3 skipped. Lint passed with 6 warnings. Build passed with 3 CSS parser warnings. Playwright Chromium installation failed because `cdn.playwright.dev` could not resolve. `npm run test:e2e` could not start because another Next dev server owns this checkout. No browser or device was exercised; visual layout remains unverified. No push or deployment.
+
+### 9 Dec 2026, Sync Upcoming club events with On Campus
+
+- Added `web/src/lib/events/upcoming.ts` as the shared demo-clock filter for dated campus events. `web/src/components/home/DailyBriefing.tsx` now uses it. `web/src/lib/agent.ts` lists those same events, dates, times and venues for explicit upcoming club or campus event requests. `web/src/components/agent/AgentPanel.tsx` answers those requests locally even when AI mode is selected, so the shortcut cannot return unrelated recruiting clubs or an ungrounded model list. Added focused unit and browser checks in `web/tests/upcoming-events.test.ts` and `web/tests-e2e/chat-experience.spec.ts`, and documented the interaction choice in `docs/ux/DECISIONS.md`. Preserved other sessions' uncommitted files.
+- Copy check passed. Unit tests: 668 passed, 3 skipped. Lint passed with 6 warnings. Production build passed with 3 CSS parser warnings. Playwright Chromium installation failed because `cdn.playwright.dev` could not resolve. `npm run test:e2e` stopped before browser launch because another Next dev server owns this checkout. No browser was exercised; shortcut interaction and other browser or device checks remain unverified. No push or deployment.
+
+### 9 Dec 2026, Clear Connections navigation and shorten consent panels
+
+- Updated `web/src/components/connections/ConsentSheet.tsx`, `web/src/components/connections/ConnectionsView.tsx` and `web/src/app/globals.css`. All four Connect panels now start below the desktop navigation, show shorter read scopes, and put demo-system explanation behind an info disclosure. The four connection cards use concise scope summaries. Existing uncommitted work was preserved.
+- Copy check passed. Unit tests: 666 passed, 3 skipped. Lint passed with 6 warnings. Build passed with 3 CSS parser warnings. Playwright Chromium installation failed because `cdn.playwright.dev` could not be resolved; the full e2e command could not start because another Next dev server owns this checkout. Browser layout, other browsers and devices remain unverified. No push or deployment.
+
+### 9 Dec 2026, Shorten Connections info
+
+- Shortened the info disclosure in `web/src/components/connections/ConnectionsView.tsx` to one paragraph while retaining demo, example-data, read-only, polling and browser-storage facts. Copy check and `git diff --check` passed. Unit, lint, build and browser checks were not rerun after this copy edit. No push or deployment.
+
+### 9 Dec 2026, Simplify Connections copy
+
+- Updated `web/src/components/connections/ConnectionsView.tsx`: removed the description below Connections and the repeated example-data sentence from disconnected cards. A single info disclosure sits above the first card at the right and explains fictional systems, example data, read-only checks, browser storage and disconnection. Existing connection status and scope details remain visible.
+- Copy check passed. Unit tests: 666 passed, 3 skipped. Lint passed with 6 warnings. Build passed with 3 CSS parser warnings. Playwright Chromium installation failed because `cdn.playwright.dev` could not be resolved. The full e2e command could not start because another Next dev server owns this checkout. Browser layout and interaction remain unverified. No push or deployment. Other sessions' uncommitted files were left untouched.
+
+### 9 Dec 2026, Make calendar to-dos visibly blue
+
+- The prior Master calendar color mapping treated the shared teal accent as blue, so to-do blocks still looked teal. Added calendar-only light and dark blue tokens in `web/src/app/globals.css` and applied them to Week and Month to-do fills, text, borders and dots in `web/src/components/home/CalendarGrid.tsx`. Added a computed background-color assertion to the existing to-do browser check in `web/tests-e2e/calendar.spec.ts`. Classes remain orange, events green, and dues and other items purple.
+- Copy check passed. Unit tests: 666 passed, 3 skipped. Lint passed with 6 warnings. Build passed with 3 CSS parser warnings. The focused to-do Week test reported a pass in locally installed Google Chrome, including the actual light-mode blue background color; its runner was interrupted after it hung during shutdown. Playwright Chromium installation failed because `cdn.playwright.dev` could not be resolved. The default full e2e command could not start while another Next dev server owns this checkout. Full e2e, bundled Chromium, other browsers and real devices remain unverified. No push or deployment.
+
+### 9 Dec 2026, Use category colors in the calendar and link classes to the map
+
+- Updated `web/src/components/home/CalendarGrid.tsx` so Master calendar Week and Month views use orange for classes, green for campus and personal events, blue for to-dos, and purple for assignment dues and other items. The existing cancellation and overlap marks remain. Updated `web/src/components/home/EventPopup.tsx` so active classes with a room show Map in place of the footer Close button. It links to the campus map focused on that room; the top close control remains.
+- Copy check passed. Unit tests: 666 passed, 3 skipped, run after the calendar color change and before the popup link. Lint passed with 6 warnings. The final production build passed with 3 CSS parser warnings. Playwright Chromium installation failed because `cdn.playwright.dev` could not be resolved. The default full e2e command could not start while another Next dev server owns this checkout. An ad hoc Chrome check against a temporary production server could not reach localhost. Browser colors, map navigation, other browsers and real devices remain unverified. No push or deployment.
+
+### 9 Dec 2026, Place to-do due time and overlap warning side by side
+
+- Updated `web/src/components/home/TodoPanel.tsx` so saved to-do due times and overlap warnings appear as compact badges with pale outlines. They sit side by side when there is room and wrap on narrow screens. No to-do behavior or conflict checks changed.
+- Copy check passed. Unit tests: 666 passed, 3 skipped. Lint passed with 6 warnings. Build passed with 3 CSS parser warnings. The focused to-do overlap test reported a pass in locally installed Google Chrome against a temporary production server; its runner was interrupted after it hung during shutdown. Playwright Chromium installation failed because `cdn.playwright.dev` could not be resolved, and the default full e2e command could not start while another Next dev server owns this checkout. Bundled Chromium, full e2e, other browsers, real devices and visual layout checks remain unverified. No push or deployment.
+
+### 9 Dec 2026, Warn when timed to-dos are due during commitments
+
+- Extended UX-ADR-036 in `docs/ux/DECISIONS.md`. Added a deterministic due-time lookup in `web/src/lib/calendar/timeline.ts`. `web/src/components/home/TodoPanel.tsx` now warns while a due date and time are entered and beneath an affected saved task. `web/src/components/plans/EntryEditor.tsx` shows the same warning when editing. `web/src/components/home/CalendarGrid.tsx` marks affected timed to-dos in Week view and no longer repeats the time inside their blocks. `web/src/components/home/DailyBriefing.tsx` shows an Overlap button for affected to-dos; clicking it reveals a short note naming the commitment. Added checks in `web/tests/timeline.test.ts`, `web/tests-e2e/calendar.spec.ts` and `web/tests-e2e/briefing-dialogs.spec.ts`.
+- Copy check passed. Unit tests: 666 passed, 3 skipped. Lint passed with 6 existing warnings. Build passed with 3 existing CSS parser warnings. The focused to-do list, Week marker and daily briefing browser tests passed in locally installed Google Chrome against a temporary production server. The default full e2e command could not start because another Next.js dev server owns this checkout. Playwright Chromium download failed due DNS resolution. Full e2e, bundled Chromium, other browsers and real devices remain unverified. These changes are local and were not pushed or deployed. The pre-existing untracked `web/debug.log` was left untouched.
+
+### 9 Dec 2026, Mark overlapping scheduled blocks in Week view
+
+- Added UX-ADR-035 to `docs/ux/DECISIONS.md`. `web/src/lib/calendar/timeline.ts` finds scheduled blocks that share time, excluding cancelled entries and to-do due times. `web/src/components/home/CalendarGrid.tsx` marks both affected blocks with an amber inset outline and warning icon, with the overlap named in each button's accessible label. Added checks in `web/tests/timeline.test.ts` and `web/tests-e2e/calendar.spec.ts`. The existing event editor warning and save behavior remain unchanged.
+- Copy check passed. Unit tests: 665 passed, 3 skipped. Lint passed with 6 existing warnings. Build passed with 3 existing CSS parser warnings. The focused overlap browser test passed in locally installed Google Chrome against a temporary production server. The final inline outline style was adjusted after the build, without changing conflict logic. The default full e2e command could not start because another Next.js dev server owns this checkout. Playwright Chromium download failed due DNS resolution. Full e2e, bundled Chromium, other browsers and real devices remain unverified. The pre-existing untracked `web/debug.log` was left untouched.
+
+### 9 Dec 2026, Add optional to-do descriptions
+
+- Added a description field to to-do quick add and the shared calendar editor. Descriptions are saved in the browser, restored on edit and reload, shown below titles in the to-do list and daily briefing popup, and carried into calendar detail data. Updated `web/src/lib/plans/entries.ts`, `web/src/lib/calendar/timeline.ts`, `web/src/components/home/TodoPanel.tsx`, `web/src/components/plans/EntryEditor.tsx`, `web/src/components/home/EventPopup.tsx`, `web/src/components/home/DailyBriefing.tsx`, and browser specs in `web/tests-e2e/calendar.spec.ts` and `web/tests-e2e/briefing-dialogs.spec.ts`.
+- Copy check passed. Unit tests: 664 passed, 3 skipped. Lint passed with 6 existing warnings. Build passed with 3 existing CSS parser warnings. Eight focused daily briefing browser tests passed, and the focused description flow passed in locally installed Google Chrome against a temporary production server. The default full e2e command could not start because another Next.js dev server owns this checkout. The Playwright Chromium download failed due DNS resolution, so bundled Chromium, the full suite, other browsers and real devices remain unverified. The pre-existing untracked `web/debug.log` was left untouched.
+
 ### 9 Dec 2026, Push the mobile assistant UI fix and deploy production
 
 - Pushed the existing UI fix commit 372bc48 to origin/main as a fast-forward. No pulled commits were edited. Left the pre-existing untracked web/debug.log untouched.

@@ -1,15 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { AlertTriangle, Check } from "lucide-react";
 import { dateLabel } from "@/lib/events/checks";
-import { hourRange, isPast, itemsOnDate, layoutDay, monthWeeks, stripItems, timeText, type TimelineItem } from "@/lib/calendar/timeline";
+import { hourRange, isPast, itemsOnDate, layoutDay, monthWeeks, overlappingScheduledIds, scheduledAt, stripItems, timeText, type TimelineItem } from "@/lib/calendar/timeline";
 import { DEMO_NOW, timeOf } from "@/lib/time";
 import { toneClass } from "@/components/ui/kit";
 import type { Tone } from "@/lib/data/academics";
 
 
-const TONE_VAR: Record<Tone, string> = { blue: "var(--accent)", orange: "var(--orange)", purple: "var(--purple)", green: "var(--green)", teal: "var(--teal)", red: "var(--red)" };
+const TONE_VAR: Record<Tone, string> = { blue: "var(--calendar-blue)", orange: "var(--orange)", purple: "var(--purple)", green: "var(--green)", teal: "var(--teal)", red: "var(--red)" };
+const todoTone = { bg: "bg-[var(--calendar-blue-soft)]", fg: "text-[var(--calendar-blue)]", dot: "bg-[var(--calendar-blue)]" };
+const calendarTone = (item: TimelineItem): Tone => {
+  if (item.kind === "class") return "orange";
+  if (item.kind === "event" || item.edit?.kind === "event") return "green";
+  if (item.kind === "todo") return "blue";
+  return "purple";
+};
+const calendarClasses = (item: TimelineItem) => item.kind === "todo" ? todoTone : toneClass[calendarTone(item)];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const dayName = (date: string) => dateLabel(date).split(" ")[0];
 const dayNumber = (date: string) => Number(date.slice(8, 10));
@@ -29,8 +37,8 @@ export type CalendarActions = {
 };
 
 /** What the student wrote opens the editor. Everything else opens a detail popup, which offers the page that owns it. */
-export function ItemTarget({ item, actions, className, style, children }: { item: TimelineItem; actions: CalendarActions; className: string; style?: CSSProperties; children: ReactNode }) {
-  const say = sayItem(item);
+export function ItemTarget({ item, actions, className, style, children, overlaps = false }: { item: TimelineItem; actions: CalendarActions; className: string; style?: CSSProperties; children: ReactNode; overlaps?: boolean }) {
+  const say = `${sayItem(item)}${overlaps ? item.kind === "todo" ? ", due during a scheduled item" : ", overlaps another scheduled item" : ""}`;
   if (item.edit) {
     const ref = item.edit;
     return <button type="button" onClick={() => actions.onEdit(ref)} aria-label={`${say}. Edit`} title={say} className={`${className} w-full text-left`} style={style}>{children}</button>;
@@ -94,6 +102,7 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
     return () => observer.disconnect();
   }, [narrow, days, items]);
   const perDay = days.map((d) => itemsOnDate(items, d));
+  const overlapping = overlappingScheduledIds(perDay.flat());
   const laid = perDay.map((list) => layoutDay(list));
   const blocks = laid.flat();
   const { from, to } = hourRange(blocks);
@@ -123,8 +132,8 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
           {days.map((d, i) => (
             <ul key={d} aria-label={`${dateLabel(d)}, all day and due`} className="min-w-0 space-y-0.5 border-l border-sep/50 p-0.5">
               {stripItems(perDay[i]).map((item) => {
-                const toneKey = item.state === "overdue" ? "red" : item.tone;
-                const t = toneClass[toneKey];
+                const toneKey = calendarTone(item);
+                const t = calendarClasses(item);
                 const prefix = item.kind === "deadline" ? `Due ${item.start.slice(11, 16)} ` : "";
                 const text = <span className={`[overflow-wrap:anywhere] ${item.done ? "line-through" : ""}`}>{prefix}{item.title}</span>;
                 const box = `press block rounded-md px-1 py-0.5 text-[0.66rem] font-semibold leading-tight sm:text-[0.72rem] ${t.bg} ${t.fg}`;
@@ -174,30 +183,35 @@ export function WeekGrid({ items, days, today, narrow, actions }: { items: reado
               </li>
             )}
             {laid[di].map((b) => {
-              const t = toneClass[b.item.tone];
+              const toneKey = calendarTone(b.item);
+              const t = calendarClasses(b.item);
               const top = position(b.startMin);
               const height = Math.max(position(b.endMin) - top, 22);
               const w = 100 / b.lanes;
               const cancelled = b.item.state === "cancelled";
+              const dueDuring = b.item.kind === "todo" && !b.item.done && scheduledAt(items, b.item.date, b.item.start.slice(11, 16)).length > 0;
               const duration = Math.max(1, b.endMin - b.startMin);
               const tall = duration * detailHour / 60 >= 44;
               const box = `${narrow ? "px-1 py-0.5 text-[0.66rem]" : "px-1.5 py-1 text-[0.72rem]"} leading-tight`;
-              const edge = { borderLeft: `3px solid ${TONE_VAR[b.item.tone]}` };
+              const edge = { borderLeft: `3px solid ${TONE_VAR[toneKey]}` };
               return (
                 <li key={b.item.id} className="absolute" style={{ top: top + 1, height: height - 2, left: `calc(${b.lane * w}% + 1px)`, width: `calc(${w}% - 2px)`, opacity: b.item.done || isPast(b.item, DEMO_NOW) ? 0.55 : 1 }}>
                   {b.item.kind === "todo" ? (
-                    <div className={`flex h-full items-start overflow-hidden rounded-lg ${t.bg} ${t.fg}`} style={edge}>
+                    <div className={`flex h-full items-start overflow-hidden rounded-lg ${t.bg} ${t.fg}`} style={{ ...edge, boxShadow: dueDuring ? "inset 0 0 0 2px var(--orange)" : undefined }}>
                       <TodoCheck item={b.item} actions={actions} compact />
-                      <ItemTarget item={b.item} actions={actions} className={`press block h-full min-w-0 flex-1 ${box}`}>
+                      <ItemTarget item={b.item} actions={actions} overlaps={dueDuring} className={`press block h-full min-w-0 flex-1 ${box}`}>
                         <span className="block min-h-6 [overflow-wrap:anywhere]" data-duration={duration} data-start={b.startMin}>
-                          <span className="tnum block">{timeText(b.item)}</span>
-                          <span className={`line-clamp-2 font-bold ${b.item.done ? "line-through" : ""}`}>{b.item.title}</span>
+                          <span className="flex items-start gap-0.5">
+                            <span className={`min-w-0 line-clamp-2 font-bold ${b.item.done ? "line-through" : ""}`}>{b.item.title}</span>
+                            {dueDuring && <AlertTriangle size={13} className="shrink-0 text-orange" aria-hidden />}
+                          </span>
                         </span>
                       </ItemTarget>
                     </div>
                   ) : (
-                    <ItemTarget item={b.item} actions={actions} className={`press block h-full overflow-hidden rounded-lg ${box} ${t.bg} ${t.fg}`} style={{ ...edge, outline: cancelled ? "2px solid var(--red)" : undefined, outlineOffset: -2 }}>
+                    <ItemTarget item={b.item} actions={actions} overlaps={overlapping.has(b.item.id)} className={`press relative block h-full overflow-hidden rounded-lg ${box} ${t.bg} ${t.fg}`} style={{ ...edge, outline: cancelled ? "2px solid var(--red)" : undefined, outlineOffset: -2, boxShadow: overlapping.has(b.item.id) ? "inset 0 0 0 2px var(--orange)" : undefined }}>
                       <span className="block [overflow-wrap:anywhere]" data-duration={duration} data-start={b.startMin}>
+                        {overlapping.has(b.item.id) && <span className="absolute right-1 top-1 rounded-sm bg-surface px-0.5 text-orange" aria-hidden="true"><AlertTriangle size={13} /></span>}
                         <span className={`block break-words font-bold ${cancelled ? "line-through" : ""}`}>{b.item.title}</span>
                         {b.item.stateLabel && tall && <span className="block font-bold" style={{ color: b.item.state === "cancelled" ? "var(--red)" : undefined }}>{b.item.stateLabel}</span>}
                         {tall && <span className="block opacity-80 [overflow-wrap:anywhere]">{b.item.detail}</span>}
@@ -249,14 +263,14 @@ export function MonthGrid({ items, anchor, today, narrow, onOpenDay }: { items: 
                   <span className={`tnum grid h-6 w-6 place-items-center self-center rounded-full text-[0.8rem] font-semibold sm:self-start ${isToday ? "text-white" : "text-label"}`} style={isToday ? { background: "var(--accent)" } : undefined}>{dayNumber(d)}</span>
                   {narrow && (
                     <span className="flex flex-wrap justify-center gap-0.5" aria-hidden>
-                      {dots.map((i) => <span key={i.id} className={`h-1.5 w-1.5 rounded-full ${i.state === "cancelled" || i.state === "overdue" ? "bg-red" : toneClass[i.tone].dot}`} />)}
+                      {dots.map((i) => <span key={i.id} className={`h-1.5 w-1.5 rounded-full ${i.state === "cancelled" ? "bg-red" : calendarClasses(i).dot}`} />)}
                       {more > 0 && <span className="text-[0.6rem] font-bold leading-none text-label-2">+{more}</span>}
                     </span>
                   )}
                   {(cards.length > 0 || (!narrow && more > 0)) && (
                     <span className="min-w-0 space-y-0.5" aria-hidden>
                       {cards.map((i) => {
-                        const t = toneClass[i.state === "overdue" ? "red" : i.tone];
+                        const t = calendarClasses(i);
                         return (
                           <span key={i.id} className={`block rounded px-0.5 text-[0.68rem] font-semibold leading-[1.35] [overflow-wrap:anywhere] sm:px-1 ${t.bg} ${t.fg}`}>
                             {i.kind === "todo" && !i.allDay && <span className="tnum mr-0.5 inline-block">{timeText(i)}</span>}
