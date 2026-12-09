@@ -59,13 +59,13 @@ test("a clash between two electives in some weeks is shown on both, and saving w
   await expect(page.getByRole("button", { name: "Save shortlist" })).toBeEnabled();
 });
 
-test("the stream rule hides own-stream electives and locks them when shown", async ({ page }) => {
+test("the stream rule locks own-stream electives, and the list filters by stream", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("button", { name: /GES1203 to your choices/ })).toHaveCount(0);
-  await page.getByRole("tab", { name: "All streams" }).click();
   await expect(page.getByRole("button", { name: "Add GES1203 to your choices" })).toBeDisabled();
+  await page.getByRole("tablist", { name: "Show" }).getByRole("tab", { name: "Business", exact: true }).click();
+  await expect(page.getByRole("button", { name: /GES1203 to your choices/ })).toHaveCount(0);
   // the demo can show the rule for another stream, but saving stays off
-  await page.getByRole("tab", { name: "Arts", exact: true }).click();
+  await page.getByRole("tablist", { name: "Stream" }).getByRole("tab", { name: "Arts", exact: true }).click();
   await expect(page.getByText("You may take Science and Business electives, not Arts ones.")).toBeVisible();
   await page.getByRole("button", { name: "Use this set" }).first().click();
   await expect(page.getByText("Saving is off while you view another stream.")).toBeVisible();

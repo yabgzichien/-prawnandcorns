@@ -396,6 +396,35 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Electives needs card stripped to the choices (local only)
+
+- User request: simplify the "What you need" card. Labels are now Credits, Stream, Time preferences and Interests. The explanatory captions are gone (programme plan note, demo stream note, stream name line, suggestions note, interests prompt). The one rule line "You may take X electives, not Y ones." stays because it states a real constraint, and the controls are unchanged.
+
+- Type check and lint on `components/electives` were run; the card was viewed at 1440 px. Unit tests, phone width and Playwright were not run after this edit. Not committed or pushed.
+### 9 Dec 2026, Softer stream colours on electives (local only)
+
+- User request: lower the saturation. Rows, credit badges and filter tabs now use a faint wash of the stream colour mixed into the card surface (raised after feedback that it was too faint, then brightened: lighter hues teal 30b0c7, orange f5b94f, purple b565e6 mixed at 24 percent on rows, 24 on tabs, 45 on badges; text keeps the darker stream colour) instead of the strong tints. Selected tab stays solid.
+- Type check was run; the previous 8 percent wash was viewed in the Chromium pane at 1440 px and looked very faint, and the final values were viewed at 1440 px in light mode and looked clearly tinted. Dark mode, phone width, lint, unit tests after this tweak and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Stream colours on the electives list (local only)
+
+- User request: different colours for the three streams. Science is teal, Business is orange and Arts is purple, the same colours as the week preview and the course icons. Each course row has its stream tint and a credit badge in the stream colour, and the Business, Arts, Science and All filter tabs are tinted and fill in when chosen. The stream name is still written inside each opened row, so colour is not the only signal.
+- Type check, lint and unit tests were run. In the built-in Chromium pane at 1440 px in light mode the rows and tabs showed as described. Dark mode, phone width, a contrast measurement, the production build and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Electives list filters by stream (local only)
+
+- User request: replace "You can take" and "All streams" with Business, Art, Science and All. The filter above All electives now has Business, Arts, Science and All (the data calls the stream Arts), and starts on All. Courses the student cannot take stay in the list but are dimmed with a disabled add button, as before. The `electives` spec checks the locked course by default and the Business filter, and picks the stream rule tab inside the Stream group because Arts now appears twice.
+- Type check, lint and unit tests (664 passed, 3 skipped) were run. In the built-in Chromium pane the four tabs showed and the counts were Business 6, Arts 8, Science 5 and All 19. Phone width, the production build and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Electives: settings card restored, course list folds (local only)
+
+- User request: undo the folding of the settings card and fold the course list instead. The "What you need" card is back as it was, always open, with its original wording; the shorter intro, summary line, suggested sets and footers from the entry below stay. Each course in All electives is a row with its name and a credit number, and opens to show the code, stream, description, times, fit status, seats and lecturer. The add button stays on the row so a course can be added without opening it. The `electives` spec no longer opens "Your needs".
+- Type check, lint on `components/electives`, copy check and unit tests were run (see the entry below for the counts). In the built-in Chromium pane at 1440 px the card, the folded rows and an opened row looked as described. Phone width, the production build and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Fewer words on the General electives page (local only)
+
+- User report: the page was wordy and overwhelming. The intro is one line, the settings card is now a closed row "Your needs" with a one line summary (credits, stream, preferences, interests) that opens to the same controls, and the captions under suggested sets and the week were removed. Suggested sets show at most two reasons. Each course in the full list shows times, fit and seats, and opens "Details" for the blurb, lecturer and the AC text. The credit and stream rule text is unchanged. The `electives` browser spec opens "Your needs" first.
+- Type check, lint on `components/electives`, copy check and unit tests (664 passed, 3 skipped) were run. In the built-in Chromium pane at 1440 px the closed and open states and the course list looked as described. Phone width, the production build and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Clubs as one column of names that open for details (local only)
+
+- User request: show the clubs as one long column with only the name, and the details in a dropdown. Each club is now a row with its name, a check mark when joined or waitlisted, and a chevron. Opening it shows the category, member count, blurb, meeting time and room link, and the Join button. The grid layout and its CSS rule were removed. The `exploratory-regressions` spec now opens a club before pressing Join.
+- Type check and lint on the page passed. In the built-in Chromium pane at 1440 px: rows collapsed, one row opened, and Join, Interest saved and the check mark behaved as described. The 375 px width, full unit tests, the production build and Playwright were not run for this change. Not committed or pushed.
 ### 9 Dec 2026, Release the scroll, Clubs and Reset demo fixes to main
 
 - The user asked to fix Reset demo and then push. Pushed to `main` on top of fyy's mobile viewport commits, after a rebase with one conflict in this file (both sides kept). This replaces the "local only" notes for the Timetable day boxes, page scroll lock, Clubs rows and Reset demo above.

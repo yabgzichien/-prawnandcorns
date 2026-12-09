@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { Check, MapPin, Plus, Search, Sparkles, CalendarCheck } from "lucide-react";
+import { Check, ChevronDown, MapPin, Plus, Search, Sparkles, CalendarCheck } from "lucide-react";
 import { CLUBS, EVENTS } from "@/lib/data/life";
 import { useApp } from "@/lib/state";
-import { SPRING } from "@/lib/hooks";
 import { Item, PageHeader, Pill, Stagger } from "@/components/ui/kit";
 
 const CATS = ["All", "Tech", "Sports", "Arts", "Culture", "Service"] as const;
@@ -54,28 +52,35 @@ export function ClubsView() {
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search clubs" aria-label="Search clubs" className="min-w-0 flex-1 bg-transparent py-2.5 outline-none placeholder:text-label-3" />
             </label>
           </div>
-      <motion.div layout className="clubs-grid grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <AnimatePresence mode="popLayout">
-              {list.map((c) => {
-                const on = joined.includes(c.id);
-                return (
-                  <motion.article key={c.id} layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={SPRING} className="card flex min-w-0 flex-col p-3 sm:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2"><Pill tone={c.category === "Tech" ? "blue" : c.category === "Sports" ? "green" : c.category === "Arts" ? "purple" : c.category === "Culture" ? "orange" : "teal"}>{c.category}</Pill><span className="t-caption tnum">{c.members} members</span></div>
-                    <h3 className="t-headline mt-3">{c.name}</h3>
-                    <p className="t-sub mt-1 flex-1">{c.blurb}</p>
-                    <p className="t-caption mt-3">{c.meets}{c.room ? <>, <Link href={`/hub?section=map&q=${encodeURIComponent(c.room)}`} className="font-semibold text-accent">{c.room}</Link></> : ""}</p>
-                    <button
-                      onClick={() => { toggleClub(c.id); showToast(on ? `Left ${c.name}` : c.recruiting ? `Interest sent to ${c.name}` : `Added to ${c.name} waitlist`); }}
-                      aria-pressed={on}
-                      className={`press btn btn-sm mt-4 ${on ? "btn-plain" : c.recruiting ? "btn-primary" : "btn-tint"}`}
-                    >
-                      {on ? <><Check size={15} strokeWidth={3} /> {c.recruiting ? "Interest saved" : "Waitlisted"}</> : <><Plus size={15} strokeWidth={3} /> {c.recruiting ? "Join" : "Join waitlist"}</>}
-                    </button>
-                  </motion.article>
-                );
-              })}
-            </AnimatePresence>
-          </motion.div>
+          {/* one column of names; the details and the join button open under the name */}
+          <div className="flex min-w-0 flex-col gap-2.5">
+            {list.map((c) => {
+              const on = joined.includes(c.id);
+              return (
+                <article key={c.id} className="card min-w-0">
+                  <details className="group">
+                    <summary className="press-row flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-4 py-2.5 sm:px-5 [&::-webkit-details-marker]:hidden">
+                      <h3 className="t-headline min-w-0 flex-1">{c.name}</h3>
+                      {on && <Check size={16} strokeWidth={3} className="shrink-0 text-accent" aria-label={c.recruiting ? "Interest saved" : "Waitlisted"} />}
+                      <ChevronDown size={18} className="shrink-0 text-label-2 transition-transform group-open:rotate-180" aria-hidden />
+                    </summary>
+                    <div className="mx-4 border-t border-sep py-3 sm:mx-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2"><Pill tone={c.category === "Tech" ? "blue" : c.category === "Sports" ? "green" : c.category === "Arts" ? "purple" : c.category === "Culture" ? "orange" : "teal"}>{c.category}</Pill><span className="t-caption tnum">{c.members} members</span></div>
+                      <p className="t-sub mt-2">{c.blurb}</p>
+                      <p className="t-caption mt-2">{c.meets}{c.room ? <>, <Link href={`/hub?section=map&q=${encodeURIComponent(c.room)}`} className="font-semibold text-accent">{c.room}</Link></> : ""}</p>
+                      <button
+                        onClick={() => { toggleClub(c.id); showToast(on ? `Left ${c.name}` : c.recruiting ? `Interest sent to ${c.name}` : `Added to ${c.name} waitlist`); }}
+                        aria-pressed={on}
+                        className={`press btn btn-sm mt-3 ${on ? "btn-plain" : c.recruiting ? "btn-primary" : "btn-tint"}`}
+                      >
+                        {on ? <><Check size={15} strokeWidth={3} /> {c.recruiting ? "Interest saved" : "Waitlisted"}</> : <><Plus size={15} strokeWidth={3} /> {c.recruiting ? "Join" : "Join waitlist"}</>}
+                      </button>
+                    </div>
+                  </details>
+                </article>
+              );
+            })}
+          </div>
           {list.length === 0 && <p className="t-sub mt-4 px-1">No clubs match. Try “Match me” and describe what you enjoy.</p>}
         </Item>
       </Stagger>
