@@ -396,6 +396,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Update local main and repair mobile assistant width
+
+- Fast-forwarded local main from adc170e to origin/main a8e0d87. Left the pre-existing untracked web/debug.log untouched. Updated web/tests-e2e/chat-experience.spec.ts to verify renamed conversations in history after the new header layout. Changed web/src/components/ui/Sheet.tsx and web/src/app/globals.css to size the mobile assistant and tools popover against the viewport.
+- Copy check passed. Unit tests: 664 passed, 3 skipped. Lint passed with 6 existing warnings. Production build passed with 3 existing xr-overlay CSS parser warnings. Playwright Chromium installed. All 8 focused chat tests passed in Chromium against a temporary local production server, including the renamed chat and both 375 px mobile surfaces. The server was stopped afterward. The default full e2e command could not start because another Next.js dev server owns this checkout; an initial sandbox run could not launch Chromium.
+- No push or deployment. Full e2e, other browsers and real devices remain unverified.
+
 ### 9 Dec 2026, Release the cleaner chat to main
 
 - The user asked to commit and push, which replaces the "not committed or pushed" note below. Unit tests rerun before the commit: 664 passed, 3 skipped. Playwright was not run.

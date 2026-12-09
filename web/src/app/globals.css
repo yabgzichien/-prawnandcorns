@@ -875,8 +875,8 @@ dialog::backdrop {
     position: fixed;
     inset: auto 0 0 0;
     margin: 0;
-    width: 100%;
-    max-width: 100%;
+    width: 100vw;
+    max-width: 100vw;
     max-height: 76dvh;
     border-radius: 22px 22px 0 0;
     border-bottom: 0;

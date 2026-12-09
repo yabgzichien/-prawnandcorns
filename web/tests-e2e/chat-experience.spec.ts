@@ -173,7 +173,7 @@ test("Phase 2: rename, pin, archive, delete confirmation, simplified actions, pr
   const renameInput = history.getByRole("textbox", { name: "Rename conversation" });
   await renameInput.fill("Deadlines check");
   await renameInput.press("Enter");
-  await expect(assistant.getByRole("button", { name: "Customize agent" })).toContainText("Deadlines check");
+  await expect(history.getByRole("button", { name: "Pin Deadlines check" })).toBeVisible();
 
   await history.getByRole("button", { name: "Pin Deadlines check" }).click();
   await expect(history.getByRole("region", { name: "Pinned" })).toContainText("Deadlines check");
