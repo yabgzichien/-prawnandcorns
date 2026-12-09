@@ -396,6 +396,10 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Release the scroll, Clubs and Reset demo fixes to main
+
+- The user asked to fix Reset demo and then push. Pushed to `main` on top of fyy's mobile viewport commits, after a rebase with one conflict in this file (both sides kept). This replaces the "local only" notes for the Timetable day boxes, page scroll lock, Clubs rows and Reset demo above.
+- After the rebase: type check, copy check, lint (0 errors, 6 warnings), unit tests (664 passed, 3 skipped) and the production build passed. The merged mobile layout and Playwright were not checked.
 ### 9 Dec 2026, Reset demo returns to the welcome flow from any page (local only)
 
 - User report: Reset demo did not show the welcome flow. The welcome only shows on Today, so a reset from any other page (Clubs, Timetable, Hub, More) cleared the data but stayed on that page. `resetDemo` in `state.tsx` now goes to Today when the current page is not Today.
