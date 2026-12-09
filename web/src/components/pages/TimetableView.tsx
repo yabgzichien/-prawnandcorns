@@ -32,11 +32,11 @@ export function TimetableView({ initialDay, onDayChange }: { initialDay?: number
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Segmented label="View" value={view} onChange={v => { setView(v); onDayChange?.(v === "week" ? null : day); }} options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }]} />
         {view === "day" && (
-          <div className="rail flex min-w-0 max-w-full gap-1.5 overflow-x-auto" role="tablist" aria-label="Day">
+          <div className="rail -mx-1 -mb-2 -mt-1 flex min-w-[266px] max-w-full flex-1 gap-1.5 overflow-x-auto p-1 pb-2 pr-2 [&>:first-child]:ml-auto" role="tablist" aria-label="Day">
             {WEEKDAYS.map((d, i) => {
               const dots = classesOn(i, data.classes).some((c) => c.status !== "normal");
               return (
-                <button key={d} role="tab" aria-selected={day === i} onClick={() => { setDay(i); onDayChange?.(i); }} className="press relative flex min-h-[56px] w-[58px] shrink-0 flex-col items-center justify-center rounded-2xl text-[0.8rem] font-semibold" style={{ background: day === i ? "var(--accent)" : "var(--surface)", color: day === i ? "var(--accent-fg)" : "var(--label)", boxShadow: "var(--shadow-sm)" }}>
+                <button key={d} role="tab" aria-selected={day === i} onClick={() => { setDay(i); onDayChange?.(i); }} className="press relative flex min-h-[56px] min-w-[46px] max-w-[58px] flex-1 basis-0 flex-col items-center justify-center rounded-2xl text-[0.8rem] font-semibold" style={{ background: day === i ? "var(--accent)" : "var(--surface)", color: day === i ? "var(--accent-fg)" : "var(--label)", boxShadow: "var(--shadow-sm)" }}>
                   <span className="opacity-70">{d}</span>
                   <span className="tnum text-[1.1rem] tracking-[-0.02em]">{23 + i}</span>
                   {dots && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full" style={{ background: day === i ? "var(--accent-fg)" : "var(--orange)" }} />}

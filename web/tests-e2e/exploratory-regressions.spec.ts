@@ -20,10 +20,12 @@ test.beforeEach(async ({ page }) => {
 test("P0.1 and P2: reading joined clubs vs waitlists and singular tool call grammar", async ({ page }) => {
   await page.goto("/hub?section=clubs", { waitUntil: "networkidle" });
   const roboticsCard = page.locator("article", { hasText: "Robotics & AI Society" });
+  await roboticsCard.locator("summary").click();
   await roboticsCard.getByRole("button", { name: "Join" }).click();
   await expect(roboticsCard.getByRole("button", { name: "Interest saved" })).toBeVisible();
 
   const badmintonCard = page.locator("article", { hasText: "Badminton Club" });
+  await badmintonCard.locator("summary").click();
   await badmintonCard.getByRole("button", { name: "Join waitlist" }).click();
   await expect(badmintonCard.getByRole("button", { name: "Waitlisted" })).toBeVisible();
 

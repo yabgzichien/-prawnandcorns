@@ -396,11 +396,16 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 9 Dec 2026, Soften club list shadows
+
+- Added a club-list scoped shadow override in `web/src/app/globals.css`. The club rows now use a subtle 1 px offset instead of the shared heavy card shadow, reducing the repeated dark blocks in the list while keeping its outline and background.
+- No tests or browser checks were run. Visual result remains unverified in the app.
+
 ### 9 Dec 2026, Release calendar, connections and campus event updates
 
-- Committed the pending calendar overlap and to-do improvements, concise Campus tools and Connections UI, and shared upcoming campus event behavior on `main`. Included their tests and UX decision notes. Excluded the untracked `web/debug.log`.
+- Committed the pending calendar overlap and to-do improvements, concise Campus tools and Connections UI, and shared upcoming campus event behavior on `main`. Included their tests and UX decision notes. Excluded the untracked `web/debug.log`. Then fetched and merged `origin/main` from `9ca5faf` through `39693fb`, including upstream Clubs, General electives, scrolling and Reset demo updates. Resolved the handoff and General electives heading conflicts while retaining both change histories and the compact heading.
 - Ran `npm run check:copy` and `npm test`: copy check passed; 668 tests passed and 3 were skipped. `npm run lint` exited successfully with 6 warnings. `npm run build` exited successfully with 3 existing `xr-overlay` CSS parser warnings. `git diff --check` passed. `npm run test:e2e` could not start because an existing Next dev server owns port 3000. Browser and device release checks remain unverified.
-- Push and Vercel deployment status will be recorded after release.
+- After the merge, copy check passed; 668 tests passed and 3 were skipped; lint exited successfully with 6 warnings; the production build exited successfully with 3 `xr-overlay` CSS parser warnings. `npm run test:e2e` could not start because an existing Next dev server owns port 3000. Browser and device release checks remain unverified. Push and Vercel deployment status will be recorded after release.
 ### 9 Dec 2026, Move Moodle connection into the Assignments header
 
 - Replaced the large Moodle connection banner in `web/src/components/pages/AssignmentsView.tsx` with a compact Connect Moodle button beside Export. Connected state keeps compact Sync Moodle and Disconnect controls, and a failed read offers Retry Moodle. The existing consent flow remains. Updated `web/tests-e2e/mobile.spec.ts` to check the compact connected control.
@@ -459,6 +464,51 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 - Added a description field to to-do quick add and the shared calendar editor. Descriptions are saved in the browser, restored on edit and reload, shown below titles in the to-do list and daily briefing popup, and carried into calendar detail data. Updated `web/src/lib/plans/entries.ts`, `web/src/lib/calendar/timeline.ts`, `web/src/components/home/TodoPanel.tsx`, `web/src/components/plans/EntryEditor.tsx`, `web/src/components/home/EventPopup.tsx`, `web/src/components/home/DailyBriefing.tsx`, and browser specs in `web/tests-e2e/calendar.spec.ts` and `web/tests-e2e/briefing-dialogs.spec.ts`.
 - Copy check passed. Unit tests: 664 passed, 3 skipped. Lint passed with 6 existing warnings. Build passed with 3 existing CSS parser warnings. Eight focused daily briefing browser tests passed, and the focused description flow passed in locally installed Google Chrome against a temporary production server. The default full e2e command could not start because another Next.js dev server owns this checkout. The Playwright Chromium download failed due DNS resolution, so bundled Chromium, the full suite, other browsers and real devices remain unverified. The pre-existing untracked `web/debug.log` was left untouched.
+### 9 Dec 2026, Electives needs card stripped to the choices (local only)
+
+- User request: simplify the "What you need" card. Labels are now Credits, Stream, Time preferences and Interests. The explanatory captions are gone (programme plan note, demo stream note, stream name line, suggestions note, interests prompt). The one rule line "You may take X electives, not Y ones." stays because it states a real constraint, and the controls are unchanged.
+
+- Type check and lint on `components/electives` were run; the card was viewed at 1440 px. Unit tests, phone width and Playwright were not run after this edit. Not committed or pushed.
+### 9 Dec 2026, Softer stream colours on electives (local only)
+
+- User request: lower the saturation. Rows, credit badges and filter tabs now use a faint wash of the stream colour mixed into the card surface (raised after feedback that it was too faint, then brightened: lighter hues teal 30b0c7, orange f5b94f, purple b565e6 mixed at 24 percent on rows, 24 on tabs, 45 on badges; text keeps the darker stream colour) instead of the strong tints. Selected tab stays solid.
+- Type check was run; the previous 8 percent wash was viewed in the Chromium pane at 1440 px and looked very faint, and the final values were viewed at 1440 px in light mode and looked clearly tinted. Dark mode, phone width, lint, unit tests after this tweak and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Stream colours on the electives list (local only)
+
+- User request: different colours for the three streams. Science is teal, Business is orange and Arts is purple, the same colours as the week preview and the course icons. Each course row has its stream tint and a credit badge in the stream colour, and the Business, Arts, Science and All filter tabs are tinted and fill in when chosen. The stream name is still written inside each opened row, so colour is not the only signal.
+- Type check, lint and unit tests were run. In the built-in Chromium pane at 1440 px in light mode the rows and tabs showed as described. Dark mode, phone width, a contrast measurement, the production build and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Electives list filters by stream (local only)
+
+- User request: replace "You can take" and "All streams" with Business, Art, Science and All. The filter above All electives now has Business, Arts, Science and All (the data calls the stream Arts), and starts on All. Courses the student cannot take stay in the list but are dimmed with a disabled add button, as before. The `electives` spec checks the locked course by default and the Business filter, and picks the stream rule tab inside the Stream group because Arts now appears twice.
+- Type check, lint and unit tests (664 passed, 3 skipped) were run. In the built-in Chromium pane the four tabs showed and the counts were Business 6, Arts 8, Science 5 and All 19. Phone width, the production build and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Electives: settings card restored, course list folds (local only)
+
+- User request: undo the folding of the settings card and fold the course list instead. The "What you need" card is back as it was, always open, with its original wording; the shorter intro, summary line, suggested sets and footers from the entry below stay. Each course in All electives is a row with its name and a credit number, and opens to show the code, stream, description, times, fit status, seats and lecturer. The add button stays on the row so a course can be added without opening it. The `electives` spec no longer opens "Your needs".
+- Type check, lint on `components/electives`, copy check and unit tests were run (see the entry below for the counts). In the built-in Chromium pane at 1440 px the card, the folded rows and an opened row looked as described. Phone width, the production build and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Fewer words on the General electives page (local only)
+
+- User report: the page was wordy and overwhelming. The intro is one line, the settings card is now a closed row "Your needs" with a one line summary (credits, stream, preferences, interests) that opens to the same controls, and the captions under suggested sets and the week were removed. Suggested sets show at most two reasons. Each course in the full list shows times, fit and seats, and opens "Details" for the blurb, lecturer and the AC text. The credit and stream rule text is unchanged. The `electives` browser spec opens "Your needs" first.
+- Type check, lint on `components/electives`, copy check and unit tests (664 passed, 3 skipped) were run. In the built-in Chromium pane at 1440 px the closed and open states and the course list looked as described. Phone width, the production build and Playwright were not run. Not committed or pushed.
+### 9 Dec 2026, Clubs as one column of names that open for details (local only)
+
+- User request: show the clubs as one long column with only the name, and the details in a dropdown. Each club is now a row with its name, a check mark when joined or waitlisted, and a chevron. Opening it shows the category, member count, blurb, meeting time and room link, and the Join button. The grid layout and its CSS rule were removed. The `exploratory-regressions` spec now opens a club before pressing Join.
+- Type check and lint on the page passed. In the built-in Chromium pane at 1440 px: rows collapsed, one row opened, and Join, Interest saved and the check mark behaved as described. The 375 px width, full unit tests, the production build and Playwright were not run for this change. Not committed or pushed.
+### 9 Dec 2026, Release the scroll, Clubs and Reset demo fixes to main
+
+- The user asked to fix Reset demo and then push. Pushed to `main` on top of fyy's mobile viewport commits, after a rebase with one conflict in this file (both sides kept). This replaces the "local only" notes for the Timetable day boxes, page scroll lock, Clubs rows and Reset demo above.
+- After the rebase: type check, copy check, lint (0 errors, 6 warnings), unit tests (664 passed, 3 skipped) and the production build passed. The merged mobile layout and Playwright were not checked.
+### 9 Dec 2026, Reset demo returns to the welcome flow from any page (local only)
+
+- User report: Reset demo did not show the welcome flow. The welcome only shows on Today, so a reset from any other page (Clubs, Timetable, Hub, More) cleared the data but stayed on that page. `resetDemo` in `state.tsx` now goes to Today when the current page is not Today.
+- Type check, lint (0 errors, 6 existing warnings), copy check, unit tests (664 passed, 3 skipped) and the production build passed. In the built-in Chromium pane at 1440 px: Reset demo on Today and on Clubs both ended on Today with the welcome dialog open. The phone menu reset button uses the same function and was not clicked. Playwright was not run.
+### 9 Dec 2026, Clubs and events scroll rows no longer crop shadows (local only)
+
+- The Coming up event cards and the category buttons sat in scroll boxes that cut off their hard shadows. Both now have padding with matching negative margins, so the layout does not move. The event cards are also narrower (216 px instead of 260 px, tighter padding and gap) so all four fit at 1100 px without the last one being cut off. Other scroll rows (`WeekPreview`, `LecturerDeskPage`, the map building list) were not changed or checked.
+- Type check passed. In the built-in Chromium pane at 1440 px and 1100 px, both rows showed complete shadows and all four event cards were visible. Narrow width, lint, unit tests and Playwright were not rerun for this edit. Not committed or pushed.
+### 9 Dec 2026, Day boxes no longer cropped; page behind the assistant no longer scrolls (local only)
+
+- Timetable day picker: the scroll box cut off each day's shadow and the last day. It now has padding, shrinks the day boxes to fit and wraps to its own line when narrow. `Sheet` locks page scrolling while a scrim is shown (phone, full screen or tool page beside the chat) and restores it on close, and the tool page scroller no longer passes scrolling to the page.
+- Type check, lint on the changed files and unit tests were run. In the built-in Chromium pane: day boxes complete at 1440 px beside the chat, at 1440 px on the page and at 340 px; the page scroll lock turned on when the assistant opened and off on Escape. Real wheel and touch scrolling, other browsers and Playwright were not checked. Not committed or pushed.
 
 ### 9 Dec 2026, Push the mobile assistant UI fix and deploy production
 

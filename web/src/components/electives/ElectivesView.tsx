@@ -3,7 +3,7 @@
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, CalendarDays, Check, Clock, Clock3, Copy, GraduationCap, Heart, Layers, Library, ListChecks, Lock, Minus, Plus, Search, SlidersHorizontal, Sparkles, UserRound, Users, Wand2, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, ChevronDown, Clock, Clock3, Copy, GraduationCap, Heart, Layers, Library, ListChecks, Lock, Minus, Plus, Search, SlidersHorizontal, Sparkles, UserRound, Users, Wand2, X, type LucideIcon } from "lucide-react";
 import { CORE_CREDITS, CORE_SEM2, DEFAULT_TARGET, GE_BY_CODE, GE_CATALOGUE, SEMESTER_CREDIT_LIMIT, STUDENT_STREAM } from "@/lib/electives/catalogue";
 import { meetingLabel } from "@/lib/electives/parse";
 import { checkShortlist, clashText, courseStatus, electiveClashes, parsedOf, suggestSets, type CourseStatus, type SetSuggestion } from "@/lib/electives/plan";
@@ -12,11 +12,14 @@ import type { Tone } from "@/lib/data/academics";
 import { SPRING } from "@/lib/hooks";
 import { useApp } from "@/lib/state";
 import { Item, PageHeader, Pill, Ring, Segmented, Stagger } from "@/components/ui/kit";
-import { CourseIcon, INTEREST_ICON, PREF_ICON } from "./icons";
+import { CourseIcon, INTEREST_ICON, PREF_ICON, STREAM_COLOR } from "./icons";
 import { WeekPreview } from "./WeekPreview";
 
 export const STREAM_TONE: Record<Stream, Tone> = { Science: "teal", Business: "orange", Arts: "purple" };
 const SPRING_FAST = { type: "spring", bounce: 0, duration: 0.3 } as const;
+/** A faint wash of the stream colour over the card surface, so the list reads calm and the colour only hints. */
+const BRIGHT: Record<Stream, string> = { Science: "#30b0c7", Business: "#f5b94f", Arts: "#b565e6" };
+const wash = (stream: Stream, percent: number) => `color-mix(in srgb, ${BRIGHT[stream]} ${percent}%, var(--surface))`;
 
 function initialInterests(raw: string | null): Interest[] {
   if (!raw) return [];
@@ -38,7 +41,7 @@ export function ElectivesView() {
   const [prefs, setPrefs] = useState<TimePrefs>(DEFAULT_PREFS);
   const [stream, setStream] = useState<Stream>(STUDENT_STREAM);
   const [selected, setSelected] = useState<string[]>([]);
-  const [filter, setFilter] = useState<"can" | "all">("can");
+  const [filter, setFilter] = useState<Stream | "All">("All");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const seeded = useRef(false);
@@ -76,7 +79,7 @@ export function ElectivesView() {
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return GE_CATALOGUE
-      .filter((c) => filter === "all" || ALLOWED_STREAMS[stream].includes(c.stream))
+      .filter((c) => filter === "All" || c.stream === filter)
       .filter((c) => !q || `${c.code} ${c.title} ${c.stream} ${c.tags.join(" ")}`.toLowerCase().includes(q))
       .map((c) => ({ c, st: courseStatus(c, stream, selected) }))
       .sort((a, b) => rankStatus(a.st) - rankStatus(b.st) || a.c.code.localeCompare(b.c.code));
@@ -87,6 +90,7 @@ export function ElectivesView() {
   return (
     <div>
       <PageHeader eyebrow="Semester 2, from 1 March 2027 (demo dates)" title="General electives" />
+
 
       <Stagger className="space-y-6">
         {/* the summary stays in view while choosing */}
@@ -99,7 +103,7 @@ export function ElectivesView() {
               <p className="font-semibold tracking-[-0.01em]">{selected.length === 0 ? "No electives chosen yet" : `${selected.length} elective${selected.length === 1 ? "" : "s"}, ${check.credits} of ${target} credits`}</p>
               <p className="t-caption">
                 {clashCount > 0 ? <span className="font-semibold text-red">{clashCount} clash{clashCount === 1 ? "" : "es"} to fix. </span> : selected.length ? <span className="font-semibold text-green">No clashes. </span> : null}
-                {CORE_CREDITS} core + {check.credits} GE = {totalCredits} of {SEMESTER_CREDIT_LIMIT} credits. {savedSame ? "Saved in this browser, not registered." : "Not saved."}
+                {totalCredits} of {SEMESTER_CREDIT_LIMIT} credits with core classes. {savedSame ? "Saved in this browser, not registered." : selected.length ? "Not saved." : ""}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -119,20 +123,17 @@ export function ElectivesView() {
             <h2 id="ge-needs" className="t-headline mb-4 flex items-center gap-2"><SlidersHorizontal size={18} className="text-accent" /> What you need</h2>
             <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
               <div>
-                <Label icon={GraduationCap}>GE credits this semester</Label>
+                <Label icon={GraduationCap}>Credits</Label>
                 <div className="flex items-center gap-3">
                   <button aria-label="One credit fewer" disabled={target <= 1} onClick={() => setTarget((t) => Math.max(1, t - 1))} className="press grid h-10 w-10 place-items-center rounded-full bg-surface-3 disabled:opacity-40"><Minus size={17} /></button>
                   <motion.span key={target} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={SPRING_FAST} className="tnum w-10 text-center text-[1.9rem] font-bold tracking-[-0.03em]" aria-live="polite" aria-label={`${target} credits`}>{target}</motion.span>
                   <button aria-label="One credit more" disabled={target >= SEMESTER_CREDIT_LIMIT - CORE_CREDITS} onClick={() => setTarget((t) => Math.min(SEMESTER_CREDIT_LIMIT - CORE_CREDITS, t + 1))} className="press grid h-10 w-10 place-items-center rounded-full bg-surface-3 disabled:opacity-40"><Plus size={17} /></button>
                 </div>
-                <p className="t-caption mt-2">Your programme plan says {DEFAULT_TARGET} this semester (demo). Change it if the AC told you a different number.</p>
               </div>
               <div>
-                <Label icon={Layers}>Your stream</Label>
-                <p className="font-semibold">{stream}{ownStream ? " (BSc Computer Science)" : " (demo view)"}</p>
-                <p className="t-caption mt-1">You may take <strong className="text-label">{ALLOWED_STREAMS[stream].join(" and ")}</strong> electives, not {stream} ones.</p>
-                <div className="mt-3">
-                  <p className="t-caption mb-1.5">Demo: see the rule for another stream</p>
+                <Label icon={Layers}>Stream</Label>
+                <p className="t-caption mb-2">You may take <strong className="text-label">{ALLOWED_STREAMS[stream].join(" and ")}</strong> electives, not {stream} ones.</p>
+                <div>
                   <Segmented label="Stream" value={stream} onChange={(v) => { setStream(v); setError(""); }} options={STREAMS.map((s) => ({ value: s, label: s }))} />
                 </div>
               </div>
@@ -141,11 +142,10 @@ export function ElectivesView() {
                 <div className="flex flex-wrap gap-1.5">
                   {(Object.keys(PREF_LABEL) as (keyof TimePrefs)[]).map((k) => <Chip key={k} icon={PREF_ICON[k]} on={prefs[k]} onClick={() => setPrefs((p) => ({ ...p, [k]: !p[k] }))}>{PREF_LABEL[k]}</Chip>)}
                 </div>
-                <p className="t-caption mt-2">Suggestions avoid these when they can. They never hide a course.</p>
               </div>
             </div>
             <div className="mt-5 border-t border-sep pt-4">
-              <Label icon={Heart}>What do you enjoy? Suggestions lean towards these.</Label>
+              <Label icon={Heart}>Interests</Label>
               <div className="flex flex-wrap gap-1.5">
                 {INTERESTS.map((i) => <Chip key={i} icon={INTEREST_ICON[i]} on={interests.includes(i)} onClick={() => setInterests((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]))}>{i}</Chip>)}
               </div>
@@ -157,7 +157,6 @@ export function ElectivesView() {
           <section aria-labelledby="ge-suggest">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-2 px-1">
               <h2 id="ge-suggest" className="t-headline flex items-center gap-2"><Sparkles size={18} className="text-accent" /> Suggested sets</h2>
-              <p className="t-caption">Worked out by Compass from the rules above. Nothing is chosen until you pick.</p>
             </div>
             {suggestions.length === 0 ? (
               <div className="card p-5 text-center"><p className="t-sub">No set of electives fits your timetable for {target} credits. Try fewer credits.</p></div>
@@ -176,7 +175,6 @@ export function ElectivesView() {
             <section className="card min-w-0 p-4 sm:p-5" aria-labelledby="ge-week">
               <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
                 <h2 id="ge-week" className="t-headline flex items-center gap-2"><CalendarDays size={18} className="text-accent" /> Your Semester 2 week</h2>
-                <p className="t-caption">Core classes as the AC published them (demo), with your electives on top.</p>
               </div>
               <WeekPreview core={CORE_SEM2} selected={selected} />
             </section>
@@ -215,7 +213,7 @@ export function ElectivesView() {
                   <button onClick={() => { clearElectives(); showToast("Saved shortlist removed from this browser."); }} className="press mt-1 text-[0.82rem] font-semibold text-red">Remove saved shortlist</button>
                 </div>
               )}
-              <p className="t-caption mt-4">Compass cannot register you. When you are happy, register these in the AC system yourself.</p>
+              <p className="t-caption mt-4">Compass cannot register you. Do that in the AC system.</p>
             </section>
           </div>
         </Item>
@@ -230,14 +228,21 @@ export function ElectivesView() {
                   <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-label-3" />
                   <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className="min-h-[38px] w-[170px] max-w-full rounded-full bg-surface-3 pl-9 pr-3 text-[0.9rem] outline-none focus-visible:ring-2 focus-visible:ring-accent" />
                 </label>
-                <Segmented label="Show" value={filter} onChange={setFilter} options={[{ value: "can", label: "You can take" }, { value: "all", label: "All streams" }]} />
+                <div role="tablist" aria-label="Show" className="flex flex-wrap gap-1.5">
+                  {(["Business", "Arts", "Science", "All"] as const).map((name) => {
+                    const on = filter === name;
+                    const color = name === "All" ? { bg: "var(--label)", fg: "var(--bg)" } : { bg: STREAM_COLOR[name].fg, fg: "var(--surface)" };
+                    const soft = name === "All" ? { bg: "var(--surface-3)", fg: "var(--label)" } : { bg: wash(name, 24), fg: STREAM_COLOR[name].fg };
+                    return <button key={name} role="tab" aria-selected={on} onClick={() => setFilter(name)} className="press min-h-[36px] rounded-full px-3.5 text-[0.85rem] font-semibold transition-colors duration-150" style={{ background: on ? color.bg : soft.bg, color: on ? color.fg : soft.fg }}>{name}</button>;
+                  })}
+                </div>
               </div>
             </div>
             {list.length === 0 && <p className="t-sub px-1">No electives match.</p>}
-            <ul className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+            <ul className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-2">
               {list.map(({ c, st }) => <CourseRow key={c.code} c={c} st={st} on={selected.includes(c.code)} onToggle={() => toggle(c.code)} />)}
             </ul>
-            <p className="t-caption mt-3 px-1">Every course, time and seat count here is invented for the demo. Check the real list on the AC before you register.</p>
+            <p className="t-caption mt-3 px-1">Courses, times and seats are invented for this demo.</p>
           </section>
         </Item>
       </Stagger>
@@ -281,7 +286,7 @@ function SuggestionCard({ s, best, active, onUse }: { s: SetSuggestion; best: bo
         })}
       </ul>
       <ul className="mt-3 grid gap-1 border-t border-sep pt-3">
-        {s.reasons.map((r) => <li key={r} className="flex items-start gap-1.5 text-[0.82rem] text-label-2"><Check size={13} className="mt-0.5 shrink-0 text-green" />{r}</li>)}
+        {s.reasons.slice(0, 2).map((r) => <li key={r} className="flex items-start gap-1.5 text-[0.82rem] text-label-2"><Check size={13} className="mt-0.5 shrink-0 text-green" />{r}</li>)}
         {s.warnings.map((w) => <li key={w} className="flex items-start gap-1.5 text-[0.82rem] text-orange"><AlertTriangle size={13} className="mt-0.5 shrink-0" />{w}</li>)}
       </ul>
       <button onClick={onUse} disabled={active} className={`press btn btn-sm mt-auto w-full translate-y-0 ${active ? "btn-tint" : "btn-primary"}`} style={{ marginTop: 14 }}>
@@ -308,33 +313,36 @@ function CourseRow({ c, st, on, onToggle }: { c: GeCourse; st: CourseStatus; on:
   const blocked = st.kind === "stream" || st.kind === "full" || st.kind === "unreadable" || st.kind === "core-clash";
   const dim = st.kind === "stream" || st.kind === "full";
   return (
-    <li className={`card flex min-w-0 flex-col p-4 transition-opacity ${dim ? "opacity-60" : ""}`}>
-      <div className="flex items-start gap-3">
-        <CourseIcon tag={c.tags[0]} stream={c.stream} />
-        <div className="min-w-0 flex-1">
+    <li className={`card relative min-w-0 transition-opacity ${dim ? "opacity-60" : ""}`} style={{ background: wash(c.stream, 24) }}>
+      {/* the name and the credits are all that shows; the rest opens under them */}
+      <details className="group">
+        <summary className="press-row flex min-h-[56px] cursor-pointer list-none items-center gap-3 rounded-[inherit] py-2.5 pl-4 pr-16 [&::-webkit-details-marker]:hidden">
+          <h3 className="min-w-0 flex-1 text-[1rem] [overflow-wrap:anywhere] font-semibold leading-snug tracking-[-0.012em]">{c.title}</h3>
+          <span className="tnum grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-1.5 text-[0.85rem] font-bold" style={{ background: wash(c.stream, 45), color: STREAM_COLOR[c.stream].fg }} aria-label={`${c.credits} credit${c.credits === 1 ? "" : "s"}`}>{c.credits}</span>
+          <ChevronDown size={18} className="shrink-0 text-label-2 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="mx-4 border-t border-sep py-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[0.78rem] font-bold tracking-wide text-label-2">{c.code}</span>
             <Pill tone={STREAM_TONE[c.stream]}>{c.stream}</Pill>
-            <span className="t-caption font-semibold">{c.credits} credit{c.credits === 1 ? "" : "s"}</span>
           </div>
-          <h3 className="mt-1 text-[1.02rem] [overflow-wrap:anywhere] font-semibold leading-snug tracking-[-0.012em] hyphens-auto">{c.title}</h3>
-          <p className="t-caption mt-0.5">{c.blurb}</p>
+          <p className="t-caption mt-1.5">{c.blurb}</p>
+          <div className="mt-3 rounded-xl bg-surface-3 px-3 py-2">
+            {parsed.meetings.length > 0 ? (
+              <ul className="grid gap-0.5">{parsed.meetings.map((m, i) => <li key={i} className="flex items-start gap-1.5 text-[0.85rem] font-medium"><Clock size={13} className="mt-[3px] shrink-0 text-label-2" /><span className="min-w-0">{meetingLabel(m)}{m.room ? `, ${m.room}` : ""}</span></li>)}</ul>
+            ) : (
+              <p className="text-[0.85rem] font-medium text-orange">Time not readable</p>
+            )}
+            <p className="mt-1 break-words text-[0.75rem] text-label-3">AC text: &ldquo;{c.schedule}&rdquo;</p>
+          </div>
+          <StatusLine st={st} />
+          {st.kind === "ge-clash" && st.clashes && st.clashes.length > 1 && <p className="t-caption mt-0.5">{st.clashes.slice(1).map(clashText).join(". ")}</p>}
+          <p className="t-caption mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5"><span className="inline-flex items-center gap-1"><Users size={13} className="shrink-0" />{c.seats > 0 ? `${c.seats} of ${c.capacity} seats left` : `All ${c.capacity} seats taken`}</span><span className="inline-flex items-center gap-1"><UserRound size={13} className="shrink-0" />{c.lecturer}</span></p>
         </div>
-        <button onClick={onToggle} disabled={blocked && !on} aria-pressed={on} aria-label={on ? `Remove ${c.code} from your choices` : `Add ${c.code} to your choices`} className="press grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-35" style={{ background: on ? "var(--accent)" : "var(--surface-3)", color: on ? "var(--accent-fg)" : "var(--label)" }}>
-          {on ? <Check size={18} strokeWidth={2.6} /> : <Plus size={18} />}
-        </button>
-      </div>
-      <div className="mt-3 rounded-xl bg-surface-3 px-3 py-2">
-        {parsed.meetings.length > 0 ? (
-          <ul className="grid gap-0.5">{parsed.meetings.map((m, i) => <li key={i} className="flex items-start gap-1.5 text-[0.85rem] font-medium"><Clock size={13} className="mt-[3px] shrink-0 text-label-2" /><span className="min-w-0">{meetingLabel(m)}{m.room ? `, ${m.room}` : ""}</span></li>)}</ul>
-        ) : (
-          <p className="text-[0.85rem] font-medium text-orange">Time not readable</p>
-        )}
-        <p className="mt-1 break-words text-[0.75rem] text-label-3">AC text: &ldquo;{c.schedule}&rdquo;</p>
-      </div>
-      <StatusLine st={st} />
-      {st.kind === "ge-clash" && st.clashes && st.clashes.length > 1 && <p className="t-caption mt-0.5">{st.clashes.slice(1).map(clashText).join(". ")}</p>}
-      <p className="t-caption mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5"><span className="inline-flex items-center gap-1"><Users size={13} className="shrink-0" />{c.seats > 0 ? `${c.seats} of ${c.capacity} seats left` : `All ${c.capacity} seats taken`}</span><span className="inline-flex items-center gap-1"><UserRound size={13} className="shrink-0" />{c.lecturer}</span></p>
+      </details>
+      <button onClick={onToggle} disabled={blocked && !on} aria-pressed={on} aria-label={on ? `Remove ${c.code} from your choices` : `Add ${c.code} to your choices`} className="press absolute right-3 top-2.5 grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-35" style={{ background: on ? "var(--accent)" : "var(--surface-3)", color: on ? "var(--accent-fg)" : "var(--label)" }}>
+        {on ? <Check size={18} strokeWidth={2.6} /> : <Plus size={18} />}
+      </button>
     </li>
   );
 }
