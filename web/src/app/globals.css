@@ -6,7 +6,7 @@
    chosen so text on matching tinted fills stays above WCAG AA.
    ─────────────────────────────────────────────────────────── */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #ffffff;
   --surface: #ffffff;
   --surface-2: #fafbfc;
@@ -749,7 +749,7 @@ dialog::backdrop {
 
 /* Site-wide dark mode tokens matching the shared Compass workspace. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #0f1724;
     --surface: #162133;
@@ -2002,6 +2002,7 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
   box-shadow: var(--shadow-md);
 }
 .card .card { border-width: 1px; box-shadow: var(--shadow-sm); }
+.clubs-list > .card { border: 1px solid var(--frame); background: var(--surface-2); box-shadow: none; }
 .workspace-header .workspace-title { font-weight: 900; letter-spacing: -.04em; }
 .workspace-title, .shared-card-title .card-title-text {
   background: linear-gradient(transparent 65%, var(--marker) 65%, var(--marker) 94%, transparent 94%);

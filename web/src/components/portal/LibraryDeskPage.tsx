@@ -61,7 +61,7 @@ export function LibraryDeskPage() {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="text-[0.82rem] font-semibold text-[var(--p-muted)]">Booking Date:</span>
             {dates.map((d) => (
-              <button key={d} type="button" aria-pressed={date === d} onClick={() => setDate(d)} className={`min-h-[36px] rounded-lg px-3 text-[0.84rem] font-semibold ${date === d ? "bg-[var(--p-primary)] text-white" : "bg-[#eef1f5] hover:bg-[#e3e8ee]"}`}>{fmt(d)}</button>
+              <button key={d} type="button" aria-pressed={date === d} onClick={() => setDate(d)} className={`min-h-[36px] rounded-lg px-3 text-[0.84rem] font-semibold ${date === d ? "bg-[var(--p-primary)] text-white" : "bg-[var(--p-panel)] hover:bg-[var(--p-hover)]"}`}>{fmt(d)}</button>
             ))}
           </div>
           <div className="mb-4 flex flex-wrap items-center gap-2 text-[0.78rem]" aria-label="Status legend">
@@ -70,14 +70,14 @@ export function LibraryDeskPage() {
           </div>
           <div role="tablist" aria-label="Room type" className="mb-4 flex flex-wrap gap-1.5">
             {CATEGORIES.map((c) => (
-              <button key={c} role="tab" aria-selected={tab === c} onClick={() => setTab(c)} className={`min-h-[36px] rounded-lg px-3 text-[0.84rem] font-semibold ${tab === c ? "bg-[var(--p-primary-soft)] text-[var(--p-primary)]" : "text-[var(--p-muted)] hover:bg-[#eef1f5]"}`}>{TAB_LABEL[c]}</button>
+              <button key={c} role="tab" aria-selected={tab === c} onClick={() => setTab(c)} className={`min-h-[36px] rounded-lg px-3 text-[0.84rem] font-semibold ${tab === c ? "bg-[var(--p-primary-soft)] text-[var(--p-primary)]" : "text-[var(--p-muted)] hover:bg-[var(--p-panel)]"}`}>{TAB_LABEL[c]}</button>
             ))}
           </div>
           {problem && <p className="mb-3 flex gap-2 rounded-lg bg-[var(--p-warn-soft)] px-3 py-2 text-[0.84rem] text-[var(--p-warn)]" role="alert"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{problem}</p>}
 
           <div className="overflow-x-auto rounded-lg border border-[var(--p-line)]">
             <table className="w-full min-w-[620px] border-collapse text-left text-[0.84rem]">
-              <thead className="bg-[#f5f8fa] text-[0.72rem] font-semibold uppercase tracking-[0.05em] text-[var(--p-muted)]">
+              <thead className="bg-[var(--p-panel)] text-[0.72rem] font-semibold uppercase tracking-[0.05em] text-[var(--p-muted)]">
                 <tr><th className="px-3 py-2.5">Level</th><th className="px-3 py-2.5">Room Name</th><th className="px-3 py-2.5">Capacity</th><th className="px-3 py-2.5">Available Time</th></tr>
               </thead>
               <tbody>
@@ -115,7 +115,7 @@ export function LibraryDeskPage() {
               {libraryEvents.map((event) => {
                 const done = triggered.includes(event.id);
                 return (
-                  <li key={event.id} className="rounded-lg bg-[#f5f8fa] p-3">
+                  <li key={event.id} className="rounded-lg bg-[var(--p-panel)] p-3">
                     <p className="text-[0.86rem] font-semibold leading-snug">{event.title}</p>
                     <p className="mt-0.5 text-[0.78rem] leading-snug text-[var(--p-muted)]">{event.summary}</p>
                     <PButton small className="mt-2" onClick={() => triggerEvent(event.id)} disabled={done}>{done ? <><Check size={13} strokeWidth={3} /> Triggered</> : "Trigger"}</PButton>

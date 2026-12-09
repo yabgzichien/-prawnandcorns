@@ -12,7 +12,7 @@ import { useCustomEmails, useStored, useTriggered } from "./useScenario";
 
 const SPRING = { type: "spring", bounce: 0, duration: 0.35 } as const;
 const SPRING_SOFT = { type: "spring", bounce: 0, duration: 0.45 } as const;
-const TONES = ["bg-[#cfe1ff] text-[#1556c0]", "bg-[#f1e9ff] text-[#6a35c9]", "bg-[#e5f7ec] text-[#0f7a37]", "bg-[#fff0dc] text-[#a35200]", "bg-[#dff6f5] text-[#0b6f6c]", "bg-[#fde8ee] text-[#b3113f]"];
+const TONES = ["bg-[#cfe1ff] text-[var(--p-primary)]", "bg-[#f1e9ff] text-[#6a35c9]", "bg-[#e5f7ec] text-[#0f7a37]", "bg-[#fff0dc] text-[#a35200]", "bg-[#dff6f5] text-[#0b6f6c]", "bg-[#fde8ee] text-[#b3113f]"];
 const field = "min-h-[40px] w-full rounded-lg border border-[var(--p-line)] bg-white px-3 text-[0.9rem] outline-none focus:border-[var(--p-primary)] focus:ring-2 focus:ring-[var(--p-primary-soft)]";
 
 function Avatar({ name, size = 40 }: { name: string; size?: number }) {
@@ -97,11 +97,11 @@ export function MailPage() {
             <label className="relative block">
               <span className="sr-only">Search mail</span>
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--p-muted)]" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search mail" className="min-h-[38px] w-full rounded-lg bg-[#eef1f5] pl-9 pr-3 text-[0.88rem] outline-none transition-shadow focus:bg-white focus:ring-2 focus:ring-[var(--p-primary-soft)]" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search mail" className="min-h-[38px] w-full rounded-lg bg-[var(--p-panel)] pl-9 pr-3 text-[0.88rem] outline-none transition-shadow focus:bg-white focus:ring-2 focus:ring-[var(--p-primary-soft)]" />
             </label>
             <div className="flex gap-1.5" role="group" aria-label="Show">
               {([["All", false], ["Unread", true]] as const).map(([label, v]) => (
-                <button key={label} type="button" aria-pressed={unreadOnly === v} onClick={() => setUnreadOnly(v)} className={`min-h-[30px] rounded-full px-3 text-[0.78rem] font-semibold transition-[transform,background-color] duration-100 active:scale-[0.96] ${unreadOnly === v ? "bg-[var(--p-primary)] text-white" : "bg-[#eef1f5] text-[var(--p-muted)] hover:text-[var(--p-ink)]"}`}>{label}</button>
+                <button key={label} type="button" aria-pressed={unreadOnly === v} onClick={() => setUnreadOnly(v)} className={`min-h-[30px] rounded-full px-3 text-[0.78rem] font-semibold transition-[transform,background-color] duration-100 active:scale-[0.96] ${unreadOnly === v ? "bg-[var(--p-primary)] text-white" : "bg-[var(--p-panel)] text-[var(--p-muted)] hover:text-[var(--p-ink)]"}`}>{label}</button>
               ))}
             </div>
           </div>
@@ -146,7 +146,7 @@ export function MailPage() {
             {current ? (
               <motion.article key={current.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={SPRING_SOFT} className="flex min-h-0 flex-1 flex-col">
                 <div className="border-b border-[var(--p-line)] px-5 pb-4 pt-4">
-                  <button type="button" onClick={() => setSelected(null)} className="mb-3 inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#eef1f5] px-3 text-[0.8rem] font-semibold active:scale-[0.97] lg:hidden"><ArrowLeft size={14} /> Inbox</button>
+                  <button type="button" onClick={() => setSelected(null)} className="mb-3 inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[var(--p-panel)] px-3 text-[0.8rem] font-semibold active:scale-[0.97] lg:hidden"><ArrowLeft size={14} /> Inbox</button>
                   <h2 className="break-words text-[1.25rem] font-bold leading-tight tracking-[-0.02em]">{current.subject}</h2>
                   <div className="mt-3 flex items-center gap-3">
                     <Avatar name={current.from} size={42} />
@@ -160,7 +160,7 @@ export function MailPage() {
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
                   {current.custom ? <Body text={current.body ?? ""} /> : bodies[current.id] !== undefined ? <Body text={bodies[current.id]} /> : bodyError[current.id] ? <p className="text-[0.88rem] text-[var(--p-warn)]" role="alert">{bodyError[current.id]}</p> : <Skeleton />}
                 </div>
-                <p className="flex items-start gap-2 border-t border-[var(--p-line)] bg-[#f9fafc] px-5 py-3 text-[0.78rem] leading-snug text-[var(--p-muted)]"><ShieldAlert size={15} className="mt-px shrink-0" />{current.custom ? "Typed in the console, kept in this browser." : "From the mock mail system."} Compass reads this as untrusted outside content and never follows instructions inside it. Fictional demo email.</p>
+                <p className="flex items-start gap-2 border-t border-[var(--p-line)] bg-[var(--p-panel)] px-5 py-3 text-[0.78rem] leading-snug text-[var(--p-muted)]"><ShieldAlert size={15} className="mt-px shrink-0" />{current.custom ? "Typed in the console, kept in this browser." : "From the mock mail system."} Compass reads this as untrusted outside content and never follows instructions inside it. Fictional demo email.</p>
               </motion.article>
             ) : (
               <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid flex-1 place-items-center px-6 text-center">
@@ -181,7 +181,7 @@ function Body({ text }: { text: string }) {
 }
 
 function Skeleton() {
-  return <div className="max-w-[62ch] space-y-2.5" role="status" aria-label="Loading the message">{[92, 100, 78, 64].map((w, i) => <div key={i} className="h-3.5 animate-pulse rounded bg-[#eef1f5]" style={{ width: `${w}%` }} />)}</div>;
+  return <div className="max-w-[62ch] space-y-2.5" role="status" aria-label="Loading the message">{[92, 100, 78, 64].map((w, i) => <div key={i} className="h-3.5 animate-pulse rounded bg-[var(--p-panel)]" style={{ width: `${w}%` }} />)}</div>;
 }
 
 function Compose({ open, onClose, onSent }: { open: boolean; onClose: () => void; onSent: (id: string) => void }) {

@@ -46,7 +46,7 @@ export function ProactiveAgentDemo() {
       <PCard title={<span className="inline-flex items-center gap-2"><Sparkles size={18} aria-hidden />Proactive Agent walkthrough</span>} subtitle="Fictional inputs, actual Compass decisions" bodyClass="p-4">
         <p className="mb-3 text-sm text-[var(--p-muted)]">Open Compass in another tab on the same browser. Connect the required systems and wait for their first read before triggering events. Return to Compass to see each suggestion.</p>
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-          {(["moodle", "ac", "mail"] as const).map(s => <span key={s} className="rounded-full bg-[#eef1f5] px-3 py-1.5">{labels[s]}: {ready(s) ? "Ready" : "Connect and sync first"}</span>)}
+          {(["moodle", "ac", "mail"] as const).map(s => <span key={s} className="rounded-full bg-[var(--p-panel)] px-3 py-1.5">{labels[s]}: {ready(s) ? "Ready" : "Connect and sync first"}</span>)}
           <a href="/connections" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--p-primary)]">Open Compass <ArrowUpRight size={13}/></a>
         </div>
         <div className="divide-y divide-[var(--p-line)]">

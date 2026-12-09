@@ -27,7 +27,7 @@ export function PhoneControl() {
           <>
             <p>This browser is the laptop. Keep Compass open in another tab, then scan this code with the phone camera, or open the link below:</p>
             <div className="w-fit rounded-lg bg-white p-3 ring-1 ring-[var(--p-line)]"><QRCodeSVG value={phoneLink} size={160} role="img" aria-label={`QR code for the phone link, room ${saved.room}`} /></div>
-            <p className="break-all rounded-lg bg-[#eef1f5] px-3 py-2 font-mono text-[0.82rem]">{phoneLink}</p>
+            <p className="break-all rounded-lg bg-[var(--p-panel)] px-3 py-2 font-mono text-[0.82rem]">{phoneLink}</p>
             <PButton small variant="light" onClick={() => void navigator.clipboard?.writeText(phoneLink)}>Copy link</PButton>
           </>
         ) : <p>This device is the phone console. Events you trigger here show up on the laptop.</p>}

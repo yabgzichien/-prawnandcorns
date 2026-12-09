@@ -6,12 +6,8 @@ for (const width of [320,390]) {
     await page.goto('/more');
     const settings=page.getByRole('region',{name:'Settings',exact:true});
     const connections=settings.getByRole('link',{name:'Connections'}).locator('svg').first();
-    const appearance=settings.locator('[data-appearance-row] svg').first();
-    await expect(appearance).toBeVisible();
-    await expect.poll(async()=>Math.abs((await appearance.boundingBox())!.x-(await connections.boundingBox())!.x)).toBeLessThan(1);
-    const select=settings.getByRole('combobox',{name:'Appearance'});
-    await select.selectOption('dark');
-    await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+    await expect(connections).toBeVisible();
+    await expect(settings.getByRole('combobox',{name:'Appearance'})).toHaveCount(0);
     // On phones the root is the Compass chat itself.
     await page.goto('/');
     const dialog=page.getByLabel('Compass assistant',{exact:true});

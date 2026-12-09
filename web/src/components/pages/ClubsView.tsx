@@ -53,7 +53,7 @@ export function ClubsView() {
             </label>
           </div>
           {/* one column of names; the details and the join button open under the name */}
-          <div className="flex min-w-0 flex-col gap-2.5">
+          <div className="clubs-list flex min-w-0 flex-col gap-2.5">
             {list.map((c) => {
               const on = joined.includes(c.id);
               return (

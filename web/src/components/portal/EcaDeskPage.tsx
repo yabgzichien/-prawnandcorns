@@ -117,7 +117,7 @@ export function EcaDeskPage() {
         const on = selected?.id === app.id;
         return (
           <li key={app.id}>
-            <button onClick={() => setSelectedId(app.id)} aria-current={on ? "true" : undefined} className={`flex w-full min-h-[44px] flex-col gap-1.5 rounded-xl border p-3.5 text-left transition-[background-color,border-color,transform] duration-100 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p-primary)] ${on ? "border-[var(--p-primary)] bg-[var(--p-primary-soft)]" : "border-[var(--p-line)] bg-white hover:bg-[#fafbfd]"}`}>
+            <button onClick={() => setSelectedId(app.id)} aria-current={on ? "true" : undefined} className={`flex w-full min-h-[44px] flex-col gap-1.5 rounded-xl border p-3.5 text-left transition-[background-color,border-color,transform] duration-100 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p-primary)] ${on ? "border-[var(--p-primary)] bg-[var(--p-primary-soft)]" : "border-[var(--p-line)] bg-white hover:bg-[var(--p-panel)]"}`}>
               <span className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[0.74rem] font-bold text-[var(--p-muted)]">{app.id}</span>
                 <Badge tone={TONE[eventStatusOf(app, decisions)]}>{eventStatusOf(app, decisions)}</Badge>
@@ -224,7 +224,7 @@ function ApplicationPanel({ app, all, decisions, drafts, setDraft, office, setOf
 
   return (
     <div className="grid gap-4">
-      <button onClick={onBack} className="inline-flex min-h-[40px] items-center gap-1.5 self-start rounded-lg bg-[#eef1f5] px-3 text-[0.84rem] font-semibold xl:hidden"><ArrowLeft size={15} /> Back to queue</button>
+      <button onClick={onBack} className="inline-flex min-h-[40px] items-center gap-1.5 self-start rounded-lg bg-[var(--p-panel)] px-3 text-[0.84rem] font-semibold xl:hidden"><ArrowLeft size={15} /> Back to queue</button>
       <PCard bodyClass="p-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[0.85rem] font-bold text-[var(--p-muted)]">{app.id}</span>
@@ -253,7 +253,7 @@ function ApplicationPanel({ app, all, decisions, drafts, setDraft, office, setOf
           {(["all", ...OFFICES.filter((o) => counts[o] > 0)] as const).map((o) => {
             const on = office === o;
             const n = o === "all" ? app.lines.length : counts[o];
-            return <button key={o} onClick={() => setOffice(o)} aria-pressed={on} className={`min-h-[34px] rounded-full px-3 text-[0.8rem] font-semibold transition-colors ${on ? "bg-[var(--p-ink)] text-white" : "bg-[#eef1f5] hover:bg-[#e3e8ee]"}`}>{o === "all" ? "All offices" : OFFICE_LABEL[o]} ({n})</button>;
+            return <button key={o} onClick={() => setOffice(o)} aria-pressed={on} className={`min-h-[34px] rounded-full px-3 text-[0.8rem] font-semibold transition-colors ${on ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-panel)] hover:bg-[var(--p-hover)]"}`}>{o === "all" ? "All offices" : OFFICE_LABEL[o]} ({n})</button>;
           })}
         </div>
         <ul className="divide-y divide-[var(--p-line)]">
@@ -304,7 +304,7 @@ function IssueList({ issues, className = "" }: { issues: Issue[]; className?: st
   const label = (i: Issue) => i.level === "problem" ? "Problem" : i.level === "warning" ? "Check" : "Note";
   return (
     <ul className={`grid gap-1 ${className}`} aria-label="Checks done for you">
-      {issues.map((i) => <li key={i.id} className={`flex gap-2 rounded-lg px-2.5 py-1.5 text-[0.82rem] leading-snug ${i.level === "problem" ? "bg-[var(--p-danger-soft)]" : i.level === "warning" ? "bg-[var(--p-warn-soft)]" : "bg-[#f4f6f9] text-[var(--p-muted)]"}`}>{icon(i)}<span><strong className="font-semibold">{label(i)}:</strong> {i.message}</span></li>)}
+      {issues.map((i) => <li key={i.id} className={`flex gap-2 rounded-lg px-2.5 py-1.5 text-[0.82rem] leading-snug ${i.level === "problem" ? "bg-[var(--p-danger-soft)]" : i.level === "warning" ? "bg-[var(--p-warn-soft)]" : "bg-[var(--p-panel)] text-[var(--p-muted)]"}`}>{icon(i)}<span><strong className="font-semibold">{label(i)}:</strong> {i.message}</span></li>)}
     </ul>
   );
 }
@@ -341,13 +341,13 @@ function LineRow({ line, issues, draft, sentDecision, unsent, onChange, onApprov
         {DECIDED.map((s) => {
           const on = status === s && !!draft;
           const look = s === "Approved" ? "bg-[var(--p-success)] text-white" : s === "Rejected" ? "bg-[var(--p-danger)] text-white" : "bg-[#e49b0f] text-white";
-          return <button key={s} onClick={() => pick(s)} aria-pressed={on} className={`min-h-[40px] rounded-lg px-3.5 text-[0.84rem] font-semibold transition-[transform,background-color,filter] duration-100 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p-primary)] ${on ? look : "bg-[#eef1f5] text-[var(--p-ink)] hover:bg-[#e3e8ee]"}`}>{on && <Check size={13} strokeWidth={3} className="mr-1 inline" />}{SHORT[s]}</button>;
+          return <button key={s} onClick={() => pick(s)} aria-pressed={on} className={`min-h-[40px] rounded-lg px-3.5 text-[0.84rem] font-semibold transition-[transform,background-color,filter] duration-100 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p-primary)] ${on ? look : "bg-[var(--p-panel)] text-[var(--p-ink)] hover:bg-[var(--p-hover)]"}`}>{on && <Check size={13} strokeWidth={3} className="mr-1 inline" />}{SHORT[s]}</button>;
         })}
         {draft && unsent && <button onClick={() => onChange(null)} className="min-h-[40px] rounded-lg px-2.5 text-[0.82rem] font-semibold text-[var(--p-muted)] underline">Clear</button>}
         {problems && !draft && <span className="text-[0.78rem] font-medium text-[var(--p-danger)]">Has a problem, so it is left out of the bulk approve.</span>}
       </div>
       {draft && (
-        <div className="grid gap-2.5 rounded-lg bg-[#f7f9fb] p-3">
+        <div className="grid gap-2.5 rounded-lg bg-[var(--p-panel)] p-3">
           {line.kind === "venue" && (
             <label className="grid gap-1 text-[0.78rem] font-semibold">Room given
               <select value={draft.assignedVenueId ?? line.venueId} onChange={(e) => { const v = e.target.value; const keep = draft.remark.trim() && !AUTO_SWAP.test(draft.remark.trim()); set({ assignedVenueId: v, remark: keep ? draft.remark : v !== line.venueId ? `You asked for ${line.venueId}. ${v} is given instead.` : "", ...(v !== line.venueId ? { status: draft.status === "Rejected" ? "Rejected" as const : "Approve With Condition" as const } : {}) }); }} className="min-h-[40px] max-w-xs rounded-lg border border-[var(--p-line)] bg-white px-2 text-[0.86rem] font-normal">

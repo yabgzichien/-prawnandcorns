@@ -139,9 +139,9 @@ export function LecturerDeskPage() {
             const KindIcon = KIND_ICON[c.kind] ?? BookOpen;
             return (
               <button key={c.id} role="radio" aria-checked={on} disabled={!open} onClick={() => chooseSession(c.id)}
-                className={`flex min-h-[44px] flex-col gap-1 rounded-xl border p-3.5 text-left transition-[background-color,border-color,transform] duration-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p-primary)] ${on ? "border-[var(--p-primary)] bg-[var(--p-primary-soft)]" : "border-[var(--p-line)] bg-white hover:bg-[#fafbfd]"}`}>
+                className={`flex min-h-[44px] flex-col gap-1 rounded-xl border p-3.5 text-left transition-[background-color,border-color,transform] duration-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p-primary)] ${on ? "border-[var(--p-primary)] bg-[var(--p-primary-soft)]" : "border-[var(--p-line)] bg-white hover:bg-[var(--p-panel)]"}`}>
                 <span className="flex flex-wrap items-center gap-1.5">
-                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${on ? "bg-white text-[var(--p-primary)]" : "bg-[#eef1f5] text-[var(--p-muted)]"}`} aria-hidden><KindIcon size={15} /></span>
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${on ? "bg-white text-[var(--p-primary)]" : "bg-[var(--p-panel)] text-[var(--p-muted)]"}`} aria-hidden><KindIcon size={15} /></span>
                   <span className="text-[0.95rem] font-semibold">{sessionTitle(c)}</span>
                   {!open && <Badge tone="gray"><Lock size={11} /> Already taught</Badge>}
                   {req?.status === "scheduled" && <Badge tone="green">Replacement set</Badge>}
@@ -155,7 +155,7 @@ export function LecturerDeskPage() {
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end">
           <fieldset>
             <legend className="mb-1.5 text-[0.8rem] font-semibold text-[var(--p-muted)]">Why it is lost</legend>
-            <div className="inline-flex flex-wrap gap-1 rounded-xl bg-[#eef1f5] p-1">
+            <div className="inline-flex flex-wrap gap-1 rounded-xl bg-[var(--p-panel)] p-1">
               {REASONS.map((r) => (
                 <button key={r} aria-pressed={reason === r} onClick={() => { setReasonFor((cur) => ({ ...cur, [sessionId]: r })); setPick(null); }} className={`relative min-h-[36px] rounded-lg px-3 text-[0.84rem] font-semibold transition-colors ${reason === r ? "text-[var(--p-ink)]" : "text-[var(--p-muted)] hover:text-[var(--p-ink)]"}`}>
                   {reason === r && <motion.span layoutId="reason-pill" transition={SPRING} className="absolute inset-0 rounded-lg bg-white shadow-[0_1px_3px_rgba(24,28,50,0.12)]" />}
@@ -183,7 +183,7 @@ export function LecturerDeskPage() {
                   {suggestions.map((s, i) => {
                     const on = selected?.day === s.day && selected.start === s.start;
                     return (
-                      <button key={`${s.day}-${s.start}`} onClick={() => choose(s)} aria-pressed={on} className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2 text-left text-[0.84rem] transition-[background-color,border-color,transform] duration-100 active:scale-[0.97] ${on ? "border-[var(--p-primary)] bg-[var(--p-primary-soft)]" : "border-[var(--p-line)] bg-white hover:bg-[#fafbfd]"}`}>
+                      <button key={`${s.day}-${s.start}`} onClick={() => choose(s)} aria-pressed={on} className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2 text-left text-[0.84rem] transition-[background-color,border-color,transform] duration-100 active:scale-[0.97] ${on ? "border-[var(--p-primary)] bg-[var(--p-primary-soft)]" : "border-[var(--p-line)] bg-white hover:bg-[var(--p-panel)]"}`}>
                         {i === 0 && <Badge tone="blue">Best</Badge>}
                         <span><span className="font-semibold">{dayLabel(s.day)}, {s.start}</span><span className="block text-[0.76rem] text-[var(--p-muted)]">{s.free} of {s.total} free{s.flags.length ? `, ${s.flags.join(", ").toLowerCase()}` : ""}</span></span>
                       </button>
@@ -224,7 +224,7 @@ export function LecturerDeskPage() {
                   <ul className="grid grid-cols-1 gap-1.5">
                     <AnimatePresence initial={false}>
                       {shortlist.map((o) => (
-                        <motion.li key={o.id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={SPRING} className="flex items-center gap-2 rounded-lg bg-[#f5f8fa] px-3 py-2 text-[0.84rem]">
+                        <motion.li key={o.id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={SPRING} className="flex items-center gap-2 rounded-lg bg-[var(--p-panel)] px-3 py-2 text-[0.84rem]">
                           <span className="min-w-0 flex-1"><span className="font-semibold">{slotLabel(o)}</span>, {o.room}</span>
                           <button onClick={() => setShortlist((cur) => cur.filter((x) => x.id !== o.id))} aria-label={`Remove ${slotLabel(o)} from the shortlist`} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-black/5"><X size={14} /></button>
                         </motion.li>
@@ -248,7 +248,7 @@ export function LecturerDeskPage() {
             {confirm.mode === "set" ? (
               <>
                 <div className="rounded-xl bg-[var(--p-primary-soft)] p-4">
-                  <p className="text-[0.78rem] font-semibold uppercase tracking-[0.06em] text-[#1556c0]">New time</p>
+                  <p className="text-[0.78rem] font-semibold uppercase tracking-[0.06em] text-[var(--p-primary)]">New time</p>
                   <p className="mt-1 text-[1.1rem] font-bold tracking-[-0.01em]">{slotLabel(confirm.option)}</p>
                   <p className="text-[var(--p-muted)]">{confirm.option.room}, {ROOM_BY_CODE[confirm.option.room]?.name}. {confirm.eval.free} of {confirm.eval.total} students are free by their timetables.</p>
                 </div>
@@ -256,7 +256,7 @@ export function LecturerDeskPage() {
               </>
             ) : (
               <>
-                <ul className="grid grid-cols-1 gap-1.5">{confirm.options.map((o) => <li key={o.id} className="rounded-lg bg-[#f5f8fa] px-3 py-2"><strong>{slotLabel(o)}</strong>, {o.room}</li>)}</ul>
+                <ul className="grid grid-cols-1 gap-1.5">{confirm.options.map((o) => <li key={o.id} className="rounded-lg bg-[var(--p-panel)] px-3 py-2"><strong>{slotLabel(o)}</strong>, {o.room}</li>)}</ul>
                 <p className="text-[var(--p-muted)]">Students answer in Compass with &ldquo;works&rdquo; or &ldquo;does not work&rdquo; for each time, nothing more. You then set the final time here.</p>
               </>
             )}
@@ -384,7 +384,7 @@ function SlotDetail({ e, room, onRoom, ctx }: { e: SlotEval; room: string | null
         <>
           <div className="mt-4">
             <p className="text-[0.9rem]"><span className="text-[1.6rem] font-bold tabular-nums tracking-[-0.03em]">{e.free}</span> <span className="text-[var(--p-muted)]">of {e.total} students free</span></p>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#eef1f5]" role="img" aria-label={`${Math.round(share * 100)} percent of students free`}>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--p-panel)]" role="img" aria-label={`${Math.round(share * 100)} percent of students free`}>
               <motion.div className="h-full rounded-full" style={{ background: share >= 0.75 ? "#13a54b" : share >= 0.5 ? "#e0a100" : "#d6194f" }} initial={false} animate={{ width: `${share * 100}%` }} transition={SPRING} />
             </div>
           </div>
@@ -403,7 +403,7 @@ function SlotDetail({ e, room, onRoom, ctx }: { e: SlotEval; room: string | null
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {e.rooms.slice(0, 6).map((r) => (
-                  <button key={r} aria-pressed={room === r} onClick={() => onRoom(r)} className={`min-h-[36px] rounded-lg border px-2.5 text-[0.8rem] font-semibold transition-colors ${room === r ? "border-[var(--p-primary)] bg-[var(--p-primary-soft)] text-[#1556c0]" : "border-[var(--p-line)] bg-white hover:bg-[#fafbfd]"}`}>
+                  <button key={r} aria-pressed={room === r} onClick={() => onRoom(r)} className={`min-h-[36px] rounded-lg border px-2.5 text-[0.8rem] font-semibold transition-colors ${room === r ? "border-[var(--p-primary)] bg-[var(--p-primary-soft)] text-[var(--p-primary)]" : "border-[var(--p-line)] bg-white hover:bg-[var(--p-panel)]"}`}>
                     <DoorOpen size={13} className="mr-1 inline-block align-[-2px]" aria-hidden />{r}<span className="ml-1 font-medium text-[var(--p-muted)]">{ROOM_BY_CODE[r]?.seats} seats{r === ctx.session.room ? ", usual room" : ""}</span>
                   </button>
                 ))}
@@ -440,7 +440,7 @@ function RequestCard({ request, ctx, answers, onSet, onWithdraw }: { request: Re
             <li key={o.id} className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--p-line)] p-3.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <div className="min-w-0">
                 <p className="font-semibold">{slotLabel(o)}, {o.room}</p>
-                <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-[#eef1f5]" role="img" aria-label={`${t.works} can come, ${t.cannot} cannot, ${t.noAnswer} have not answered`}>
+                <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-[var(--p-panel)]" role="img" aria-label={`${t.works} can come, ${t.cannot} cannot, ${t.noAnswer} have not answered`}>
                   <motion.span className="h-full bg-[#13a54b]" initial={false} animate={{ width: pct(t.works) }} transition={SPRING} />
                   <motion.span className="h-full bg-[#d6194f]" initial={false} animate={{ width: pct(t.cannot) }} transition={SPRING} />
                 </div>

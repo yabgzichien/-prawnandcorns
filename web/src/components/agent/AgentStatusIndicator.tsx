@@ -1,36 +1,10 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
 import { BorderBeam } from "border-beam";
 import { ThinkingOrb } from "thinking-orbs";
 import type { AgentActivityPhase, AgentOrbState } from "@/lib/agent-status";
-
-function subscribeCompassTheme(callback: () => void) {
-  const observer = new MutationObserver(callback);
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
-  });
-  const media = window.matchMedia("(prefers-color-scheme: dark)");
-  media.addEventListener("change", callback);
-  return () => {
-    observer.disconnect();
-    media.removeEventListener("change", callback);
-  };
-}
-
-function readCompassTheme(): "light" | "dark" {
-  const explicit = document.documentElement.getAttribute("data-theme");
-  if (explicit === "dark" || explicit === "light") return explicit;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-const readServerTheme = (): "light" | "dark" => "light";
-
-function useResolvedCompassTheme(): "light" | "dark" {
-  return useSyncExternalStore(subscribeCompassTheme, readCompassTheme, readServerTheme);
-}
 
 export function AgentOrb({
   state,
@@ -43,9 +17,8 @@ export function AgentOrb({
   tone?: "default" | "danger";
   size?: 20 | 32 | 64;
 }) {
-  const theme = useResolvedCompassTheme();
   const reduced = useReducedMotion();
-  const color = tone === "danger" ? (theme === "dark" ? "#ff7b89" : "#c4152b") : (theme === "dark" ? "#a7c3e3" : "#426b98");
+  const color = tone === "danger" ? "#c4152b" : "#426b98";
   return (
     <ThinkingOrb
       state={state}
@@ -53,7 +26,7 @@ export function AgentOrb({
       speed={0.8}
       paused={Boolean(reduced)}
       color={color}
-      theme={inverted ? (theme === "dark" ? "light" : "dark") : theme}
+      theme={inverted ? "dark" : "light"}
       aria-hidden="true"
       className="shrink-0"
     />
@@ -69,7 +42,6 @@ export function ActiveProcessingRegion({
   phase: AgentActivityPhase;
   children: ReactNode;
 }) {
-  const theme = useResolvedCompassTheme();
   const reduced = useReducedMotion();
 
   return (
@@ -79,9 +51,9 @@ export function ActiveProcessingRegion({
       colorVariant="ocean"
       staticColors
       saturation={0.4}
-      strength={theme === "light" ? 0.38 : 0.28}
+      strength={0.38}
       borderRadius={14}
-      theme={theme}
+      theme="light"
       className="w-full min-w-0"
     >
       <div

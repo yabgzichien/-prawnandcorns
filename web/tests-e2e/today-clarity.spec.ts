@@ -1,30 +1,23 @@
 import { expect, test } from "@playwright/test";
 
-test("appearance overrides system, persists across reload and navigation, then returns to system", async ({ page }) => {
+test("appearance stays light on dark systems and ignores a saved old preference", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
+  await page.addInitScript(() => localStorage.setItem("compass:theme:v1", "dark"));
   await page.goto("/", { waitUntil: "networkidle" });
   await expect(page.getByRole("combobox", { name: "Appearance" })).toHaveCount(0);
   await page.goto("/more", { waitUntil: "networkidle" });
-  const appearance = page.getByRole("combobox", { name: "Appearance" });
   const root = page.locator("html");
-  await expect(appearance).toHaveValue("system");
-  await expect(root).toHaveCSS("color-scheme", "dark");
-  await appearance.selectOption("light");
+  await expect(page.getByText("Appearance", { exact: true })).toHaveCount(0);
   await expect(root).toHaveCSS("color-scheme", "light");
+  await expect(root).not.toHaveAttribute("data-theme", "dark");
   await page.reload({ waitUntil: "networkidle" });
-  await expect(appearance).toHaveValue("light");
   await expect(root).toHaveCSS("color-scheme", "light");
   await page.goto("/hub?section=map");
   await expect(root).toHaveCSS("color-scheme", "light");
-  await page.goto("/more", { waitUntil: "networkidle" });
-  await appearance.selectOption("dark");
   await page.emulateMedia({ colorScheme: "light" });
-  await expect(root).toHaveCSS("color-scheme", "dark");
-  await appearance.selectOption("system");
-  // System leaves both schemes available and lets the browser follow the device.
-  await expect(root).toHaveCSS("color-scheme", "light dark");
+  await expect(root).toHaveCSS("color-scheme", "light");
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(root).toHaveCSS("color-scheme", "dark");
+  await expect(root).toHaveCSS("color-scheme", "light");
 });
 
 test("compact updates reveal only the selected item and leave AI explanation optional", async ({ page }) => {

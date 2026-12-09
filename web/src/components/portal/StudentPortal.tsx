@@ -65,7 +65,7 @@ export function AccountStatus() {
       <PCard bodyClass="p-0">
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-left text-[0.84rem]">
-            <thead className="bg-[#f5f8fa] text-[0.72rem] font-semibold uppercase tracking-[0.05em] text-[var(--p-muted)]">
+            <thead className="bg-[var(--p-panel)] text-[0.72rem] font-semibold uppercase tracking-[0.05em] text-[var(--p-muted)]">
               <tr><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5">Doc No</th><th className="px-3 py-2.5">Description</th><th className="px-3 py-2.5 text-right">Debit (RM)</th><th className="px-3 py-2.5 text-right">Credit (RM)</th><th className="px-3 py-2.5 text-right">Balance (RM)</th><th className="px-3 py-2.5"><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
@@ -81,7 +81,7 @@ export function AccountStatus() {
                   <td className="whitespace-nowrap px-3 py-2.5 text-right"><button type="button" onClick={() => downloadBytes(fileNameFor(e), documentPdf(e, entries.find((x) => x.id === e.relatedDoc)))} aria-label={`Download ${KIND_LABEL[e.kind].toLowerCase()} ${e.id} as PDF`} className="inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 text-[0.78rem] font-semibold text-[var(--p-primary)] hover:bg-[var(--p-primary-soft)]"><Download size={13} /> PDF</button></td>
                 </tr>
               ))}
-              {ready && entries.length > 0 && <tr className="border-t border-[var(--p-line)] bg-[#f5f8fa] font-semibold"><td className="px-3 py-2.5" colSpan={3}>Total</td><td className="px-3 py-2.5 text-right tabular-nums">{money(t.debit)}</td><td className="px-3 py-2.5 text-right tabular-nums">{money(t.credit)}</td><td className="px-3 py-2.5 text-right tabular-nums">{money(outstanding(entries))}</td><td /></tr>}
+              {ready && entries.length > 0 && <tr className="border-t border-[var(--p-line)] bg-[var(--p-panel)] font-semibold"><td className="px-3 py-2.5" colSpan={3}>Total</td><td className="px-3 py-2.5 text-right tabular-nums">{money(t.debit)}</td><td className="px-3 py-2.5 text-right tabular-nums">{money(t.credit)}</td><td className="px-3 py-2.5 text-right tabular-nums">{money(outstanding(entries))}</td><td /></tr>}
             </tbody>
           </table>
         </div>

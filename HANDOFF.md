@@ -105,7 +105,7 @@ Presenter console (a separate window, no student navigation, never linked from t
 | `/demo/mail` | Webmail screen: inbox list with search and an Unread filter, reading pane, New message window (custom emails are treated as untrusted). Read state lives in `compass:mail-read:v1` (console-owned, cleared by Reset scenario). Helpers in `web/src/lib/mail/` |
 | `/demo/student-portal`, `/demo/student-portal/account-status`, `/demo/student-portal/files`, `/demo/student-portal/documents/[id]` | Mock student portal: Dashboard, Account Status ledger, Download File, a printable document page. Read the fictional ledger |
 
-The console is styled as a pseudo university e-services portal (dark top navigation, presenter controls, breadcrumbs, white cards) at the user's request. It uses **no real logo, crest, name or link** and says "Demo console, fictional data" on every page. The original spec said it must not resemble a real site; a revision note in the spec records the change. Keep both properties: layout feel yes, impersonation no.
+The console is styled as a pseudo university e-services portal (pale blue top navigation, presenter controls, breadcrumbs, white cards) at the user's request. It uses **no real logo, crest, name or link** and says "Demo console, fictional data" on every page. The original spec said it must not resemble a real site; a revision note in the spec records the change. Keep both properties: layout feel yes, impersonation no.
 
 ---
 
@@ -396,9 +396,26 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 9 Dec 2026, Prepare local appearance and demo console refinements for main
+
+- Files: the local changes to the Compass appearance, demo console surfaces, club list styling, related e2e expectations, and this handoff. The generated `web/debug.log` is not part of the change set.
+- Ran: `npm test` passed with 668 tests and 3 skipped; `npm run lint` completed with 0 errors and 6 warnings; `npm run build` succeeded with 3 existing `xr-overlay` CSS parser warnings. `npx playwright install chromium` failed because `cdn.playwright.dev` did not resolve. `npm run test:e2e` could not start because another Next dev server already owns port 3000. No specific functional bug was reported or reproduced during this session.
+- Not verified: browser behavior, responsive layout, other browsers or physical devices. The requested bug fix remains unspecified; waiting for a concrete reproduction if these checks are not the intended bug scope.
+
+### 9 Dec 2026, Align demo desks with the Compass visual theme
+
+- Refined the shared shell and UI kit and the desk surfaces under web/src/components/portal, including Announcements, Student Portal, Replacement Classes, Library Rooms, Event Applications, Campus Email and guided demo controls. Added PortalShell.module.css. Demo sections now use the site's navy text, muted blue controls, white cards, cool tinted headers and a very light blue background wash. Replaced cream cards and hard offset shadows with thin borders and soft depth. Layouts, content, backend and scenario actions are unchanged. Status colors still distinguish outcomes. Added scoped keyboard focus and reduced transparency styling. Existing uncommitted work was preserved.
+- Copy check passed. Unit tests: 668 passed, 3 skipped. Lint completed with 0 errors and 6 existing warnings. Production build passed with 3 existing xr-overlay CSS parser warnings. Playwright Chromium download failed because cdn.playwright.dev could not resolve. The full e2e command could not start because another Next dev server owns this checkout. A local Google Chrome launch succeeded, but navigation to the reported localhost:3000 server timed out before a page could be inspected. Visual, responsive, other browser and device checks remain unverified. No push or deployment.
+
+### 9 Dec 2026, Keep the Compass appearance fixed
+
+- Removed the Appearance selector from Settings and deleted its theme control and stored preference sync. The app now uses its existing light palette regardless of device appearance or a previously saved theme value. Updated the root color scheme and browser theme color, and kept the assistant indicators on the light palette. Updated the affected Playwright checks. Files: `web/src/app/more/page.tsx`, `web/src/components/shell/ThemeControl.tsx`, `web/src/components/shell/Providers.tsx`, `web/src/components/agent/AgentStatusIndicator.tsx`, `web/src/app/layout.tsx`, `web/src/app/globals.css`, `web/tests-e2e/today-clarity.spec.ts`, and `web/tests-e2e/release-polish.spec.ts`.
+- Copy check passed. Unit tests: 668 passed, 3 skipped. Lint exited successfully with 6 warnings. Production build passed with 3 existing `xr-overlay` CSS parser warnings. Playwright Chromium installation failed because `cdn.playwright.dev` could not resolve. The full e2e command could not start because another Next dev server owns this checkout. No browser or device was exercised; visual behavior remains unverified. Existing uncommitted Clubs and CSS edits were preserved. No push or deployment.
+
 ### 9 Dec 2026, Soften club list shadows
 
-- Added a club-list scoped shadow override in `web/src/app/globals.css`. The club rows now use a subtle 1 px offset instead of the shared heavy card shadow, reducing the repeated dark blocks in the list while keeping its outline and background.
+- Added a club-list scoped style in `web/src/app/globals.css` with a white surface, thin dark outline and no shadow.
 - No tests or browser checks were run. Visual result remains unverified in the app.
 
 ### 9 Dec 2026, Release calendar, connections and campus event updates

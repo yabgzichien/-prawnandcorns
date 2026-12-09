@@ -1,0 +1,34 @@
+.shell {
+  background: radial-gradient(ellipse at 85% 0%, #eaf1f9 0%, transparent 42%), #fafbfc;
+}
+
+.shell > aside {
+  border-bottom: 1px solid var(--p-line);
+}
+
+.shell > header {
+  box-shadow: 0 3px 16px rgb(33 63 104 / 0.04);
+}
+
+.shell :where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--p-primary);
+  outline-offset: 3px;
+}
+
+.shell :where(input, select, textarea) {
+  accent-color: var(--p-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell *, .shell *::before, .shell *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .shell > header {
+    background: white;
+    backdrop-filter: none;
+  }
+}

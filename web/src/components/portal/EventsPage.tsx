@@ -14,7 +14,7 @@ const GROUP_TONE: Record<EventGroup, PTone> = { Lecturer: "blue", "Academic Cent
 const SHOWS_IN: Record<ScenarioEvent["system"], string> = { moodle: "Moodle", ac: "Academic Centre", finance: "Finance Office", mail: "University email", library: "Library rooms" };
 const GROUP_ICON: Record<EventGroup | "All", LucideIcon> = { All: LayoutGrid, Lecturer: Presentation, "Academic Centre": GraduationCap, "Finance Office": Wallet, Clubs: Users, Library: LibraryBig, "Inbox and systems": Inbox };
 const SYSTEM_ICON: Record<ScenarioEvent["system"], LucideIcon> = { moodle: BookOpen, ac: GraduationCap, finance: Wallet, mail: Mail, library: LibraryBig };
-const TILE: Record<PTone, string> = { blue: "bg-[#e8f1ff] text-[#1556c0]", purple: "bg-[#f1e9ff] text-[#6a35c9]", green: "bg-[#e5f7ec] text-[#0f7a37]", orange: "bg-[#fff0dc] text-[#a35200]", teal: "bg-[#dff6f5] text-[#0b6f6c]", gray: "bg-[#eef1f5] text-[#4b5266]", red: "bg-[#fde8ee] text-[#b3113f]" };
+const TILE: Record<PTone, string> = { blue: "bg-[var(--p-primary-soft)] text-[var(--p-primary)]", purple: "bg-[#f1e9ff] text-[#6a35c9]", green: "bg-[#e5f7ec] text-[#0f7a37]", orange: "bg-[#fff0dc] text-[#a35200]", teal: "bg-[#dff6f5] text-[#0b6f6c]", gray: "bg-[var(--p-panel)] text-[#4b5266]", red: "bg-[#fde8ee] text-[#b3113f]" };
 
 /** The presenter's list of things that can happen on the invented campus. One click changes the shared world. */
 export function EventsPage() {
