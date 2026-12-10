@@ -1725,9 +1725,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         data-assistant-mode={isInline ? "inline" : desktop ? (isFullscreenDesktop ? "fullscreen" : "side") : "mobile-fullscreen"}
         className="relative flex min-h-0 flex-1 overflow-hidden rounded-[inherit]"
       >
-        <AnimatePresence initial={false} mode="popLayout">
+        <AnimatePresence initial={false}>
           {split && (
-            <motion.div key="tool-split" initial={reduceMotion ? false : { opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: -16 }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }} className="flex min-h-0 min-w-0 flex-1">
+            <motion.div key="tool-split" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
               <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => setToolPage(split.from ?? null)} onLeave={dismiss} />
             </motion.div>
           )}
@@ -1746,8 +1746,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           </motion.dialog>
         )}
         </AnimatePresence>
-        {/* "contents" keeps the normal layout; beside a tool page this wrapper is the chat column */}
-        <div className={split ? "relative flex min-h-0 w-[clamp(380px,21%,440px)] shrink-0 overflow-hidden" : "contents"}>
+        {/* beside a tool page this is the chat column; otherwise it fills the window. Its width animates, so a tool page opening or closing slides the chat instead of jumping it. */}
+        <div className={`relative flex min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${split ? "w-[clamp(380px,21%,440px)]" : "w-full"}`}>
         {mobileHistory ? <>
           <motion.div aria-hidden="true" className="mobile-history-scrim" style={{ opacity: historyMotion.scrimOpacity, visibility: historyOpen ? "visible" : historyMotion.visibility, pointerEvents: historyOpen ? "auto" : "none" }} onClick={() => setHistoryOpen(false)} />
           <motion.div data-history-drawer className="mobile-history-drawer" style={{ x: historyMotion.drawerX, visibility: historyOpen ? "visible" : historyMotion.visibility }} inert={!historyOpen} aria-hidden={!historyOpen}>
