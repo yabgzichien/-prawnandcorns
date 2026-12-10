@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, Download, Mail, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ArrowRight, Building2, Check, Download, Mail, Sparkles, Zap } from "lucide-react";
+import { CAMPUS_EXPENSES, type CampusExpense } from "@/lib/data/life";
 import { downloadBytes } from "@/lib/finance/download";
 import { KIND_LABEL, fileNameFor } from "@/lib/finance/ledger";
 import { documentPdf, statementPdf } from "@/lib/finance/pdf";
@@ -9,17 +12,24 @@ import { useLedger } from "@/lib/finance/useLedger";
 import { dateShort, relative } from "@/lib/time";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
-import { Item, PageHeader, Pill, Ring, Stagger } from "@/components/ui/kit";
+import { Item, PageHeader, Pill, Ring, Segmented, Stagger } from "@/components/ui/kit";
 
 const money = (n: number, currency = "RM") => `${currency} ${n.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
+
+type ExpenseFilter = "all" | CampusExpense["category"];
 
 export function FinanceView() {
   const { openAgent } = useApp();
   const { data, connections } = useCampus();
   const ledger = useLedger(Boolean(connections.finance));
+  const reduce = useReducedMotion();
+  const [expenseFilter, setExpenseFilter] = useState<ExpenseFilter>("all");
   const FINANCE = data.fees;
   const next = FINANCE.dues.find((d) => d.status === "upcoming");
   const outstanding = FINANCE.tuitionTotal - FINANCE.paid;
+  const rentalDue = CAMPUS_EXPENSES.filter((e) => e.category === "rental" && e.status !== "paid").reduce((s, e) => s + e.amount, 0);
+  const electricityDue = CAMPUS_EXPENSES.filter((e) => e.category === "electricity" && e.status !== "paid").reduce((s, e) => s + e.amount, 0);
+  const visibleExpenses = expenseFilter === "all" ? CAMPUS_EXPENSES : CAMPUS_EXPENSES.filter((e) => e.category === expenseFilter);
   return (
     <div>
       <PageHeader eyebrow="Semester 1" title="Finance" />
@@ -59,6 +69,75 @@ export function FinanceView() {
             ))}
             {FINANCE.dues.length === 0 && <li className="px-5 py-4 t-sub">Nothing is listed yet.</li>}
           </ol>
+        </Item>
+
+        <Item>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+            <h2 className="t-headline">Dormitory and electricity</h2>
+            <Segmented
+              label="Expense category"
+              value={expenseFilter}
+              onChange={setExpenseFilter}
+              options={[
+                { value: "all", label: "All" },
+                { value: "rental", label: "Rental" },
+                { value: "electricity", label: "Electricity" },
+              ]}
+            />
+          </div>
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="card flex items-center justify-between gap-3 px-5 py-4">
+              <div className="min-w-0">
+                <p className="t-eyebrow">Dormitory rental due</p>
+                <p className="tnum mt-1 text-[1.25rem] font-bold tracking-[-0.02em]">{money(rentalDue, FINANCE.currency)}</p>
+              </div>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: "var(--blue-soft)", color: "var(--blue)" }}>
+                <Building2 size={18} aria-hidden="true" />
+              </span>
+            </div>
+            <div className="card flex items-center justify-between gap-3 px-5 py-4">
+              <div className="min-w-0">
+                <p className="t-eyebrow">Electricity due</p>
+                <p className="tnum mt-1 text-[1.25rem] font-bold tracking-[-0.02em]">{money(electricityDue, FINANCE.currency)}</p>
+              </div>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: "var(--orange-soft)", color: "var(--orange)" }}>
+                <Zap size={18} aria-hidden="true" />
+              </span>
+            </div>
+          </div>
+          <ul className="card divide-y divide-sep overflow-hidden" aria-label="Dormitory and electricity expenses">
+            <AnimatePresence initial={false} mode="popLayout">
+              {visibleExpenses.map((e) => (
+                <motion.li
+                  key={e.id}
+                  layout={!reduce}
+                  initial={reduce ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.25 }}
+                  className="flex flex-wrap items-center gap-4 px-5 py-4"
+                >
+                  <span
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full"
+                    style={{
+                      background: e.status === "paid" ? "var(--green-soft)" : e.category === "rental" ? "var(--blue-soft)" : "var(--orange-soft)",
+                      color: e.status === "paid" ? "var(--green)" : e.category === "rental" ? "var(--blue)" : "var(--orange)",
+                    }}
+                  >
+                    {e.category === "rental" ? <Building2 size={17} aria-hidden="true" /> : <Zap size={17} aria-hidden="true" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold tracking-[-0.01em]">{e.title}</p>
+                    <p className="t-caption">{e.detail}</p>
+                    <p className="t-caption">{e.status === "paid" ? `Paid ${dateShort(new Date(e.paidOn!))}` : `Due ${dateShort(new Date(e.due))}, ${relative(new Date(e.due))}`}</p>
+                  </div>
+                  <p className="tnum text-[1.05rem] font-semibold">{money(e.amount, FINANCE.currency)}</p>
+                  <Pill tone={e.status === "paid" ? "green" : "orange"} className="hidden sm:inline-flex">{e.status === "paid" ? "Paid" : "Due"}</Pill>
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+          <p className="t-caption mt-3 px-1">Fictional demo figures. Dormitory rental and Smart One-Card electricity charges are tracked separately from tuition.</p>
         </Item>
 
         {connections.finance && (

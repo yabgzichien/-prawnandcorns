@@ -57,6 +57,23 @@ export const FINANCE = {
   ],
 };
 
+export type CampusExpense = {
+  id: string;
+  category: "rental" | "electricity";
+  title: string;
+  detail: string;
+  amount: number;
+  due: string;
+  status: "paid" | "upcoming";
+  paidOn?: string;
+};
+
+export const CAMPUS_EXPENSES: CampusExpense[] = [
+  { id: "exp-rental", category: "rental", title: "Dormitory rental", detail: "Semester 1 hostel, Block D", amount: 1200, due: "2026-12-15T00:00:00+08:00", status: "upcoming" },
+  { id: "exp-elec-nov", category: "electricity", title: "Electricity", detail: "Nov 2026 meter reading, Smart One-Card", amount: 11.7, due: "2027-01-07T00:00:00+08:00", status: "upcoming" },
+  { id: "exp-elec-oct", category: "electricity", title: "Electricity", detail: "Oct 2026 meter reading, Smart One-Card", amount: 14.2, due: "2026-12-07T00:00:00+08:00", status: "paid", paidOn: "2026-12-01T00:00:00+08:00" },
+];
+
 export type Department = {
   id: string;
   name: string;
