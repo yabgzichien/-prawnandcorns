@@ -396,6 +396,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 10 Dec 2026, Synchronize concurrent main updates
+
+- The remote `main` advanced during the first push attempt. Merged its five new commits, including the communication review and Daily Briefing changes, into local `main` without conflicts.
+- Ran on the latest combined tree: `npm run check:copy` passed; `npm test` passed with 680 passed, 3 skipped; `npm run lint` exited successfully with 9 warnings and no errors; `npm run build` exited successfully with 3 `xr-overlay` CSS parser warnings.
+- Chromium installation again depends on `cdn.playwright.dev`, which could not resolve, so Playwright e2e and browser checks remain unverified. `web/debug.log` remains untracked and excluded.
+
 ### 10 Dec 2026, Merge updated main and local UI changes
 
 - Merged the fetched `origin/main` updates with the local UI commit. Resolved the `AgentPanel.tsx` conflict by keeping the newer chat status/history and Reveal changes while retaining the removal of Explore tools and the Campus tools row. No other merge conflicts remained.
