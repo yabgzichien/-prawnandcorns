@@ -396,6 +396,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 10 Dec 2026, Chat replies always show in full (local only)
+
+- User request: remove Show more / Show less from AI chat replies. Deleted the `ShortText` collapse in `AgentPanel.tsx` (replies over 240 characters were clipped to about 6 lines); both reply render sites now use `AgentText` directly. No reply text or other behaviour changed.
+- `tsc --noEmit` passed. Not verified: browser check of a long reply, unit and e2e specs (a grep found none referencing Show more), lint and build. Not committed or pushed.
 ### 10 Dec 2026, Phones open campus tools on their own screen (local only)
 
 - User report: on mobile the timetable, assignments and other tools still showed as cards in the chat. Below 1024 px a tool now opens as a full screen dialog with the same tool page as wide screens, with Back to chat and the Campus tools menu (UX-ADR-038). Tool buttons add no messages; typing "open ..." adds "Opened X." on all sizes. Saved tool cards still render. `design-system` and `desktop` browser specs updated to match.

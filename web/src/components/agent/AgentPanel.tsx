@@ -134,16 +134,6 @@ function AgentText({ value }: { value: string }) {
   </div>;
 }
 
-/** A finished long reply shows its opening lines; the rest is one tap away, so the chat stays easy to scan. */
-function ShortText({ value, done }: { value: string; done: boolean }) {
-  const [open, setOpen] = useState(false);
-  const long = done && value.length > 240;
-  return <>
-    <div data-collapsed={long && !open ? "true" : undefined} className={long && !open ? "max-h-[6.5rem] overflow-hidden [mask-image:linear-gradient(#000_65%,transparent)]" : undefined}><AgentText value={value} /></div>
-    {long && <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="press min-h-11 text-[0.82rem] font-semibold text-accent">{open ? "Show less" : "Show more"}</button>}
-  </>;
-}
-
 type ToolPageState = { section: HubSection; conversationId: string; taskId?: string; focus?: string; from?: ToolPageState };
 
 export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolean; followUps?: readonly Notification[] }) {
@@ -2458,7 +2448,7 @@ function AgentBubble({
       {m.segments?.length ? <div className="flex flex-col items-start gap-1">
         {m.segments.map((segment, index) => <div key={index} data-chat-segment-id={`${m.id}:${index}`} data-fresh={historical ? undefined : "true"} tabIndex={-1} className="compass-segment compass-message-group max-w-[96%] min-w-0 rounded-2xl">
           <div className="rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
-            <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><ShortText value={segment.text} done={m.done} /></MessageGestureSurface>
+            <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><AgentText value={segment.text} /></MessageGestureSurface>
           </div>
           <div className="compass-message-actions flex items-center gap-0.5">
             <MessageReplyButton onReply={() => onReply(index)} disabled={replyDisabled} />
@@ -2467,7 +2457,7 @@ function AgentBubble({
         </div>)}
       </div> : m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && (
         <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
-          <ShortText value={m.text} done={m.done} />
+          <AgentText value={m.text} />
         </MessageGestureSurface>
       )}
 
