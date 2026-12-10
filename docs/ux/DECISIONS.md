@@ -1039,3 +1039,20 @@ Acceptance: The warning updates with date and time edits, appears after saving a
 **Decision:** The third option, below 1024 px. This replaces the narrow screen part of the split view decision. Opening a tool from a button adds no messages; typing "open ..." adds the same short note as on wide screens. Tool cards in saved conversations still render.
 
 **Acceptance:** Each tool opens full screen at 375 px without sideways scrolling, the tool bar switches tools, and Back to chat or Escape returns to the conversation.
+
+## UX-ADR-039: Make the chat steps toggle say what ran and stay in view
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** The steps toggle read "N steps", could read "0 steps" with nothing inside, opened below the composer and bottom bar on phones so it looked broken, and mixed plain results with timings and input text meant for engineers.
+
+**Options reviewed:**
+
+- Open the steps in a bottom sheet on phones. Always visible, but it pulls attention away from the reply it explains.
+- Keep the inline disclosure, name what ran, and scroll it into view when opened.
+- Remove the steps. Rejected: they are the evidence that answers come from the demo data.
+
+**Decision:** The second option. The toggle shows one line such as "Used 1 tool" and is not shown when no tool finished. Opened, each tool shows its name and short result. Input, runtime and the demo data note sit under a second Details control. While the reply is still running the planned steps still show.
+
+**Acceptance:** No toggle on replies without a tool call. At 375 px the opened steps end above the composer. Results are readable without opening Details. The toggle and Details work by keyboard and keep 44 px targets.

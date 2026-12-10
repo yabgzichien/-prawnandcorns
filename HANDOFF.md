@@ -397,6 +397,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 10 Dec 2026, Chat steps toggle names what ran and scrolls into view (local only)
+
+- User request: improve the "N steps" disclosure on phone and desktop. In `AgentPanel.tsx` the finished toggle now reads for example "Used 1 tool" (new `stepsSummary` and `toolLabel` in `lib/agent-status.ts`), is hidden when no tool finished (no more "0 steps"), scrolls into view on open, shows each tool's name and short result, and moves input, runtime and the demo data note under a per tool Details control. Decision in UX-ADR-039.
+- Revision after review: the toggle and body are now one left aligned, full width card (the toggle had shrunk to its text and sat off centre), the toggle says only "Used N tools" because the tool names are listed once inside, and the scroll into view runs after the expand animation ends (a timer fired mid animation and stopped short).
+- Second revision: the card look was too loud, so the toggle is now one muted small line with a thin left rule for the opened body. It also moved onto its own row above the reply and react buttons (it shared a row with them, which pushed it right on desktop). Checked by eye at 375 px and in the desktop chat window.
+- `tsc`, `npm test` (673 passed, 3 skipped, includes new `tests/steps-summary.test.ts`), copy check and lint (0 errors) ran. In the built-in browser at 375 px the toggle text and scroll into view were checked with a real timetable question. Not verified: desktop layout by eye (same component), the Details control opened, reduced motion, e2e, build, real devices. Not committed or pushed.
+
 ### 10 Dec 2026, Chat replies always show in full (local only)
 
 - User request: remove Show more / Show less from AI chat replies. Deleted the `ShortText` collapse in `AgentPanel.tsx` (replies over 240 characters were clipped to about 6 lines); both reply render sites now use `AgentText` directly. No reply text or other behaviour changed.

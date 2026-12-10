@@ -62,7 +62,7 @@ import { prepareGuidedCommunication, finishGuidedCommunication, type GuidedCommu
 import type { GuidedAnswer } from "@/lib/guided-questions";
 import { makeModelGuidedRequest, formatModelContinuation } from "@/lib/model-guided-questions";
 import { ActiveProcessingRegion, AgentOrb } from "./AgentStatusIndicator";
-import { deriveAgentActivity } from "@/lib/agent-status";
+import { deriveAgentActivity, stepsSummary, toolLabel } from "@/lib/agent-status";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { useMobileHistorySwipe } from "./useMobileHistorySwipe";
 import { ActionIcon, ExploreToolsPopover } from "./ExploreToolsPopover";
@@ -2384,41 +2384,53 @@ function AgentBubble({
   const [open, setOpen] = useState(false);
   const reduced = useReducedMotion();
   const suggest = m.cards.find((c): c is Extract<AgentCard, { kind: "suggest" }> => c.kind === "suggest");
-  const hasTrace = m.plan.length > 0 || m.tools.length > 0;
+  const summary = stepsSummary(m.tools);
+  // Once finished, a reply with no tool call has nothing to show: no empty "0 steps" toggle.
+  const hasTrace = m.done ? summary !== null : m.plan.length > 0 || m.tools.length > 0;
+  const traceRef = useRef<HTMLDivElement>(null);
+// Opening grows the message under the composer, so bring it back into view once the expand animation has finished.
+  const revealTrace = () => traceRef.current?.scrollIntoView({ block: "nearest" });
   const activity = deriveAgentActivity(m);
-  const doneToolCount = m.tools.filter((t) => t.status === "done").length;
 
   const rawSuggestions = isLatest && !running && m.done && m.status !== "error" ? (suggest?.prompts ?? extraSuggestions) : [];
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
 
   const traceDisclosure = hasTrace ? (
-        <div className="overflow-hidden rounded-xl">
-          <button type="button" onClick={() => setOpen(!open)} aria-label={m.done ? `Execution trace: ${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed` : activity.label} aria-expanded={open} className={`press-row inline-flex min-h-[44px] max-w-full items-center gap-2 px-1 text-left text-[0.8rem] font-medium ${m.done ? "text-label-3" : "text-label-2"}`}>
+        <div ref={traceRef} className="scroll-mb-4 w-full max-w-[66ch] self-start overflow-hidden">
+          <button type="button" onClick={() => setOpen(!open)} aria-label={m.done ? `${summary}. ${open ? "Hide" : "Show"} details` : activity.label} aria-expanded={open} className={`press-row inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-lg px-1 text-left text-[0.78rem] font-medium ${m.done ? "text-label-3" : "text-label-2"}`}>
             {!m.done && activity.orbState && <AgentOrb state={activity.orbState} />}
-            <span className="flex-1">{m.done ? `${doneToolCount} step${doneToolCount === 1 ? "" : "s"}` : activity.label}</span>
-            <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .25s" }} />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{m.done ? summary : activity.label}</span>
+            <ChevronDown size={14} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .25s" }} />
           </button>
           {!m.done && <span role="status" className="sr-only">{activity.label}</span>}
           <AnimatePresence initial={false}>
             {open && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} className="overflow-hidden">
-                <p className="px-3.5 pb-1 text-xs text-label-3">Planned steps are separate from executed tool results. No university systems are accessed.</p>
-                <ol className="space-y-1 px-3.5 pb-2.5">
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} onAnimationComplete={() => { if (open) revealTrace(); }} className="overflow-hidden">
+                {!m.done && m.plan.length > 0 && <ol className="ml-2 space-y-1.5 border-l border-sep py-1 pl-3.5">
                   {m.plan.map((p, i) => (
                     <li key={p} className="flex items-center gap-2 text-[0.82rem]" style={{ color: i <= m.step ? "var(--label)" : "var(--label-3)" }}>
                       <span className="grid h-4 w-4 shrink-0 place-items-center">
-                        {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step && !m.done ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
+                        {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
                       </span>
                       {p}
                     </li>
                   ))}
-                </ol>
+                </ol>}
                 {m.tools.length > 0 && (
-                  <ul aria-label="Actual tool execution results" className="space-y-2 border-t border-sep px-3.5 py-2.5">
+                  <ul aria-label="What Compass ran" className="ml-2 space-y-3 border-l border-sep py-1 pl-3.5">
                     {m.tools.map((t) => (
-                      <motion.li key={t.id} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={SPRING_FAST} className="flex items-start gap-2 text-xs leading-5">
-                        <span className="mt-0.5 shrink-0">{t.status === "running" ? <Loader2 size={12} className="animate-spin text-accent" /> : t.status === "stopped" ? <Square size={11} className="text-orange" /> : <Check size={12} className="text-green" strokeWidth={3} />}</span>
-                        <span className="min-w-0 break-words text-label-2"><span className="font-semibold text-label">{t.tool}</span><span className="block">Source / input: {t.input}</span>{t.output && <span className="block text-label-3">Result: {t.output}</span>}{t.elapsedMs !== undefined && <span className="block text-label-3">Tool runtime: {t.elapsedMs < 1 ? "<1" : t.elapsedMs} ms</span>}</span>
+                      <motion.li key={t.id} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={SPRING_FAST} className="flex items-start gap-2.5 text-[0.82rem] leading-[1.4]">
+                        <span className="mt-0.5 shrink-0">{t.status === "running" ? <Loader2 size={13} className="animate-spin text-accent" /> : t.status === "stopped" ? <Square size={12} className="text-orange" /> : <Check size={13} className="text-green" strokeWidth={3} />}</span>
+                        <span className="min-w-0 break-words text-label-2">
+                          <span className="font-semibold text-label">{toolLabel(t.tool)}</span>
+                          {t.output && <span className="mt-0.5 line-clamp-3 block text-label-2">{t.output}</span>}
+                          <details className="group/detail">
+                            <summary className="press-row inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-[0.75rem] font-medium text-label-3 [&::-webkit-details-marker]:hidden">Details <ChevronDown size={12} aria-hidden className="transition-transform group-open/detail:rotate-180 motion-reduce:transition-none" /></summary>
+                            <span className="block pb-1 text-xs text-label-3">Input: {t.input}</span>
+                            {t.elapsedMs !== undefined && <span className="block text-xs text-label-3">Runtime: {t.elapsedMs < 1 ? "<1" : t.elapsedMs} ms</span>}
+                            <span className="block pt-1 text-xs text-label-3">Demo data only. No university systems are accessed.</span>
+                          </details>
+                        </span>
                       </motion.li>
                     ))}
                   </ul>
@@ -2509,11 +2521,11 @@ function AgentBubble({
 
       {m.done && (
         <div className="flex flex-wrap items-start gap-x-2">
+          {traceDisclosure}
           {m.text.trim() && !m.segments?.length && <div className="compass-message-actions flex items-center gap-0.5">
             <MessageReplyButton onReply={onReply} disabled={replyDisabled} />
             <MessageReactionControl reaction={m.reaction} onReact={onReact} disabled={running} />
           </div>}
-          {traceDisclosure}
         </div>
       )}
 
