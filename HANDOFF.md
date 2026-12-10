@@ -396,6 +396,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 10 Dec 2026, No frame around Back to chat (local only)
+
+- User report: Back to chat kept a frame around it. The phone tool screen focused it on opening, so the focus ring showed. The screen itself now takes focus; the ring still shows when someone tabs to the button.
+- Type check and lint on `components/agent`, plus a look in the Chromium pane at 375 px. Real devices not tested. Not committed or pushed.
+
 ### 10 Dec 2026, Synchronize concurrent main updates
 
 - The remote `main` advanced during the first push attempt. Merged its five new commits, including the communication review and Daily Briefing changes, into local `main` without conflicts.
