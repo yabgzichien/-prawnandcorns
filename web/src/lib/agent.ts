@@ -1,5 +1,6 @@
 import { COURSE_BY_ID, STUDENT, type Assignment, type ClassSession, type Notice } from "./data/academics";
 import { fixCampusTypos } from "./spelling.ts";
+import { withoutLeadingCourtesy } from "./courtesy.ts";
 import { type Club } from "./data/life";
 import { isUpcomingCampusEventsQuery, upcomingCampusEvents } from "./events/upcoming.ts";
 import { findClubs, getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
@@ -306,8 +307,11 @@ function parseHour(t: string): number | null {
 
 const todayIdx = TODAY_IDX;
 
+
 /* ───────────────── the runner ───────────────── */
 export async function* runAgent(prompt: string, ctx: AgentContext, signal?: AbortSignal): AsyncGenerator<AgentEvent> {
+  // "Thanks, when does the library open?" is a question, not small talk: route it without the greeting
+  prompt = withoutLeadingCourtesy(prompt);
   // a plain thanks or a celebration needs no paragraph: answer with one reaction, like a person would
   const social = ctx.allowSocialReaction && !ctx.attachment ? socialReactionFor(prompt) : undefined;
   if (social) {

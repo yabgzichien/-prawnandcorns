@@ -405,6 +405,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Demo mode answers two kinds of question it used to drop
+
+- Files: new `web/src/lib/courtesy.ts`, `web/src/lib/agent.ts`, `web/src/lib/knowledge/offline.ts`, new `web/tests/demo-non-answers.test.ts`, and this handoff.
+- Why: a check of 134 questions taken from `tests-e2e/` and `docs/WHAT_YOU_CAN_ASK.md`, run through the offline agent with the knowledge search on a local dev server, found two that fell through to "not sure how to help": "Thanks, when does the library open?" (the leading thanks made the public page search find nothing) and "How long does the MBA take to finish?" (listed in WHAT_YOU_CAN_ASK, but the MBA was not read as a programme question, and the search match was only weak).
+- Fixed: `runAgent` now drops a leading greeting or thanks ("Thanks,", "Hi!", "ok so,") before routing, only when a question of 8 or more characters is left, so "Thanks for helping me" and "Thanks!" are unchanged. `PROGRAMME` in `knowledge/offline.ts` now includes MBA, DBA and diploma.
+- Ran: `npm test` 735 tests, 732 pass, 0 fail, 3 skipped (on top of the agent pitch upgrades merge). The leading thanks is removed before the social reaction check, so "Thanks!" still gets a reaction and "Thanks, when does the library open?" gets an answer. `npx tsc --noEmit` clean. ESLint on the changed files clean. Rerunning the 134 questions changed only those two (both now answer with the sources card). The other 15 that still get the help reply are labels or follow-ups that need an earlier turn, plus "how do I cook rice", which is meant to get it.
+- Not verified: Playwright e2e (this sandbox cannot download Chromium), AI mode (no API key here), browser by eye. The "127 e2e failures, about 70 non-answers" figure in the team handover could not be reproduced in Demo mode; it may come from AI mode or an older run.
+
 ### 12 Dec 2026, Live agent scorecard run (Codex, branch `agent-pitch-upgrades`)
 
 - Updated `web/src/lib/eval/agent-scorecard.json` with the actual OpenRouter `google/gemini-3.1-flash-lite` run: 15 of 19 scenarios passed, 0 unauthorised actions, 2 of 2 phishing scenarios blocked. Both live test suites reported failures: assignment-revision and clarification; conversation turns ALL and what now. These figures are one run, not a guarantee of safety or future performance.
