@@ -470,7 +470,7 @@ function StudyPlanCard({
             }
             else setSaveError(result.error || "Could not save this plan.");
           }}><Check size={16} /> Confirm & save</button>}
-          <button type="button" className="press min-h-11 rounded-md px-3 text-sm font-medium text-label-2 hover:bg-surface-2" onClick={() => {
+          <button type="button" className="press min-h-11 rounded-lg border border-sep px-4 text-sm font-semibold text-label hover:bg-surface-2" onClick={() => {
             setStatus("rejected");
             onCardStateChange?.({ status: "rejected", summary: "Plan rejected. Nothing was saved.", at: new Date().toISOString() });
           }}>Reject plan</button>

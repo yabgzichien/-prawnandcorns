@@ -71,6 +71,33 @@ export function Sheet({
     };
   }, [open]);
 
+  // Going between the side panel and full screen swaps between two sets of CSS (inset against left and width), which the
+  // browser cannot interpolate, so the panel would jump. Remember the panel's box and animate from it to the new one.
+  const boxRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
+  const expandedBefore = useRef(expanded);
+  const resizeAnimation = useRef<Animation | null>(null);
+  useEffect(() => {
+    const el = dialogRef.current;
+    if (!open || !el) return;
+    const read = () => { boxRef.current = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight }; };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open]);
+  useLayoutEffect(() => {
+    if (expandedBefore.current === expanded) return;
+    expandedBefore.current = expanded;
+    const el = dialogRef.current;
+    const from = boxRef.current;
+    if (!open || !el || !from || !desktop || reduceMotion) return;
+    resizeAnimation.current?.cancel();
+    const to = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight };
+    const box = (b: typeof to) => ({ left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+    boxRef.current = to;
+    resizeAnimation.current = el.animate([box(from), box(to)], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }, [expanded, open, desktop, reduceMotion]);
+
   const showScrim = !desktop || modalOnDesktop || (desktop && expanded);
   const off = desktop ? (fitContent ? { opacity: 0, scale: 0.98 } : { x: desktopEntrance === "left" ? "-108%" : "108%", y: 0 }) : { x: 0, y: "104%" };
 

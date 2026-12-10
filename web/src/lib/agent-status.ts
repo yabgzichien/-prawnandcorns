@@ -135,3 +135,16 @@ export function deriveAgentActivity(message: AgentActivityInput): AgentActivityS
     label: "Preparing...",
   };
 }
+
+/** "get_timetable" or "campus.findRoom" become "Get timetable" or "Find room". */
+export function toolLabel(tool: string): string {
+  const base = tool.split(".").pop() ?? tool;
+  const words = base.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words ? words[0].toUpperCase() + words.slice(1) : tool;
+}
+
+/** One line for the steps toggle. Null when no tool actually ran, so there is nothing worth opening. The names are listed once, inside. */
+export function stepsSummary(tools: readonly { tool: string; status: "running" | "done" | "stopped" }[]): string | null {
+  const n = tools.filter(t => t.status === "done").length;
+  return n === 0 ? null : `Used ${n} ${n === 1 ? "tool" : "tools"}`;
+}

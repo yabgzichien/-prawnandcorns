@@ -1022,3 +1022,88 @@ Acceptance: The warning updates with date and time edits, appears after saving a
 **Decision:** Keep the chat interaction. Both surfaces call one upcoming-event filter using the fixed demo clock. Explicit upcoming club or campus event questions use a deterministic local answer even when AI mode is selected. General club recommendations still use the existing assistant route.
 
 **Acceptance:** The shortcut names every event in the On Campus popup in the same order, with its stored date, time and venue. It sends no model request for that listing. Ended events are excluded against the demo clock, and the answer labels the records fictional.
+
+## UX-ADR-038: Phones open each tool on its own screen
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** On phones a campus tool still opened as a card inside the conversation, so it did not match the separate page shown on wide screens.
+
+**Options reviewed:**
+
+- Keep the card in the chat. No change, but it is what was reported as wrong.
+- Go to the `/hub` route. A real page, but it leaves the conversation and drops the open task context.
+- Cover the chat with the same tool page used on wide screens, as a full screen dialog with Back to chat.
+
+**Decision:** The third option, below 1024 px. This replaces the narrow screen part of the split view decision. Opening a tool from a button adds no messages; typing "open ..." adds the same short note as on wide screens. Tool cards in saved conversations still render.
+
+**Acceptance:** Each tool opens full screen at 375 px without sideways scrolling, the tool bar switches tools, and Back to chat or Escape returns to the conversation.
+
+## UX-ADR-039: Make the chat steps toggle say what ran and stay in view
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** The steps toggle read "N steps", could read "0 steps" with nothing inside, opened below the composer and bottom bar on phones so it looked broken, and mixed plain results with timings and input text meant for engineers.
+
+**Options reviewed:**
+
+- Open the steps in a bottom sheet on phones. Always visible, but it pulls attention away from the reply it explains.
+- Keep the inline disclosure, name what ran, and scroll it into view when opened.
+- Remove the steps. Rejected: they are the evidence that answers come from the demo data.
+
+**Decision:** The second option. The toggle shows one line such as "Used 1 tool" and is not shown when no tool finished. Opened, each tool shows its name and short result. Input, runtime and the demo data note sit under a second Details control. While the reply is still running the planned steps still show.
+
+**Acceptance:** No toggle on replies without a tool call. At 375 px the opened steps end above the composer. Results are readable without opening Details. The toggle and Details work by keyboard and keep 44 px targets.
+
+## UX-ADR-040: Keep the chat's own controls off its primary actions
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** On a phone the centred "Latest" button covered "Confirm & save" on a study plan card, suggestion buttons were 40 px tall, and the empty chat offered the same tools twice (Explore tools and a row of tool chips).
+
+**Options reviewed:**
+
+- Hide Latest while a card with actions is on screen. Fragile, because every card type would need to say so.
+- Move Latest to the right edge as an icon only button, 44 px.
+- On phones, drop the tool chip row and keep Explore tools, which lists every tool with its description. Desktop keeps the chips.
+
+**Decision:** The second and third options, plus 44 px minimum height for the suggestion buttons and Explore tools.
+
+**Acceptance:** At 375 px with a study plan card showing, Confirm & save and Reject plan are fully visible and tappable while Latest is shown. The empty chat shows one route to the tools. Explore tools still opens every tool.
+
+## UX-ADR-041: Follow-ups that fit the answer, a visible Reject plan, a labelled New chat
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** After a study plan the suggested follow-ups were "Today's classes" and "Next deadline", which do not follow from the plan. "Reject plan" looked like plain text beside the main button. On desktop the header held five icons with no words.
+
+**Options reviewed:**
+
+- Generate follow-ups with the model. More relevant, but slower and not deterministic for a demo.
+- Keep the fixed follow-up table and pick entries per card type.
+- For the icons, add visible labels everywhere, or only where there is room.
+
+**Decision:** Fixed table, with plan cards now offering "Find study time today" and "Upcoming deadlines". Reject plan keeps its secondary weight but gets a border and normal text colour. New chat shows its label from 1024 px up; phones stay icon only, with the existing tooltip and accessible name. A visible "Not saved" tag for temporary chats was tried and removed: the active icon, subtitle and empty state already say it.
+
+**Acceptance:** A plan card's follow-ups are about study time and deadlines. Reject plan reads as a button at 375 px and on desktop. New chat is labelled on desktop and the header does not grow in a temporary chat.
+
+## UX-ADR-042: One motion language for the assistant
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** Parts of the assistant animated and parts jumped: tool pages, menus, the Latest button, notices, help, disclosures and results appeared and vanished instantly, and only buttons marked `.press` answered a press.
+
+**Options reviewed:**
+
+- Animate each component by hand with its own timings. Inconsistent and easy to miss one.
+- Move everything to the motion library. Heavy, and menus built on the native popover would need rewriting.
+- Shared CSS rules for menus, disclosures, button press and results, plus the motion library only where an element must stay mounted to leave (tool pages, notices, Latest).
+
+**Decision:** The third option, using the existing tokens (`--motion-press` 120 ms, `--motion-disclosure` 180 ms, `--motion-layout` 300 ms) and one easing curve. Menus rise from their trigger, native disclosures open by height, every assistant button shrinks slightly while pressed, any status notice rises in, and tool pages slide in and out. All of it is off under reduced motion, which keeps instant state changes.
+
+**Acceptance:** Opening or closing a tool page, a menu, a disclosure, a notice or the Latest button never changes the screen in a single frame. With the system set to reduce motion nothing moves. No animation delays a control by more than 300 ms.

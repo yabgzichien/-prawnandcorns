@@ -2030,3 +2030,55 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
 [data-chat-message-id] > .bg-accent { background: var(--accent-soft); color: var(--label); border: 1px solid var(--sep); }
 .compass-segment > .bg-surface-2 { border: 1px solid var(--sep); background: var(--surface-2); }
 .mail-field { border-color: var(--sep); background: var(--surface-2); }
+
+/* Chat motion. One set of rules for the assistant: menus, disclosures, button press and things that appear.
+   Everything here is off under prefers-reduced-motion, where state changes are instant. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Menus rise from their trigger and fade out the way they came. */
+  .compass-menu,
+  [popover].composer-menu-popover {
+    opacity: 0;
+    transform: translateY(var(--menu-shift, 14px)) scale(0.92);
+    transform-origin: bottom left;
+    transition: opacity 180ms ease-out, transform var(--motion-layout) cubic-bezier(0.16, 1, 0.3, 1), display var(--motion-layout), overlay var(--motion-layout);
+    transition-behavior: allow-discrete;
+  }
+  .compass-menu:popover-open,
+  [popover].composer-menu-popover:popover-open {
+    opacity: 1;
+    transform: none;
+    @starting-style { opacity: 0; transform: translateY(var(--menu-shift, 14px)) scale(0.92); }
+  }
+  /* Explore tools: a floating card on wide screens, a sheet that slides up on phones. */
+  [popover].explore-tools-popover:not(.composer-menu-popover) { transform: translateY(8px) scale(0.985); transition: opacity 0.14s ease, transform var(--motion-disclosure) cubic-bezier(0.2, 0.8, 0.2, 1), display 0.14s, overlay 0.14s; transition-behavior: allow-discrete; }
+  [popover].explore-tools-popover:not(.composer-menu-popover):popover-open { transform: none; @starting-style { transform: translateY(8px) scale(0.985); } }
+  @media (max-width: 899px) {
+    [popover].explore-tools-popover:not(.composer-menu-popover) { transform: translateY(100%); transition-duration: 0.14s, var(--motion-layout), 0.14s, 0.14s; }
+    [popover].explore-tools-popover:not(.composer-menu-popover):popover-open { transform: none; @starting-style { transform: translateY(100%); } }
+    .explore-tools-popover::backdrop { transition: opacity var(--motion-layout) ease-out, display var(--motion-layout), overlay var(--motion-layout); transition-behavior: allow-discrete; opacity: 0; }
+    .explore-tools-popover:popover-open::backdrop { opacity: 1; @starting-style { opacity: 0; } }
+  }
+
+  /* Disclosures open and close by height, so what is below slides instead of jumping. */
+  :is(.compass-assistant-surface, .compass-today-window, [data-tool-page]) details { interpolate-size: allow-keywords; }
+  :is(.compass-assistant-surface, .compass-today-window, [data-tool-page]) details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size var(--motion-layout) cubic-bezier(0.2, 0.8, 0.2, 1), content-visibility var(--motion-layout) allow-discrete;
+  }
+  :is(.compass-assistant-surface, .compass-today-window, [data-tool-page]) details[open]::details-content { block-size: auto; }
+
+  /* Every button in the assistant answers a press, not only those marked .press. */
+  :is(.compass-assistant-surface, .compass-today-window, [data-tool-page]) button:not(:disabled) {
+    transition: transform var(--motion-press) ease-out, background-color var(--motion-press) ease-out, border-color var(--motion-press) ease-out, color var(--motion-press) ease-out, opacity var(--motion-press) ease-out;
+  }
+  :is(.compass-assistant-surface, .compass-today-window, [data-tool-page]) button:not(:disabled):active { transform: scale(0.97); }
+
+  /* Things that appear in place: notices, results, help. */
+  .anim-rise { animation: anim-rise var(--motion-layout) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  @keyframes anim-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  /* A result or notice that appears (saved, rejected, sent, not found) rises in instead of replacing what was there in a blink. */
+  :is(.compass-assistant-surface, .compass-today-window, [data-tool-page]) [role="status"]:not(.sr-only) { animation: anim-rise var(--motion-layout) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .anim-pop { animation: anim-pop 260ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+  @keyframes anim-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
+}

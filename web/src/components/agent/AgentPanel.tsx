@@ -9,7 +9,7 @@ import { createWorkspaceTask, getWorkspaceTask, workspaceContextReply, isRepairE
 import { getMailTask, requestMailEdit, isMailEditRequest, hasMailTaskConsent, clearMailTasks } from "@/lib/mail-task";
 import {
   AlertCircle, ArrowDown, ArrowUp, Phone, Check, ChevronDown, ChevronLeft, ChevronRight,
-  Eraser, EyeOff, ImagePlus, Loader2, Maximize2, Minimize2, Mic, MicOff,
+  Eraser, EyeOff, History, ImagePlus, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Square, X,
   Settings2,
 } from "lucide-react";
@@ -62,11 +62,12 @@ import { prepareGuidedCommunication, finishGuidedCommunication, type GuidedCommu
 import type { GuidedAnswer } from "@/lib/guided-questions";
 import { makeModelGuidedRequest, formatModelContinuation } from "@/lib/model-guided-questions";
 import { ActiveProcessingRegion, AgentOrb } from "./AgentStatusIndicator";
-import { deriveAgentActivity } from "@/lib/agent-status";
+import { deriveAgentActivity, stepsSummary, toolLabel } from "@/lib/agent-status";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { useMobileHistorySwipe } from "./useMobileHistorySwipe";
 import { ActionIcon } from "./ActionIcon";
 import { CampusTools } from "./CampusTools";
+import { Reveal } from "./Reveal";
 import { ToolPage } from "./ToolPage";
 import { matchOpenTool } from "@/lib/tool-intent";
 import { SECTIONS, type HubSection } from "@/components/hub/sections";
@@ -132,16 +133,6 @@ function AgentText({ value }: { value: string }) {
       return <p key={i} className="whitespace-pre-line">{rich(block.text)}</p>;
     })}
   </div>;
-}
-
-/** A finished long reply shows its opening lines; the rest is one tap away, so the chat stays easy to scan. */
-function ShortText({ value, done }: { value: string; done: boolean }) {
-  const [open, setOpen] = useState(false);
-  const long = done && value.length > 240;
-  return <>
-    <div data-collapsed={long && !open ? "true" : undefined} className={long && !open ? "max-h-[6.5rem] overflow-hidden [mask-image:linear-gradient(#000_65%,transparent)]" : undefined}><AgentText value={value} /></div>
-    {long && <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="press min-h-11 text-[0.82rem] font-semibold text-accent">{open ? "Show less" : "Show more"}</button>}
-  </>;
 }
 
 type ToolPageState = { section: HubSection; conversationId: string; taskId?: string; focus?: string; from?: ToolPageState };
@@ -1089,19 +1080,17 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (section) {
       setInput("");
       setPrefillHint(null);
-      if (desktop) {
-        const createdAt = new Date().toISOString();
-        const title = SECTIONS.find((s) => s.id === section)!.title;
-        commitConversation({
-          ...current,
-          title: current.titleSource === "auto" && current.messages.length === 0 && !current.branchedFromId ? title : current.title,
-          updatedAt: createdAt,
-          messages: [...current.messages,
-            { id: ++idRef.current, role: "user", text, createdAt },
-            { id: ++idRef.current, role: "agent", text: `Opened ${title}.`, plan: [], step: -1, tools: [], cards: [], done: true, status: "complete", mode: "demo", model: "demo", createdAt },
-          ],
-        }, !current.temporary);
-      }
+      const createdAt = new Date().toISOString();
+      const title = SECTIONS.find((s) => s.id === section)!.title;
+      commitConversation({
+        ...current,
+        title: current.titleSource === "auto" && current.messages.length === 0 && !current.branchedFromId ? title : current.title,
+        updatedAt: createdAt,
+        messages: [...current.messages,
+          { id: ++idRef.current, role: "user", text, createdAt },
+          { id: ++idRef.current, role: "agent", text: `Opened ${title}.`, plan: [], step: -1, tools: [], cards: [], done: true, status: "complete", mode: "demo", model: "demo", createdAt },
+        ],
+      }, !current.temporary);
       openToolRef.current?.(section);
       return;
     }
@@ -1111,7 +1100,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     setSessionNotice(null);
     setReplyDraft(null);
     await executePromptOnConv(current, text, pic?.file, undefined, undefined, undefined, reference);
-  }, [executePromptOnConv, picture, replyDraft, running, liveConversationId, desktop, commitConversation]);
+  }, [executePromptOnConv, picture, replyDraft, running, liveConversationId, commitConversation]);
 
   const attachPicture = useCallback((file: File | null | undefined) => {
     if (!file) return;
@@ -1592,60 +1581,21 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     });
   }, [run]);
 
-  // Wide screens show a campus tool as its own page beside the chat; narrow ones show it as a card in the chat. No model call.
+  // A campus tool is its own page: beside the chat on wide screens, over it on narrow ones. No messages, no model call.
   const openTool = useCallback((section: HubSection, focus?: string, from?: ToolPageState) => {
-    const tool = SECTIONS.find((s) => s.id === section);
-    if (!tool) return;
-    const createTask = (conversationId: string) => section === "timetable" ? createWorkspaceTask(conversationId, { kind: "timetable", day: 0 })
+    if (!SECTIONS.some((s) => s.id === section)) return;
+    const conversationId = activeConvRef.current.id;
+    const key = `${conversationId}:${section}`;
+    const kept = getWorkspaceTask(toolTasks[key] ?? null);
+    const task = kept ?? (section === "timetable" ? createWorkspaceTask(conversationId, { kind: "timetable", day: 0 })
       : section === "assignments" ? createWorkspaceTask(conversationId, { kind: "assignments", assignmentIds: [] })
       : section === "map" ? createWorkspaceTask(conversationId, { kind: "map", destination: null })
-      : section === "bookings" ? createWorkspaceTask(conversationId, { kind: "library", selection: null }) : null;
-    if (desktop) {
-      const conversationId = activeConvRef.current.id;
-      const key = `${conversationId}:${section}`;
-      const kept = getWorkspaceTask(toolTasks[key] ?? null);
-      const taskId = (kept ?? createTask(conversationId))?.id;
-      if (taskId) setToolTasks((all) => ({ ...all, [key]: taskId }));
-      setToolPage({ section, conversationId, taskId, focus, from });
-      setHistoryOpen(false);
-      return;
-    }
-    if (running || abort.current || liveConversationId) return;
-    cancelReactionFeedback();
-    setReplyDraft(null);
-    setHelpOpen(false);
-    setPrefillHint(null);
-    // show the tool from its top, not the end of a long timetable
-    nearBottomRef.current = false;
-    const conv = activeConvRef.current;
-    const nowIso = new Date().toISOString();
-    const text = `Open ${tool.title}`;
-    const task = createTask(conv.id);
-    const userMsg: PersistedChatMessage = { id: ++idRef.current, role: "user", text, createdAt: nowIso };
-    const agentMsg: PersistedAgentMessage = {
-      id: ++idRef.current, role: "agent", plan: [], step: -1, tools: [],
-      text: `Here is ${tool.title}. Ask me anything about it below.`,
-      cards: [{ kind: "tool", section, ...(task ? { taskId: task.id } : {}) }], done: true, status: "complete", mode: "demo", model: "demo", createdAt: nowIso,
-    };
-    commitConversation({
-      ...conv,
-      title: conv.titleSource === "auto" && conv.messages.length === 0 && !conv.branchedFromId ? tool.title : conv.title,
-      updatedAt: nowIso,
-      messages: [...conv.messages, userMsg, agentMsg],
-    }, !conv.temporary);
-    window.setTimeout(() => {
-      const el = scroller.current;
-      if (!el) return;
-      const cards = el.querySelectorAll<HTMLElement>("[data-tool-card]");
-      const card = cards[cards.length - 1];
-      if (!card) return;
-      // scrollIntoView can also scroll the overflow-hidden chat shell and clip its header.
-      el.scrollTo({
-        top: el.scrollTop + card.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientTop,
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
-    }, 350);
-  }, [commitConversation, desktop, toolTasks, running, liveConversationId, cancelReactionFeedback]);
+      : section === "bookings" ? createWorkspaceTask(conversationId, { kind: "library", selection: null }) : null);
+    const taskId = task?.id;
+    if (taskId) setToolTasks((all) => ({ ...all, [key]: taskId }));
+    setToolPage({ section, conversationId, taskId, focus, from });
+    setHistoryOpen(false);
+  }, [toolTasks]);
   useEffect(() => { openToolRef.current = openTool; }, [openTool]);
   useEffect(() => {
     const select = (event: Event) => openTool((event as CustomEvent<HubSection>).detail);
@@ -1733,10 +1683,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   };
 
   const split = desktop && !inline ? toolPage : null;
+  const cover = split ? null : toolPage;
   // beside a tool page the chat is a narrow column, so it takes the side panel styling
   const isExpanded = split ? false : inline ? todayFullscreen : layoutMode === "fullscreen";
   const isFullscreenDesktop = desktop && isExpanded;
   const useSerifGreeting = isInline || isExpanded;
+  // Only the wide full screen chat has room for the word; beside a tool page the column is too narrow and it wrapped.
+  const showNewChatLabel = isFullscreenDesktop && !split;
   const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
   const reduceMotion = useReducedMotion();
   const composerAction = running ? "stop" : !input.trim() && !picture && !dictationBusy ? "live" : "send";
@@ -1764,9 +1717,29 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         data-assistant-mode={isInline ? "inline" : desktop ? (isFullscreenDesktop ? "fullscreen" : "side") : "mobile-fullscreen"}
         className="relative flex min-h-0 flex-1 overflow-hidden rounded-[inherit]"
       >
-        {split && <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => setToolPage(split.from ?? null)} onLeave={dismiss} />}
-        {/* "contents" keeps the normal layout; beside a tool page this wrapper is the chat column */}
-        <div className={split ? "relative flex min-h-0 w-[clamp(380px,21%,440px)] shrink-0 overflow-hidden" : "contents"}>
+        <AnimatePresence initial={false}>
+          {split && (
+            <motion.div key="tool-split" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => setToolPage(split.from ?? null)} onLeave={dismiss} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <AnimatePresence initial={false}>
+        {cover && (
+          <motion.dialog
+            key="tool-cover"
+            initial={reduceMotion ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 24 }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            ref={(el: HTMLDialogElement | null) => { if (el && !el.open) el.showModal(); }}
+            aria-label="Campus tool"
+            onCancel={(event) => { event.preventDefault(); event.stopPropagation(); setToolPage(cover.from ?? null); }}
+            className="m-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-surface p-0 text-label"
+          >
+            <ToolPage section={cover.section} focus={cover.focus} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => setToolPage(cover.from ?? null)} onLeave={dismiss} />
+          </motion.dialog>
+        )}
+        </AnimatePresence>
+        {/* beside a tool page this is the chat column; otherwise it fills the window. Its width animates, so a tool page opening or closing slides the chat instead of jumping it. */}
+        <div className={`relative flex min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${split ? "w-[clamp(380px,21%,440px)]" : "w-full"}`}>
         {mobileHistory ? <>
           <motion.div aria-hidden="true" className="mobile-history-scrim" style={{ opacity: historyMotion.scrimOpacity, visibility: historyOpen ? "visible" : historyMotion.visibility, pointerEvents: historyOpen ? "auto" : "none" }} onClick={() => setHistoryOpen(false)} />
           <motion.div data-history-drawer className="mobile-history-drawer" style={{ x: historyMotion.drawerX, visibility: historyOpen ? "visible" : historyMotion.visibility }} inert={!historyOpen} aria-hidden={!historyOpen}>
@@ -1843,7 +1816,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               title="Toggle conversation history (Ctrl/Cmd+Shift+H)"
               className={`press relative grid h-11 w-11 shrink-0 place-items-center rounded-xl ${historyOpen ? "bg-accent-soft text-accent" : "text-label-2 hover:bg-surface-2 hover:text-label"}`}
             >
-              <PanelLeft size={17} />
+              <History size={17} aria-hidden="true" />
               {!historyOpen && conversations.filter((c) => !c.archived).length > 0 && (
                 <span className="sr-only"> ({conversations.filter((c) => !c.archived).length} saved)</span>
               )}
@@ -1870,9 +1843,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 onClick={() => newChat({ temporary: false })}
                 title="New chat (Ctrl/Cmd+Shift+O)"
                 aria-label="New chat"
-                className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
+                className={`press flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg text-label-2 hover:bg-surface-2 ${showNewChatLabel ? "px-3" : "w-11"}`}
               >
                 <SquarePen size={18} aria-hidden="true" />
+                {showNewChatLabel && <span className="whitespace-nowrap text-[0.82rem] font-medium">New chat</span>}
               </button>
               <button type="button" aria-label="Temporary chat" aria-pressed={Boolean(activeConv.temporary)} title={activeConv.temporary ? "Exit temporary chat" : "Start a temporary chat. Messages are not saved."} onClick={() => newChat({ temporary: !activeConv.temporary })} className={`press grid h-11 w-11 shrink-0 place-items-center rounded-lg ${activeConv.temporary ? "bg-accent-soft text-accent" : "text-label-2 hover:bg-surface-2"}`}>
                 <EyeOff size={18} aria-hidden="true" />
@@ -1946,7 +1920,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                   title="Restore window"
                   className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
                 >
-                  {inline ? <Minimize2 size={17} aria-hidden="true" /> : <PanelRight size={14} aria-hidden="true" />}
+                  <Minimize2 size={inline ? 17 : 14} aria-hidden="true" />
                 </button>
               ) : (
                 <button
@@ -1968,19 +1942,24 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
           {inline && <p className="mobile-chat-disclosure hidden px-4 pb-1 text-[0.7rem] text-label-2">Demo campus data</p>}
 
-          {storageNotice && (
-            <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-orange-soft px-3 py-2 text-[0.76rem] text-orange sm:mx-5">
-              <span>{storageNotice}</span>
-              <button type="button" onClick={() => setStorageNotice(null)} aria-label="Dismiss storage notice" className="press shrink-0 font-semibold underline">Dismiss</button>
-            </div>
-          )}
-
-          {sessionNotice && (
-            <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-1.5 text-[0.76rem] font-medium text-label sm:mx-5">
-              <span>{sessionNotice}</span>
-              <button type="button" onClick={() => setSessionNotice(null)} aria-label="Dismiss notice" className="press shrink-0 text-accent underline">Dismiss</button>
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {storageNotice && (
+              <Reveal key="storage">
+                <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-orange-soft px-3 py-2 text-[0.76rem] text-orange sm:mx-5">
+                  <span>{storageNotice}</span>
+                  <button type="button" onClick={() => setStorageNotice(null)} aria-label="Dismiss storage notice" className="press shrink-0 font-semibold underline">Dismiss</button>
+                </div>
+              </Reveal>
+            )}
+            {sessionNotice && (
+              <Reveal key="session">
+                <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-1.5 text-[0.76rem] font-medium text-label sm:mx-5">
+                  <span>{sessionNotice}</span>
+                  <button type="button" onClick={() => setSessionNotice(null)} aria-label="Dismiss notice" className="press shrink-0 text-accent underline">Dismiss</button>
+                </div>
+              </Reveal>
+            )}
+          </AnimatePresence>
 
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
@@ -2012,10 +1991,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               aria-live="polite"
             >
               <div ref={messagesContent} className={activeConv.temporary && msgs.length === 0 && !helpOpen ? "flex min-h-full flex-col justify-center" : "flow-root"}>
-              {helpOpen && <div className="mx-auto mb-4 max-w-lg space-y-3 rounded-2xl bg-surface-2 p-3.5">
+              <AnimatePresence initial={false}>{helpOpen && <Reveal key="help"><div className="mx-auto mb-4 max-w-lg space-y-3 rounded-2xl bg-surface-2 p-3.5">
                 <AbilityIntro heading={false} onRun={(prompt) => { setHelpOpen(false); setInput(prompt); }} />
                 <RoutineEditor />
-              </div>}
+              </div></Reveal>}</AnimatePresence>
               {msgs.length === 0 ? (
                 <div className={`mx-auto w-full ${activeConv.temporary ? "max-w-sm px-2 py-8 text-center" : isInline ? "max-w-lg pt-2" : `pt-8 sm:pt-14 ${isFullscreenDesktop ? "max-w-2xl" : "max-w-lg"}`}`}>
                   {activeConv.temporary && <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full text-label-2" style={{ border: "1.5px dashed var(--label-3)" }}><EyeOff size={24} strokeWidth={1.6} aria-hidden="true" /></div>}
@@ -2042,7 +2021,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                         type="button"
                         title={action.mode === "prefill" ? action.description : action.prompt}
                         onClick={() => handleSelectAction(action)}
-                        className="press inline-flex min-h-10 items-center gap-2 rounded-full border border-sep/80 bg-surface px-3.5 py-2 text-[0.84rem] font-medium text-label transition-colors hover:border-accent/40 hover:bg-surface-2"
+                        className="press inline-flex min-h-11 items-center gap-2 rounded-full border border-sep/80 bg-surface px-3.5 py-2 text-[0.84rem] font-medium text-label transition-colors hover:border-accent/40 hover:bg-surface-2"
                       >
                         <ActionIcon name={action.icon} size={16} className="shrink-0 text-accent" />
                         <span>{action.label}</span>
@@ -2155,8 +2134,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               </div>
             </div>
 
+          <AnimatePresence>
           {showJumpLatest && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
+            <motion.div key="latest" initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 8, scale: 0.9 }} transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }} className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-end px-3">
               <button
                 type="button"
                 onClick={() => {
@@ -2168,12 +2148,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                   followLatest();
                 }}
                 aria-label="Jump to latest message"
-                className="press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border border-sep bg-surface px-3 text-xs font-medium text-label shadow-sm hover:bg-surface-2"
+                title="Jump to latest message" className="press pointer-events-auto grid h-11 w-11 place-items-center rounded-full border border-sep bg-surface text-label shadow-sm hover:bg-surface-2"
               >
-                <ArrowDown size={13} /> Latest
+                <ArrowDown size={16} aria-hidden="true" />
               </button>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
           </div>
 
           <span role="status" className="sr-only">{copyStatusText}</span>
@@ -2402,41 +2383,53 @@ function AgentBubble({
   const [open, setOpen] = useState(false);
   const reduced = useReducedMotion();
   const suggest = m.cards.find((c): c is Extract<AgentCard, { kind: "suggest" }> => c.kind === "suggest");
-  const hasTrace = m.plan.length > 0 || m.tools.length > 0;
+  const summary = stepsSummary(m.tools);
+  // Once finished, a reply with no tool call has nothing to show: no empty "0 steps" toggle.
+  const hasTrace = m.done ? summary !== null : m.plan.length > 0 || m.tools.length > 0;
+  const traceRef = useRef<HTMLDivElement>(null);
+// Opening grows the message under the composer, so bring it back into view once the expand animation has finished.
+  const revealTrace = () => traceRef.current?.scrollIntoView({ block: "nearest" });
   const activity = deriveAgentActivity(m);
-  const doneToolCount = m.tools.filter((t) => t.status === "done").length;
 
   const rawSuggestions = isLatest && !running && m.done && m.status !== "error" ? (suggest?.prompts ?? extraSuggestions) : [];
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
 
   const traceDisclosure = hasTrace ? (
-        <div className="overflow-hidden rounded-xl">
-          <button type="button" onClick={() => setOpen(!open)} aria-label={m.done ? `Execution trace: ${doneToolCount} tool call${doneToolCount === 1 ? "" : "s"} completed` : activity.label} aria-expanded={open} className={`press-row inline-flex min-h-[44px] max-w-full items-center gap-2 px-1 text-left text-[0.8rem] font-medium ${m.done ? "text-label-3" : "text-label-2"}`}>
+        <div ref={traceRef} className="scroll-mb-4 w-full max-w-[66ch] self-start overflow-hidden">
+          <button type="button" onClick={() => setOpen(!open)} aria-label={m.done ? `${summary}. ${open ? "Hide" : "Show"} details` : activity.label} aria-expanded={open} className={`press-row inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-lg px-1 text-left text-[0.78rem] font-medium ${m.done ? "text-label-3" : "text-label-2"}`}>
             {!m.done && activity.orbState && <AgentOrb state={activity.orbState} />}
-            <span className="flex-1">{m.done ? `${doneToolCount} step${doneToolCount === 1 ? "" : "s"}` : activity.label}</span>
-            <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .25s" }} />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{m.done ? summary : activity.label}</span>
+            <ChevronDown size={14} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .25s" }} />
           </button>
           {!m.done && <span role="status" className="sr-only">{activity.label}</span>}
           <AnimatePresence initial={false}>
             {open && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} className="overflow-hidden">
-                <p className="px-3.5 pb-1 text-xs text-label-3">Planned steps are separate from executed tool results. No university systems are accessed.</p>
-                <ol className="space-y-1 px-3.5 pb-2.5">
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING} onAnimationComplete={() => { if (open) revealTrace(); }} className="overflow-hidden">
+                {!m.done && m.plan.length > 0 && <ol className="ml-2 space-y-1.5 border-l border-sep py-1 pl-3.5">
                   {m.plan.map((p, i) => (
                     <li key={p} className="flex items-center gap-2 text-[0.82rem]" style={{ color: i <= m.step ? "var(--label)" : "var(--label-3)" }}>
                       <span className="grid h-4 w-4 shrink-0 place-items-center">
-                        {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step && !m.done ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
+                        {i < m.step ? <Check size={13} className="text-green" strokeWidth={3} /> : i === m.step ? <Loader2 size={13} className="animate-spin text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-label-3" />}
                       </span>
                       {p}
                     </li>
                   ))}
-                </ol>
+                </ol>}
                 {m.tools.length > 0 && (
-                  <ul aria-label="Actual tool execution results" className="space-y-2 border-t border-sep px-3.5 py-2.5">
+                  <ul aria-label="What Compass ran" className="ml-2 space-y-3 border-l border-sep py-1 pl-3.5">
                     {m.tools.map((t) => (
-                      <motion.li key={t.id} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={SPRING_FAST} className="flex items-start gap-2 text-xs leading-5">
-                        <span className="mt-0.5 shrink-0">{t.status === "running" ? <Loader2 size={12} className="animate-spin text-accent" /> : t.status === "stopped" ? <Square size={11} className="text-orange" /> : <Check size={12} className="text-green" strokeWidth={3} />}</span>
-                        <span className="min-w-0 break-words text-label-2"><span className="font-semibold text-label">{t.tool}</span><span className="block">Source / input: {t.input}</span>{t.output && <span className="block text-label-3">Result: {t.output}</span>}{t.elapsedMs !== undefined && <span className="block text-label-3">Tool runtime: {t.elapsedMs < 1 ? "<1" : t.elapsedMs} ms</span>}</span>
+                      <motion.li key={t.id} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={SPRING_FAST} className="flex items-start gap-2.5 text-[0.82rem] leading-[1.4]">
+                        <span className="mt-0.5 shrink-0">{t.status === "running" ? <Loader2 size={13} className="animate-spin text-accent" /> : t.status === "stopped" ? <Square size={12} className="text-orange" /> : <Check size={13} className="text-green" strokeWidth={3} />}</span>
+                        <span className="min-w-0 break-words text-label-2">
+                          <span className="font-semibold text-label">{toolLabel(t.tool)}</span>
+                          {t.output && <span className="mt-0.5 line-clamp-3 block text-label-2">{t.output}</span>}
+                          <details className="group/detail">
+                            <summary className="press-row inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-[0.75rem] font-medium text-label-3 [&::-webkit-details-marker]:hidden">Details <ChevronDown size={12} aria-hidden className="transition-transform group-open/detail:rotate-180 motion-reduce:transition-none" /></summary>
+                            <span className="block pb-1 text-xs text-label-3">Input: {t.input}</span>
+                            {t.elapsedMs !== undefined && <span className="block text-xs text-label-3">Runtime: {t.elapsedMs < 1 ? "<1" : t.elapsedMs} ms</span>}
+                            <span className="block pt-1 text-xs text-label-3">Demo data only. No university systems are accessed.</span>
+                          </details>
+                        </span>
                       </motion.li>
                     ))}
                   </ul>
@@ -2466,7 +2459,7 @@ function AgentBubble({
       {m.segments?.length ? <div className="flex flex-col items-start gap-1">
         {m.segments.map((segment, index) => <div key={index} data-chat-segment-id={`${m.id}:${index}`} data-fresh={historical ? undefined : "true"} tabIndex={-1} className="compass-segment compass-message-group max-w-[96%] min-w-0 rounded-2xl">
           <div className="rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
-            <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><ShortText value={segment.text} done={m.done} /></MessageGestureSurface>
+            <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><AgentText value={segment.text} /></MessageGestureSurface>
           </div>
           <div className="compass-message-actions flex items-center gap-0.5">
             <MessageReplyButton onReply={() => onReply(index)} disabled={replyDisabled} />
@@ -2475,7 +2468,7 @@ function AgentBubble({
         </div>)}
       </div> : m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && (
         <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
-          <ShortText value={m.text} done={m.done} />
+          <AgentText value={m.text} />
         </MessageGestureSurface>
       )}
 
@@ -2527,11 +2520,11 @@ function AgentBubble({
 
       {m.done && (
         <div className="flex flex-wrap items-start gap-x-2">
+          {traceDisclosure}
           {m.text.trim() && !m.segments?.length && <div className="compass-message-actions flex items-center gap-0.5">
             <MessageReplyButton onReply={onReply} disabled={replyDisabled} />
             <MessageReactionControl reaction={m.reaction} onReact={onReact} disabled={running} />
           </div>}
-          {traceDisclosure}
         </div>
       )}
 
@@ -2543,7 +2536,7 @@ function AgentBubble({
               type="button"
               title={s.prompt}
               onClick={() => onSuggest(s.prompt)}
-              className="press inline-flex min-h-10 items-center gap-2 rounded-full border border-sep/80 bg-surface px-3.5 py-2 text-[0.84rem] font-medium text-label hover:bg-surface-2"
+              className="press inline-flex min-h-11 items-center gap-2 rounded-full border border-sep/80 bg-surface px-3.5 py-2 text-[0.84rem] font-medium text-label hover:bg-surface-2"
             >
               <ActionIcon name={s.label === "Plan a break" ? "clock" : s.label === "Recover my day" ? "calendar-clock" : s.label === "Plan my week" ? "calendar-days" : s.label === "Upcoming deadlines" ? "list-todo" : "compass"} size={16} className="shrink-0 text-accent" />
               {s.label}

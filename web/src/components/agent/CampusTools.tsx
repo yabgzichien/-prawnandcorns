@@ -47,12 +47,14 @@ export function CampusTools({
             const trigger = menu.previousElementSibling!.getBoundingClientRect();
             // open upwards from the composer, downwards from a page header
             const up = trigger.top > window.innerHeight / 2;
+            menu.style.setProperty("--menu-shift", up ? "14px" : "-14px");
+            menu.style.transformOrigin = up ? "bottom left" : "top left";
             menu.style.top = up ? "auto" : `${trigger.bottom + 4}px`;
             menu.style.bottom = up ? `${window.innerHeight - trigger.top + 4}px` : "auto";
             menu.style.left = `${Math.max(8, Math.min(trigger.left, window.innerWidth - 248))}px`;
             menu.style.maxHeight = `${(up ? trigger.top : window.innerHeight - trigger.bottom) - 12}px`;
           }}
-          className="fixed inset-auto m-0 w-60 overflow-y-auto rounded-2xl border border-sep bg-surface p-1.5 text-label shadow-lg"
+          className="compass-menu fixed inset-auto m-0 w-60 overflow-y-auto rounded-2xl border border-sep bg-surface p-1.5 text-label shadow-lg"
         >
           {SECTIONS.map(({ id, title, description, icon: Icon }) => (
             <li key={id}>

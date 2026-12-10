@@ -529,8 +529,8 @@ export function deriveFollowUpSuggestions(
     case "study-plan":
     case "plan-entry":
       return [
-        "Show my classes today",
-        "What is my next deadline?",
+        "When can I work on that assignment today?",
+        "What are my upcoming deadlines?",
       ];
     case "day-recovery":
       return [
