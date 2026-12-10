@@ -396,6 +396,59 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 10 Dec 2026, Remove Explore tools and refine elective, map and scrollbar UI
+
+- Files: `web/src/app/globals.css`, `web/src/components/agent/AgentPanel.tsx`, `web/src/components/agent/ActionIcon.tsx` (renamed from `ExploreToolsPopover.tsx`), `web/src/components/agent/CampusTools.tsx`, `web/src/components/electives/ElectivesView.tsx`, `web/src/components/inside/InteriorView.tsx`, and this handoff. Removed Explore tools from chat and retained Campus tools and quick task chips. Updated shared scrollbar styling, suggested elective cards and info disclosure, and the interior map and directory layout.
+- Ran before merging the newer `origin/main`: `npm run check:copy` passed; `npm test` passed with 668 passed, 3 skipped; `npm run lint` exited successfully with 7 warnings and no errors; `npm run build` exited successfully with 3 existing `xr-overlay` CSS parser warnings.
+- Not verified: merged result after incorporating the newer remote commits, browser appearance, Playwright, other browsers or physical devices. `web/debug.log` is an old generated file and is excluded from publication.
+
+### 10 Dec 2026, Remove Explore tools from chat
+
+- Files: `web/src/components/agent/AgentPanel.tsx`, `web/src/components/agent/ActionIcon.tsx` (renamed from `ExploreToolsPopover.tsx`), `web/src/components/agent/CampusTools.tsx`, `web/src/app/globals.css`, and this handoff. Removed the Explore tools button from the empty chat, its composer menu entry and the popover implementation. Kept Campus tools and quick task chips. Removed the unused popover styling and kept ActionIcon as a small shared component.
+- Ran: `rg` confirmed no Explore tools references remain in `web/src`; `git diff --check` completed successfully with the existing HANDOFF line-ending warning. No tests, lint or build were run.
+- Not verified: browser appearance or interaction.
+
+### 10 Dec 2026, Separate Chromium and Firefox scrollbar rules
+
+- Files: `web/src/app/globals.css`, `HANDOFF.md`.
+- Chromium prioritizes standard `scrollbar-width` and `scrollbar-color` over its custom scrollbar buttons. Split the browser rules: Chromium now uses its 6px WebKit scrollbar with transparent tracks and hidden buttons; Firefox uses its thin standard scrollbar. The formerly hidden page rails remain visible and use the shared style.
+- Ran: `git diff --check`; it exited successfully. Confirmed the local Chromium page loads the global CSS. Reloaded localhost in Chrome.
+- Not verified: cross-route visual review and Firefox, Safari, or physical devices.
+### 10 Dec 2026, Apply scrollbar styling to previously hidden rails
+
+- Files: `web/src/app/globals.css`, `HANDOFF.md`.
+- Removed page-level rules that hid the hub navigation, horizontal rails, chat and Today dashboard scrollbars. Made track pieces, corners and single-button arrows transparent or hidden so every scroll area follows the same shared treatment.
+- Ran: `git diff --check`; it exited successfully. Checked the local page stylesheet in Chromium and confirmed the shared thin width, transparent track and hidden buttons are present in computed CSS. Reloaded `http://localhost:3000` in Chrome.
+- Not verified: visual inspection of each route and other browsers or physical devices.
+### 10 Dec 2026, Slim scrollbars across all pages
+
+- Files: `web/src/app/globals.css`, `HANDOFF.md`.
+- Added shared thin scrollbar styling with transparent tracks, rounded muted thumbs and hidden arrow buttons. Existing hidden scrollbar behavior remains available on selected rails.
+- Ran: `git diff --check`; it exited successfully.
+- Not verified: browser rendering, platform differences and mobile behavior.
+
+### 10 Dec 2026, Give the interior map and directory separate columns
+
+- Files: `web/src/components/inside/InteriorView.tsx`, `HANDOFF.md`.
+- The desktop floor model and room directory now sit in separate rounded columns with a small gutter. The map keeps its scene background and the directory keeps its existing glass surface. The room list no longer paints a separate white block. The map column fills slightly more of its area and the directory grew from 392px to 408px. Compact layout is unchanged.
+- Ran: focused ESLint, `git diff --check`, and `npm run check:copy`; all exited successfully. No tests or build were run.
+- Not verified: browser rendering, responsive sizes, keyboard and other browser behavior.
+
+### 10 Dec 2026, Validate GE changes for main publication
+
+- Prepared the suggested-set layout and info-popup fix for publication using the GitHub connection because local Git cannot write its index or fetch metadata and shell DNS cannot resolve GitHub. The remote main head is eddd85b3c4310e00c75252aad723d9b0470ec505. Its ElectivesView.tsx blob matches the local base, so the UI change applies without overwriting team edits. Remote handoff entries are preserved. The local Git checkout cannot be synchronized in this session. Excluded web/debug.log.
+- Publication failed: the GitHub create-tree endpoint returned 403, Resource not accessible by integration. No remote tree, commit or branch update was created. All changes remain local. The remote handoff was read and preserved in the prepared payload, but was not updated.
+- Ran on the local checkout: copy check passed; 668 unit tests passed, 3 skipped; lint passed with 6 warnings; production build passed with 3 existing xr-overlay CSS warnings; git diff --check passed. Earlier Chromium installation failed due DNS and e2e could not start while another Next dev server owns the checkout. No browser was exercised. The newer remote codebase and devices remain unverified.
+
+### 10 Dec 2026, Keep suggested sets info within the content width
+
+- Fixed the info disclosure in `web/src/components/electives/ElectivesView.tsx` after the user reported its left side was clipped. Anchored the popup to the heading row's left edge and limited its width to the row, up to 19rem, instead of anchoring it to the icon.
+- Copy check and `git diff --check` passed. Re-ran `npm run test:e2e`; it could not start because an existing Next dev server owns this checkout. Chromium installation had already failed this session due to DNS resolution. No browser was exercised, so visual and device verification remain outstanding. No push or deployment.
+
+### 10 Dec 2026, Simplify suggested elective sets
+
+- Updated `web/src/components/electives/ElectivesView.tsx`: moved repeated credit and clash explanations into an info disclosure beside Suggested sets. Each elective now has a rounded white inset card without an outline, separate course code and credit metadata, and individual schedule lines. Kept warnings visible and aligned the set buttons at the bottom. Selection, validation and saving logic are unchanged.
+- Ran: copy check, focused ESLint, TypeScript check and `git diff --check`, all passed. Chromium installation failed because `cdn.playwright.dev` could not resolve. `npm run test:e2e` could not start because another Next dev server owns this checkout. No browser was exercised; visual, mobile and device checks remain unverified. Unit tests and production build were not run for this scoped UI edit. No push or deployment. Left the existing untracked `web/debug.log` untouched.
 
 ### 9 Dec 2026, Prepare local appearance and demo console refinements for main
 

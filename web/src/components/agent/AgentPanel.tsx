@@ -9,7 +9,7 @@ import { createWorkspaceTask, getWorkspaceTask, workspaceContextReply, isRepairE
 import { getMailTask, requestMailEdit, isMailEditRequest, hasMailTaskConsent, clearMailTasks } from "@/lib/mail-task";
 import {
   AlertCircle, ArrowDown, ArrowUp, Phone, Check, ChevronDown, ChevronLeft, ChevronRight,
-  Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
+  Eraser, EyeOff, ImagePlus, Loader2, Maximize2, Minimize2, Mic, MicOff,
   PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Square, X,
   Settings2,
 } from "lucide-react";
@@ -65,7 +65,7 @@ import { ActiveProcessingRegion, AgentOrb } from "./AgentStatusIndicator";
 import { deriveAgentActivity } from "@/lib/agent-status";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { useMobileHistorySwipe } from "./useMobileHistorySwipe";
-import { ActionIcon, ExploreToolsPopover } from "./ExploreToolsPopover";
+import { ActionIcon } from "./ActionIcon";
 import { CampusTools } from "./CampusTools";
 import { ToolPage } from "./ToolPage";
 import { matchOpenTool } from "@/lib/tool-intent";
@@ -259,40 +259,33 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
-  const toolsPopoverId = useId();
   const composerMenuId = useId();
   const composerRef = useRef<HTMLDivElement>(null);
-  const composerTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const composer = composerRef.current;
     if (!composer) return;
-    const menus = [document.getElementById(composerMenuId), document.getElementById(toolsPopoverId)];
+    const menus = [document.getElementById(composerMenuId)];
     const position = () => {
       const rect = composer.getBoundingClientRect();
       const viewportWidth = document.documentElement.clientWidth;
       const viewportHeight = window.innerHeight;
       for (const menu of menus) {
         if (!menu) continue;
-        const small = menu.id === composerMenuId;
         const props = ["position", "inset", "margin", "position-area", "position-try-fallbacks", "width", "max-width", "max-height", "border-radius", "padding", "overflow-y"];
-        if (!small && viewportWidth < 900) {
-          props.forEach(prop => menu.style.removeProperty(prop));
-          continue;
-        }
-        const width = Math.min(small ? 224 : 380, rect.width, viewportWidth - 16);
+        const width = Math.min(224, rect.width, viewportWidth - 16);
         const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8));
         const above = Math.max(0, rect.top - 16);
         const below = Math.max(0, viewportHeight - rect.bottom - 16);
-        const preferAbove = above >= (small ? 112 : 180) || above >= below;
+        const preferAbove = above >= 112 || above >= below;
         Object.assign(menu.style, {
           position: "fixed",
           inset: `${preferAbove ? "auto" : `${rect.bottom + 8}px`} auto ${preferAbove ? `${viewportHeight - rect.top + 8}px` : "auto"} ${left}px`,
           margin: "0",
           width: `${width}px`,
           maxWidth: `${viewportWidth - 16}px`,
-          maxHeight: `${Math.min(small ? 160 : 400, preferAbove ? above : below)}px`,
-          borderRadius: small ? "16px" : "20px",
-          padding: small ? "6px" : "0",
+          maxHeight: `${Math.min(160, preferAbove ? above : below)}px`,
+          borderRadius: "16px",
+          padding: "6px",
           overflowY: "auto",
         });
         menu.style.setProperty("position-area", "none");
@@ -311,12 +304,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);
     };
-  }, [composerMenuId, toolsPopoverId, isInline, isOpen]);
+  }, [composerMenuId, isInline, isOpen]);
 
   useEffect(() => { const clear = () => { clearMailTasks(); clearWorkspaceTasks(); }; window.addEventListener("compass:reset", clear); return () => window.removeEventListener("compass:reset", clear); }, []);
   const searchStr = useSyncExternalStore(subscribeLocationSearch, readLocationSearch, serverLocationSearch);
   const hubSection = pathname === "/hub" ? new URLSearchParams(searchStr).get("section") : null;
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [prefillHint, setPrefillHint] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -2057,18 +2049,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       </button>
                     ))}
                   </div>
-                  <div className="mt-3 flex items-center">
-                    <button
-                      type="button"
-                      popoverTarget={toolsPopoverId}
-                      aria-expanded={toolsOpen}
-                      aria-controls={toolsPopoverId}
-                      className="press inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8rem] font-medium text-label-2 transition-colors hover:bg-surface-2 hover:text-label"
-                    >
-                      <LayoutGrid size={15} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Explore tools</span>
-                    </button>
-                  </div>
                   {!split && <CampusTools onOpen={openTool} featuredOnly={inline && !desktop} />}
                   </>}
                 </div>
@@ -2266,10 +2246,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 className="max-h-36 w-full min-w-0 resize-none bg-transparent px-2 py-2 text-[1rem] leading-snug !outline-none placeholder:text-label-3"
               />
               <div role="group" aria-label="Message actions" className="flex items-center gap-1">
-                <button ref={composerTriggerRef} type="button" popoverTarget={composerMenuId} aria-label="Add attachments or tools" title="Add attachments or tools" disabled={running} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full text-label hover:bg-surface-2 disabled:opacity-40"><Plus size={21} strokeWidth={1.8} /></button>
-                <div id={composerMenuId} popover="auto" aria-label="Attachments and tools" className="explore-tools-popover composer-menu-popover compass-assistant-surface">
+                <button type="button" popoverTarget={composerMenuId} aria-label="Add attachments or tools" title="Add attachments or tools" disabled={running} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full text-label hover:bg-surface-2 disabled:opacity-40"><Plus size={21} strokeWidth={1.8} /></button>
+                <div id={composerMenuId} popover="auto" aria-label="Attachments" className="composer-menu-popover compass-assistant-surface">
                   <button type="button" onClick={() => { document.getElementById(composerMenuId)?.hidePopover(); fileInput.current?.click(); }} aria-label="Attach an event poster or screenshot" className="press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-surface-2"><ImagePlus size={18} /> Add photo</button>
-                  <button type="button" onClick={() => { document.getElementById(composerMenuId)?.hidePopover(); composerTriggerRef.current?.focus({ preventScroll: true }); document.getElementById(toolsPopoverId)?.showPopover(); }} aria-label="Explore tools" className="press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-surface-2"><LayoutGrid size={18} /> Explore tools</button>
                 </div>
                 {/* once the chat has started, the campus tools stay in reach beside the add button */}
                 {msgs.length > 0 && !split && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
@@ -2319,7 +2298,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             </div>
           </form>
         </div>
-        <ExploreToolsPopover id={toolsPopoverId} onOpenChange={setToolsOpen} onSelectAction={handleSelectAction} onOpenTool={openTool} />
         </div>
       </div>
   );

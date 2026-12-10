@@ -3,7 +3,7 @@
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, CalendarDays, Check, ChevronDown, Clock, Clock3, Copy, GraduationCap, Heart, Layers, Library, ListChecks, Lock, Minus, Plus, Search, SlidersHorizontal, Sparkles, UserRound, Users, Wand2, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, ChevronDown, Clock, Clock3, Copy, GraduationCap, Heart, Info, Layers, Library, ListChecks, Lock, Minus, Plus, Search, SlidersHorizontal, Sparkles, UserRound, Users, Wand2, X, type LucideIcon } from "lucide-react";
 import { CORE_CREDITS, CORE_SEM2, DEFAULT_TARGET, GE_BY_CODE, GE_CATALOGUE, SEMESTER_CREDIT_LIMIT, STUDENT_STREAM } from "@/lib/electives/catalogue";
 import { meetingLabel } from "@/lib/electives/parse";
 import { checkShortlist, clashText, courseStatus, electiveClashes, parsedOf, suggestSets, type CourseStatus, type SetSuggestion } from "@/lib/electives/plan";
@@ -155,8 +155,16 @@ export function ElectivesView() {
 
         <Item>
           <section aria-labelledby="ge-suggest">
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-2 px-1">
+            <div className="relative mb-3 flex flex-wrap items-center gap-2 px-1">
               <h2 id="ge-suggest" className="t-headline flex items-center gap-2"><Sparkles size={18} className="text-accent" /> Suggested sets</h2>
+              <details className="z-10">
+                <summary aria-label="About suggested sets" className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full text-label-2 hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                  <Info size={18} />
+                </summary>
+                <p className="absolute left-0 top-full mt-2 w-full max-w-[19rem] rounded-2xl bg-white p-4 text-[0.85rem] leading-relaxed shadow-lg">
+                  Each suggested set adds up to exactly {target} credits, with no clashes with your core classes or between electives.
+                </p>
+              </details>
             </div>
             {suggestions.length === 0 ? (
               <div className="card p-5 text-center"><p className="t-sub">No set of electives fits your timetable for {target} credits. Try fewer credits.</p></div>
@@ -267,31 +275,40 @@ function Chip({ on, onClick, icon: Icon, children }: { on: boolean; onClick: () 
 function SuggestionCard({ s, best, active, onUse }: { s: SetSuggestion; best: boolean; active: boolean; onUse: () => void }) {
   return (
     <motion.article layout transition={SPRING} className="card flex min-w-0 flex-col p-4" style={{ outline: active ? "2px solid var(--accent)" : undefined, outlineOffset: active ? 2 : undefined }}>
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-3 flex items-center justify-between gap-2">
         {best ? <Pill tone="green">Best match</Pill> : <span className="t-caption font-semibold">Option</span>}
         <span className="tnum t-caption font-semibold">{s.credits} credits</span>
       </div>
-      <ul className="grid gap-2">
+      <ul className="grid gap-2.5">
         {s.codes.map((code) => {
           const c = GE_BY_CODE[code];
           return (
-            <li key={code} className="flex min-w-0 items-start gap-2.5">
-              <CourseIcon tag={c.tags[0]} stream={c.stream} size={32} />
-              <div className="min-w-0">
-              <p className="text-[0.95rem] [overflow-wrap:anywhere] font-semibold leading-snug tracking-[-0.01em] hyphens-auto">{c.title}</p>
-              <p className="t-caption">{c.code}, {c.credits} cr, {parsedOf(code).meetings.map((m) => meetingLabel(m)).join("; ")}</p>
+            <li key={code} className="min-w-0 rounded-2xl bg-white p-3">
+              <div className="flex items-start gap-2.5">
+                <CourseIcon tag={c.tags[0]} stream={c.stream} size={32} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[0.95rem] [overflow-wrap:anywhere] font-semibold leading-snug tracking-[-0.01em] hyphens-auto">{c.title}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-label-2">
+                    <span>{c.code}</span>
+                    <span className="rounded-full bg-surface-3 px-2 py-0.5 font-semibold">{c.credits} cr</span>
+                  </div>
+                </div>
               </div>
+              <ul className="mt-2.5 grid gap-1.5">
+                {parsedOf(code).meetings.map((m, i) => <li key={i} className="flex items-start gap-1.5 text-[0.75rem] leading-relaxed text-label-2"><Clock size={12} className="mt-1 shrink-0" /><span className="min-w-0">{meetingLabel(m)}</span></li>)}
+              </ul>
             </li>
           );
         })}
       </ul>
-      <ul className="mt-3 grid gap-1 border-t border-sep pt-3">
-        {s.reasons.slice(0, 2).map((r) => <li key={r} className="flex items-start gap-1.5 text-[0.82rem] text-label-2"><Check size={13} className="mt-0.5 shrink-0 text-green" />{r}</li>)}
+      {s.warnings.length > 0 && <ul className="mt-3 grid gap-1">
         {s.warnings.map((w) => <li key={w} className="flex items-start gap-1.5 text-[0.82rem] text-orange"><AlertTriangle size={13} className="mt-0.5 shrink-0" />{w}</li>)}
-      </ul>
-      <button onClick={onUse} disabled={active} className={`press btn btn-sm mt-auto w-full translate-y-0 ${active ? "btn-tint" : "btn-primary"}`} style={{ marginTop: 14 }}>
+      </ul>}
+      <div className="mt-auto pt-4">
+      <button onClick={onUse} disabled={active} className={`press btn btn-sm w-full translate-y-0 ${active ? "btn-tint" : "btn-primary"}`}>
         {active ? <><Check size={14} /> In your choices</> : <><Wand2 size={14} /> Use this set</>}
       </button>
+      </div>
     </motion.article>
   );
 }

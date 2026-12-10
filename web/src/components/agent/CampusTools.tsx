@@ -6,7 +6,7 @@ import { SECTIONS, type HubSection } from "@/components/hub/sections";
 
 /**
  * The campus tools, inside the assistant: each opens its workspace as a card in the chat. `compact` is the list in
- * Explore tools; the default is the chips on the empty chat.
+ * Campus tools; the default is the chips on the empty chat.
  */
 export function CampusTools({
   onOpen,

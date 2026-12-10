@@ -1,5 +1,48 @@
 @import "tailwindcss";
 
+/* Use each browser's scrollbar styling API without mixing conflicting rules. */
+@supports selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-track-piece,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgb(33 63 104 / 0.35);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgb(33 63 104 / 0.55);
+  }
+
+  *::-webkit-scrollbar-button,
+  *::-webkit-scrollbar-button:single-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(33 63 104 / 0.35) transparent;
+  }
+}
+
 /* ───────────────────────────────────────────────────────────
    XMUM Compass : design tokens
    Light & Dark via prefers-color-scheme. Semantic colours are
@@ -455,7 +498,6 @@ body {
   box-shadow: 0 10px 24px rgb(0 0 0 / 0.08);
   padding: 0.5rem;
 }
-.hub-nav::-webkit-scrollbar { display: none; }
 .hub-nav-item {
   display: inline-flex;
   min-height: 44px;
@@ -521,7 +563,7 @@ body {
   .hub-tile { min-height: 178px; }
 }
 @media (max-width: 899px) {
-  .hub-nav { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .hub-nav { display: flex; overflow-x: auto; }
   .hub-nav-item { flex: 0 0 auto; white-space: nowrap; }
 }
 @media (max-width: 599px) {
@@ -591,10 +633,6 @@ body {
 }
 
 ::selection { background: var(--accent-soft); }
-
-/* Hide scrollbars on horizontal rails */
-.rail { scrollbar-width: none; }
-.rail::-webkit-scrollbar { display: none; }
 
 @keyframes pulse-ring { 0% { transform: scale(0.6); opacity: 0.7; } 100% { transform: scale(2.2); opacity: 0; } }
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
@@ -693,10 +731,6 @@ body {
     min-width: calc(clamp(304px, var(--chat-width, clamp(304px,26vw,448px)), 100cqw - 504px) - 4px) !important;
   }
 }
-/* Keep scrolling available without drawing persistent scrollbar chrome. */
-[data-chat-scroll], .today-dashboard { scrollbar-width: none; }
-[data-chat-scroll]::-webkit-scrollbar, .today-dashboard::-webkit-scrollbar { display: none; }
-
 @media (min-width: 1024px) {
   .today-workspace > .today-agent { grid-area: 1 / 1; }
   .today-workspace > .today-divider { grid-area: 1 / 2; }
@@ -846,46 +880,6 @@ dialog::backdrop {
   }
 }
 
-/* Explore tools native popover / mobile bottom sheet (modern-web-guidance: viewport-aware-dropdowns) */
-.explore-tools-popover {
-  padding: 0;
-  color: var(--label);
-  background: var(--surface);
-  border: 1px solid var(--sep);
-  box-shadow: var(--shadow-lg);
-}
-
-[popover].explore-tools-popover:not(:popover-open) {
-  display: none;
-}
-
-@media (min-width: 900px) {
-  .explore-tools-popover {
-    width: min(460px, calc(100vw - 2rem));
-    max-height: min(460px, 72dvh);
-    border-radius: 20px;
-  }
-
-
-}
-
-@media (max-width: 899px) {
-  .explore-tools-popover {
-    position: fixed;
-    inset: auto 0 0 0;
-    margin: 0;
-    width: 100vw;
-    max-width: 100vw;
-    max-height: 76dvh;
-    border-radius: 22px 22px 0 0;
-    border-bottom: 0;
-  }
-
-  .explore-tools-popover::backdrop {
-    background: var(--scrim);
-  }
-}
-
 /* The compact attachment menu is anchored to the composer at all widths. */
 .composer-menu-popover {
   border: 1px solid var(--sep);
@@ -894,13 +888,13 @@ dialog::backdrop {
 .composer-menu-popover::backdrop { background: transparent; }
 
 @media (prefers-reduced-motion: no-preference) {
-  [popover].explore-tools-popover {
+  [popover].composer-menu-popover {
     opacity: 0;
     transition: opacity 0.14s ease, display 0.14s, overlay 0.14s;
     transition-behavior: allow-discrete;
   }
 
-  [popover].explore-tools-popover:popover-open {
+  [popover].composer-menu-popover:popover-open {
     opacity: 1;
     transition-duration: 0.1s;
     @starting-style {

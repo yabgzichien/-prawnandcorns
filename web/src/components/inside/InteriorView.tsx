@@ -169,7 +169,7 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
       }}
     >
       {/* the building, in the part of the box the panel leaves free */}
-      <div className={desktop ? "absolute left-0 top-0 bottom-0 right-[408px]" : "relative order-2 min-h-0 flex-1 overflow-hidden"}>
+      <div className={desktop ? "absolute left-0 top-0 bottom-0 right-[420px] overflow-hidden rounded-[24px]" : "relative order-2 min-h-0 flex-1 overflow-hidden"}>
         {show3d ? (
           <InteriorScene
             interior={interior}
@@ -194,7 +194,7 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
       </div>
 
       {/* header: back, name, other buildings */}
-      <div className={desktop ? "pointer-events-none absolute left-3 top-3 right-[408px] z-10 flex flex-col gap-2" : "relative order-1 z-10 flex shrink-0 flex-col gap-1.5 border-b border-sep bg-surface p-2"}>
+      <div className={desktop ? "pointer-events-none absolute left-6 top-6 right-[432px] z-10 flex flex-col gap-2" : "relative order-1 z-10 flex shrink-0 flex-col gap-1.5 border-b border-sep bg-surface p-2"}>
         <div className="pointer-events-auto flex min-w-0 max-w-[560px] items-center gap-2 rounded-[22px] py-1 pl-1 pr-2 lg:glass-thick">
           <button ref={back} onClick={onClose} aria-label="Back to the campus map" className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-3">
             <ArrowLeft size={18} />
@@ -281,7 +281,7 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
       {!desktop && <button type="button" data-interior-summary="true" aria-expanded={directoryOpen} aria-controls="interior-directory" onClick={()=>setDirectoryOpen(v=>!v)} className="press-row order-5 flex min-h-12 shrink-0 items-center gap-2 border-t border-sep bg-surface px-3 text-left"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{sel ? sel.code??displayName(sel) : lv.label}</span><span className="block truncate text-xs text-label-2">{sel ? `${lv.label}, ${displayName(sel)}` : `${rooms.length} rooms, ${places.length} areas`}</span></span>{directoryOpen?<ChevronDown size={18}/>:<ChevronUp size={18}/>}</button>}
       <AnimatePresence initial={false}>
       {(desktop || directoryOpen) && <motion.aside id="interior-directory" initial={desktop?{opacity:0}:{height:0,opacity:0}} animate={desktop?{opacity:1}:{height:"auto",opacity:1}} exit={desktop?{opacity:0}:{height:0,opacity:0}} transition={transition}
-        className={`z-20 flex flex-col overflow-hidden ${desktop ? "glass-thick absolute "+ "bottom-3 right-3 top-3 w-[392px] rounded-[28px]" : "relative order-6 max-h-[34%] shrink-0 border-t border-sep bg-surface"}`}
+        className={`z-20 flex flex-col overflow-hidden ${desktop ? "glass-thick absolute bottom-0 right-0 top-0 w-[408px] rounded-[24px]" : "relative order-6 max-h-[34%] shrink-0 border-t border-sep bg-surface"}`}
         aria-label={`${lv.label} of ${interior.name}`}
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 lg:p-5">
@@ -313,7 +313,7 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
           {rooms.length > 0 && (
             <>
               <p className="t-eyebrow mb-2 mt-5">Rooms on this floor ({rooms.length})</p>
-              <ul aria-label="Rooms on this floor" className="overflow-hidden rounded-2xl bg-surface">
+              <ul aria-label="Rooms on this floor" className="overflow-hidden rounded-2xl bg-transparent">
                 {rooms.map((s) => (
                   <li key={s.id} className="border-b border-sep last:border-0">
                     <button onClick={() => pick(s.id, show3d)} aria-pressed={selected === s.id} className="press-row flex min-h-[48px] w-full items-center gap-3 px-4 text-left">
