@@ -1107,3 +1107,21 @@ Acceptance: The warning updates with date and time edits, appears after saving a
 **Decision:** The third option, using the existing tokens (`--motion-press` 120 ms, `--motion-disclosure` 180 ms, `--motion-layout` 300 ms) and one easing curve. Menus rise from their trigger, native disclosures open by height, every assistant button shrinks slightly while pressed, any status notice rises in, and tool pages slide in and out. All of it is off under reduced motion, which keeps instant state changes.
 
 **Acceptance:** Opening or closing a tool page, a menu, a disclosure, a notice or the Latest button never changes the screen in a single frame. With the system set to reduce motion nothing moves. No animation delays a control by more than 300 ms.
+
+## UX-ADR-043: Phone navigation at the top, and the screen stays put
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** The team asked for the phone navigation bar above the chat. Zooming or resizing across 1024 px swapped the chat for the Today dashboard, and a refresh closed the assistant or the open tool.
+
+**Options reviewed:**
+
+- Move the bar only on the chat screen. It would jump between top and bottom when changing tabs.
+- Move the bar on every phone screen.
+- For resizing, keep one layout at all widths (a large redesign), or follow what the person was looking at when the width crosses 1024 px.
+- For refresh, put the state in the address (shareable, but changes routes) or keep it for this browser tab.
+
+**Decision:** The bar is at the top on every phone screen. Crossing to wide while in the chat opens the assistant panel; crossing to narrow from the dashboard with the assistant closed goes to Today. Whether the assistant is open, and which tool page it shows, are kept in sessionStorage for this tab.
+
+**Acceptance:** The bar sits above the content without covering it; zooming in and out keeps chat as chat and Today as Today; refreshing keeps the route, the open assistant and the open tool.

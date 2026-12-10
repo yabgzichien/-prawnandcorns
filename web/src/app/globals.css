@@ -1674,30 +1674,24 @@ button:disabled,
 /* Mobile navigation belongs to the viewport, never to document flow. */
 @media (max-width: 1023px) {
   .app-shell {
-    --mobile-nav-bottom: max(4px, env(safe-area-inset-bottom));
-    --mobile-nav-clearance: calc(76px + var(--mobile-nav-bottom));
+    --mobile-nav-top: max(4px, env(safe-area-inset-top));
+    --mobile-nav-clearance: calc(68px + var(--mobile-nav-top));
+    padding-top: var(--mobile-nav-clearance);
   }
   .compass-bottom-nav {
     position: fixed;
     z-index: 30;
     left: 50%;
-    bottom: var(--mobile-nav-bottom);
+    top: var(--mobile-nav-top);
     transform: translateX(-50%);
     width: min(366px, calc(100% - 24px));
     min-height: 60px;
   }
-  .compass-bottom-nav details > div {
-    top: auto;
-    bottom: 100%;
-    margin-top: 0;
-    margin-bottom: 12px;
-  }
-  .app-shell > .app-main { padding-bottom: var(--mobile-nav-clearance); }
-  .compass-ask-fab { bottom: var(--mobile-nav-clearance); }
+  .compass-ask-fab { bottom: max(16px, env(safe-area-inset-bottom)); }
   /* Sheets open inside main, whose stacking context sits below the nav, so the nav
      would cover a modal's own buttons (the assistant's Send, for one). Hide it while one is open. */
   .app-shell:has(> .app-main [role="dialog"][aria-modal="true"]) > .compass-bottom-nav { display: none; }
-  .app-shell:has(.compass-ask-fab) > .app-main { padding-bottom: calc(var(--mobile-nav-clearance) + 64px); }
+  .app-shell:has(.compass-ask-fab) > .app-main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
 
 /* Identity must shrink within the actual chat panel, not the viewport. */
@@ -1731,7 +1725,7 @@ button:disabled,
     height: 100%;
     min-height: 0;
     gap: 0;
-    padding: 0 0 calc(68px + var(--mobile-nav-bottom));
+    padding: 0 0 env(safe-area-inset-bottom);
   }
   .app-shell[data-mobile-agent-home="true"]:not([data-mobile-keyboard]) [data-chat-composer] {
     padding-bottom: 0.5rem;
@@ -1749,6 +1743,7 @@ button:disabled,
   .app-shell[data-mobile-agent-home="true"] .mobile-chat-disclosure { display: block; }
   .app-shell[data-mobile-agent-home="true"] .compass-today-window { border-radius: 0; }
   .app-shell[data-mobile-agent-home="true"][data-mobile-keyboard] {
+    padding-top: 0;
     top: var(--agent-viewport-top, 0px);
     bottom: auto;
     height: var(--agent-viewport-height, 100dvh);

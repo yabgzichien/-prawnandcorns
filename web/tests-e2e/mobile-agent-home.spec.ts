@@ -17,8 +17,8 @@ for (const width of [320, 390, 834]) {
     await expect(input).toBeVisible();
     const cb=(await chat.boundingBox())!, nb=(await nav.boundingBox())!, ib=(await input.boundingBox())!;
     expect(cb.height).toBeGreaterThan(680);
-    expect(ib.y+ib.height).toBeLessThan(nb.y);
-    expect(cb.y).toBeLessThan(5);
+    expect(ib.y).toBeGreaterThan(nb.y+nb.height);
+    expect(cb.y).toBeLessThan(80);
     expect(await page.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight)).toBeLessThanOrEqual(1);
     await input.fill("What are my upcoming deadlines?");
     await chat.getByRole("button",{name:"Send",exact:true}).click();
@@ -31,7 +31,7 @@ for (const width of [320, 390, 834]) {
     await nav.getByRole("link",{name:"Compass",exact:true}).click();
     await expect(chat.locator("[data-chat-scroll]").getByText("What are my upcoming deadlines?",{exact:true})).toBeVisible();
     await page.setViewportSize({width,height:600});
-    await expect.poll(async()=>{const i=(await input.boundingBox())!,n=(await nav.boundingBox())!;return i.y+i.height<n.y;}).toBe(true);
+    await expect.poll(async()=>{const i=(await input.boundingBox())!,n=(await nav.boundingBox())!;return i.y>n.y+n.height&&i.y+i.height<=600;}).toBe(true);
   });
 }
 

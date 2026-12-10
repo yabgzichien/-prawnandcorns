@@ -241,6 +241,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const latest = useRef({ state, campus });
   useEffect(() => { latest.current = { state, campus }; });
 
+  // A reload keeps the assistant open. Kept per browser tab, so a new visit still starts closed.
+  const openRestored = useRef(false);
+  useEffect(() => {
+    try {
+      if (openRestored.current) window.sessionStorage.setItem("compass:agent-open", state.agentOpen ? "1" : "0");
+      else if (window.sessionStorage.getItem("compass:agent-open") === "1") dispatch({ type: "agent", open: true });
+    } catch {}
+    openRestored.current = true;
+  }, [state.agentOpen]);
+
   // hydrate from localStorage once (always wrapped: storage can be blocked or throw)
   useEffect(() => {
     let saved: Partial<Persisted> = {};

@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Home, Mail, MessageCircle, MoreHorizontal, Plug, RotateCcw, Settings, Sparkles, Undo2 } from "lucide-react";
 import { useApp } from "@/lib/state";
@@ -35,6 +35,8 @@ const MOBILE_TABS = [
 ] as const;
 
 const active = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+// The wide "Today" link is also what /today shows, which a narrowed window can leave behind.
+const activeWide = (path: string, href: string) => active(path, href) || (href === "/" && path === "/today");
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -68,6 +70,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [agentOpen, openAgent, closeAgent]);
+
+  // Zooming or resizing across the phone width keeps what was on screen: chat stays chat, Today stays Today.
+  const router = useRouter();
+  const agentOpenRef = useRef(agentOpen);
+  useEffect(() => { agentOpenRef.current = agentOpen; }, [agentOpen]);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 1023px)");
+    const keepScreen = (event: MediaQueryListEvent) => {
+      if (window.location.pathname !== "/") return;
+      if (!event.matches) openAgent();
+      else if (!agentOpenRef.current) router.replace("/today");
+    };
+    query.addEventListener("change", keepScreen);
+    return () => query.removeEventListener("change", keepScreen);
+  }, [openAgent, router]);
 
   // iOS Safari can shrink the visual viewport without changing 100dvh when
   // the software keyboard opens. Keep the composer reachable in that case.
@@ -130,7 +147,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav aria-label="Primary" className="flex flex-1 flex-wrap gap-1">
           {NAV.map(({ href, label, icon: Icon }) => {
-            const on = active(path, href);
+            const on = activeWide(path, href);
             return (
               <Link key={href} href={href} aria-label={label} aria-current={on ? "page" : undefined} className="press relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[0.9rem] font-medium tracking-[-0.006em]" style={{ color: on ? "var(--accent)" : "var(--label)" }}>
                 {on && <motion.span layoutId="nav-pill" transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="absolute inset-0 rounded-xl bg-accent-soft" />}

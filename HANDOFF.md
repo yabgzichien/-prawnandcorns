@@ -432,6 +432,16 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Verified: `cd web && npm run check:copy` passed; `npm test` passed (684 tests, 681 passed, 0 failed, 3 skipped); `npx tsc --noEmit` passed; `npm run lint` passed (0 errors, 9 pre-existing warnings); `npm run build` passed. Exercised in headless Chromium against the production build on port 3458 (aborting external Google Fonts requests because the sandbox is offline): verified light interior canvas under `mode=night`, desktop Floor details toggle, 2D and 3D construction zone rendering and notice card, 3D top-down north-up framing, all 4 club event posters at desktop (1280px) and mobile (390px) widths with zero overflow, split `Hide chat` / `Show chat` toggle, and triggering the Outlook road-block notice in `/demo` and reading it in `/demo/mail` with zero page errors.
 - Not verified: full `npm run test:e2e` Playwright suite (existing specs using `waitUntil: "networkidle"` time out in this offline sandbox because external Google Fonts hosts cannot resolve), Safari, Firefox, real mobile devices, low-end GPU FPS measurements, and dark-mode OS preference across non-map pages.
 
+### 10 Dec 2026, Phone nav on top, screen kept on resize and refresh (local only)
+
+- User request (UX-ADR-043). The phone navigation bar is at the top. Crossing 1024 px at `/` while in the chat now opens the assistant panel, and from the dashboard goes to `/today`. A reload keeps the assistant open and the open tool page for that browser tab.
+- Type check, lint on `components` and `state.tsx` (3 existing warnings), copy check and unit tests were run. In the built-in Chromium pane: nav on top at 375 px; widening from phone chat opened the assistant; a reload of `/mail` kept the assistant and the timetable tool page; narrowing from the dashboard went to `/today`. Browser zoom itself, real devices, the on-screen keyboard and Playwright were not tested. Not committed or pushed.
+
+### 10 Dec 2026, No frame around Back to chat (local only)
+
+- User report: Back to chat kept a frame around it. The phone tool screen focused it on opening, so the focus ring showed. The screen itself now takes focus; the ring still shows when someone tabs to the button.
+- Type check and lint on `components/agent`, plus a look in the Chromium pane at 375 px. Real devices not tested. Not committed or pushed.
+
 ### 10 Dec 2026, Synchronize concurrent main updates
 
 - The remote `main` advanced during the first push attempt. Merged its five new commits, including the communication review and Daily Briefing changes, into local `main` without conflicts.
