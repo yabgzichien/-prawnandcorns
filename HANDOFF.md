@@ -397,6 +397,49 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 10 Dec 2026, manual add, edit, and remove in Daily Briefing To-do dialog
+
+- Updated [DailyBriefing.tsx](file:///Users/yang/Project/XMUMAI_Comp/prawnsandcorns/web/src/components/home/DailyBriefing.tsx) so the Daily Briefing `To-do` dialog supports adding a to-do manually (title, section `Study` / `Activities` / `Personal`, optional due date, due time, and description), toggling completion, editing any to-do inline, and removing any to-do, wired to `saveEntry`, `deleteEntry`, and `setTodoDone` from `useApp()`.
+- Added an e2e test in [briefing-dialogs.spec.ts](file:///Users/yang/Project/XMUMAI_Comp/prawnsandcorns/web/tests-e2e/briefing-dialogs.spec.ts) covering manual add, edit, and remove in the `To-do` dialog.
+- Ran: `cd web && npm run check:copy` (passed), `cd web && npm test` (680 tests: 677 pass, 0 fail, 3 skipped), `cd web && npm run lint` (0 errors, 6 pre-existing warnings), `cd web && npm run build` (succeeded), and verified add, edit, and remove live in the built-in browser on `http://localhost:3457/today` (production server left running on port 3457).
+- Not verified: headless Playwright `tests-e2e/briefing-dialogs.spec.ts` timed out on `page.goto("/today")` in this environment (7 of 9 failed with 45s/50s navigation timeout against `127.0.0.1:3456` and `localhost:3457`); mobile 390px viewport overflow check and other browsers/devices were not re-run.
+
+### 10 Dec 2026, match tech stack diagram to deployed XMUM Compass UI theme
+
+- Restyled `docs/figures/tech_architecture_stack.png` to match the deployed `xmum-compass.vercel.app` Today view (warm cream `#FAF6EC` board, `#FCD34D` yellow highlighter title accent, pastel `#CFE5F5` / `#DFD2F2` / `#C4E5D4` / `#F5E29F` cards with `#1A1A1A` borders and offset shadows, crisp white tech tiles with official provider icons).
+- Rebuilt `docs/TECH_ARCHITECTURE.docx` with the updated figure.
+- Ran: visually inspected `docs/figures/tech_architecture_stack.png` and ran `cd web && npm run check:copy` (passed).
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx`. No application source code was modified.
+
+### 10 Dec 2026, minimalistic website-themed tech stack diagram
+
+- Removed `docs/figures/hybrid_rag_agent_flow.png` and its figure from `docs/TECH_ARCHITECTURE.docx`.
+- Redesigned `docs/figures/tech_architecture_stack.png` in a minimalistic style matching the XMUM Compass website theme tokens in `web/src/app/globals.css` (`#f1f5fa` surface, `#ffffff` cards, `#fafbfc` tiles, `#213f68` navy labels, `#527499` accent arrows).
+- Rebuilt `docs/TECH_ARCHITECTURE.docx` with only Figure 1 embedded.
+- Ran: visually inspected `docs/figures/tech_architecture_stack.png` and ran `cd web && npm run check:copy` (passed).
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx`. No application source code was modified.
+
+### 10 Dec 2026, fix architecture diagram flow logic
+
+- Updated `docs/figures/tech_architecture_stack.png` and `docs/figures/hybrid_rag_agent_flow.png` so Frontend connects directly to AI APIs (`OpenRouter API`, `Google Gemini API`) and separately to Backend (`Vercel`, `Next.js API Routes`) which connects to Database and Vector Search (`Supabase`, `pgvector`, `Upstash Redis`), removing the inaccurate Backend to AI APIs arrow.
+- Rebuilt `docs/TECH_ARCHITECTURE.docx` with the updated figures.
+- Ran: visually inspected both PNG figures and ran `cd web && npm run check:copy` (passed).
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx`. No application source code was modified.
+
+### 10 Dec 2026, simplify tech stack figures with Apple design style
+
+- Redesigned `docs/figures/tech_architecture_stack.png` and `docs/figures/hybrid_rag_agent_flow.png` following the `apple-design` skill (translucent glass layers, soft ambient radial depth, SF Pro / system-ui typography with optical sizing and tight display tracking) and removed all tech stack descriptions so only the official provider icons and technology names are shown.
+- Rebuilt `docs/TECH_ARCHITECTURE.docx` with the updated figures.
+- Ran: visually inspected both PNG figures and ran `cd web && npm run check:copy` (passed).
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx`. No application source code was modified.
+
+### 10 Dec 2026, project technical architecture DOCX and coded tech stack figures
+
+- Added `docs/TECH_ARCHITECTURE.docx` documenting the XMUM Compass frontend (Next.js 16.4.6, React 19.3, Tailwind CSS 4, Three.js / React Three Fiber 3D campus map, deterministic local world state), Vercel serverless API layer (`/api/agent`, `/api/briefing`, `/api/transcribe`, `/api/live-token`, `/api/communication-review`, `/api/mock/*`), AI provider gateway (OpenRouter API primary and embeddings, Google Gemini Developer API fallback, Gemini Live voice), Supabase backend (`demo_room_keys` Realtime sync and `pgvector` `kb_chunks` 768-dimension HNSW hybrid RAG), and Upstash Redis rate limiting.
+- Generated two coded architecture figures (rendered via HTML/CSS/SVG in Playwright Chromium at 3x scale using official provider SVG icons, not AI image generation): `docs/figures/tech_architecture_stack.png` and `docs/figures/hybrid_rag_agent_flow.png`.
+- Ran: Python verification on `docs/TECH_ARCHITECTURE.docx` (43 paragraphs, 3 tables, 0 disallowed copy characters), visually inspected both PNG figures, and ran `cd web && npm run check:copy`.
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx` (LibreOffice is not installed in this environment). No application source code was modified, so `npm test`, `npm run lint`, `npm run build`, and `npm run test:e2e` were not run.
+
 ### 9 Dec 2026, follow-up conversations and the repeated question losing its card
 
 - Applied to `main` on 9 Dec 2026 as one cherry-picked commit on top of everyone else's work (53 commits that the phone demo branch did not have). Only the fixes below were brought over, nothing else from `feat/phone-demo-room`. After the merge: `npm run check:copy` passed, `npm test` 673 tests, 670 pass, 0 fail, 3 skipped, `npx tsc --noEmit` clean, `npm run lint` 0 errors. `npm run build` was NOT run on the merged result (the temporary worktree could not resolve `node_modules`). The two live OpenRouter runs below were on the pre-merge branch; the merged code was not re-run live.
