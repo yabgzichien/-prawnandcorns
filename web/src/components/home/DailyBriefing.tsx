@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AlertTriangle, ArrowUpRight, BookOpen, Check, ChevronDown, Clock3, MapPin, SlidersHorizontal, Sparkles, X } from "lucide-react";
-import { TODO_CATEGORIES } from "@/lib/plans/entries";
+import { AlertTriangle, ArrowUpRight, BookOpen, Check, ChevronDown, Clock3, MapPin, Pencil, Plus, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
+import { draftFromTodo, emptyDraft, LIMITS, TODO_CATEGORIES, type EntryDraft, type TodoCategory } from "@/lib/plans/entries";
 import { scheduledAt, timeText } from "@/lib/calendar/timeline";
 import { timeAlerts } from "@/lib/calendar/alerts";
 import { dateLabel } from "@/lib/events/checks";
@@ -31,11 +31,18 @@ export function DailyBriefing() {
   const popupMotion = useRef<Animation | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [openConflict, setOpenConflict] = useState<string | null>(null);
+  const [todoDraft, setTodoDraft] = useState<EntryDraft | null>(null);
+  const [todoError, setTodoError] = useState("");
+  function resetDialogState() {
+    setOpenConflict(null);
+    setTodoDraft(null);
+    setTodoError("");
+    setActive(null);
+  }
   function closePopup() {
     const motion = popupMotion.current;
     if (!motion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setOpenConflict(null);
-      setActive(null);
+      resetDialogState();
       return;
     }
     if (dialog.current?.dataset.closing) return;
@@ -51,7 +58,7 @@ export function DailyBriefing() {
       from,
       { transform: `translate(${x}px, ${y}px) scale(.08, .18)`, opacity: 0 },
     ], { duration: 240, easing: "cubic-bezier(.4,0,1,1)", fill: "both" });
-    popupMotion.current.onfinish = () => { setOpenConflict(null); setActive(null); };
+    popupMotion.current.onfinish = resetDialogState;
   }
   useEffect(() => {
     if (!active) return;
@@ -90,7 +97,7 @@ export function DailyBriefing() {
     } catch { /* Local storage is optional. */ }
     return [];
   }, [localHidden, storedPreferences]);
-  const { studySessions, personalEvents, todos, bookings, submitted } = useApp();
+  const { studySessions, personalEvents, todos, bookings, submitted, saveEntry, deleteEntry, setTodoDone } = useApp();
   const campus = useCampus();
 
   const briefing = useMemo(
@@ -133,6 +140,54 @@ export function DailyBriefing() {
     { title: "On Campus", value: `${campusEvents.length} upcoming`, lines: campusEvents.length ? campusEvents.slice(0, 2).map(event => event.title) : ["No upcoming events listed"] },
   ];
   const empty = (text: string) => <p className="brief-empty">{text}</p>;
+  function submitTodo(event: React.FormEvent) {
+    event.preventDefault();
+    if (!todoDraft) return;
+    const result = saveEntry(todoDraft);
+    if (!result.ok) { setTodoError(result.error); return; }
+    setTodoDraft(null);
+    setTodoError("");
+  }
+  function renderTodoForm(label: string) {
+    if (!todoDraft) return null;
+    const isEdit = Boolean(todoDraft.id);
+    return (
+      <form className="brief-todo-form" onSubmit={submitTodo} aria-label={label}>
+        <div className="brief-todo-form-head">
+          <h3>{isEdit ? "Edit to-do" : "New to-do"}</h3>
+          <button type="button" className="brief-todo-cancel" onClick={() => { setTodoDraft(null); setTodoError(""); }}>Cancel</button>
+        </div>
+        <label className="brief-todo-field">
+          <span>Title</span>
+          <input type="text" required maxLength={LIMITS.title} value={todoDraft.title} onChange={e => { setTodoDraft({ ...todoDraft, title: e.target.value }); setTodoError(""); }} placeholder="What needs to be done?" autoFocus />
+        </label>
+        <div className="brief-todo-field-row">
+          <label className="brief-todo-field">
+            <span>Section</span>
+            <select value={todoDraft.category ?? "Study"} onChange={e => setTodoDraft({ ...todoDraft, category: e.target.value as TodoCategory })}>
+              {TODO_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+          <label className="brief-todo-field">
+            <span>Due date</span>
+            <input type="date" value={todoDraft.date} onChange={e => { setTodoDraft({ ...todoDraft, date: e.target.value }); setTodoError(""); }} />
+          </label>
+          <label className="brief-todo-field">
+            <span>Due time</span>
+            <input type="time" value={todoDraft.start} onChange={e => { setTodoDraft({ ...todoDraft, start: e.target.value }); setTodoError(""); }} />
+          </label>
+        </div>
+        <label className="brief-todo-field">
+          <span>Description</span>
+          <textarea rows={2} maxLength={LIMITS.description} value={todoDraft.description ?? ""} onChange={e => { setTodoDraft({ ...todoDraft, description: e.target.value }); setTodoError(""); }} placeholder="Optional notes" />
+        </label>
+        {todoError && <p className="brief-todo-error" role="alert">{todoError}</p>}
+        <div className="brief-todo-form-actions">
+          <button type="submit" className="brief-todo-save">{isEdit ? "Save changes" : "Add to-do"}</button>
+        </div>
+      </form>
+    );
+  }
   return (<>
     <style>{`
 .brief-blocks button { cursor: pointer; }
@@ -200,7 +255,28 @@ export function DailyBriefing() {
 .brief-dialog.brief-dialog .brief-todo-copy { flex: 1 1 120px; min-width: 0; }
 .brief-dialog.brief-dialog .brief-todo-copy > p { margin: 0; }
 .brief-dialog.brief-dialog .brief-todo-copy > .brief-todo-description { margin-top: 3px; color: #586253; font-size: .76rem; line-height: 1.5; white-space: pre-wrap; }
-.brief-dialog.brief-dialog .brief-todo-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.brief-dialog.brief-dialog .brief-todo-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.brief-dialog.brief-dialog .brief-todo-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.brief-dialog.brief-dialog .brief-todo-add,
+.brief-dialog.brief-dialog .brief-todo-save { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 7px 14px; border: 1.5px solid #24251f; border-radius: 10px; background: #ffd361; color: #24251f; font-size: .84rem; font-weight: 700; box-shadow: 2px 2px 0 #24251f; cursor: pointer; }
+.brief-dialog.brief-dialog .brief-todo-add:active,
+.brief-dialog.brief-dialog .brief-todo-save:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #24251f; }
+.brief-dialog.brief-dialog .brief-todo-check { display: grid; place-items: center; flex: none; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 1.5px solid #586253; border-radius: 8px; background: #fffef9; color: #fffef9; cursor: pointer; }
+.brief-dialog.brief-dialog .brief-todo-check[aria-pressed="true"] { border-color: #294e54; background: #294e54; }
+.brief-dialog.brief-dialog .brief-todo-icon-btn { display: grid; place-items: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid #a3a694; border-radius: 9px; background: #faf7ed; color: #24251f; cursor: pointer; }
+.brief-dialog.brief-dialog .brief-todo-icon-btn[data-tone="danger"] { color: #8b3328; border-color: #d7a69b; background: #fdf3f0; }
+.brief-dialog.brief-dialog .brief-completed { text-decoration: line-through; color: #586253; }
+.brief-dialog.brief-dialog .brief-todo-form { display: grid; gap: 10px; width: 100%; margin: 0 0 14px; padding: 14px; border: 1.5px solid #24251f; border-radius: 12px; background: #fffef9; box-sizing: border-box; }
+.brief-dialog.brief-dialog li > .brief-todo-form { margin: 0; padding: 4px 0 0; border: 0; }
+.brief-dialog.brief-dialog .brief-todo-form-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.brief-dialog.brief-dialog .brief-todo-cancel { min-height: 36px; padding: 4px 10px; border: 1px solid #a3a694; border-radius: 8px; background: #eeeee3; color: #24251f; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.brief-dialog.brief-dialog .brief-todo-field { display: grid; gap: 4px; min-width: 0; }
+.brief-dialog.brief-dialog .brief-todo-field > span { color: #586253; font-size: .72rem; font-weight: 700; }
+.brief-dialog.brief-dialog .brief-todo-field :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px; border: 1px solid #a3a694; border-radius: 9px; background: #faf7ed; color: #24251f; font: inherit; font-size: 16px; box-sizing: border-box; }
+.brief-dialog.brief-dialog .brief-todo-field textarea { min-height: 62px; resize: vertical; }
+.brief-dialog.brief-dialog .brief-todo-field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.brief-dialog.brief-dialog .brief-todo-error { margin: 0; color: #8b3328; font-size: .8rem; font-weight: 600; }
+.brief-dialog.brief-dialog .brief-todo-form-actions { display: flex; justify-content: flex-end; }
 .brief-dialog.brief-dialog .brief-conflict-button { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 5px 8px; border: 1px solid #b58b38; border-radius: 9px; background: #fff0c5; color: #725015; font-size: .72rem; font-weight: 700; cursor: pointer; }
 .brief-dialog.brief-dialog .brief-conflict-note { flex: 1 0 100%; padding: 8px 10px; border: 1px solid #b58b38; border-radius: 9px; background: #fff0c5; color: #725015; font-size: .78rem; line-height: 1.45; }
 .brief-dialog.brief-dialog .brief-due-badge-small { flex-basis: 128px; width: 128px; padding: 6px 8px; border-radius: 10px; font-size: .68rem; }
@@ -302,12 +378,16 @@ export function DailyBriefing() {
           const urgency = Date.parse(item.due) <= DEMO_NOW.getTime() ? "overdue" : urgentIds.has(item.id) ? "urgent" : "upcoming";
           return <li key={item.id} className="brief-deadline-row"><h3>{item.title}</h3><span className="brief-due-badge" data-urgency={urgency}><strong>{urgency === "overdue" ? "Overdue" : urgency === "urgent" ? "Urgent" : "Upcoming"}</strong><span>Due {dateLabel(item.due.slice(0, 10))}</span></span></li>;
         })}</ul> : empty("No outstanding deadlines."))}
-        {active === "To-do" && TODO_CATEGORIES.map(category => <section className="brief-detail-group" key={category}><h3>{category}</h3>{todos.some(t => (t.category ?? "Study") === category) ? <ul className="brief-detail-list">{todos.filter(t => (t.category ?? "Study") === category).map(t => {
-          const dueIn = t.due ? Date.parse(`${t.due}T${t.time ?? "23:59"}:00+08:00`) - DEMO_NOW.getTime() : Infinity;
-          const urgency = t.done ? "completed" : !t.due ? "none" : dueIn <= 0 ? "overdue" : dueIn <= 86_400_000 ? "urgent" : "upcoming";
-          const conflict = !t.done && t.due && t.time ? scheduledAt(timeline, t.due, t.time)[0] : undefined;
-          return <li key={t.id} className="brief-todo-row"><div className="brief-todo-copy"><p className={t.done ? "brief-completed" : undefined}>{t.title}</p>{t.description && <p className="brief-todo-description">{t.description}</p>}</div><div className="brief-todo-actions">{conflict && <button type="button" className="brief-conflict-button" aria-label={`Show schedule overlap for ${t.title}`} aria-expanded={openConflict === t.id} onClick={() => setOpenConflict(openConflict === t.id ? null : t.id)}><AlertTriangle size={15} aria-hidden /> Overlap</button>}<span className="brief-due-badge brief-due-badge-small" data-urgency={urgency}><strong>{t.done ? "Completed" : urgency === "none" ? "No due date" : urgency === "overdue" ? "Overdue" : urgency === "urgent" ? "Urgent" : "Upcoming"}</strong>{t.due && <span>Due {dateLabel(t.due)}</span>}</span></div>{conflict && openConflict === t.id && <div className="brief-conflict-note" role="status">Due during {conflict.title}, {timeText(conflict)}.</div>}</li>;
-        })}</ul> : empty("No tasks in this section.")}</section>)}
+        {active === "To-do" && <>
+          {todoDraft && !todoDraft.id ? renderTodoForm("New to-do") : <div className="brief-todo-toolbar"><button type="button" className="brief-todo-add" onClick={() => { setTodoError(""); setTodoDraft({ ...emptyDraft("todo"), category: "Study" }); }}><Plus size={16} aria-hidden="true" /> Add to-do</button></div>}
+          {TODO_CATEGORIES.map(category => <section className="brief-detail-group" key={category}><h3>{category}</h3>{todos.some(t => (t.category ?? "Study") === category) ? <ul className="brief-detail-list">{todos.filter(t => (t.category ?? "Study") === category).map(t => {
+            if (todoDraft?.id === t.id) return <li key={t.id} className="brief-todo-row">{renderTodoForm(`Edit ${t.title}`)}</li>;
+            const dueIn = t.due ? Date.parse(`${t.due}T${t.time ?? "23:59"}:00+08:00`) - DEMO_NOW.getTime() : Infinity;
+            const urgency = t.done ? "completed" : !t.due ? "none" : dueIn <= 0 ? "overdue" : dueIn <= 86_400_000 ? "urgent" : "upcoming";
+            const conflict = !t.done && t.due && t.time ? scheduledAt(timeline, t.due, t.time)[0] : undefined;
+            return <li key={t.id} className="brief-todo-row"><button type="button" className="brief-todo-check" aria-pressed={t.done} aria-label={`Mark ${t.title} as ${t.done ? "open" : "completed"}`} onClick={() => setTodoDone(t.id, !t.done)}>{t.done && <Check size={15} aria-hidden="true" />}</button><div className="brief-todo-copy"><p className={t.done ? "brief-completed" : undefined}>{t.title}</p>{t.description && <p className="brief-todo-description">{t.description}</p>}</div><div className="brief-todo-actions">{conflict && <button type="button" className="brief-conflict-button" aria-label={`Show schedule overlap for ${t.title}`} aria-expanded={openConflict === t.id} onClick={() => setOpenConflict(openConflict === t.id ? null : t.id)}><AlertTriangle size={15} aria-hidden /> Overlap</button>}<span className="brief-due-badge brief-due-badge-small" data-urgency={urgency}><strong>{t.done ? "Completed" : urgency === "none" ? "No due date" : urgency === "overdue" ? "Overdue" : urgency === "urgent" ? "Urgent" : "Upcoming"}</strong>{t.due && <span>Due {dateLabel(t.due)}</span>}</span><button type="button" className="brief-todo-icon-btn" aria-label={`Edit ${t.title}`} onClick={() => { setTodoError(""); setTodoDraft({ ...draftFromTodo(t), category: t.category ?? "Study" }); }}><Pencil size={15} aria-hidden="true" /></button><button type="button" className="brief-todo-icon-btn" data-tone="danger" aria-label={`Remove ${t.title}`} onClick={() => { if (todoDraft?.id === t.id) { setTodoDraft(null); setTodoError(""); } deleteEntry("todo", t.id); }}><Trash2 size={15} aria-hidden="true" /></button></div>{conflict && openConflict === t.id && <div className="brief-conflict-note" role="status">Due during {conflict.title}, {timeText(conflict)}.</div>}</li>;
+          })}</ul> : empty("No tasks in this section.")}</section>)}
+        </>}
         {active === "Smart Breaks" && (gap ? <section className="brief-gap" aria-label="Free time today">
           <p className="brief-gap-label"><Clock3 size={16} aria-hidden="true" /> Free time today</p>
           <div className="brief-gap-duration"><strong>{Math.floor(gap.minutes / 60) > 0 ? `${Math.floor(gap.minutes / 60)}h` : ""}{gap.minutes % 60 > 0 ? ` ${gap.minutes % 60}m` : ""}</strong><span>available</span></div>

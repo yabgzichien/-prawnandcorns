@@ -2,14 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarPlus, CalendarX2, DoorOpen, MapPin } from "lucide-react";
+import { CalendarX2, DoorOpen, MapPin } from "lucide-react";
 import { COURSE_BY_ID, type ClassSession } from "@/lib/data/academics";
 import { PLACE_BY_ID, ROOM_BY_CODE } from "@/lib/data/campus";
 import { atDay, dateShort } from "@/lib/time";
 import { classesOn, TODAY_IDX, statusText } from "@/lib/schedule";
-import { download, timetableICS } from "@/lib/ics";
 import { Item, PageHeader, Pill, Segmented, Stagger, toneClass } from "@/components/ui/kit";
-import { useApp } from "@/lib/state";
 import { ReplacementPanel } from "@/components/replacement/ReplacementPanel";
 import { useCampus } from "@/lib/sync/CampusProvider";
 
@@ -19,13 +17,11 @@ const HOURS = Array.from({ length: 11 }, (_, i) => 8 + i);
 export function TimetableView({ initialDay, onDayChange }: { initialDay?: number | null; onDayChange?: (day: number | null) => void } = {}) {
   const [view, setView] = useState<"day" | "week">(initialDay === null ? "week" : "day");
   const [day, setDay] = useState(initialDay ?? TODAY_IDX);
-  const { showToast } = useApp();
   const { data } = useCampus();
   const list = classesOn(day, data.classes);
   return (
     <div>
-      <PageHeader eyebrow="Semester 1, Week 10" title="Timetable"
-        action={<button onClick={() => { download("xmum-timetable.ics", timetableICS(data.classes)); showToast("Timetable exported to calendar file"); }} className="press btn btn-plain"><CalendarPlus size={17} /> Export .ics</button>} />
+      <PageHeader eyebrow="Semester 1, Week 10" title="Timetable" />
 
       <ReplacementPanel onShowDay={(d) => { setView("day"); setDay(d); onDayChange?.(d); }} />
 
