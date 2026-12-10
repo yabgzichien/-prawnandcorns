@@ -397,6 +397,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 10 Dec 2026, remove Export .ics button from Timetable and merge to main
+
+- Removed the `Export .ics` button and its unused `CalendarPlus`, `download`, `timetableICS`, `useApp`, and `showToast` imports/hook from [TimetableView.tsx](file:///Users/yang/Project/XMUMAI_Comp/prawnsandcorns/web/src/components/pages/TimetableView.tsx).
+- Ran: `cd web && npm run check:copy` (passed), `cd web && npm test` (680 tests: 677 pass, 0 fail, 3 skipped), `cd web && npm run lint` (0 errors, 6 pre-existing warnings), and `cd web && npm run build` (succeeded).
+- Not verified: browser visual check on `/timetable` after removing the button and `npm run test:e2e`.
+
 ### 10 Dec 2026, manual add, edit, and remove in Daily Briefing To-do dialog
 
 - Updated [DailyBriefing.tsx](file:///Users/yang/Project/XMUMAI_Comp/prawnsandcorns/web/src/components/home/DailyBriefing.tsx) so the Daily Briefing `To-do` dialog supports adding a to-do manually (title, section `Study` / `Activities` / `Personal`, optional due date, due time, and description), toggling completion, editing any to-do inline, and removing any to-do, wired to `saveEntry`, `deleteEntry`, and `setTodoDone` from `useApp()`.
