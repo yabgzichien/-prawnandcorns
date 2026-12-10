@@ -23,23 +23,22 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   });
 }
 
-test("the assistant lists every campus tool, and each opens inside the chat with the others still in reach", async ({ page }) => {
+test("the assistant lists every campus tool, and on phones each opens on its own screen with the others still in reach", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/hub", { waitUntil: "networkidle" });
   const home = new URL("/", page.url()).href;
   await expect(page).toHaveURL(home);
   const tools = page.getByRole("navigation", { name: "Campus tools" });
-  // The empty phone chat features three tools; opening one puts every campus tool in the bar.
-  await expect(tools.getByRole("button")).toHaveCount(3);
   await tools.getByRole("button", { name: "Timetable", exact: true }).click();
-  await expect(tools.getByRole("button")).toHaveCount(9);
+  const screen = page.getByRole("dialog", { name: "Campus tool" });
   for (const service of services) {
-    await tools.getByRole("button", { name: service.name, exact: true }).click();
-    await expect(page.locator(`[data-tool-card="${service.section}"]`).last()).toBeVisible();
+    await screen.getByRole("button", { name: "Campus tools", exact: true }).click();
+    await screen.getByRole("button", { name: service.name, exact: true }).click();
+    await expect(screen.locator(`[data-tool-page="${service.section}"]`)).toBeVisible();
     await expect(page).toHaveURL(home);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), service.name).toBeLessThanOrEqual(390);
-    // the tools stay in a bar above the chat, with the open one marked
-    await expect(tools.getByRole("button", { name: service.name, exact: true })).toHaveAttribute("aria-current", "true");
   }
+  await screen.getByRole("button", { name: "Back to chat" }).click();
+  await expect(screen).toBeHidden();
 });

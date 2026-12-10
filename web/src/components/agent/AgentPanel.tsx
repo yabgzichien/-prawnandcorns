@@ -1097,19 +1097,17 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (section) {
       setInput("");
       setPrefillHint(null);
-      if (desktop) {
-        const createdAt = new Date().toISOString();
-        const title = SECTIONS.find((s) => s.id === section)!.title;
-        commitConversation({
-          ...current,
-          title: current.titleSource === "auto" && current.messages.length === 0 && !current.branchedFromId ? title : current.title,
-          updatedAt: createdAt,
-          messages: [...current.messages,
-            { id: ++idRef.current, role: "user", text, createdAt },
-            { id: ++idRef.current, role: "agent", text: `Opened ${title}.`, plan: [], step: -1, tools: [], cards: [], done: true, status: "complete", mode: "demo", model: "demo", createdAt },
-          ],
-        }, !current.temporary);
-      }
+      const createdAt = new Date().toISOString();
+      const title = SECTIONS.find((s) => s.id === section)!.title;
+      commitConversation({
+        ...current,
+        title: current.titleSource === "auto" && current.messages.length === 0 && !current.branchedFromId ? title : current.title,
+        updatedAt: createdAt,
+        messages: [...current.messages,
+          { id: ++idRef.current, role: "user", text, createdAt },
+          { id: ++idRef.current, role: "agent", text: `Opened ${title}.`, plan: [], step: -1, tools: [], cards: [], done: true, status: "complete", mode: "demo", model: "demo", createdAt },
+        ],
+      }, !current.temporary);
       openToolRef.current?.(section);
       return;
     }
@@ -1119,7 +1117,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     setSessionNotice(null);
     setReplyDraft(null);
     await executePromptOnConv(current, text, pic?.file, undefined, undefined, undefined, reference);
-  }, [executePromptOnConv, picture, replyDraft, running, liveConversationId, desktop, commitConversation]);
+  }, [executePromptOnConv, picture, replyDraft, running, liveConversationId, commitConversation]);
 
   const attachPicture = useCallback((file: File | null | undefined) => {
     if (!file) return;
@@ -1600,60 +1598,21 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     });
   }, [run]);
 
-  // Wide screens show a campus tool as its own page beside the chat; narrow ones show it as a card in the chat. No model call.
+  // A campus tool is its own page: beside the chat on wide screens, over it on narrow ones. No messages, no model call.
   const openTool = useCallback((section: HubSection, focus?: string, from?: ToolPageState) => {
-    const tool = SECTIONS.find((s) => s.id === section);
-    if (!tool) return;
-    const createTask = (conversationId: string) => section === "timetable" ? createWorkspaceTask(conversationId, { kind: "timetable", day: 0 })
+    if (!SECTIONS.some((s) => s.id === section)) return;
+    const conversationId = activeConvRef.current.id;
+    const key = `${conversationId}:${section}`;
+    const kept = getWorkspaceTask(toolTasks[key] ?? null);
+    const task = kept ?? (section === "timetable" ? createWorkspaceTask(conversationId, { kind: "timetable", day: 0 })
       : section === "assignments" ? createWorkspaceTask(conversationId, { kind: "assignments", assignmentIds: [] })
       : section === "map" ? createWorkspaceTask(conversationId, { kind: "map", destination: null })
-      : section === "bookings" ? createWorkspaceTask(conversationId, { kind: "library", selection: null }) : null;
-    if (desktop) {
-      const conversationId = activeConvRef.current.id;
-      const key = `${conversationId}:${section}`;
-      const kept = getWorkspaceTask(toolTasks[key] ?? null);
-      const taskId = (kept ?? createTask(conversationId))?.id;
-      if (taskId) setToolTasks((all) => ({ ...all, [key]: taskId }));
-      setToolPage({ section, conversationId, taskId, focus, from });
-      setHistoryOpen(false);
-      return;
-    }
-    if (running || abort.current || liveConversationId) return;
-    cancelReactionFeedback();
-    setReplyDraft(null);
-    setHelpOpen(false);
-    setPrefillHint(null);
-    // show the tool from its top, not the end of a long timetable
-    nearBottomRef.current = false;
-    const conv = activeConvRef.current;
-    const nowIso = new Date().toISOString();
-    const text = `Open ${tool.title}`;
-    const task = createTask(conv.id);
-    const userMsg: PersistedChatMessage = { id: ++idRef.current, role: "user", text, createdAt: nowIso };
-    const agentMsg: PersistedAgentMessage = {
-      id: ++idRef.current, role: "agent", plan: [], step: -1, tools: [],
-      text: `Here is ${tool.title}. Ask me anything about it below.`,
-      cards: [{ kind: "tool", section, ...(task ? { taskId: task.id } : {}) }], done: true, status: "complete", mode: "demo", model: "demo", createdAt: nowIso,
-    };
-    commitConversation({
-      ...conv,
-      title: conv.titleSource === "auto" && conv.messages.length === 0 && !conv.branchedFromId ? tool.title : conv.title,
-      updatedAt: nowIso,
-      messages: [...conv.messages, userMsg, agentMsg],
-    }, !conv.temporary);
-    window.setTimeout(() => {
-      const el = scroller.current;
-      if (!el) return;
-      const cards = el.querySelectorAll<HTMLElement>("[data-tool-card]");
-      const card = cards[cards.length - 1];
-      if (!card) return;
-      // scrollIntoView can also scroll the overflow-hidden chat shell and clip its header.
-      el.scrollTo({
-        top: el.scrollTop + card.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientTop,
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
-    }, 350);
-  }, [commitConversation, desktop, toolTasks, running, liveConversationId, cancelReactionFeedback]);
+      : section === "bookings" ? createWorkspaceTask(conversationId, { kind: "library", selection: null }) : null);
+    const taskId = task?.id;
+    if (taskId) setToolTasks((all) => ({ ...all, [key]: taskId }));
+    setToolPage({ section, conversationId, taskId, focus, from });
+    setHistoryOpen(false);
+  }, [toolTasks]);
   useEffect(() => { openToolRef.current = openTool; }, [openTool]);
   useEffect(() => {
     const select = (event: Event) => openTool((event as CustomEvent<HubSection>).detail);
@@ -1741,6 +1700,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   };
 
   const split = desktop && !inline ? toolPage : null;
+  const cover = split ? null : toolPage;
   // beside a tool page the chat is a narrow column, so it takes the side panel styling
   const isExpanded = split ? false : inline ? todayFullscreen : layoutMode === "fullscreen";
   const isFullscreenDesktop = desktop && isExpanded;
@@ -1773,6 +1733,16 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         className="relative flex min-h-0 flex-1 overflow-hidden rounded-[inherit]"
       >
         {split && <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => setToolPage(split.from ?? null)} onLeave={dismiss} />}
+        {cover && (
+          <dialog
+            ref={(el) => { if (el && !el.open) el.showModal(); }}
+            aria-label="Campus tool"
+            onCancel={(event) => { event.preventDefault(); event.stopPropagation(); setToolPage(cover.from ?? null); }}
+            className="m-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-surface p-0 text-label"
+          >
+            <ToolPage section={cover.section} focus={cover.focus} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => setToolPage(cover.from ?? null)} onLeave={dismiss} />
+          </dialog>
+        )}
         {/* "contents" keeps the normal layout; beside a tool page this wrapper is the chat column */}
         <div className={split ? "relative flex min-h-0 w-[clamp(380px,21%,440px)] shrink-0 overflow-hidden" : "contents"}>
         {mobileHistory ? <>

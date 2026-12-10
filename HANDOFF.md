@@ -396,6 +396,10 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 10 Dec 2026, Phones open campus tools on their own screen (local only)
+
+- User report: on mobile the timetable, assignments and other tools still showed as cards in the chat. Below 1024 px a tool now opens as a full screen dialog with the same tool page as wide screens, with Back to chat and the Campus tools menu (UX-ADR-038). Tool buttons add no messages; typing "open ..." adds "Opened X." on all sizes. Saved tool cards still render. `design-system` and `desktop` browser specs updated to match.
+- Type check and lint on `components/agent` were run. In the built-in Chromium pane at 375 px the timetable opened full screen, all nine tools switched with no sideways overflow, Back to chat closed it and typing "open assignments" opened it. Escape, the phone's back gesture, real devices and Playwright were not tested. Not committed or pushed.
 
 ### 9 Dec 2026, follow-up conversations and the repeated question losing its card
 

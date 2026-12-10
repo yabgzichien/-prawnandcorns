@@ -1022,3 +1022,20 @@ Acceptance: The warning updates with date and time edits, appears after saving a
 **Decision:** Keep the chat interaction. Both surfaces call one upcoming-event filter using the fixed demo clock. Explicit upcoming club or campus event questions use a deterministic local answer even when AI mode is selected. General club recommendations still use the existing assistant route.
 
 **Acceptance:** The shortcut names every event in the On Campus popup in the same order, with its stored date, time and venue. It sends no model request for that listing. Ended events are excluded against the demo clock, and the answer labels the records fictional.
+
+## UX-ADR-038: Phones open each tool on its own screen
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** On phones a campus tool still opened as a card inside the conversation, so it did not match the separate page shown on wide screens.
+
+**Options reviewed:**
+
+- Keep the card in the chat. No change, but it is what was reported as wrong.
+- Go to the `/hub` route. A real page, but it leaves the conversation and drops the open task context.
+- Cover the chat with the same tool page used on wide screens, as a full screen dialog with Back to chat.
+
+**Decision:** The third option, below 1024 px. This replaces the narrow screen part of the split view decision. Opening a tool from a button adds no messages; typing "open ..." adds the same short note as on wide screens. Tool cards in saved conversations still render.
+
+**Acceptance:** Each tool opens full screen at 375 px without sideways scrolling, the tool bar switches tools, and Back to chat or Escape returns to the conversation.

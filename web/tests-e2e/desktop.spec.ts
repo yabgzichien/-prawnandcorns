@@ -121,6 +121,6 @@ test("calendar, chat and navigation", async ({page}) => {
   await page.getByRole("button",{name:"Add attachments or tools"}).click();
   await page.getByRole("button",{name:"Explore tools",exact:true}).click();
   await page.getByRole("region",{name:"Explore tools"}).getByRole("button",{name:/^Timetable/}).click();
-  await expect(page.locator('[data-tool-card="timetable"]')).toBeVisible();
+  await expect(page.locator('[data-tool-page="timetable"]')).toBeVisible();
   await expect(page).toHaveURL(new URL("/", page.url()).href);
 });
