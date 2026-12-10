@@ -81,6 +81,32 @@ test("To-do uses smaller matching due-date badges", async ({ page }) => {
   expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
 });
 
+test("To-do dialog can add, edit, and remove a manual task", async ({ page }) => {
+  await page.goto("/today");
+  await page.locator(".brief-blocks > button").filter({ has: page.locator("span", { hasText: /^To-do$/ }) }).click();
+  const dialog = page.getByRole("dialog");
+
+  await dialog.getByRole("button", { name: "Add to-do" }).click();
+  await dialog.getByLabel("Title").fill("Revise lecture 4");
+  await dialog.getByLabel("Section").selectOption("Activities");
+  await dialog.getByLabel("Description").fill("Bring summary sheet");
+  await dialog.getByRole("button", { name: "Add to-do" }).click();
+
+  const row = dialog.getByRole("listitem").filter({ hasText: "Revise lecture 4" });
+  await expect(row).toBeVisible();
+  await expect(row.locator(".brief-todo-description")).toHaveText("Bring summary sheet");
+
+  await row.getByRole("button", { name: "Edit Revise lecture 4" }).click();
+  await dialog.getByLabel("Title").fill("Revise lecture 5");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+
+  const updated = dialog.getByRole("listitem").filter({ hasText: "Revise lecture 5" });
+  await expect(updated).toBeVisible();
+
+  await updated.getByRole("button", { name: "Remove Revise lecture 5" }).click();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Revise lecture 5" })).toHaveCount(0);
+});
+
 test("deadline dates sit in coloured urgency badges beside assignment names", async ({ page }) => {
   await page.goto("/today");
   await page.locator(".brief-blocks > button").filter({ hasText: "Deadlines" }).click();

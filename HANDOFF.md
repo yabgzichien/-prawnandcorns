@@ -505,6 +505,55 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - User report: on mobile the timetable, assignments and other tools still showed as cards in the chat. Below 1024 px a tool now opens as a full screen dialog with the same tool page as wide screens, with Back to chat and the Campus tools menu (UX-ADR-038). Tool buttons add no messages; typing "open ..." adds "Opened X." on all sizes. Saved tool cards still render. `design-system` and `desktop` browser specs updated to match.
 - Type check and lint on `components/agent` were run. In the built-in Chromium pane at 375 px the timetable opened full screen, all nine tools switched with no sideways overflow, Back to chat closed it and typing "open assignments" opened it. Escape, the phone's back gesture, real devices and Playwright were not tested. Not committed or pushed.
 
+### 10 Dec 2026, remove Export .ics button from Timetable and merge to main
+
+- Removed the `Export .ics` button and its unused `CalendarPlus`, `download`, `timetableICS`, `useApp`, and `showToast` imports/hook from [TimetableView.tsx](file:///Users/yang/Project/XMUMAI_Comp/prawnsandcorns/web/src/components/pages/TimetableView.tsx).
+- Ran: `cd web && npm run check:copy` (passed), `cd web && npm test` (680 tests: 677 pass, 0 fail, 3 skipped), `cd web && npm run lint` (0 errors, 6 pre-existing warnings), and `cd web && npm run build` (succeeded).
+- Not verified: browser visual check on `/timetable` after removing the button and `npm run test:e2e`.
+
+### 10 Dec 2026, manual add, edit, and remove in Daily Briefing To-do dialog
+
+- Updated [DailyBriefing.tsx](file:///Users/yang/Project/XMUMAI_Comp/prawnsandcorns/web/src/components/home/DailyBriefing.tsx) so the Daily Briefing `To-do` dialog supports adding a to-do manually (title, section `Study` / `Activities` / `Personal`, optional due date, due time, and description), toggling completion, editing any to-do inline, and removing any to-do, wired to `saveEntry`, `deleteEntry`, and `setTodoDone` from `useApp()`.
+- Added an e2e test in [briefing-dialogs.spec.ts](file:///Users/yang/Project/XMUMAI_Comp/prawnsandcorns/web/tests-e2e/briefing-dialogs.spec.ts) covering manual add, edit, and remove in the `To-do` dialog.
+- Ran: `cd web && npm run check:copy` (passed), `cd web && npm test` (680 tests: 677 pass, 0 fail, 3 skipped), `cd web && npm run lint` (0 errors, 6 pre-existing warnings), `cd web && npm run build` (succeeded), and verified add, edit, and remove live in the built-in browser on `http://localhost:3457/today` (production server left running on port 3457).
+- Not verified: headless Playwright `tests-e2e/briefing-dialogs.spec.ts` timed out on `page.goto("/today")` in this environment (7 of 9 failed with 45s/50s navigation timeout against `127.0.0.1:3456` and `localhost:3457`); mobile 390px viewport overflow check and other browsers/devices were not re-run.
+
+### 10 Dec 2026, match tech stack diagram to deployed XMUM Compass UI theme
+
+- Restyled `docs/figures/tech_architecture_stack.png` to match the deployed `xmum-compass.vercel.app` Today view (warm cream `#FAF6EC` board, `#FCD34D` yellow highlighter title accent, pastel `#CFE5F5` / `#DFD2F2` / `#C4E5D4` / `#F5E29F` cards with `#1A1A1A` borders and offset shadows, crisp white tech tiles with official provider icons).
+- Rebuilt `docs/TECH_ARCHITECTURE.docx` with the updated figure.
+- Ran: visually inspected `docs/figures/tech_architecture_stack.png` and ran `cd web && npm run check:copy` (passed).
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx`. No application source code was modified.
+
+### 10 Dec 2026, minimalistic website-themed tech stack diagram
+
+- Removed `docs/figures/hybrid_rag_agent_flow.png` and its figure from `docs/TECH_ARCHITECTURE.docx`.
+- Redesigned `docs/figures/tech_architecture_stack.png` in a minimalistic style matching the XMUM Compass website theme tokens in `web/src/app/globals.css` (`#f1f5fa` surface, `#ffffff` cards, `#fafbfc` tiles, `#213f68` navy labels, `#527499` accent arrows).
+- Rebuilt `docs/TECH_ARCHITECTURE.docx` with only Figure 1 embedded.
+- Ran: visually inspected `docs/figures/tech_architecture_stack.png` and ran `cd web && npm run check:copy` (passed).
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx`. No application source code was modified.
+
+### 10 Dec 2026, fix architecture diagram flow logic
+
+- Updated `docs/figures/tech_architecture_stack.png` and `docs/figures/hybrid_rag_agent_flow.png` so Frontend connects directly to AI APIs (`OpenRouter API`, `Google Gemini API`) and separately to Backend (`Vercel`, `Next.js API Routes`) which connects to Database and Vector Search (`Supabase`, `pgvector`, `Upstash Redis`), removing the inaccurate Backend to AI APIs arrow.
+- Rebuilt `docs/TECH_ARCHITECTURE.docx` with the updated figures.
+- Ran: visually inspected both PNG figures and ran `cd web && npm run check:copy` (passed).
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx`. No application source code was modified.
+
+### 10 Dec 2026, simplify tech stack figures with Apple design style
+
+- Redesigned `docs/figures/tech_architecture_stack.png` and `docs/figures/hybrid_rag_agent_flow.png` following the `apple-design` skill (translucent glass layers, soft ambient radial depth, SF Pro / system-ui typography with optical sizing and tight display tracking) and removed all tech stack descriptions so only the official provider icons and technology names are shown.
+- Rebuilt `docs/TECH_ARCHITECTURE.docx` with the updated figures.
+- Ran: visually inspected both PNG figures and ran `cd web && npm run check:copy` (passed).
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx`. No application source code was modified.
+
+### 10 Dec 2026, project technical architecture DOCX and coded tech stack figures
+
+- Added `docs/TECH_ARCHITECTURE.docx` documenting the XMUM Compass frontend (Next.js 16.4.6, React 19.3, Tailwind CSS 4, Three.js / React Three Fiber 3D campus map, deterministic local world state), Vercel serverless API layer (`/api/agent`, `/api/briefing`, `/api/transcribe`, `/api/live-token`, `/api/communication-review`, `/api/mock/*`), AI provider gateway (OpenRouter API primary and embeddings, Google Gemini Developer API fallback, Gemini Live voice), Supabase backend (`demo_room_keys` Realtime sync and `pgvector` `kb_chunks` 768-dimension HNSW hybrid RAG), and Upstash Redis rate limiting.
+- Generated two coded architecture figures (rendered via HTML/CSS/SVG in Playwright Chromium at 3x scale using official provider SVG icons, not AI image generation): `docs/figures/tech_architecture_stack.png` and `docs/figures/hybrid_rag_agent_flow.png`.
+- Ran: Python verification on `docs/TECH_ARCHITECTURE.docx` (43 paragraphs, 3 tables, 0 disallowed copy characters), visually inspected both PNG figures, and ran `cd web && npm run check:copy`.
+- Not verified: Word / LibreOffice desktop rendering of `docs/TECH_ARCHITECTURE.docx` (LibreOffice is not installed in this environment). No application source code was modified, so `npm test`, `npm run lint`, `npm run build`, and `npm run test:e2e` were not run.
+
 ### 9 Dec 2026, follow-up conversations and the repeated question losing its card
 
 - Applied to `main` on 9 Dec 2026 as one cherry-picked commit on top of everyone else's work (53 commits that the phone demo branch did not have). Only the fixes below were brought over, nothing else from `feat/phone-demo-room`. After the merge: `npm run check:copy` passed, `npm test` 673 tests, 670 pass, 0 fail, 3 skipped, `npx tsc --noEmit` clean, `npm run lint` 0 errors. `npm run build` was NOT run on the merged result (the temporary worktree could not resolve `node_modules`). The two live OpenRouter runs below were on the pre-merge branch; the merged code was not re-run live.
@@ -3104,3 +3153,14 @@ Entry format: **date, title.** Files. What and why. Verified. Not verified or un
 - Reused briefing calculations and the existing assistant tool handler. Added staggered landing motion with reduced-motion support and compact sticky navigation.
 - TypeScript and copy checks passed. Chromium on localhost rendered five blocks and nine tiles, expanded the calendar, opened and closed the assistant from all nine tiles, and fit the Today page at 390px without horizontal overflow. The sandboxed Playwright suite could not launch its browser. Used the installed Chromium for these targeted checks.
 - Full regression suite, build, other browsers, real devices and frame-by-frame motion were not verified.
+
+### 10 Dec 2026, AI wording review on the public site (fix/remote-communication-review)
+
+- Problem: "Review with AI" in the Mail assistant always said "AI review is unavailable. Your draft is unchanged." on https://xmum-compass.vercel.app. Cause: `/api/communication-review` only answered on localhost and returned 403 "Local demo only." (this is the item noted as found and not fixed on 5 Dec). The panel hid the reason. Checked before the change: localhost returned 200 with a real AI result; the network address and both Vercel URLs returned 403.
+- Added `web/src/lib/communication-review-access.ts` and changed the route. Loopback hosts behave as before. A public host is refused unless `COMMUNICATION_REVIEW_ENABLE_REMOTE` is exactly `true`, it is not a preview deployment, `COMMUNICATION_REVIEW_ALLOWED_ORIGIN` is one exact https origin and the Upstash values are set; otherwise it fails closed. Public calls must send that exact Origin. A shared Upstash budget (10 a minute, 200 a day, keys `{compass-review}:minute` and `:day`, no user data) is spent only after the request is valid and an AI provider is configured. The provider is the same one the chat uses (OpenRouter first, then Gemini).
+- The route now returns a stable `code` (`deployment_disabled`, `not_configured`, `rate_limited`, `protection_unavailable`, `provider_error`, `invalid_request`). `CommunicationReview.tsx` shows a fixed message per code and never shows raw server text. The local wording check still appears after a failure. `mail-task.ts` (assistant edit requests) still shows its single generic message.
+- Ran in `web/`: `check:copy` and `npm test` passed (680 tests, 677 passed, 3 skipped, 0 failed, including 7 new in `tests/communication-review-access.test.ts`); `tsc --noEmit` clean; lint 0 errors and the same 6 warnings; `npm run build` passed. On a dev server simulating production (remote flag on, `VERCEL_ENV=production`, real Upstash and AI provider): no Origin and a foreign Origin got 403, an invalid body got 400, a valid call got 200, and 13 parallel calls gave 429 after the 10th reservation. `tests-e2e/communication-review.spec.ts`: 4 passed in Chromium on a dev server, but only with `networkidle` relaxed to `domcontentloaded` for the first three tests (the sandbox cannot reach external font hosts so `networkidle` timed out); the new fourth test uses `domcontentloaded`.
+- Not verified: the live Vercel site after deploy, other browsers, real devices, `tests-e2e/mail-task.spec.ts`.
+- Deployed 10 Dec 2026 to the Vercel project xmum-compass (aliased to https://xmum-compass.vercel.app, deployment xmum-compass-qn4c9xfyo-yabgzichiens-projects.vercel.app) with the Vercel CLI from a `git archive` of commit a51fb56. The project has Root Directory `web`, so a deploy from inside `web/` fails; the archive keeps untracked root files such as `.env.local` out of the upload. Added the Production variables `COMMUNICATION_REVIEW_ENABLE_REMOTE=true` and `COMMUNICATION_REVIEW_ALLOWED_ORIGIN=https://xmum-compass.vercel.app` (stored as secrets; `OPENROUTER_API_KEY` and the Upstash values already existed).
+- Checked live with curl: no Origin and a foreign Origin returned 403, an invalid body 400, a valid call 200 with an AI result. In headless Chromium on the live site, Mail assistant, Class clash, Check wording, consent, Review with AI showed "AI review" results and questions. The rate limit was tested only on the local dev server, not on the live site. Not merged into `main` and not pushed: a later deploy from `main` removes this fix until the branch fix/remote-communication-review is merged.
+

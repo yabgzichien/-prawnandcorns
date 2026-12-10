@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { GuidedQuestionCard } from "@/components/agent/GuidedQuestionCard";
+import { reviewFailureMessage } from "@/lib/communication-review-access";
 import { localCommunicationReview, type CommunicationReview as Review, type ReviewInput } from "@/lib/communication-review";
 
 /** Keyed to the actual draft so stale suggestions cannot be applied to changed content. */
@@ -21,6 +22,9 @@ export function CommunicationReview({ input, onApply }: {
     {open && <ReviewPanel key={key} input={input} onApply={onApply} />}
   </section>;
 }
+
+/** Carries the already vetted message from reviewFailureMessage out of the request block. */
+class ReviewFailure extends Error {}
 
 function ReviewPanel({ input, onApply }: {
   input: Omit<ReviewInput, "answers">;
@@ -54,12 +58,15 @@ function ReviewPanel({ input, onApply }: {
         body: JSON.stringify({ ...input, answers: confirmed, consent: true }),
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error("AI review is unavailable. You can still check wording locally.");
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new ReviewFailure(reviewFailureMessage(body));
+      }
       const data: Review = await response.json();
       if (!controller.signal.aborted) { setResult(data); setRound(n => n + 1); }
-    } catch {
+    } catch (failure) {
       if (!controller.signal.aborted) {
-        setError("AI review is unavailable. Your draft is unchanged.");
+        setError(failure instanceof ReviewFailure ? failure.message : reviewFailureMessage(null));
         setResult(localCommunicationReview({ ...input, answers: confirmed }));
       }
     } finally {
