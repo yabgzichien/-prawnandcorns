@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Box, ChevronDown, ChevronUp, ExternalLink, Info, Map as MapIcon, Move, Orbit, RotateCcw, Tag, X } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, ChevronUp, ExternalLink, Info, Map as MapIcon, Move, Orbit, PanelRight, RotateCcw, Tag, X } from "lucide-react";
 import { canUseWebGL } from "@/components/map3d/webgl";
 import type { Vec3 } from "@/components/map3d/CampusScene";
 import { ROOM_BY_CODE } from "@/lib/data/campus";
@@ -36,7 +36,8 @@ export type InteriorViewProps = {
   place: string;
   /** A room to open on: its code (A1-G03, N201) or id. */
   room?: string | null;
-  dark: boolean;
+  /** Kept for caller compatibility; building interiors always stay lit up. */
+  dark?: boolean;
   entryDirection?: Vec3;
   onEntered?: () => void;
   returning?: boolean;
@@ -54,7 +55,7 @@ function useWebGL() {
  * Inside a building: a 3D view of one floor (or a flat plan), a floor picker, and a list of the floor's rooms. Fills
  * the map's box; the map stays underneath.
  */
-export function InteriorView({ place: initialPlace, room, dark, entryDirection, onEntered, returning = false, onClose }: InteriorViewProps) {
+export function InteriorView({ place: initialPlace, room, entryDirection, onEntered, returning = false, onClose }: InteriorViewProps) {
   const reduceMotion = useReducedMotion();
   const transition = { duration: reduceMotion ? 0 : 0.24, ease: [0.2,0.8,0.25,1] as const };
   const [directoryOpen, setDirectoryOpen] = useState(false);
@@ -169,14 +170,14 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
       }}
     >
       {/* the building, in the part of the box the panel leaves free */}
-      <div className={desktop ? "absolute left-0 top-0 bottom-0 right-[420px] overflow-hidden rounded-[24px]" : "relative order-2 min-h-0 flex-1 overflow-hidden"}>
+      <div className={desktop ? `absolute left-0 top-0 bottom-0 ${directoryOpen ? "right-[420px]" : "right-0"} overflow-hidden rounded-[24px]` : "relative order-2 min-h-0 flex-1 overflow-hidden"}>
         {show3d ? (
           <InteriorScene
             interior={interior}
             level={level}
             selected={selected}
             focus={focus}
-            dark={dark}
+            dark={false}
             labels={labels}
             navigation={navigation}
             entryDirection={place === entryBuilding ? entryDirection : undefined}
@@ -188,14 +189,15 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
           />
         ) : (
           <div className={`absolute inset-0 ${desktop ? "pb-4 pl-20 pr-4 pt-[132px]" : "px-2 py-2"}`}>
-            <FloorPlan2D interior={interior} level={level} selected={selected} onSelect={(id) => pick(id, false)} dark={dark} />
+            <FloorPlan2D interior={interior} level={level} selected={selected} onSelect={(id) => pick(id, false)} dark={false} />
           </div>
         )}
       </div>
 
       {/* header: back, name, other buildings */}
-      <div className={desktop ? "pointer-events-none absolute left-6 top-6 right-[432px] z-10 flex flex-col gap-2" : "relative order-1 z-10 flex shrink-0 flex-col gap-1.5 border-b border-sep bg-surface p-2"}>
-        <div className="pointer-events-auto flex min-w-0 max-w-[560px] items-center gap-2 rounded-[22px] py-1 pl-1 pr-2 lg:glass-thick">
+      <div className={desktop ? `pointer-events-none absolute left-6 top-6 ${directoryOpen ? "right-[432px]" : "right-6"} z-10 flex flex-col gap-2` : "relative order-1 z-10 flex shrink-0 flex-col gap-1.5 border-b border-sep bg-surface p-2"}>
+        <div className="flex items-start justify-between gap-2">
+        <div className="pointer-events-auto flex min-w-0 max-w-[560px] flex-1 items-center gap-2 rounded-[22px] py-1 pl-1 pr-2 lg:glass-thick">
           <button ref={back} onClick={onClose} aria-label="Back to the campus map" className="press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-3">
             <ArrowLeft size={18} />
           </button>
@@ -219,6 +221,21 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
             <select aria-label="Choose building" value={place} onChange={e=>switchTo(e.target.value)} className="press h-full w-full appearance-none rounded-full bg-transparent pl-3 pr-7 text-[0.85rem] font-semibold text-label outline-offset-2">{INTERIORS.map(i=><option key={i.place} value={i.place}>{SHORT_NAME[i.place]??i.place}</option>)}</select>
             <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute right-2.5 text-label-2" />
           </div>}
+        </div>
+        {desktop && (
+          <button
+            type="button"
+            onClick={() => setDirectoryOpen((v) => !v)}
+            aria-expanded={directoryOpen}
+            aria-controls="interior-directory"
+            aria-label={directoryOpen ? "Hide floor details" : "Show floor details"}
+            className="press glass-thick pointer-events-auto flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-xs font-semibold"
+            style={{ background: directoryOpen ? "var(--accent)" : undefined, color: directoryOpen ? "var(--accent-fg)" : "var(--label)" }}
+          >
+            <PanelRight size={16} aria-hidden="true" />
+            <span>{directoryOpen ? "Hide details" : `Floor details (${rooms.length})`}</span>
+          </button>
+        )}
         </div>
         {desktop && <div className="rail pointer-events-auto flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Buildings">
           {INTERIORS.map((i) => (
@@ -263,7 +280,7 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
       </div>
 
       {show3d && (
-        <div className={desktop ? "absolute bottom-3 right-[420px] z-10 flex items-center gap-1" : "relative order-4 flex shrink-0 items-center justify-between gap-1 bg-surface px-2 pb-1.5"}>
+        <div className={desktop ? `absolute bottom-3 ${directoryOpen ? "right-[420px]" : "right-3"} z-10 flex items-center gap-1` : "relative order-4 flex shrink-0 items-center justify-between gap-1 bg-surface px-2 pb-1.5"}>
           <div role="group" aria-label="3D navigation" className="glass flex rounded-full p-0.5">
             {([{ mode: "rotate", label: "Rotate", Icon: Orbit }, { mode: "pan", label: "Pan", Icon: Move }] as const).map(({mode: m, label, Icon}) => (
               <button key={m} type="button" aria-pressed={navigation === m} onClick={() => setNavigation(m)} className="press flex h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold" style={{ background: navigation === m ? "var(--accent)" : undefined, color: navigation === m ? "var(--accent-fg)" : "var(--label)" }}><Icon size={15}/>{label}</button>
@@ -277,15 +294,31 @@ export function InteriorView({ place: initialPlace, room, dark, entryDirection, 
         </div>
       )}
 
+      {/* Compact room chip when Floor details is hidden on desktop so selection stays clear without clutter. */}
+      {desktop && !directoryOpen && sel && (
+        <div className="glass-thick absolute bottom-14 left-1/2 z-10 flex max-w-[min(460px,calc(100%-2rem))] -translate-x-1/2 items-center gap-2.5 rounded-full py-1.5 pl-4 pr-1.5">
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-label">{sel.code ? `${sel.code}, ${displayName(sel)}` : displayName(sel)}</p>
+            <p className="truncate text-[0.7rem] text-label-2">{[KIND_LABEL[sel.kind], lv.label].filter(Boolean).join(", ")}</p>
+          </div>
+          {libRoom && <Link href={`/hub?section=library&room=${libRoom.id}`} className="press btn btn-sm btn-primary shrink-0">Book {libRoom.id}</Link>}
+          <button type="button" onClick={() => setDirectoryOpen(true)} className="press rounded-full bg-surface-3 px-2.5 py-1.5 text-xs font-semibold text-label">Details</button>
+          <button type="button" onClick={() => setSelected(null)} aria-label="Clear selection" className="press grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-3"><X size={14} /></button>
+        </div>
+      )}
+
       {/* Keep directory optional on phones; the selected room is readable without opening it. */}
       {!desktop && <button type="button" data-interior-summary="true" aria-expanded={directoryOpen} aria-controls="interior-directory" onClick={()=>setDirectoryOpen(v=>!v)} className="press-row order-5 flex min-h-12 shrink-0 items-center gap-2 border-t border-sep bg-surface px-3 text-left"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{sel ? sel.code??displayName(sel) : lv.label}</span><span className="block truncate text-xs text-label-2">{sel ? `${lv.label}, ${displayName(sel)}` : `${rooms.length} rooms, ${places.length} areas`}</span></span>{directoryOpen?<ChevronDown size={18}/>:<ChevronUp size={18}/>}</button>}
       <AnimatePresence initial={false}>
-      {(desktop || directoryOpen) && <motion.aside id="interior-directory" initial={desktop?{opacity:0}:{height:0,opacity:0}} animate={desktop?{opacity:1}:{height:"auto",opacity:1}} exit={desktop?{opacity:0}:{height:0,opacity:0}} transition={transition}
+      {directoryOpen && <motion.aside id="interior-directory" initial={desktop?{opacity:0,x:reduceMotion?0:24}:{height:0,opacity:0}} animate={desktop?{opacity:1,x:0}:{height:"auto",opacity:1}} exit={desktop?{opacity:0,x:reduceMotion?0:24}:{height:0,opacity:0}} transition={transition}
         className={`z-20 flex flex-col overflow-hidden ${desktop ? "glass-thick absolute bottom-0 right-0 top-0 w-[408px] rounded-[24px]" : "relative order-6 max-h-[34%] shrink-0 border-t border-sep bg-surface"}`}
         aria-label={`${lv.label} of ${interior.name}`}
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 lg:p-5">
-          <div className="hidden lg:block"><p className="t-eyebrow">{lv.label}</p><h3 className="t-headline mt-0.5">{lv.title ?? interior.name}</h3></div>
+          <div className="hidden items-start justify-between gap-2 lg:flex">
+            <div className="min-w-0 flex-1"><p className="t-eyebrow">{lv.label}</p><h3 className="t-headline mt-0.5">{lv.title ?? interior.name}</h3></div>
+            <button type="button" onClick={() => setDirectoryOpen(false)} aria-label="Close floor details" className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3"><X size={16} /></button>
+          </div>
           {lv.note && <p className="t-caption mt-1">{lv.note}</p>}
 
           <AnimatePresence mode="wait" initial={false}>

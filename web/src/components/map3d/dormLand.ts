@@ -4,6 +4,7 @@
 // Geometry is in real metres (east, north) until the very end, so it lines up with the OSM outlines.
 
 import { GEO } from "@/lib/data/campus-geo";
+import { CONSTRUCTION_ZONES } from "@/lib/data/construction";
 import { DORMS_M } from "./dorms";
 import { LAKE_M } from "./campusData";
 import { COLORS, DORM_LAND, fromReal, inPolygon, UNITS_PER_M, type World } from "./geo";
@@ -87,6 +88,7 @@ const lakeRing = LAKE_M as unknown as EN[];
 
 function blocked(e: number, n: number, pathPad: number) {
   for (const k of keepClear) if (ringDist(e, n, k.ring) < k.pad) return true;
+  for (const zone of CONSTRUCTION_ZONES) if (ringDist(e, n, zone.ring) < 2) return true;
   if (ringDist(e, n, lakeRing) < 5) return true;
   for (const r of DORM_ROADS) if (lineDist(e, n, r) < 3.5 + pathPad) return true;
   for (const p of DORM_PATHS) if (lineDist(e, n, p) < 1.6 + pathPad) return true;
@@ -188,6 +190,44 @@ export function drawDormGrounds(ctx: CanvasRenderingContext2D) {
       ctx.arc(x, z, (0.35 + r() * 0.35) * U, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+}
+
+/** Paint construction / road-block hazard zones on the ground canvas outside the DORM_LAND clip. */
+export function drawConstructionZones(ctx: CanvasRenderingContext2D) {
+  const trace = (w: World[]) => {
+    ctx.beginPath();
+    w.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)));
+    ctx.closePath();
+  };
+  for (const zone of CONSTRUCTION_ZONES) {
+    const worldRing = zone.ring.map(([e, n]) => fromReal(e, n));
+    ctx.save();
+    trace(worldRing);
+    ctx.fillStyle = "rgba(217, 72, 15, 0.32)";
+    ctx.fill();
+    ctx.clip();
+    const xs = worldRing.map(([x]) => x);
+    const zs = worldRing.map(([, z]) => z);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+    const span = Math.max(maxX - minX, maxZ - minZ);
+    ctx.strokeStyle = "rgba(220, 38, 38, 0.58)";
+    ctx.lineWidth = 0.45;
+    for (let d = -span; d <= span * 2; d += 1.45) {
+      ctx.beginPath();
+      ctx.moveTo(minX + d, minZ - 2);
+      ctx.lineTo(minX + d - span, minZ + span + 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.save();
+    trace(worldRing);
+    ctx.strokeStyle = "#dc2626";
+    ctx.lineWidth = 0.42;
+    ctx.setLineDash([1.1, 0.7]);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 

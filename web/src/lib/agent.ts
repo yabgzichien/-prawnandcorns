@@ -1,10 +1,11 @@
 import { COURSE_BY_ID, STUDENT, type Assignment, type ClassSession, type Notice } from "./data/academics";
 import { fixCampusTypos } from "./spelling.ts";
-import { CLUBS, type Club } from "./data/life";
+import { type Club } from "./data/life";
 import { isUpcomingCampusEventsQuery, upcomingCampusEvents } from "./events/upcoming.ts";
-import { getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
+import { findClubs, getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
 import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus, type Place, type Room } from "./data/campus";
+import { CONSTRUCTION_ZONES } from "./data/construction.ts";
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
 import { WIDGET_META, type WidgetPref } from "./state";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
@@ -15,7 +16,6 @@ import type { ModelGuidedRequest } from "./model-guided-questions";
 import { composeEmail, extractNeed, routeDepartment, type Draft } from "./email";
 import { classBlocksFrom, demoStudyProposal, tasksFrom } from "./planning-demo";
 import { asMalaysiaIso, validateStudySessions, type StudyProposal, type StudySession } from "./planning";
-import { clubClashes } from "./club-clash";
 import type { Goal, Preferences } from "./goals/types";
 import { DEFAULT_PREFERENCES } from "./goals/types";
 import { goalFromReading, parseGoalRequest, type GoalReading } from "./goals/request";
@@ -224,12 +224,13 @@ async function* say(text: string, signal?: AbortSignal): AsyncGenerator<AgentEve
 const money = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const has = (t: string, re: RegExp) => re.test(t);
 
-type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "upcoming-events" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
+type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "construction" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "upcoming-events" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
 
 function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (ctx?.intentOverride) return ctx.intentOverride;
   const t = raw.toLowerCase();
   if (isSyncReviewPrompt(raw)) return "review";
+  if (has(t, /\b(road ?block|road closure|construction|detour)\b/)) return "construction";
   if (isRecoveryRequest(raw)) return "recovery";
   if (!ctx?.attachment && isLecturerAbsenceQuery(raw)) return "lecturer-absence";
   // being away from class goes to the leave page, not to an email, unless the student asks for an email
@@ -496,6 +497,29 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           `I suggest ${act} change${act === 1 ? "" : "s"} to your plan${marks ? `, mark ${marks} as reviewed` : ""}${asks ? ` and I have ${asks} question${asks === 1 ? "" : "s"} for you` : ""}. **Nothing is saved until you approve.**`,
         ].filter(Boolean).join("\n\n"), signal);
         yield { type: "card", card: { kind: "updates", proposal } };
+        break;
+      }
+      case "construction": {
+        const zone = CONSTRUCTION_ZONES[0];
+        yield { type: "plan", steps: ["Check synced Outlook notices for road closures", "Check marked construction zones on the campus map"] };
+        yield { type: "step", index: 0 };
+        const mailNotice = yield* tool("read_notice", "road-block", () => {
+          const hit = ctx.campus?.items.find((x) => x.kind === "notice" && x.id === "mail:notice:mail-road-block");
+          return { output: hit && hit.kind === "notice" ? hit.subject : "No new road-block email synced", value: hit && hit.kind === "notice" ? hit : null };
+        }, signal);
+        yield { type: "step", index: 1 };
+        yield* tool("map.construction_zones", zone.id, () => ({ output: zone.title, value: zone }), signal);
+        const canteen = PLACE_BY_ID.CANTEEN;
+        const lines = [
+          mailNotice
+            ? `**Outlook road-block notice (${mailNotice.sender}):** ${mailNotice.subject}.`
+            : `**Active construction on the campus map:** ${zone.title}.`,
+          zone.summary,
+          `**Detour:** ${zone.detour}`,
+          mailNotice ? "Open the campus map below to see the blocked northeast parking area in 2D or 3D." : "No new Outlook road-block email has synced yet, though the zone is marked on both the 2D and 3D campus maps.",
+        ];
+        yield* say(lines.join("\n\n"), signal);
+        yield { type: "card", card: { kind: "room", room: { code: "CANTEEN", place: canteen.id, floor: "Outdoor", name: zone.title, type: "Hall" }, place: canteen } };
         break;
       }
       case "event": {
@@ -1091,24 +1115,21 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       case "clubs": {
         yield { type: "plan", steps: ["Read your interests", "Match them to recruiting clubs", "Check meeting times against your timetable"] };
         yield { type: "step", index: 0 };
-        const words = t.split(/[^a-z]+/).filter((w) => w.length > 3 && !["clubs", "club", "like", "which", "that", "what", "with", "want", "join"].includes(w));
         yield { type: "step", index: 1 };
-        const matches = yield* tool("clubs.match", words.slice(0, 6).join(", ") || "all", () => {
-          const scored = CLUBS.filter((c) => c.recruiting).map((c) => ({ c, s: c.tags.filter((tag) => words.some((w) => tag === w || (w.length >= 5 && (tag.startsWith(w) || w.startsWith(tag))))).length + (words.some((w) => c.category.toLowerCase().includes(w)) ? 1 : 0) }));
-          const top = scored.filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 3);
-          const list = (top.length ? top : scored.sort((a, b) => b.c.members - a.c.members).slice(0, 3)).map((x) => x.c);
-          return { output: `${list.length} match${list.length === 1 ? "" : "es"}`, value: { list, matched: top.length > 0 } };
+        const matches = yield* tool("clubs.match", t.slice(0, 60), () => {
+          const res = findClubs(t, CLASSES);
+          return { output: `${res.clubs.length} match${res.clubs.length === 1 ? "" : "es"}`, value: res };
         }, signal);
         yield { type: "step", index: 2 };
-        const clashes = yield* tool("timetable.check_clash", `${matches.list.map((c) => c.meets).join(", ")}, each assumed to last an hour`, () => {
-          const found = clubClashes(matches.list, CLASSES);
+        const clashes = yield* tool("timetable.check_clash", `${matches.clubs.map((c) => c.meets).join(", ")}, each assumed to last an hour`, () => {
+          const found = matches.clashes;
           return { value: found, output: found.length ? `${found.length} clash${found.length === 1 ? "" : "es"} with classes` : "No clashes with classes" };
         }, signal);
         const clashNote = clashes.length
           ? ` ${clashes.map((x) => `**${x.club.name}** meets ${x.club.meets}, which overlaps your ${COURSE_BY_ID[x.session.courseId]?.code ?? x.session.courseId} ${x.session.kind.toLowerCase()} (${x.session.start} to ${x.session.end})`).join("; ")}. The club list gives only a start time, so I assumed each meeting lasts an hour.`
           : " I checked their meeting times against your classes and none overlap, assuming each meeting lasts an hour.";
-        yield* say(matches.matched ? `Based on what you told me, these fit your interests: ${matches.list.map((c) => `**${c.name}**`).join(", ")}.${clashNote}` : `You didn't mention specific interests, so here are the most popular clubs that are recruiting. Tell me what you enjoy and I'll narrow it down.`, signal);
-        yield { type: "card", card: { kind: "clubs", items: matches.list } };
+        yield* say(matches.matched ? `Based on what you told me, these fit your interests: ${matches.clubs.map((c) => `**${c.name}**`).join(", ")}.${clashNote}` : `You didn't mention specific interests, so here are the most popular clubs that are recruiting. Tell me what you enjoy and I'll narrow it down.`, signal);
+        yield { type: "card", card: { kind: "clubs", items: matches.clubs } };
         break;
       }
 

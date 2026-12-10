@@ -1,4 +1,6 @@
 import { CLUBS, type Club } from "./data/life.ts";
+import type { ClassSession } from "./data/academics.ts";
+import { clubClashes, type ClubClash } from "./club-clash.ts";
 
 export type ClubParticipationStatus = "saved-interest" | "waitlisted" | "confirmed";
 
@@ -123,5 +125,63 @@ export function getMyClubs(joinedIds: readonly string[]): MyClubsResult {
     totalSaved: items.length,
     disclaimer,
     message,
+  };
+}
+
+const CLUB_STOPWORDS = new Set([
+  "club", "clubs", "society", "societies", "like", "which", "that", "what", "with",
+  "want", "join", "fit", "fits", "match", "matches", "recommend", "suggest", "about",
+  "any", "are", "can", "could", "should", "for", "and", "the", "you", "your",
+  "find", "looking", "interested", "enjoy", "love", "into", "good", "best",
+]);
+
+export type FindClubsResult = {
+  clubs: Club[];
+  matched: boolean;
+  clashes: ClubClash[];
+  totalCatalogCount: number;
+};
+
+/**
+ * Match recruiting clubs in the demo catalogue against a student's interests and check
+ * whether their weekly meeting times overlap any non-cancelled class session.
+ */
+export function findClubs(query: string, classes: readonly ClassSession[] = []): FindClubsResult {
+  const words = query
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 2 && !CLUB_STOPWORDS.has(w));
+
+  const recruiting = CLUBS.filter((c) => c.recruiting);
+  const scored = recruiting.map((c) => {
+    let score = 0;
+    const name = c.name.toLowerCase();
+    const category = c.category.toLowerCase();
+    const blurb = c.blurb.toLowerCase();
+    for (const w of words) {
+      if (c.tags.some((tag) => tag === w || (w.length >= 4 && (tag.startsWith(w) || w.startsWith(tag))))) {
+        score += 2;
+      } else if (w.length >= 3 && (name.includes(w) || category.includes(w))) {
+        score += 1;
+      } else if (w.length >= 4 && blurb.includes(w)) {
+        score += 1;
+      }
+    }
+    return { c, score };
+  });
+
+  const top = scored
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || b.c.members - a.c.members)
+    .slice(0, 3);
+  const matched = top.length > 0;
+  const clubs = (matched ? top : scored.sort((a, b) => b.c.members - a.c.members).slice(0, 3)).map((x) => x.c);
+  const clashes = clubClashes(clubs, classes);
+
+  return {
+    clubs,
+    matched,
+    clashes,
+    totalCatalogCount: CLUBS.length,
   };
 }

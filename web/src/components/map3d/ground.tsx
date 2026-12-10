@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 
-import { drawDormGrounds } from "./dormLand";
+import { drawConstructionZones, drawDormGrounds } from "./dormLand";
 import { drawB1Crossing, drawB1Grounds } from "./b1";
 import { basementFloor, cutBasement, drawBasementRise, drawBasementRoad } from "./basement";
 import { basinMask, basinSurface } from "./basin";
@@ -44,9 +44,9 @@ import { sportsEmission } from "./sportsLighting";
 // DRAFT: the flat parts of the map (roads, paths, lawns, lakebeds, track)
 // are painted onto one top-down canvas and laid on the ground plane.
 
-// canvas px per world unit (lite mode: about a quarter of the pixels)
-const PX_FULL = 20;
-const PX_LITE = 10;
+// canvas px per world unit (balanced for fast startup and crisp top-down map rendering)
+const PX_FULL = 14;
+const PX_LITE = 9;
 
 /** The darker outline on each side of a walkway (world units, about 1.1 m). */
 const PATH_EDGE = 0.16;
@@ -133,7 +133,7 @@ function makeGroundTexture(lite: boolean): THREE.CanvasTexture {
   // plantation ring
   ctx.fillStyle = COLORS.plantation;
   ctx.fillRect(-EXTENT.x, -EXTENT.z, EXTENT.x * 2, EXTENT.z * 2);
-  speckle(9000, -EXTENT.x, -EXTENT.z, EXTENT.x, EXTENT.z, "rgba(150,190,90,0.13)", "rgba(10,40,10,0.13)");
+  speckle(4500, -EXTENT.x, -EXTENT.z, EXTENT.x, EXTENT.z, "rgba(150,190,90,0.13)", "rgba(10,40,10,0.13)");
   ctx.strokeStyle = "rgba(60,40,20,0.22)";
   ctx.lineWidth = 0.5;
   for (let z = -EXTENT.z + 2.2 + 1.56; z < EXTENT.z; z += 3.6 * 0.87) {
@@ -254,6 +254,7 @@ function makeGroundTexture(lite: boolean): THREE.CanvasTexture {
   ctx.clip();
   drawDormGrounds(ctx);
   ctx.restore();
+  drawConstructionZones(ctx);
   drawB1Grounds(ctx);
 
   // dashed centre line around the outer road; on the east its inner side is the campus road's verge, so the line

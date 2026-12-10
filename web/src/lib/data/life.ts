@@ -31,13 +31,16 @@ export type EventItem = {
   date: string; start: string; end: string;
   /** The fictional event page. The .demo address is not a real site and is never opened. */
   link: string;
+  /** Illustrative demo poster graphic in public/posters/. */
+  poster?: string;
+  posterAlt?: string;
 };
 export const DEMO_EVENT_HOST = "events.compass.demo";
 export const EVENTS: EventItem[] = [
-  { id: "e1", title: "Club Fair", when: "Fri 27 Nov, 15:00", where: "Lakeside Walk", room: "Lakefront Café", date: "2026-11-27", start: "15:00", end: "18:00", link: `https://${DEMO_EVENT_HOST}/club-fair` },
-  { id: "e2", title: "Hack-day: Build in 6 hours", when: "Sat 28 Nov, 09:00", where: "A4-301", clubId: "code", room: "A4-301", date: "2026-11-28", start: "09:00", end: "15:00", link: `https://${DEMO_EVENT_HOST}/hack-day` },
-  { id: "e4", title: "Sunrise Lake Run", when: "Sat 28 Nov, 07:00", where: "Lakeside Walk", clubId: "run", room: "Lakefront Café", date: "2026-11-28", start: "07:00", end: "09:00", link: `https://${DEMO_EVENT_HOST}/sunrise-lake-run` },
-  { id: "e3", title: "Open-mic night", when: "Fri 4 Dec, 19:30", where: "B1 Hall", clubId: "band", room: "B1 Hall", date: "2026-12-04", start: "19:30", end: "22:00", link: `https://${DEMO_EVENT_HOST}/open-mic-night` },
+  { id: "e1", title: "Club Fair", when: "Fri 27 Nov, 15:00", where: "Lakeside Walk", room: "Lakefront Café", date: "2026-11-27", start: "15:00", end: "18:00", link: `https://${DEMO_EVENT_HOST}/club-fair`, poster: "/posters/club-fair.svg", posterAlt: "Illustrative demo poster for Club Fair at Lakeside Walk" },
+  { id: "e2", title: "Hack-day: Build in 6 hours", when: "Sat 28 Nov, 09:00", where: "A4-301", clubId: "code", room: "A4-301", date: "2026-11-28", start: "09:00", end: "15:00", link: `https://${DEMO_EVENT_HOST}/hack-day`, poster: "/posters/hack-day.svg", posterAlt: "Illustrative demo poster for Hack-day by Coding Guild" },
+  { id: "e4", title: "Sunrise Lake Run", when: "Sat 28 Nov, 07:00", where: "Lakeside Walk", clubId: "run", room: "Lakefront Café", date: "2026-11-28", start: "07:00", end: "09:00", link: `https://${DEMO_EVENT_HOST}/sunrise-lake-run`, poster: "/posters/sunrise-lake-run.svg", posterAlt: "Illustrative demo poster for Sunrise Lake Run by Running Club" },
+  { id: "e3", title: "Open-mic night", when: "Fri 4 Dec, 19:30", where: "B1 Hall", clubId: "band", room: "B1 Hall", date: "2026-12-04", start: "19:30", end: "22:00", link: `https://${DEMO_EVENT_HOST}/open-mic-night`, poster: "/posters/open-mic-night.svg", posterAlt: "Illustrative demo poster for Open-mic night at B1 Hall" },
 ];
 
 export type Dues = { id: string; label: string; amount: number; due: string; status: "paid" | "upcoming" | "later"; paidOn?: string };

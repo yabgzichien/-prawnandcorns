@@ -165,6 +165,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [todayFullscreen, setTodayFullscreen] = useState(false);
   // the campus tool shown as a page beside the chat (wide screens only), and the task each tool keeps per conversation
   const [toolPage, setToolPage] = useState<ToolPageState | null>(null);
+  const [chatHidden, setChatHidden] = useState(false);
   const toolPageRef = useRef(toolPage);
   useEffect(() => { toolPageRef.current = toolPage; }, [toolPage]);
   // kept for the browser session like the tasks themselves, so a reload does not list them under Resume tasks
@@ -962,7 +963,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             streamedCards.push(card);
             patchCurrentAgent(m => ({ ...m, text: streamedText, cards: [card], done: true }));
           }
-        } else if (eventListing) {
+        } else if (eventListing || (!reply && !attachFile && /\b(road ?block|road closure|construction|detour)\b/i.test(text))) {
           await consume(runAgent(text, { ...ctx, intentOverride: undefined }, ac.signal));
         } else if (resolution.intentOverride === "clarify" && !modelContinuation && !reply && !socialEligible) {
           await consume(runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal));
@@ -1546,11 +1547,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (inline) todayStartRect.current = todayWindow.current?.getBoundingClientRect() ?? null;
     setTodayFullscreen(false);
     setToolPage(null);
+    setChatHidden(false);
     closeAgent();
   };
 
   const switchLayoutMode = useCallback((nextMode: AssistantLayoutMode) => {
     setToolPage(null);
+    setChatHidden(false);
     if (inline) {
       todayStartRect.current = todayWindow.current?.getBoundingClientRect() ?? null;
       setTodayFullscreen(nextMode === "fullscreen");
@@ -1683,6 +1686,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   };
 
   const split = desktop && !inline ? toolPage : null;
+  const hideSplitChat = Boolean(split && chatHidden);
   const cover = split ? null : toolPage;
   // beside a tool page the chat is a narrow column, so it takes the side panel styling
   const isExpanded = split ? false : inline ? todayFullscreen : layoutMode === "fullscreen";
@@ -1720,7 +1724,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         <AnimatePresence initial={false}>
           {split && (
             <motion.div key="tool-split" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => setToolPage(split.from ?? null)} onLeave={dismiss} />
+              <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} chatHidden={hideSplitChat} onToggleChat={() => setChatHidden((v) => !v)} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => { const prev = split.from ?? null; if (!prev) setChatHidden(false); setToolPage(prev); }} onLeave={dismiss} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -1739,7 +1743,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         )}
         </AnimatePresence>
         {/* beside a tool page this is the chat column; otherwise it fills the window. Its width animates, so a tool page opening or closing slides the chat instead of jumping it. */}
-        <div className={`relative flex min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${split ? "w-[clamp(380px,21%,440px)]" : "w-full"}`}>
+        <div
+          inert={hideSplitChat || undefined}
+          aria-hidden={hideSplitChat || undefined}
+          className={`relative flex min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${split ? (hideSplitChat ? "pointer-events-none w-0 opacity-0" : "w-[clamp(380px,21%,440px)] opacity-100") : "w-full"}`}
+        >
         {mobileHistory ? <>
           <motion.div aria-hidden="true" className="mobile-history-scrim" style={{ opacity: historyMotion.scrimOpacity, visibility: historyOpen ? "visible" : historyMotion.visibility, pointerEvents: historyOpen ? "auto" : "none" }} onClick={() => setHistoryOpen(false)} />
           <motion.div data-history-drawer className="mobile-history-drawer" style={{ x: historyMotion.drawerX, visibility: historyOpen ? "visible" : historyMotion.visibility }} inert={!historyOpen} aria-hidden={!historyOpen}>

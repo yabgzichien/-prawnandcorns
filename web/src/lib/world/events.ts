@@ -1,5 +1,5 @@
 import {
-  EMAIL_LAB6_EXTENDED, EMAIL_NEWSLETTER, EMAIL_QUIZ_AMBIGUOUS, EMAIL_ROBOTICS_INFO, EMAIL_SPAM,
+  EMAIL_LAB6_EXTENDED, EMAIL_NEWSLETTER, EMAIL_QUIZ_AMBIGUOUS, EMAIL_ROAD_BLOCK, EMAIL_ROBOTICS_INFO, EMAIL_SPAM,
 } from "../data/inbox.ts";
 import type { ScenarioEvent } from "./types.ts";
 
@@ -136,6 +136,14 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
     system: "moodle",
     summary: "The next Moodle request fails once. Compass should say so and keep the last known data.",
     effects: [{ op: "outage", system: "moodle" }],
+  },
+  {
+    id: "road-block-construction",
+    title: "Send Outlook road closure notice near D2 and D6 parking",
+    group: "Inbox and systems",
+    system: "mail",
+    summary: "Operation & Maintenance sends a campus email announcing the road closure and construction marked on the map.",
+    effects: [{ op: "addEmail", message: EMAIL_ROAD_BLOCK }],
   },
 ];
 

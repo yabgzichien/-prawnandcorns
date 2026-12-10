@@ -62,36 +62,20 @@ type Palette = {
   part: (p: Part) => string;
 };
 
-function palette(dark: boolean): Palette {
-  const night = new THREE.Color("#16211b");
-  const mix = (hex: string, k: number) => `#${new THREE.Color(hex).lerp(night, k).getHexString()}`;
-  return dark
-    ? {
-        bg: "#0b130f",
-        slab: "#2c3630",
-        wall: "#cfd3cc",
-        outer: "#8d978f",
-        rail: "#9fb3a6",
-        brick: "#7d4431",
-        planter: "#355d30",
-        fascia: "#c8372d",
-        glass: "#4c7a89",
-        floor: (k) => mix(FLOOR[k], 0.5),
-        part: (p) => mix(PART[p], 0.25),
-      }
-    : {
-        bg: "#eef4ea",
-        slab: "#ddd6c8",
-        wall: "#fbfaf6",
-        outer: "#e9e2d2",
-        rail: "#7d8a84",
-        brick: "#a85a40",
-        planter: "#4f8a42",
-        fascia: "#c8372d",
-        glass: "#8ec0cf",
-        floor: (k) => FLOOR[k],
-        part: (p) => PART[p],
-      };
+function palette(): Palette {
+  return {
+    bg: "#eef4ea",
+    slab: "#ddd6c8",
+    wall: "#fbfaf6",
+    outer: "#e9e2d2",
+    rail: "#7d8a84",
+    brick: "#a85a40",
+    planter: "#4f8a42",
+    fascia: "#c8372d",
+    glass: "#8ec0cf",
+    floor: (k) => FLOOR[k],
+    part: (p) => PART[p],
+  };
 }
 
 /** An outline in the building's frame as a THREE.Shape lying in x and -z (it is turned flat later). */
@@ -255,9 +239,13 @@ function Pieces({ pieces, color, y, round }: { pieces: Piece[]; color: string; y
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
+    const pos = new THREE.Vector3();
+    const scl = new THREE.Vector3();
     pieces.forEach((p, i) => {
       q.setFromEuler(e.set(0, p.rot ?? 0, 0));
-      m.compose(new THREE.Vector3(p.x, y + (p.y ?? 0) + p.h / 2, p.z), q, new THREE.Vector3(p.w, p.h, p.d));
+      pos.set(p.x, y + (p.y ?? 0) + p.h / 2, p.z);
+      scl.set(p.w, p.h, p.d);
+      m.compose(pos, q, scl);
       mesh.setMatrixAt(i, m);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -320,7 +308,14 @@ function labelItems(interior: Interior, level: number): LabelItem[] {
  */
 function Projector({ items, els, selected, showRooms, avoidOverlap }: { items: LabelItem[]; els: { current: (HTMLDivElement | null)[] }; selected: string | null; showRooms: boolean; avoidOverlap: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => invalidate(), [items, selected, showRooms, invalidate]);
+  const measured = useRef<{ w: number; h: number }[]>([]);
+  useEffect(() => {
+    measured.current = items.map((_, k) => {
+      const el = els.current[k];
+      return el ? { w: el.offsetWidth + 4, h: el.offsetHeight + 3 } : { w: 64, h: 20 };
+    });
+    invalidate();
+  }, [items, els, selected, showRooms, invalidate]);
   const v = useMemo(() => new THREE.Vector3(), []);
   const crowded = items.filter((i) => i.room).length > 16;
   const order = useMemo(() => items.map((_, index) => index).sort((a, b) => {
@@ -339,9 +334,9 @@ function Projector({ items, els, selected, showRooms, avoidOverlap }: { items: L
       const near = camera.position.distanceTo(it.at) < 46;
       let show = v.z <= 1 && (it.front || it.id === selected || (showRooms && (!it.room || !crowded || near)));
       if (show && avoidOverlap) {
-        const w = el.offsetWidth + 4, h = el.offsetHeight + 3;
-        show = !occupied.some(box => Math.abs(box.x - x) < (box.w + w) / 2 && Math.abs(box.y - y) < (box.h + h) / 2);
-        if (show) occupied.push({ x, y, w, h });
+        const boxSize = measured.current[k] ?? { w: 64, h: 20 };
+        show = !occupied.some(box => Math.abs(box.x - x) < (box.w + boxSize.w) / 2 && Math.abs(box.y - y) < (box.h + boxSize.h) / 2);
+        if (show) occupied.push({ x, y, w: boxSize.w, h: boxSize.h });
       }
       el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       const o = show ? "1" : "0";
@@ -675,8 +670,8 @@ function Rig({ focus, reduced, interior, level, inset, startKey }: { focus: Focu
   return null;
 }
 
-/** The direction the start view looks from: front left and above. */
-const START_DIR = new THREE.Vector3(0.55, 1.05, 1.1).normalize();
+/** The direction the start view looks from: top-down like the 2D floor plan, with a light tilt so walls read in 3D. */
+const START_DIR = new THREE.Vector3(0, 1, 0.24).normalize();
 
 /**
  * Sets the start view once, far enough back for the whole floor to fit the part of the canvas the controls leave free (a
@@ -765,12 +760,13 @@ export function viewMiddle(interior: Interior, level: number): [number, number] 
 export function startDistance(interior: Interior, aspect = 1.6, level = 0): number {
   const [cx, cz] = viewMiddle(interior, level);
   const ext = Math.max(...levelOutline(interior, level).map(([x, z]) => Math.max(Math.abs(x - cx), Math.abs(z - cz))));
-  return ext * Math.max(2.4, 4.2 / Math.max(0.3, aspect));
+  return ext * Math.max(3.4, 4.2 / Math.max(0.3, aspect));
 }
 
-export default function InteriorScene({ interior, level, selected, focus, dark, labels, navigation, entryDirection, onFirstFrame, onSelect, onFail, clipTop = 0, inset = NO_INSET }: InteriorSceneProps) {
+export default function InteriorScene({ interior, level, selected, focus, labels, navigation, entryDirection, onFirstFrame, onSelect, onFail, clipTop = 0, inset = NO_INSET }: InteriorSceneProps) {
   const [hovered, setHovered] = useState<string | null>(null);
-  const colors = useMemo(() => palette(dark), [dark]);
+  // Interiors stay brightly lit at all hours regardless of outdoor time-of-day or dark mode.
+  const colors = useMemo(() => palette(), []);
   const reduced = useMemo(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const fail = useRef(onFail);
   useEffect(() => {
@@ -785,12 +781,12 @@ export default function InteriorScene({ interior, level, selected, focus, dark, 
     <Canvas
       key={interior.place}
       frameloop="demand"
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       camera={{ fov: 35, near: 0.05, far: 1200, position: [0, 200, 200] }}
       style={{ background: colors.bg, cursor: navigation === "pan" ? "move" : hovered ? "pointer" : "grab", touchAction: "none" }}
       gl={(defaults) => {
         try {
-          return new THREE.WebGLRenderer({ ...defaults, antialias: true });
+          return new THREE.WebGLRenderer({ ...defaults, antialias: true, powerPreference: "high-performance" });
         } catch (e) {
           fail.current?.(e instanceof Error ? e : new Error(String(e)));
           throw e;
@@ -800,9 +796,9 @@ export default function InteriorScene({ interior, level, selected, focus, dark, 
         gl.toneMapping = THREE.NeutralToneMapping;
       }}
     >
-      <hemisphereLight args={["#ffffff", dark ? "#26332b" : "#cfc6b4", dark ? 1.0 : 1.4]} />
-      <directionalLight position={[30, 60, 40]} intensity={dark ? 1.1 : 1.6} />
-      <directionalLight position={[-40, 30, -20]} intensity={0.4} />
+      <hemisphereLight args={["#ffffff", "#cfc6b4", 1.45]} />
+      <directionalLight position={[30, 60, 40]} intensity={1.6} />
+      <directionalLight position={[-40, 30, -20]} intensity={0.45} />
       <Ghosts interior={interior} level={level} color={colors.slab} />
       <Floor
         interior={interior}
@@ -810,7 +806,7 @@ export default function InteriorScene({ interior, level, selected, focus, dark, 
         selected={selected}
         hovered={hovered}
         colors={colors}
-        dark={dark}
+        dark={false}
         onSelect={onSelect}
         onHover={setHovered}
       />

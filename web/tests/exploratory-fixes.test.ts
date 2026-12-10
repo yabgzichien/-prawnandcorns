@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ASSIGNMENTS, CLASSES, NOTICES } from "../src/lib/data/academics.ts";
 import { buildDailyBriefing } from "../src/lib/briefing.ts";
-import { getMyClubs, isMyClubsQuery, sanitizeJoinedClubs } from "../src/lib/clubs.ts";
+import { findClubs, getMyClubs, isMyClubsQuery, sanitizeJoinedClubs } from "../src/lib/clubs.ts";
 import { resolveContextualTurn, createSessionMemory } from "../src/lib/agent-memory.ts";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery, matchCourseOrLecturer } from "../src/lib/lecturer-absence.ts";
 import { createDemoExecutor, sanitizeDemoContext } from "../src/lib/gemini-tools.ts";
@@ -52,6 +52,30 @@ test("P0.1 club participation query detection and state separation", async () =>
   assert.equal(value.savedInterests.length, 1);
   assert.equal(value.waitlisted.length, 1);
   assert.equal(value.confirmedMemberships.length, 0);
+});
+
+test("findClubs and find_clubs match recruiting demo clubs by interests", async () => {
+  const match = findClubs("I like robotics and photography. Which clubs fit?", CLASSES);
+  assert.equal(match.matched, true);
+  assert.deepEqual(match.clubs.map((c) => c.id), ["robo", "photo"]);
+  assert.equal(match.clashes.length, 0);
+
+  const aiMatch = findClubs("any ai clubs?", CLASSES);
+  assert.equal(aiMatch.matched, true);
+  assert.equal(aiMatch.clubs[0].id, "robo");
+
+  const executor = createDemoExecutor({
+    prompt: "I like robotics and photography. Which clubs fit?",
+    context: sanitizeDemoContext({}),
+    apiKey: "test",
+    model: "gemini-2.5-flash",
+  });
+  const res = await executor("find_clubs", { query: "I like robotics and photography. Which clubs fit?" });
+  assert.equal(res.card?.kind, "clubs");
+  const value = res.value as { matched: boolean; clubs: { id: string }[]; clashes: unknown[] };
+  assert.equal(value.matched, true);
+  assert.deepEqual(value.clubs.map((c) => c.id), ["robo", "photo"]);
+  assert.equal(value.clashes.length, 0);
 });
 
 test("P0.2 consistent demo clock anchors relative dates to DEMO_NOW without inventing times", async () => {

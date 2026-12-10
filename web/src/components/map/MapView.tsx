@@ -3,7 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Box, Building2, Check, ChevronDown, ChevronUp, Coffee, Compass, Dumbbell, Landmark, Layers, LocateFixed, Maximize2, Minimize2, Minus, Plus, PanelRight, Search, Route, SlidersHorizontal, MapPin, Navigation, X } from "lucide-react";
+import { AlertTriangle, BookOpen, Box, Building2, Check, ChevronDown, ChevronUp, Coffee, Compass, Dumbbell, Landmark, Layers, LocateFixed, Maximize2, Minimize2, Minus, Plus, PanelRight, Search, Route, SlidersHorizontal, MapPin, Navigation, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { CampusCanvas, type CanvasHandle } from "./CampusCanvas";
 import { NavigationPanel } from "./NavigationPanel";
@@ -17,6 +17,7 @@ import { canUseWebGL } from "@/components/map3d/webgl";
 import type { Mode } from "@/components/map3d/atmosphere";
 import { useApp } from "@/lib/state";
 import { PLACE_BY_ID, PLACES, ROOMS, ROOM_BY_CODE, findRoom, placeCenter, placeRadius, searchCampus, type PlaceKind, type Room } from "@/lib/data/campus";
+import { CONSTRUCTION_ZONES } from "@/lib/data/construction";
 import { COURSE_BY_ID } from "@/lib/data/academics";
 import { findSpace, hasInterior } from "@/lib/data/interiors";
 import { classesOn, TODAY_IDX } from "@/lib/schedule";
@@ -100,6 +101,7 @@ export function MapView({ embedded = false, initialFocus, onDestinationChange }:
   const desktop = useMediaQuery("(min-width: 1024px)");
   const canvas = useRef<CanvasHandle>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [constructionId, setConstructionId] = useState<string | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
   const [query, setQuery] = useState("");
   const [focusSearch, setFocusSearch] = useState(false);
@@ -273,6 +275,7 @@ export function MapView({ embedded = false, initialFocus, onDestinationChange }:
   const choose = useCallback((placeId: string | null, r: Room | null = null, fly = true, initial = false) => {
     if (!initial) { manualSelection.current = true; onDestinationChange?.(r?.code ?? placeId); }
     setDismissedTrip(tripKey);
+    if (placeId) setConstructionId(null);
     setSelected(placeId);
     setRoom(r);
     setPlaceDetailsExpanded(false);
@@ -338,6 +341,15 @@ export function MapView({ embedded = false, initialFocus, onDestinationChange }:
   }, [route, showRoute, selected, room, activeTrip]);
 
   const pins3d = useMemo<Pin3D[]>(() => pins.map((p) => ({ id: p.id, place: p.place, label: p.label, tone: p.tone === "green" ? "green" : "accent" })), [pins]);
+  const focusConstruction = useCallback((zoneId: string) => {
+    const zone = CONSTRUCTION_ZONES.find((z) => z.id === zoneId);
+    if (!zone) return;
+    setConstructionId(zone.id);
+    if (viewRef.current === "2d") canvas.current?.focus(zone.center, 72, inset());
+    else setWalkFocus({ point: zone.center, radius: 75 });
+  }, [inset]);
+  const activeConstruction = constructionId ? CONSTRUCTION_ZONES.find((z) => z.id === constructionId) ?? null : null;
+
   const place = selected ? PLACE_BY_ID[selected] : null;
   const rooms = place ? ROOMS.filter((r) => r.place === place.id).sort((a, b) => floorOrder(a.floor) - floorOrder(b.floor)) : [];
 
@@ -474,10 +486,11 @@ export function MapView({ embedded = false, initialFocus, onDestinationChange }:
           paused={view !== "3d" || Boolean(flightPlace && (visit?.phase === "revealing" || visit?.phase === "inside"))}
           mode={mode} labels={names3d} selected={selected} pins={pins3d} flyNonce={flyNonce} rightInset={desktop && (panelVisible || walking) ? 400 : 0}
           walk={activeWalk}
-          walkFocus={walking || followLocation ? walkFocus : undefined}
+          walkFocus={walking || followLocation || constructionId ? walkFocus : undefined}
           initialView={camParam ?? (selected ? viewFor(PLACE_BY_ID[selected]) : deepView) ?? defaultView(desktop, panelOpen)}
           intro={!(camParam || selected || deepView)}
           onSelect={(id) => choose(id, null)}
+          onSelectConstruction={focusConstruction}
           onReady={mark3dReady}
           flightPlace={flightPlace}
           flying={visit?.phase === "flying"}
@@ -495,7 +508,42 @@ export function MapView({ embedded = false, initialFocus, onDestinationChange }:
         />
         </div>
       )}
-      <div data-map-layer="2d" className={`map-layer absolute inset-0 ${shownView === "2d" ? "z-[1] opacity-100" : "z-[1] opacity-100 pointer-events-none"}`} inert={shownView !== "2d"} aria-hidden={shownView !== "2d"}><CampusCanvas ref={canvas} furniture inset={(panelVisible || walking) && desktop ? { right: 400, top: 12 } : { top: 12, bottom: 34 }} selected={selected} kinds={kinds} pins={pins} walk={activeWalk} follow={(!!walking || (locateAttempt > 0 && !!passiveDisplayFix)) && shownView === "2d" && followLocation} courseUp={courseUp} onExplore={exploreMap} onSelect={(id) => { if (id && walking) exploreMap(); choose(id, null); }} /></div>
+      <div data-map-layer="2d" className={`map-layer absolute inset-0 ${shownView === "2d" ? "z-[1] opacity-100" : "z-[1] opacity-100 pointer-events-none"}`} inert={shownView !== "2d"} aria-hidden={shownView !== "2d"}><CampusCanvas ref={canvas} furniture inset={(panelVisible || walking) && desktop ? { right: 400, top: 12 } : { top: 12, bottom: 34 }} selected={selected} kinds={kinds} pins={pins} walk={activeWalk} follow={(!!walking || (locateAttempt > 0 && !!passiveDisplayFix)) && shownView === "2d" && followLocation} courseUp={courseUp} onExplore={exploreMap} onSelect={(id) => { if (id && walking) exploreMap(); choose(id, null); }} onSelectConstruction={focusConstruction} /></div>
+      {!walking && !activeTrip && CONSTRUCTION_ZONES.length > 0 && (
+        <button
+          type="button"
+          onClick={() => focusConstruction(CONSTRUCTION_ZONES[0].id)}
+          className="press glass-thick absolute left-3 top-3 z-10 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-red/25 px-3 py-1.5 text-xs font-semibold text-red"
+          aria-expanded={Boolean(activeConstruction)}
+        >
+          <AlertTriangle size={14} aria-hidden="true" />
+          <span>Road block near D2 and D6</span>
+        </button>
+      )}
+      <AnimatePresence>
+        {activeConstruction && !walking && (
+          <motion.section
+            key={activeConstruction.id}
+            initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+            transition={disclosureTransition}
+            aria-label="Campus construction notice"
+            className="glass-thick absolute left-3 top-14 z-20 w-[min(340px,calc(100%-1.5rem))] rounded-2xl border border-red/25 p-3.5 shadow-md"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="t-eyebrow text-red">Construction notice</p>
+                <h3 className="mt-0.5 text-sm font-semibold text-label">{activeConstruction.title}</h3>
+              </div>
+              <button type="button" onClick={() => setConstructionId(null)} aria-label="Close construction notice" className="press grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-3"><X size={15} /></button>
+            </div>
+            <p className="t-caption mt-1.5">{activeConstruction.summary}</p>
+            <p className="mt-1.5 text-xs font-medium text-label">{activeConstruction.detour}</p>
+            <p className="mt-2 text-[0.7rem] text-label-2">Source: {activeConstruction.source}</p>
+          </motion.section>
+        )}
+      </AnimatePresence>
       <AnimatePresence>{pending3d && <motion.div role="status" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={disclosureTransition} className="glass-thick pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full px-3 py-2 text-xs font-medium">Preparing 3D map</motion.div>}</AnimatePresence>
       {!walking && locateAttempt > 0 && (passiveReading?.kind === "finding" || passiveIssue === "outside" || (passiveFix && !passiveDisplayFix)) && (
         <div role="status" className="glass-thick pointer-events-none absolute left-3 top-3 z-10 rounded-full px-3 py-1.5 text-xs font-medium text-label">
@@ -666,7 +714,7 @@ export function MapView({ embedded = false, initialFocus, onDestinationChange }:
         following={shownView === "2d" && followLocation} fullscreen={fullscreen} onFullscreen={() => setFullscreen(v => !v)} onWalk={setWalk} onFit={fitWalk} onLocate={focusLocation} onOverview={overviewWalk} onIndoor={openWalkInterior} onClose={() => closeWalk()} />}
       </div>
       <AnimatePresence initial={false}>
-        {inside && <InteriorView key={`${inside.destination.place}-${inside.destination.room ?? ""}`} place={inside.destination.place} room={inside.destination.room} dark={mode === "night"} entryDirection={inside.direction} onEntered={finishEntry} returning={returning} onClose={closeInterior} />}
+        {inside && <InteriorView key={`${inside.destination.place}-${inside.destination.room ?? ""}`} place={inside.destination.place} room={inside.destination.room} dark={false} entryDirection={inside.direction} onEntered={finishEntry} returning={returning} onClose={closeInterior} />}
       </AnimatePresence>
     </div>
   );

@@ -33,17 +33,18 @@ const Effects = lazy(() => import("./Effects"));
 export type Vec3 = [number, number, number];
 export type CameraView = { position: Vec3; target: Vec3 };
 
-const START: CameraView = { position: [118, 104, 118], target: [0, 0, 0] };
-// Narrow views look at the buildings and lakes rather than the middle of the slab.
-const TARGET_NARROW: Vec3 = [-14, 0, -10];
+// Top-down north-up start views matching the 2D campus map (+X north is up, +Z east is right).
+const START: CameraView = { position: [-44, 210, -6], target: [-8, 0, -6] };
+const TARGET_NARROW: Vec3 = [-8, 0, -6];
 const START_NARROW: CameraView = {
-  position: [TARGET_NARROW[0] + 190, 230, TARGET_NARROW[2] + 190],
+  position: [TARGET_NARROW[0] - 46, 275, TARGET_NARROW[2]],
   target: TARGET_NARROW,
 };
-/** Containers this wide or narrower start from the closer, narrow view. */
+/** Containers this wide or narrower start from the wider top-down view. */
 const NARROW_PX = 768;
-// Keep the preview and interactive map sharp on Retina displays.
-const MAP_DPR: [number, number] = [1, 2];
+// Cap DPR to 1.5 (1.25 in lite) so Retina laptops and phones stay smooth without over-shading.
+const MAP_DPR_FULL: [number, number] = [1, 1.5];
+const MAP_DPR_LITE: [number, number] = [1, 1.25];
 
 type Start = CameraView & { intro: boolean };
 
@@ -65,9 +66,7 @@ function Intro({ start }: { start: Start }) {
       new THREE.Vector3(...start.position).sub(new THREE.Vector3(...start.target)),
     );
     const from = to.clone();
-    from.radius *= 1.9;
-    from.phi *= 0.45;
-    from.theta -= 1.1;
+    from.radius *= 1.35;
     state.current.from = from;
     state.current.to = to;
     const stop = () => (state.current.done = true);
@@ -376,18 +375,13 @@ export default function CampusScene({
         <Canvas
           // Lite (phones): no shadow pass; the ground has painted footprint shadows.
           shadows={!isLite}
-          // Draw only when something changes (camera, markers, look, a power-up), so a still card costs nothing.
-          // Full screen keeps drawing every frame on a fast device (the water, duck, flag and clouds move), and
-          // on any device while a funfair zone is on, so its rides keep turning, at night, so the lake stage's
-          // beams sweep, and while its concert plays.
-          frameloop={
-            paused ? "never" : interactive && (!isLite || mode === "night") ? "always" : "demand"
-          }
-          dpr={MAP_DPR}
+          // Render on demand so an idle 3D map uses zero GPU; drags, zooms, flies and probes call invalidate().
+          frameloop={paused ? "never" : "demand"}
+          dpr={isLite ? MAP_DPR_LITE : MAP_DPR_FULL}
           camera={{ fov: 30, near: 1, far: 1600, position: start.position }}
           gl={(defaults) => {
             try {
-              return new THREE.WebGLRenderer({ ...defaults, antialias: true, preserveDrawingBuffer: false });
+              return new THREE.WebGLRenderer({ ...defaults, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: false });
             } catch (e) {
               reportFail(e instanceof Error ? e : new Error(String(e)));
               throw e;
@@ -417,9 +411,9 @@ export default function CampusScene({
           <Intro start={start} />
           {/* Measured once, and once more in lite after a step down. */}
           <FrameRateProbe key={stepDown ? "lite" : "first"} onResult={onFrameRate} />
-          {!isLite && <Suspense fallback={null}><Effects look={look} tiltShift={tiltShift} /></Suspense>}
+          {!isLite && mode !== "day" && <Suspense fallback={null}><Effects look={look} tiltShift={tiltShift} /></Suspense>}
           {/* After the effects' pass (priority 1); in lite mode the Hud draws the scene itself first. */}
-          {overlay && <Hud renderPriority={isLite ? 1 : 2}>{overlay}</Hud>}
+          {overlay && <Hud renderPriority={isLite || mode === "day" ? 1 : 2}>{overlay}</Hud>}
         </Canvas>
       )}
       <Attribution />

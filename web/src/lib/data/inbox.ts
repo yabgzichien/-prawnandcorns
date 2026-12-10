@@ -111,3 +111,20 @@ export const EMAIL_QUIZ_AMBIGUOUS: InboxMessage = {
     },
   ],
 };
+
+export const EMAIL_ROAD_BLOCK: InboxMessage = {
+  id: "mail-road-block",
+  from: "Operation & Maintenance Department (demo)",
+  address: "operations.maintenance@demo.invalid",
+  subject: "Road closure and construction near D2 and D6 parking",
+  date: "2026-11-23T13:45:00+08:00",
+  body: "Dear Students and Staff,\n\nWe would like to inform you of an upcoming road closure on campus that may affect your travel routes.\n\nThe northeast parking lanes beside Block D2 and Canteen D6 will be closed for construction and infrastructure works from Friday, 27 November to Saturday, 28 November 2026. During this period, access through this section will be restricted. Alternative routes via the Canteen west approach and the walkway south of Block D2 remain open.\n\nYour safety is our priority, and we appreciate your patience and cooperation.\n\nBest regards,\nOperation & Maintenance Department (demo)",
+  expected: [
+    {
+      type: "no_action",
+      confidence: "high",
+      summary: "Road closure and construction notice for northeast parking beside Block D2 and Canteen D6",
+      quote: "The northeast parking lanes beside Block D2 and Canteen D6 will be closed for construction and infrastructure works from Friday, 27 November to Saturday, 28 November 2026.",
+    },
+  ],
+};

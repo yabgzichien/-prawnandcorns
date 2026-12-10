@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageCircle, PanelRightClose } from "lucide-react";
 import { SECTIONS, type HubSection } from "@/components/hub/sections";
 import { ToolView, type BookingTab } from "@/components/hub/ToolView";
 import { useWorkspaceTask } from "@/components/workspace/useWorkspaceTask";
 import { CampusTools } from "./CampusTools";
 
 /** A campus tool as its own page beside the chat, on screens wide enough for two columns. */
-export function ToolPage({ section, focus, taskId, conversationId, backTo, onOpen, onFollow, onBack, onLeave }: {
+export function ToolPage({ section, focus, taskId, conversationId, backTo, chatHidden = false, onToggleChat, onOpen, onFollow, onBack, onLeave }: {
   section: HubSection;
   /** A room or place to show when the map opens. */
   focus?: string;
@@ -16,6 +16,9 @@ export function ToolPage({ section, focus, taskId, conversationId, backTo, onOpe
   conversationId: string;
   /** The page a link here was followed from, which Back returns to. Without one, Back returns to the chat. */
   backTo?: HubSection;
+  /** Whether the companion chat column beside this tool is collapsed on desktop. */
+  chatHidden?: boolean;
+  onToggleChat?: () => void;
   /** Picking from the menu starts afresh. */
   onOpen: (section: HubSection) => void;
   /** Following a link keeps this page to come back to. */
@@ -41,17 +44,32 @@ export function ToolPage({ section, focus, taskId, conversationId, backTo, onOpe
   };
   const backTitle = SECTIONS.find((s) => s.id === backTo)?.title ?? "chat";
   return (
-    <section aria-label={`${title} page`} data-tool-page={section} className="flex min-h-0 min-w-0 flex-1 flex-col border-r border-sep bg-surface">
+    <section aria-label={`${title} page`} data-tool-page={section} className={`flex min-h-0 min-w-0 flex-1 flex-col bg-surface ${chatHidden ? "" : "border-r border-sep"}`}>
       {/* same padding as the chat header beside it, so the two bottom borders line up and the menu does not touch the divider */}
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-sep px-3 pb-2 pt-3">
         <button type="button" onClick={onBack} className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-[0.82rem] font-semibold text-label-2 hover:bg-surface-2">
           <ArrowLeft size={16} aria-hidden="true" /> Back to {backTitle}
         </button>
-        <CampusTools bar onOpen={onOpen} current={section} />
+        <div className="flex items-center gap-2">
+          <CampusTools bar onOpen={onOpen} current={section} />
+          {onToggleChat && (
+            <button
+              type="button"
+              onClick={onToggleChat}
+              aria-pressed={!chatHidden}
+              aria-label={chatHidden ? "Show Compass chat" : "Hide Compass chat"}
+              title={chatHidden ? "Show Compass chat" : "Hide Compass chat"}
+              className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-sep bg-surface px-3 text-[0.8rem] font-semibold text-label hover:bg-surface-2"
+            >
+              {chatHidden ? <MessageCircle size={15} aria-hidden="true" /> : <PanelRightClose size={15} aria-hidden="true" />}
+              <span>{chatHidden ? "Show chat" : "Hide chat"}</span>
+            </button>
+          )}
+        </div>
       </div>
       {/* keyed by tool, so each one starts at its top and rises in when you switch tools */}
       <div key={`${section}:${focus ?? ""}`} onClickCapture={followLink} className="anim-rise min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
-        <div className="mx-auto w-full max-w-6xl">
+        <div className={`mx-auto w-full ${section === "map" && chatHidden ? "max-w-none" : "max-w-6xl"}`}>
           <ToolView section={section} bookingTab={bookingTab} onBookingTab={setBookingTab} task={task} mapFocus={focus} />
         </div>
       </div>

@@ -4,6 +4,7 @@ import type { MapWalk } from "@/lib/navigation/route";
 import { animate, useMotionValue, useMotionValueEvent, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
 import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOUNDS, CAMPUS_BOUNDARY, GEO, type EN } from "@/lib/data/campus-geo";
+import { CONSTRUCTION_ZONES } from "@/lib/data/construction";
 import { PLACES, footprintOf, placeCenter, placeRadius, type Place, type PlaceKind } from "@/lib/data/campus";
 import { LAKE_FOOTBRIDGE } from "@/lib/campus-trip";
 import { SHADOW_PER_M, courtMarkings, courtyardRoof, heightOf, hipRoof, niceScale, pitchStripes, roofKindOf, scaleRing, shadowRings, tieredRoof, trackMarkings, type RoofKind } from "@/lib/campus-map-2d";
@@ -183,9 +184,10 @@ type Props = {
   /** show the north arrow and scale bar (the full campus map; small embedded maps leave them out) */
   furniture?: boolean;
   onSelect: (placeId: string | null) => void;
+  onSelectConstruction?: (zoneId: string) => void;
 };
 
-export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, walk, follow, courseUp, furniture, onExplore, onSelect }, ref) {
+export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, walk, follow, courseUp, furniture, onExplore, onSelect, onSelectConstruction }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const g = useRef<SVGGElement>(null);
@@ -203,7 +205,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const reduceMotion = useReducedMotion();
   // several canvases can be on one page (map, room locator), so gradient and pattern ids are per instance
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const ids = useMemo(() => ({ lake: `lake-${uid}`, plantation: `plantation-${uid}` }), [uid]);
+  const ids = useMemo(() => ({ lake: `lake-${uid}`, plantation: `plantation-${uid}`, construction: `construction-${uid}` }), [uid]);
   const scaleBar = useRef<HTMLSpanElement>(null);
   const scaleText = useRef<HTMLSpanElement>(null);
   const northArrow = useRef<HTMLSpanElement>(null);
@@ -369,8 +371,9 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     ptrs.current.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
     box.current!.setPointerCapture(e.pointerId);
     const hit = (e.target as Element).closest("[data-place]") as HTMLElement | null;
+    const hitConstruction = (e.target as Element).closest("[data-construction]") as HTMLElement | null;
     if (ptrs.current.size === 1) {
-      gesture.current = { startX: e.clientX, startY: e.clientY, moved: false, t0: performance.now(), target: hit?.dataset.place ?? null, hist: [], rawX: tx.get(), rawY: ty.get() };
+      gesture.current = { startX: e.clientX, startY: e.clientY, moved: false, t0: performance.now(), target: hit?.dataset.place ?? (hitConstruction ? `construction:${hitConstruction.dataset.construction}` : null), hist: [], rawX: tx.get(), rawY: ty.get() };
     } else if (gesture.current) {
       onExplore?.();
       const [a, b] = [...ptrs.current.values()];
@@ -417,7 +420,14 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     if (ptrs.current.size > 0) return;
     gesture.current = null;
     setDragging(false);
-    if (e.type !== "pointercancel" && !gs.moved && performance.now() - gs.t0 < 500) { onSelect(gs.target); return; }
+    if (e.type !== "pointercancel" && !gs.moved && performance.now() - gs.t0 < 500) {
+      if (gs.target?.startsWith("construction:")) {
+        onSelectConstruction?.(gs.target.slice("construction:".length));
+      } else {
+        onSelect(gs.target);
+      }
+      return;
+    }
     // momentum: carry the finger's release velocity into the motion, clamped with an elastic edge
     const first = gs.hist[0], last = gs.hist[gs.hist.length - 1];
     const dt = first && last && last.t > first.t ? (last.t - first.t) / 1000 : 0;
@@ -463,9 +473,28 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
             <circle cx={2.25} cy={3.9} r={2.6} fill="var(--map-outside-dot)" />
             <circle cx={6.75} cy={11.7} r={2.6} fill="var(--map-outside-dot)" />
           </pattern>
+          <pattern id={ids.construction} patternUnits="userSpaceOnUse" width={10} height={10} patternTransform="rotate(45)">
+            <rect width={10} height={10} fill="rgb(220 38 38 / 0.16)" />
+            <line x1={0} y1={0} x2={0} y2={10} stroke="rgb(217 72 15 / 0.5)" strokeWidth={4} />
+          </pattern>
         </defs>
         <g ref={g}>
           <Static ids={ids} />
+          {/* Ongoing campus construction / road block zones */}
+          {CONSTRUCTION_ZONES.map((zone) => (
+            <polygon
+              key={zone.id}
+              data-construction={zone.id}
+              points={P(zone.ring)}
+              fill={`url(#${ids.construction})`}
+              stroke="#dc2626"
+              strokeWidth={2.4}
+              strokeDasharray="7 4"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+              style={{ cursor: "pointer" }}
+            />
+          ))}
           {/* the walking route sits on the paths, under the buildings, with a light casing so it reads on any ground */}
           {walk?.route && walk.route.points.length > 1 && <path d={D(walk.route.points)} fill="none" stroke="#ffffff" strokeOpacity={0.9} strokeWidth={7.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           {walk?.route && walk.route.points.length > 1 && (
@@ -510,6 +539,11 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
               <PlaceLabel text={labelOf(p)} kind={p.kind} large={p.kind === "teaching"} selected={selected === p.id} />
             </g>
           ))}
+          {CONSTRUCTION_ZONES.map((zone) => (
+            <g key={`cz-${zone.id}`} data-construction={zone.id} data-world={`${zone.center[0]},${-zone.center[1]}`} style={{ cursor: "pointer" }}>
+              <ConstructionLabel text={zone.label} />
+            </g>
+          ))}
           {pins.map((pin, i) => (
             <g key={pin.id} data-world={`${pin.at[0]},${-pin.at[1]}`} style={{ pointerEvents: "none" }}>
               <Marker label={pin.label} tone={pin.tone ?? "accent"} delay={i * 0.06} />
@@ -552,6 +586,18 @@ function PlaceLabel({ text, kind, large, selected }: { text: string; kind: Place
       <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} fill="var(--surface)" fillOpacity={0.92} stroke={selected ? "var(--accent)" : "var(--sep)"} strokeWidth={selected ? 1.5 : 1} style={{ filter: "drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.18))" }} />
       <circle cx={-w / 2 + 9} cy={0} r={3.4} fill={KIND_COLOR[kind]} />
       <text x={6} textAnchor="middle" dy="0.35em" fontSize={size} fontWeight={700} fill="var(--label)" style={{ fontFamily: "var(--font-sans)", letterSpacing: "-0.01em" }}>{text}</text>
+    </g>
+  );
+}
+
+function ConstructionLabel({ text }: { text: string }) {
+  const size = 10.5;
+  const w = Math.ceil(text.length * size * 0.58) + 26, h = 22;
+  return (
+    <g>
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} fill="#991b1b" fillOpacity={0.95} stroke="#fef2f2" strokeWidth={1.4} style={{ filter: "drop-shadow(0 2px 4px rgb(0 0 0 / 0.28))" }} />
+      <path d={`M${-w / 2 + 11} -4.5 L${-w / 2 + 15.5} 3.8 L${-w / 2 + 6.5} 3.8 Z`} fill="#fbbf24" />
+      <text x={6} textAnchor="middle" dy="0.35em" fontSize={size} fontWeight={700} fill="#ffffff" style={{ fontFamily: "var(--font-sans)", letterSpacing: "-0.01em" }}>{text}</text>
     </g>
   );
 }

@@ -20,6 +20,10 @@ test("view a room inside its block from the map, switch floor and building, then
   await expect(viewer.getByRole("button", { name: "Back to the campus map" })).toBeFocused();
   await expect(viewer.getByText("A4-G05, Classroom G05")).toBeVisible();
 
+  // Floor details start hidden on desktop so the 3D interior gets full width, and open on demand.
+  await expect(viewer.getByRole("list", { name: "Rooms on this floor" })).toBeHidden();
+  await viewer.getByRole("button", { name: "Show floor details" }).click();
+
   const rooms = viewer.getByRole("list", { name: "Rooms on this floor" });
   await expect(rooms.getByRole("listitem")).toHaveCount(15);
   for (const code of ["A4-G05", "A4-G10"]) await expect(rooms.getByRole("button", { name: new RegExp(code) })).toBeVisible();
@@ -32,6 +36,7 @@ test("view a room inside its block from the map, switch floor and building, then
 
   await viewer.getByRole("button", { name: "Block A3" }).click();
   const a3 = page.getByRole("region", { name: "Inside Block A3" });
+  await a3.getByRole("button", { name: "Show floor details" }).click();
   await a3.getByRole("button", { name: /^Level 2/ }).click();
   await a3.getByRole("button", { name: /^N205/ }).click();
   await expect(a3.getByRole("link", { name: "Book N205" })).toHaveAttribute("href", "/hub?section=library&room=N205");
@@ -54,6 +59,7 @@ test("the cafeterias, opened straight from a link: D6 has three levels of stalls
   await page.goto("/hub?section=map&inside=CANTEEN", { waitUntil: "networkidle" });
   const d6 = page.getByRole("region", { name: /^Inside D6/ });
   await expect(d6).toBeVisible();
+  await d6.getByRole("button", { name: "Show floor details" }).click();
   const rooms = d6.getByRole("list", { name: "Rooms on this floor" });
   const tourUrls = [
     [/^Ground floor/, 5, "https://vt.xmu.edu.my/?scene=66c4648d8dd7123b4379356f", /3E Convenience Store/],
@@ -95,6 +101,7 @@ test("the cafeterias, opened straight from a link: D6 has three levels of stalls
   await expect(d6.getByText(/far-right glass corner/)).toBeVisible();
   await d6.getByRole("button", { name: "LY3 Cafeteria" }).click();
   const ly3 = page.getByRole("region", { name: "Inside LY3 Cafeteria" });
+  await ly3.getByRole("button", { name: "Show floor details" }).click();
   await ly3.getByRole("button", { name: /^Level 1/ }).click();
   await expect(ly3.getByRole("list", { name: "Rooms on this floor" }).getByRole("listitem")).toHaveCount(9);
   expect(errors).toEqual([]);
@@ -151,8 +158,11 @@ test("D6 inspection camera pans, zooms locally, focuses small features and reset
   await expect.poll(position, {timeout: 15000}).not.toEqual(panned);
   await nav.getByRole("button", { name: "Rotate", exact: true }).click();
   await expect(nav.getByRole("button", { name: "Rotate", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await d6.getByRole("button", { name: "Show floor details" }).click();
   await d6.getByRole("button", { name: "ATM", exact: true }).click();
   await expect(d6.getByText(/far-right glass corner/)).toBeVisible();
+  await d6.getByRole("button", { name: "Close floor details" }).click();
+  await expect(d6.getByRole("list", { name: "Rooms on this floor" })).toBeHidden();
   await d6.getByRole("button", { name: "Reset 3D view" }).click();
   await expect(d6.getByRole("button", { name: /^Ground floor/ })).toHaveAttribute("aria-pressed", "true");
   await expect(canvas).toBeVisible();

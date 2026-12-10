@@ -198,7 +198,7 @@ function Clouds({ color }: { color: string }) {
 
 /** `lite` (phones): a smaller shadow map and no stars. */
 export function Atmosphere({ look, mode, lite = false }: { look: ModeLook; mode: Mode; lite?: boolean }) {
-  const shadowMap = lite ? 1024 : 2048;
+  const shadowMap = 1024;
   const sunDir = new THREE.Vector3(...look.sunPos).normalize();
   return (
     <>
@@ -208,8 +208,9 @@ export function Atmosphere({ look, mode, lite = false }: { look: ModeLook; mode:
         position={look.sunPos}
         color={look.sun}
         intensity={look.sunIntensity}
-        castShadow
+        castShadow={!lite}
         shadow-mapSize={[shadowMap, shadowMap]}
+        shadow-radius={2}
         shadow-camera-left={-95}
         shadow-camera-right={95}
         shadow-camera-top={95}
@@ -218,7 +219,7 @@ export function Atmosphere({ look, mode, lite = false }: { look: ModeLook; mode:
         shadow-bias={-0.0004}
         shadow-normalBias={0.04}
       />
-      <Environment key={mode} resolution={128} frames={1} environmentIntensity={look.env}>
+      <Environment key={mode} resolution={64} frames={1} environmentIntensity={look.env}>
         <Lightformer form="rect" color={look.skyTop} intensity={1.2} scale={[400, 400, 1]} position={[0, 120, 0]} />
         <Lightformer form="rect" color={look.skyHorizon} intensity={2} scale={[400, 40, 1]} position={[0, 15, -180]} />
         <Lightformer form="rect" color={look.skyHorizon} intensity={2} scale={[400, 40, 1]} position={[-180, 15, 0]} />
@@ -231,7 +232,7 @@ export function Atmosphere({ look, mode, lite = false }: { look: ModeLook; mode:
         />
       </Environment>
       {look.clouds && <Clouds color={look.clouds} />}
-      {look.stars && !lite && <Stars radius={300} depth={80} count={3000} factor={7} saturation={0} fade speed={0.4} />}
+      {look.stars && !lite && <Stars radius={300} depth={80} count={1200} factor={7} saturation={0} fade speed={0.4} />}
     </>
   );
 }

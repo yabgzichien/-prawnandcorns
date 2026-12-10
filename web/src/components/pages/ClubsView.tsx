@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { Check, ChevronDown, MapPin, Plus, Search, Sparkles, CalendarCheck } from "lucide-react";
@@ -23,17 +24,31 @@ export function ClubsView() {
       <Stagger className="space-y-8">
         <Item>
           <h2 className="t-headline mb-3 px-1">Coming up</h2>
-          <div className="rail -mx-1 -mb-2 -mt-1 p-1 pb-2 pr-2 flex min-w-0 max-w-full gap-2.5 overflow-x-auto">
+          <div className="rail -mx-1 -mb-2 -mt-1 flex min-w-0 max-w-full gap-3.5 overflow-x-auto p-1 pb-2 pr-2 sm:grid sm:grid-cols-2 sm:overflow-visible xl:grid-cols-4">
             {EVENTS.map((e) => (
-              <article key={e.id} className="card w-[216px] shrink-0 p-3.5">
-                <p className="t-eyebrow text-accent">{e.when}</p>
-                <h3 className="t-headline mt-1.5">{e.title}</h3>
-                {/* the venue is its own map link, with the same pin on every card that has a room */}
-                {e.room
-                  ? <Link href={`/hub?section=map&q=${encodeURIComponent(e.room)}`} aria-label={`Show ${e.where} on the map`} className="press t-caption mt-1 inline-flex min-h-8 items-center gap-1 font-semibold !text-accent"><MapPin size={14} aria-hidden /> {e.where}</Link>
-                  : <p className="t-caption mt-1">{e.where}</p>}
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <button onClick={() => openAgent(`Can I go to this? ${e.link}`)} aria-label={`Does ${e.title} fit my timetable?`} className="press inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-accent"><CalendarCheck size={14} /> Does it fit?</button>
+              <article key={e.id} className="card group flex w-[264px] shrink-0 flex-col overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transform-none sm:w-auto">
+                {e.poster && (
+                  <div className="aspect-[16/10] w-full overflow-hidden border-b border-sep bg-surface-2">
+                    <Image
+                      src={e.poster}
+                      alt={e.posterAlt ?? `${e.title} poster`}
+                      width={640}
+                      height={420}
+                      unoptimized
+                      className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none"
+                    />
+                  </div>
+                )}
+                <div className="flex flex-1 flex-col p-3.5">
+                  <p className="t-eyebrow text-accent">{e.when}</p>
+                  <h3 className="t-headline mt-1">{e.title}</h3>
+                  {/* the venue is its own map link, with the same pin on every card that has a room */}
+                  {e.room
+                    ? <Link href={`/hub?section=map&q=${encodeURIComponent(e.room)}`} aria-label={`Show ${e.where} on the map`} className="press t-caption mt-1 inline-flex min-h-8 items-center gap-1 font-semibold !text-accent"><MapPin size={14} aria-hidden /> {e.where}</Link>
+                    : <p className="t-caption mt-1">{e.where}</p>}
+                  <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
+                    <button onClick={() => openAgent(`Can I go to this? ${e.link}`)} aria-label={`Does ${e.title} fit my timetable?`} className="press inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-accent"><CalendarCheck size={14} /> Does it fit?</button>
+                  </div>
                 </div>
               </article>
             ))}

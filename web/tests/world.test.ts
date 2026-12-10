@@ -4,6 +4,10 @@ import { SCENARIO_EVENTS } from "../src/lib/world/events.ts";
 import { applyEvent, baseWorld, buildWorld, cleanEventIds } from "../src/lib/world/world.ts";
 import { addCustomNotice, getCustomNotices, getTriggeredEvents, resetScenario, triggerEvent } from "../src/lib/world/storage.ts";
 import { ROOM_BY_CODE } from "../src/lib/data/campus.ts";
+import { getRecentChanges, readNotice } from "../src/lib/agent-tools/campus.ts";
+import { expectedFacts } from "../src/lib/agent-tools/expected.ts";
+import { validateFacts } from "../src/lib/agent-tools/facts.ts";
+import { contextAfter } from "./campus-helpers.ts";
 
 const memory = () => {
   const map = new Map<string, string>();
@@ -46,6 +50,7 @@ test("every scenario event produces its documented change", () => {
   assert.ok(w("club-info-session").inbox.some((m) => m.id === "mail-robotics-info"));
   assert.equal(w("noise-emails").inbox.length, baseWorld().inbox.length + 2);
   assert.ok(w("ambiguous-quiz-email").inbox.some((m) => m.id === "mail-quiz-ambiguous"));
+  assert.ok(w("road-block-construction").inbox.some((m) => m.id === "mail-road-block"));
   assert.equal(w("moodle-outage").outage.moodle, "moodle-outage");
 });
 
@@ -96,4 +101,18 @@ test("custom notices are capped, stay in this browser and are cleared by reset",
   assert.equal(addCustomNotice({ from: "a", subject: "b", body: "   " }, storage), null);
   resetScenario(storage);
   assert.deepEqual(getCustomNotices(storage), []);
+});
+
+test("road-block-construction trigger syncs into Compass mail changes and survives fact validation", async () => {
+  const campus = await contextAfter(["road-block-construction"]);
+  const recent = getRecentChanges(campus).value as { changes: { summary: string }[] };
+  assert.ok(recent.changes.some((c) => /Road closure and construction near D2 and D6 parking/.test(c.summary)));
+  const notice = campus.items.find((x) => x.kind === "notice" && x.id === "mail:notice:mail-road-block");
+  assert.ok(notice && notice.kind === "notice");
+  const read = readNotice(campus, notice.id);
+  assert.match(read.summary, /Operation & Maintenance Department/);
+  const facts = expectedFacts(notice);
+  assert.ok(facts && facts.length === 1);
+  const [checked] = validateFacts(facts, notice.text, campus.data);
+  assert.equal(checked.confidence, "high");
 });

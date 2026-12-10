@@ -14,6 +14,7 @@ import { A_FRONT_SIDE, BLOCKS, fromReal, UNITS_PER_M } from "@/components/map3d/
 import type { Mode } from "@/components/map3d/atmosphere";
 import { dormHeight } from "@/components/map3d/dorms3d";
 import { PLACES, placeCenter, placeRadius, type Place } from "@/lib/data/campus";
+import { CONSTRUCTION_ZONES, type ConstructionZone } from "@/lib/data/construction";
 
 /** Where a place stands in the 3D world: the same real-metre coordinates as the 2D map, through the scene's own projection. */
 export function placeWorld(p: Place): [number, number] {
@@ -31,28 +32,26 @@ export function heightM(p: Place): number {
 }
 const cameraDistance = (p: Place) => Math.max(radiusWorld(p) * 3.4, heightM(p) * UNITS_PER_M * 3.2 + 24);
 
-/** A camera view that looks at a place from the south-east, like the orientation map's own presets. `az` turns it (degrees). */
+/** A top-down north-up camera view over a place, matching the 2D map orientation. `az` turns it (degrees). */
 export function viewFor(p: Place, scale = 1, az = 0): CameraView {
   const [x, z] = placeWorld(p);
   const d = cameraDistance(p) * scale;
-  const a = Math.atan2(0.7, 0.55) + (az * Math.PI) / 180;
+  const a = Math.PI + (az * Math.PI) / 180;
   const h = heightM(p) * UNITS_PER_M * 0.4;
-  return { position: [x + d * 0.85 * Math.cos(a), d * 0.62 + h, z + d * 0.85 * Math.sin(a)], target: [x, h, z] };
+  return { position: [x + d * 0.28 * Math.cos(a), d * 1.05 + h, z + d * 0.28 * Math.sin(a)], target: [x, h, z] };
 }
 
 /**
- * The scene's own start views, shifted so the campus sits in the part of the screen the floating panel leaves free:
- * left of the side panel on desktop, above the bottom card on phones.
+ * Top-down north-up start views matching the 2D map (+X north is up, +Z east is right), shifted when a panel is open.
  */
 export function defaultView(desktop: boolean, panelOpen = true): CameraView {
-  if (!panelOpen) return desktop ? { position: [118, 104, 118], target: [0, 0, 0] } : { position: [176, 230, 180], target: [-14, 0, -10] };
+  if (!panelOpen) return desktop ? { position: [-44, 210, -6], target: [-8, 0, -6] } : { position: [-54, 275, -6], target: [-8, 0, -6] };
   if (desktop) {
-    const k = 22; // along the screen's right vector, which moves the campus left
-    return { position: [118 + 0.707 * k, 104, 118 - 0.707 * k], target: [0.707 * k, 0, -0.707 * k] };
+    // shift target east (+Z, screen right) so the campus sits left of the floating details panel
+    return { position: [-44, 210, 10], target: [-8, 0, 10] };
   }
-  const k = 38; // toward the camera, which moves the campus up
-  const t: [number, number, number] = [-14 + 0.707 * k, 0, -10 + 0.707 * k];
-  return { position: [t[0] + 190, 230, t[2] + 190], target: t };
+  // shift target south (-X, screen down) so the campus sits above the mobile bottom bar
+  return { position: [-72, 275, -6], target: [-26, 0, -6] };
 }
 
 export type Pin3D = { id: string; place: string; label: string; tone: "accent" | "green" };
@@ -71,9 +70,9 @@ function Flyer({ target, nonce, rightInset, walkFocus }: {
     const dist = walkFocus ? THREE.MathUtils.clamp(walkFocus.radius * UNITS_PER_M * 4.4, 24, 275) : target ? cameraDistance(target) : 24;
     const lookH = !walkFocus && target ? heightM(target) * UNITS_PER_M * 0.4 : 0.75;
     const to = new THREE.Vector3(x, lookH, z);
-    // keep the viewing direction, but never look flatter than ~55° from the ground
+    // keep the viewing direction steep enough to stay top-down like the 2D map
     const dir = camera.position.clone().sub(controls.target).normalize();
-    dir.y = Math.max(dir.y, 0.7);
+    dir.y = Math.max(dir.y, 0.88);
     dir.normalize();
     // slide the target sideways so the place sits in the free part of the screen, not under the side panel
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
@@ -239,18 +238,11 @@ function HitAreas({ onSelect }: { onSelect: (id: string) => void }) {
 }
 
 function SelectionRing({ place }: { place: Place }) {
-  const ref = useRef<THREE.Mesh>(null);
   const [x, z] = placeWorld(place);
   const r = radiusWorld(place) * 1.05;
-  useFrame(({ clock, invalidate }) => {
-    if (!ref.current) return;
-    const s = 1 + Math.sin(clock.elapsedTime * 3) * 0.04;
-    ref.current.scale.set(s, s, s);
-    invalidate();
-  });
   return (
-    <mesh ref={ref} position={[x, 0.5, z]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[r, r + 0.5, 48]} />
+    <mesh position={[x, 0.5, z]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[r, r + 0.55, 40]} />
       <meshBasicMaterial color="#4da3ff" transparent opacity={0.95} depthWrite={false} />
     </mesh>
   );
@@ -346,10 +338,89 @@ function WalkOverlay3D({ walk }: { walk: MapWalk }) {
   </>;
 }
 
-export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onFail, onReady, initialView, intro, paused, flightPlace, flying, returning, entryInset, onApproach, onReturned, walk, walkFocus }: {
+function constructionBadgeTexture(label: string) {
+  const c = document.createElement("canvas");
+  c.width = 440;
+  c.height = 76;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "rgba(153, 27, 27, 0.96)";
+  g.strokeStyle = "#fef2f2";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.roundRect(6, 8, 428, 60, 30);
+  g.fill();
+  g.stroke();
+  // warning triangle
+  g.fillStyle = "#fbbf24";
+  g.beginPath();
+  g.moveTo(40, 22);
+  g.lineTo(54, 50);
+  g.lineTo(26, 50);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#ffffff";
+  g.font = "700 24px system-ui, sans-serif";
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  g.fillText(label, 68, 39);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function ConstructionZone3D({ zone, onSelect }: { zone: ConstructionZone; onSelect?: (id: string) => void }) {
+  const outline = useMemo<Vec3[]>(() => {
+    const pts = zone.ring.map(([e, n]): Vec3 => {
+      const [x, z] = fromReal(e, n);
+      return [x, 0.25, z];
+    });
+    return pts.length ? [...pts, pts[0]] : pts;
+  }, [zone.ring]);
+  const center = useMemo(() => fromReal(...zone.center), [zone.center]);
+  const map = useMemo(() => constructionBadgeTexture(zone.label), [zone.label]);
+  useEffect(() => () => map.dispose(), [map]);
+  return (
+    <group>
+      {outline.length > 2 && (
+        <Line points={outline} color="#dc2626" lineWidth={3} dashed dashSize={0.9} gapSize={0.55} />
+      )}
+      {zone.barricades.map(([e, n, heading], i) => {
+        const [x, z] = fromReal(e, n);
+        return (
+          <group key={i} position={[x, 0.35, z]} rotation={[0, heading, 0]}>
+            <mesh>
+              <boxGeometry args={[1.6, 0.48, 0.28]} />
+              <meshStandardMaterial color="#dc2626" roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 0.02, 0]}>
+              <boxGeometry args={[0.7, 0.5, 0.3]} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.6} />
+            </mesh>
+          </group>
+        );
+      })}
+      <sprite
+        position={[center[0], 3.2, center[1]]}
+        scale={[0.16, 0.028, 1]}
+        renderOrder={19}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (e.delta > 6) return;
+          onSelect?.(zone.id);
+        }}
+        onPointerOver={() => (document.body.style.cursor = "pointer")}
+        onPointerOut={() => (document.body.style.cursor = "")}
+      >
+        <spriteMaterial map={map} sizeAttenuation={false} depthTest={false} transparent toneMapped={false} />
+      </sprite>
+    </group>
+  );
+}
+
+export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onSelectConstruction, onFail, onReady, initialView, intro, paused, flightPlace, flying, returning, entryInset, onApproach, onReturned, walk, walkFocus }: {
   walk?: MapWalk; walkFocus?: { point: EN; radius: number };
   mode: Mode; labels: boolean; selected: string | null; pins: Pin3D[]; flyNonce: number; rightInset: number;
-  onSelect: (id: string) => void; onFail: (e: Error) => void; onReady: () => void; initialView?: CameraView; intro: boolean; paused: boolean;
+  onSelect: (id: string) => void; onSelectConstruction?: (id: string) => void; onFail: (e: Error) => void; onReady: () => void; initialView?: CameraView; intro: boolean; paused: boolean;
   flightPlace: string | null; flying: boolean; returning: boolean; onReturned: () => void; entryInset: { right: number; bottom: number }; onApproach: (direction: Vec3) => void;
 }) {
   const place = selected ? PLACES.find((p) => p.id === selected) ?? null : null;
@@ -359,6 +430,7 @@ export default function Campus3D({ mode, labels, selected, pins, flyNonce, right
     <CampusScene className="absolute inset-0" mode={mode} labels={labels} camera={initialView} intro={intro} paused={paused} interactive={!entryPlace} onFail={onFail}>
       <FirstFrame onReady={onReady} />
       <HitAreas onSelect={onSelect} />
+      {CONSTRUCTION_ZONES.map((zone) => <ConstructionZone3D key={zone.id} zone={zone} onSelect={onSelectConstruction} />)}
       {place && <SelectionRing place={place} />}
       {pins.map((pin) => <PinMarker key={pin.id} pin={pin} p={placeById[pin.place]} />)}
       <DebugStats />

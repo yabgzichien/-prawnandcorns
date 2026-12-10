@@ -2,7 +2,7 @@ import { normalizePlaceLabel, placeId, smartGap, recoverDay, type GapOverrides }
 import { parseWhatIfRequest, simulateScenario, type SimulationParams } from "./simulation.ts";
 import { computeScheduleStamp, formatMemoryForGemini, sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
 import { isTime } from "./events/checks.ts";
-import { getMyClubs, sanitizeJoinedClubs } from "./clubs.ts";
+import { findClubs, getMyClubs, sanitizeJoinedClubs } from "./clubs.ts";
 import { analyzeReportedAbsence } from "./lecturer-absence.ts";
 import { isDate, sanitizeBookings, sanitizeCancelledBookings } from "./library/policy.ts";
 import { detectBookingDate, detectBookingFilter, getMyLibraryBookings, type BookingFilter } from "./library/bookings.ts";
@@ -21,8 +21,11 @@ import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, leaveWarn
 import { findRooms, parseRoomRequest } from "./library/search.ts";
 import { checkApplication, problemsOf, warningsOf } from "./events/checks.ts";
 import { draftFromRequest, parseEventRequest } from "./events/request.ts";
+import { eventStatusOf, pendingCount } from "./events/decisions.ts";
 import { SEEDED_APPLICATIONS, SEEDED_DECISIONS } from "./events/seed.ts";
 import { lineWhenText } from "./events/summary.ts";
+import { upcomingCampusEvents } from "./events/upcoming.ts";
+import type { Decisions, EventApplication } from "./events/types.ts";
 import { buildLedger, outstanding } from "./finance/ledger.ts";
 import { findDocuments, parseDocumentRequest } from "./finance/search.ts";
 import { libraryRooms } from "./world/payloads.ts";
@@ -85,9 +88,21 @@ export function sanitizeDemoContext(raw: unknown): SanitizedDemoRequest {
   const memory = candidate && scope && typeof scope.conversationId === "string" &&
     typeof scope.temporary === "boolean" && candidate.conversationId === scope.conversationId &&
     candidate.temporary === scope.temporary ? candidate : null;
+  const rawEvents = value.events && typeof value.events === "object" && !Array.isArray(value.events)
+    ? value.events as Record<string, unknown>
+    : null;
+  const events = rawEvents && Array.isArray(rawEvents.applications)
+    ? {
+        applications: rawEvents.applications.slice(0, 20) as EventApplication[],
+        decisions: rawEvents.decisions && typeof rawEvents.decisions === "object" && !Array.isArray(rawEvents.decisions)
+          ? rawEvents.decisions as Decisions
+          : {},
+      }
+    : undefined;
   return {
     submitted,
     joined: sanitizeJoinedClubs(value.joined),
+    ...(events ? { events } : {}),
     ...(cleanStudentName(value.studentName) ? { studentName: cleanStudentName(value.studentName) } : {}),
     studySessions: sanitizeDemoStudySessions(value.studySessions),
     ...sanitizePlanExtras(value),
@@ -362,6 +377,85 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
           },
           summary: `${result.savedInterests.length} saved interest${result.savedInterests.length === 1 ? "" : "s"}, ${result.waitlisted.length} waitlisted, 0 confirmed`,
           card: { kind: "my-clubs", result },
+        };
+      }
+      case "find_clubs": {
+        const query = typeof args.query === "string" && args.query.trim() ? args.query.slice(0, 300) : prompt;
+        const result = findClubs(query, ctx.data.classes);
+        const clashes = result.clashes.map((x) => ({
+          clubId: x.club.id,
+          clubName: x.club.name,
+          meets: x.club.meets,
+          session: `${x.session.courseId} ${x.session.kind} (${x.session.start} to ${x.session.end})`,
+        }));
+        return {
+          value: {
+            matched: result.matched,
+            totalCatalogCount: result.totalCatalogCount,
+            clubs: result.clubs.map((c) => ({
+              id: c.id,
+              name: c.name,
+              category: c.category,
+              blurb: c.blurb,
+              meets: c.meets,
+              ...(c.room ? { room: c.room } : {}),
+              members: c.members,
+              recruiting: c.recruiting,
+              tags: c.tags,
+            })),
+            clashes,
+            assumedMeetingMinutes: 60,
+            note: "Fictional demo club directory. Nothing was saved or joined; the student can register interest on the card or in Clubs.",
+          },
+          summary: result.matched
+            ? `${result.clubs.length} matching club${result.clubs.length === 1 ? "" : "s"}; ${clashes.length ? `${clashes.length} clash${clashes.length === 1 ? "" : "es"}` : "no timetable clashes"}`
+            : `Top ${result.clubs.length} recruiting clubs (no exact interest match)`,
+          card: { kind: "clubs", items: result.clubs },
+        };
+      }
+      case "get_upcoming_events": {
+        const events = upcomingCampusEvents(DEMO_NOW);
+        return {
+          value: {
+            asOf: "2026-11-23",
+            events: events.map((e) => ({
+              id: e.id,
+              title: e.title,
+              when: e.when,
+              date: e.date,
+              start: e.start,
+              end: e.end,
+              where: e.where,
+              ...(e.clubId ? { clubId: e.clubId } : {}),
+              ...(e.room ? { room: e.room } : {}),
+            })),
+            note: "Fictional demo campus events as of Monday 23 November 2026.",
+          },
+          summary: `${events.length} upcoming fictional campus event${events.length === 1 ? "" : "s"}`,
+        };
+      }
+      case "get_event_applications": {
+        const applications = context.events?.applications ?? SEEDED_APPLICATIONS;
+        const decisions = context.events?.decisions ?? SEEDED_DECISIONS;
+        const items = applications.map((a) => ({
+          id: a.id,
+          name: a.name,
+          date: a.date,
+          status: eventStatusOf(a, decisions),
+          answered: a.lines.length - pendingCount(a, decisions),
+          total: a.lines.length,
+        }));
+        return {
+          value: {
+            applications: items,
+            note: items.length
+              ? "Fictional demo club event applications. Open Club events to view remarks, room swaps, or download the booking slip."
+              : "No club event applications saved yet.",
+          },
+          summary: items.length
+            ? `${items.length} club event application${items.length === 1 ? "" : "s"}`
+            : "No club event applications saved",
+          ...(items.length ? { card: { kind: "event-status" as const, items } } : {}),
         };
       }
       case "assess_reported_lecturer_absence": {

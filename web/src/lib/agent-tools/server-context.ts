@@ -4,6 +4,7 @@ import type { AccountSummary, CampusItem, NoticeItem } from "../connectors/types
 import type { StudySession } from "../planning.ts";
 import type { Goal, Preferences } from "../goals/types.ts";
 import type { CancelledLibraryBooking, LibraryBooking } from "../library/policy.ts";
+import type { Decisions, EventApplication } from "../events/types.ts";
 import { diffSystem } from "../sync/diff.ts";
 import type { Change } from "../sync/types.ts";
 import { campusDataFrom } from "../sync/view.ts";
@@ -92,6 +93,7 @@ export type DemoAgentContext = {
   reminders: Reminder[];
   personalEvents: PersonalEvent[];
   joined?: string[];
+  events?: { applications: EventApplication[]; decisions: Decisions };
   /** The display name typed on the demo sign-in step, cleaned. Absent means the demo name. */
   studentName?: string;
   campus: CampusRequest;
