@@ -174,6 +174,23 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   useEffect(() => {
     try { window.sessionStorage.setItem("compass:tool-page-tasks", JSON.stringify(toolTasks)); } catch {}
   }, [toolTasks]);
+  // the open tool page survives a reload too; its task is only reused when the same conversation comes back
+  const toolPageRestored = useRef(false);
+  useEffect(() => {
+    if (!historyReady) return;
+    try {
+      if (toolPageRestored.current) {
+        if (toolPage) window.sessionStorage.setItem("compass:tool-page", JSON.stringify({ section: toolPage.section, conversationId: toolPage.conversationId, taskId: toolPage.taskId, focus: toolPage.focus }));
+        else window.sessionStorage.removeItem("compass:tool-page");
+        return;
+      }
+      toolPageRestored.current = true;
+      const saved = JSON.parse(window.sessionStorage.getItem("compass:tool-page") ?? "null") as ToolPageState | null;
+      if (!saved || !SECTIONS.some((s) => s.id === saved.section)) return;
+      const same = saved.conversationId === activeConv.id;
+      queueMicrotask(() => setToolPage({ section: saved.section, focus: saved.focus, conversationId: activeConv.id, taskId: same ? saved.taskId : undefined }));
+    } catch {}
+  }, [historyReady, toolPage, activeConv.id]);
   const todayWindow = useRef<HTMLDialogElement>(null);
   const todaySlot = useRef<HTMLElement>(null);
   const todayAnimation = useRef<Animation | null>(null);

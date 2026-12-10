@@ -396,6 +396,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 10 Dec 2026, Phone nav on top, screen kept on resize and refresh (local only)
+
+- User request (UX-ADR-043). The phone navigation bar is at the top. Crossing 1024 px at `/` while in the chat now opens the assistant panel, and from the dashboard goes to `/today`. A reload keeps the assistant open and the open tool page for that browser tab.
+- Type check, lint on `components` and `state.tsx` (3 existing warnings), copy check and unit tests were run. In the built-in Chromium pane: nav on top at 375 px; widening from phone chat opened the assistant; a reload of `/mail` kept the assistant and the timetable tool page; narrowing from the dashboard went to `/today`. Browser zoom itself, real devices, the on-screen keyboard and Playwright were not tested. Not committed or pushed.
+
 ### 10 Dec 2026, No frame around Back to chat (local only)
 
 - User report: Back to chat kept a frame around it. The phone tool screen focused it on opening, so the focus ring showed. The screen itself now takes focus; the ring still shows when someone tabs to the button.
