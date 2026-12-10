@@ -10,7 +10,7 @@ import { getMailTask, requestMailEdit, isMailEditRequest, hasMailTaskConsent, cl
 import {
   AlertCircle, ArrowDown, ArrowUp, Phone, Check, ChevronDown, ChevronLeft, ChevronRight,
   Eraser, EyeOff, ImagePlus, LayoutGrid, Loader2, Maximize2, Minimize2, Mic, MicOff,
-  PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Square, X,
+  History, Pencil, Plus, SquarePen, RotateCcw, Square, X,
   Settings2,
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
@@ -1811,7 +1811,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               title="Toggle conversation history (Ctrl/Cmd+Shift+H)"
               className={`press relative grid h-11 w-11 shrink-0 place-items-center rounded-xl ${historyOpen ? "bg-accent-soft text-accent" : "text-label-2 hover:bg-surface-2 hover:text-label"}`}
             >
-              <PanelLeft size={17} />
+              <History size={17} aria-hidden="true" />
               {!historyOpen && conversations.filter((c) => !c.archived).length > 0 && (
                 <span className="sr-only"> ({conversations.filter((c) => !c.archived).length} saved)</span>
               )}
@@ -1838,9 +1838,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 onClick={() => newChat({ temporary: false })}
                 title="New chat (Ctrl/Cmd+Shift+O)"
                 aria-label="New chat"
-                className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
+                className="press flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg text-label-2 hover:bg-surface-2 lg:w-auto lg:px-3"
               >
                 <SquarePen size={18} aria-hidden="true" />
+                <span className="hidden text-[0.82rem] font-medium lg:inline">New chat</span>
               </button>
               <button type="button" aria-label="Temporary chat" aria-pressed={Boolean(activeConv.temporary)} title={activeConv.temporary ? "Exit temporary chat" : "Start a temporary chat. Messages are not saved."} onClick={() => newChat({ temporary: !activeConv.temporary })} className={`press grid h-11 w-11 shrink-0 place-items-center rounded-lg ${activeConv.temporary ? "bg-accent-soft text-accent" : "text-label-2 hover:bg-surface-2"}`}>
                 <EyeOff size={18} aria-hidden="true" />
@@ -1914,7 +1915,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                   title="Restore window"
                   className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
                 >
-                  {inline ? <Minimize2 size={17} aria-hidden="true" /> : <PanelRight size={14} aria-hidden="true" />}
+                  <Minimize2 size={inline ? 17 : 14} aria-hidden="true" />
                 </button>
               ) : (
                 <button
@@ -2010,7 +2011,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                         type="button"
                         title={action.mode === "prefill" ? action.description : action.prompt}
                         onClick={() => handleSelectAction(action)}
-                        className="press inline-flex min-h-10 items-center gap-2 rounded-full border border-sep/80 bg-surface px-3.5 py-2 text-[0.84rem] font-medium text-label transition-colors hover:border-accent/40 hover:bg-surface-2"
+                        className="press inline-flex min-h-11 items-center gap-2 rounded-full border border-sep/80 bg-surface px-3.5 py-2 text-[0.84rem] font-medium text-label transition-colors hover:border-accent/40 hover:bg-surface-2"
                       >
                         <ActionIcon name={action.icon} size={16} className="shrink-0 text-accent" />
                         <span>{action.label}</span>
@@ -2023,13 +2024,14 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       popoverTarget={toolsPopoverId}
                       aria-expanded={toolsOpen}
                       aria-controls={toolsPopoverId}
-                      className="press inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8rem] font-medium text-label-2 transition-colors hover:bg-surface-2 hover:text-label"
+                      className="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8rem] font-medium text-label-2 transition-colors hover:bg-surface-2 hover:text-label"
                     >
                       <LayoutGrid size={15} strokeWidth={1.75} aria-hidden="true" />
                       <span>Explore tools</span>
                     </button>
                   </div>
-                  {!split && <CampusTools onOpen={openTool} featuredOnly={inline && !desktop} />}
+                  {/* On a phone Explore tools already lists every tool, so the chip row would only repeat it. */}
+                  {!split && desktop && <CampusTools onOpen={openTool} />}
                   </>}
                 </div>
               ) : (
@@ -2136,7 +2138,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             </div>
 
           {showJumpLatest && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-end px-3">
               <button
                 type="button"
                 onClick={() => {
@@ -2148,9 +2150,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                   followLatest();
                 }}
                 aria-label="Jump to latest message"
-                className="press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border border-sep bg-surface px-3 text-xs font-medium text-label shadow-sm hover:bg-surface-2"
+                title="Jump to latest message" className="press pointer-events-auto grid h-11 w-11 place-items-center rounded-full border border-sep bg-surface text-label shadow-sm hover:bg-surface-2"
               >
-                <ArrowDown size={13} /> Latest
+                <ArrowDown size={16} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -2537,7 +2539,7 @@ function AgentBubble({
               type="button"
               title={s.prompt}
               onClick={() => onSuggest(s.prompt)}
-              className="press inline-flex min-h-10 items-center gap-2 rounded-full border border-sep/80 bg-surface px-3.5 py-2 text-[0.84rem] font-medium text-label hover:bg-surface-2"
+              className="press inline-flex min-h-11 items-center gap-2 rounded-full border border-sep/80 bg-surface px-3.5 py-2 text-[0.84rem] font-medium text-label hover:bg-surface-2"
             >
               <ActionIcon name={s.label === "Plan a break" ? "clock" : s.label === "Recover my day" ? "calendar-clock" : s.label === "Plan my week" ? "calendar-days" : s.label === "Upcoming deadlines" ? "list-todo" : "compass"} size={16} className="shrink-0 text-accent" />
               {s.label}

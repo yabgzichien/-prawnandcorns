@@ -1056,3 +1056,37 @@ Acceptance: The warning updates with date and time edits, appears after saving a
 **Decision:** The second option. The toggle shows one line such as "Used 1 tool" and is not shown when no tool finished. Opened, each tool shows its name and short result. Input, runtime and the demo data note sit under a second Details control. While the reply is still running the planned steps still show.
 
 **Acceptance:** No toggle on replies without a tool call. At 375 px the opened steps end above the composer. Results are readable without opening Details. The toggle and Details work by keyboard and keep 44 px targets.
+
+## UX-ADR-040: Keep the chat's own controls off its primary actions
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** On a phone the centred "Latest" button covered "Confirm & save" on a study plan card, suggestion buttons were 40 px tall, and the empty chat offered the same tools twice (Explore tools and a row of tool chips).
+
+**Options reviewed:**
+
+- Hide Latest while a card with actions is on screen. Fragile, because every card type would need to say so.
+- Move Latest to the right edge as an icon only button, 44 px.
+- On phones, drop the tool chip row and keep Explore tools, which lists every tool with its description. Desktop keeps the chips.
+
+**Decision:** The second and third options, plus 44 px minimum height for the suggestion buttons and Explore tools.
+
+**Acceptance:** At 375 px with a study plan card showing, Confirm & save and Reject plan are fully visible and tappable while Latest is shown. The empty chat shows one route to the tools. Explore tools still opens every tool.
+
+## UX-ADR-041: Follow-ups that fit the answer, a visible Reject plan, a labelled New chat
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** After a study plan the suggested follow-ups were "Today's classes" and "Next deadline", which do not follow from the plan. "Reject plan" looked like plain text beside the main button. On desktop the header held five icons with no words.
+
+**Options reviewed:**
+
+- Generate follow-ups with the model. More relevant, but slower and not deterministic for a demo.
+- Keep the fixed follow-up table and pick entries per card type.
+- For the icons, add visible labels everywhere, or only where there is room.
+
+**Decision:** Fixed table, with plan cards now offering "Find study time today" and "Upcoming deadlines". Reject plan keeps its secondary weight but gets a border and normal text colour. New chat shows its label from 1024 px up; phones stay icon only, with the existing tooltip and accessible name. A visible "Not saved" tag for temporary chats was tried and removed: the active icon, subtitle and empty state already say it.
+
+**Acceptance:** A plan card's follow-ups are about study time and deadlines. Reject plan reads as a button at 375 px and on desktop. New chat is labelled on desktop and the header does not grow in a temporary chat.

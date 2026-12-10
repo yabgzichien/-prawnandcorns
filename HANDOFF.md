@@ -397,6 +397,26 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 10 Dec 2026, Chat window animates between side panel and full screen (local only)
+
+- User report: shrinking the full screen chat had no animation. Cause: `Sheet` switches between `inset-2` and `left-3` with a fixed width, which CSS cannot interpolate, so both directions jumped. `components/ui/Sheet.tsx` now remembers the panel box (ResizeObserver, offset geometry) and animates from the old box to the new one with the Web Animations API (380 ms, same curve as the Today window), desktop only and skipped under reduced motion. Cancels a running animation first, so a quick second toggle starts from where the panel is.
+- `tsc` and lint (0 errors) ran. In the built-in browser at 1214 px the panel width was sampled every 50 ms: shrink went 1190, 795, 642, 561, 560 and expand 560, 955, 1109, 1184, 1190, so both directions animate. Not verified: reduced motion, the Today inline window (it has its own animation and was not changed), other pages that use Sheet, by eye smoothness, e2e. Not committed or pushed.
+
+### 10 Dec 2026, Chat header: history and restore icons no longer look alike (local only)
+
+- User report: the history toggle (`PanelLeft`) and the full screen "restore window" button (`PanelRight`) were both a box with one bar. In `AgentPanel.tsx` history now uses the `History` clock icon and restore uses `Minimize2`, matching the `Maximize2` that enters full screen (the inline view already used `Minimize2`). Labels, titles and behaviour are unchanged. No e2e spec references the old icons.
+- `tsc` and lint (0 errors) ran. Checked by eye in the desktop full screen window: history open shows the clock icon highlighted, restore shows shrink arrows. Not verified: phone width, other themes, e2e. Not committed or pushed.
+
+### 10 Dec 2026, Chat: plan follow-ups, Reject plan, New chat label (local only)
+
+- Audit items 4 to 6. `lib/chat-history/helpers.ts`: after a study plan or plan entry the follow-ups are now "Find study time today" and "Upcoming deadlines" (were Today's classes and Next deadline). `Cards.tsx`: Reject plan has a border and full text colour. `AgentPanel.tsx`: New chat shows its label from 1024 px up. A visible "Not saved" tag for temporary chats was tried, doubled up with existing text and grew the header, so it was removed (net no change there). Phone header icons stay icon only, so audit item 5 is only partly done. `GoalPlanCard.tsx` already uses a button style for its Reject plan and was left alone. Decision in UX-ADR-041.
+- `tsc`, `npm test` (673 passed) and lint ran. Checked by eye in the built-in browser: plan card at 1440 px (follow-ups, Reject plan, New chat label) and the phone chat showing the new follow-ups. Not verified: Reject plan at 375 px after the change, the temporary chat header after reverting the tag, e2e, build, real devices. Not committed or pushed (this and the two earlier chat UX entries are still uncommitted).
+
+### 10 Dec 2026, Chat: Latest button, 44 px suggestions, one tool entry on phones (local only)
+
+- Audit follow up. In `AgentPanel.tsx` the "Latest" jump button is now an icon only 44 px circle on the right edge, so it no longer covers "Confirm & save" on a plan card. Suggestion buttons and Explore tools are 44 px tall (were 40 and 36). On phones the empty chat no longer repeats the tools as chips under Explore tools; desktop keeps the chips. Decision in UX-ADR-040.
+- `tsc` and lint (0 errors) ran. Checked by eye at 375 px: empty chat, Explore tools opened with all tools listed, and a plan card with Latest showing and both plan buttons clear. Not verified: desktop empty chat, `npm test`, e2e (no spec found for these labels), build, real devices. Not committed or pushed.
+
 ### 10 Dec 2026, Chat steps toggle names what ran and scrolls into view (local only)
 
 - User request: improve the "N steps" disclosure on phone and desktop. In `AgentPanel.tsx` the finished toggle now reads for example "Used 1 tool" (new `stepsSummary` and `toolLabel` in `lib/agent-status.ts`), is hidden when no tool finished (no more "0 steps"), scrolls into view on open, shows each tool's name and short result, and moves input, runtime and the demo data note under a per tool Details control. Decision in UX-ADR-039.
