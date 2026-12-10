@@ -67,6 +67,7 @@ import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { useMobileHistorySwipe } from "./useMobileHistorySwipe";
 import { ActionIcon, ExploreToolsPopover } from "./ExploreToolsPopover";
 import { CampusTools } from "./CampusTools";
+import { Reveal } from "./Reveal";
 import { ToolPage } from "./ToolPage";
 import { matchOpenTool } from "@/lib/tool-intent";
 import { SECTIONS, type HubSection } from "@/components/hub/sections";
@@ -1695,6 +1696,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const isExpanded = split ? false : inline ? todayFullscreen : layoutMode === "fullscreen";
   const isFullscreenDesktop = desktop && isExpanded;
   const useSerifGreeting = isInline || isExpanded;
+  // Only the wide full screen chat has room for the word; beside a tool page the column is too narrow and it wrapped.
+  const showNewChatLabel = isFullscreenDesktop && !split;
   const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
   const reduceMotion = useReducedMotion();
   const composerAction = running ? "stop" : !input.trim() && !picture && !dictationBusy ? "live" : "send";
@@ -1722,17 +1725,27 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         data-assistant-mode={isInline ? "inline" : desktop ? (isFullscreenDesktop ? "fullscreen" : "side") : "mobile-fullscreen"}
         className="relative flex min-h-0 flex-1 overflow-hidden rounded-[inherit]"
       >
-        {split && <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => setToolPage(split.from ?? null)} onLeave={dismiss} />}
+        <AnimatePresence initial={false} mode="popLayout">
+          {split && (
+            <motion.div key="tool-split" initial={reduceMotion ? false : { opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: -16 }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }} className="flex min-h-0 min-w-0 flex-1">
+              <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => setToolPage(split.from ?? null)} onLeave={dismiss} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <AnimatePresence initial={false}>
         {cover && (
-          <dialog
-            ref={(el) => { if (el && !el.open) el.showModal(); }}
+          <motion.dialog
+            key="tool-cover"
+            initial={reduceMotion ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 24 }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            ref={(el: HTMLDialogElement | null) => { if (el && !el.open) el.showModal(); }}
             aria-label="Campus tool"
             onCancel={(event) => { event.preventDefault(); event.stopPropagation(); setToolPage(cover.from ?? null); }}
             className="m-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-surface p-0 text-label"
           >
             <ToolPage section={cover.section} focus={cover.focus} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => setToolPage(cover.from ?? null)} onLeave={dismiss} />
-          </dialog>
+          </motion.dialog>
         )}
+        </AnimatePresence>
         {/* "contents" keeps the normal layout; beside a tool page this wrapper is the chat column */}
         <div className={split ? "relative flex min-h-0 w-[clamp(380px,21%,440px)] shrink-0 overflow-hidden" : "contents"}>
         {mobileHistory ? <>
@@ -1838,10 +1851,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 onClick={() => newChat({ temporary: false })}
                 title="New chat (Ctrl/Cmd+Shift+O)"
                 aria-label="New chat"
-                className="press flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg text-label-2 hover:bg-surface-2 lg:w-auto lg:px-3"
+                className={`press flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg text-label-2 hover:bg-surface-2 ${showNewChatLabel ? "px-3" : "w-11"}`}
               >
                 <SquarePen size={18} aria-hidden="true" />
-                <span className="hidden text-[0.82rem] font-medium lg:inline">New chat</span>
+                {showNewChatLabel && <span className="whitespace-nowrap text-[0.82rem] font-medium">New chat</span>}
               </button>
               <button type="button" aria-label="Temporary chat" aria-pressed={Boolean(activeConv.temporary)} title={activeConv.temporary ? "Exit temporary chat" : "Start a temporary chat. Messages are not saved."} onClick={() => newChat({ temporary: !activeConv.temporary })} className={`press grid h-11 w-11 shrink-0 place-items-center rounded-lg ${activeConv.temporary ? "bg-accent-soft text-accent" : "text-label-2 hover:bg-surface-2"}`}>
                 <EyeOff size={18} aria-hidden="true" />
@@ -1937,19 +1950,24 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
           {inline && <p className="mobile-chat-disclosure hidden px-4 pb-1 text-[0.7rem] text-label-2">Demo campus data</p>}
 
-          {storageNotice && (
-            <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-orange-soft px-3 py-2 text-[0.76rem] text-orange sm:mx-5">
-              <span>{storageNotice}</span>
-              <button type="button" onClick={() => setStorageNotice(null)} aria-label="Dismiss storage notice" className="press shrink-0 font-semibold underline">Dismiss</button>
-            </div>
-          )}
-
-          {sessionNotice && (
-            <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-1.5 text-[0.76rem] font-medium text-label sm:mx-5">
-              <span>{sessionNotice}</span>
-              <button type="button" onClick={() => setSessionNotice(null)} aria-label="Dismiss notice" className="press shrink-0 text-accent underline">Dismiss</button>
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {storageNotice && (
+              <Reveal key="storage">
+                <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-orange-soft px-3 py-2 text-[0.76rem] text-orange sm:mx-5">
+                  <span>{storageNotice}</span>
+                  <button type="button" onClick={() => setStorageNotice(null)} aria-label="Dismiss storage notice" className="press shrink-0 font-semibold underline">Dismiss</button>
+                </div>
+              </Reveal>
+            )}
+            {sessionNotice && (
+              <Reveal key="session">
+                <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-1.5 text-[0.76rem] font-medium text-label sm:mx-5">
+                  <span>{sessionNotice}</span>
+                  <button type="button" onClick={() => setSessionNotice(null)} aria-label="Dismiss notice" className="press shrink-0 text-accent underline">Dismiss</button>
+                </div>
+              </Reveal>
+            )}
+          </AnimatePresence>
 
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
@@ -1981,10 +1999,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               aria-live="polite"
             >
               <div ref={messagesContent} className={activeConv.temporary && msgs.length === 0 && !helpOpen ? "flex min-h-full flex-col justify-center" : "flow-root"}>
-              {helpOpen && <div className="mx-auto mb-4 max-w-lg space-y-3 rounded-2xl bg-surface-2 p-3.5">
+              <AnimatePresence initial={false}>{helpOpen && <Reveal key="help"><div className="mx-auto mb-4 max-w-lg space-y-3 rounded-2xl bg-surface-2 p-3.5">
                 <AbilityIntro heading={false} onRun={(prompt) => { setHelpOpen(false); setInput(prompt); }} />
                 <RoutineEditor />
-              </div>}
+              </div></Reveal>}</AnimatePresence>
               {msgs.length === 0 ? (
                 <div className={`mx-auto w-full ${activeConv.temporary ? "max-w-sm px-2 py-8 text-center" : isInline ? "max-w-lg pt-2" : `pt-8 sm:pt-14 ${isFullscreenDesktop ? "max-w-2xl" : "max-w-lg"}`}`}>
                   {activeConv.temporary && <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full text-label-2" style={{ border: "1.5px dashed var(--label-3)" }}><EyeOff size={24} strokeWidth={1.6} aria-hidden="true" /></div>}
@@ -2137,8 +2155,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               </div>
             </div>
 
+          <AnimatePresence>
           {showJumpLatest && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-end px-3">
+            <motion.div key="latest" initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 8, scale: 0.9 }} transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }} className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-end px-3">
               <button
                 type="button"
                 onClick={() => {
@@ -2154,8 +2173,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               >
                 <ArrowDown size={16} aria-hidden="true" />
               </button>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
           </div>
 
           <span role="status" className="sr-only">{copyStatusText}</span>

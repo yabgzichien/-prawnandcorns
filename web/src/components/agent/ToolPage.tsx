@@ -42,14 +42,15 @@ export function ToolPage({ section, focus, taskId, conversationId, backTo, onOpe
   const backTitle = SECTIONS.find((s) => s.id === backTo)?.title ?? "chat";
   return (
     <section aria-label={`${title} page`} data-tool-page={section} className="flex min-h-0 min-w-0 flex-1 flex-col border-r border-sep bg-surface">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-sep pl-3">
+      {/* same padding as the chat header beside it, so the two bottom borders line up and the menu does not touch the divider */}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-sep px-3 pb-2 pt-3">
         <button type="button" onClick={onBack} className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-[0.82rem] font-semibold text-label-2 hover:bg-surface-2">
           <ArrowLeft size={16} aria-hidden="true" /> Back to {backTitle}
         </button>
         <CampusTools bar onOpen={onOpen} current={section} />
       </div>
-      {/* keyed by tool, so each one starts at its top */}
-      <div key={`${section}:${focus ?? ""}`} onClickCapture={followLink} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
+      {/* keyed by tool, so each one starts at its top and rises in when you switch tools */}
+      <div key={`${section}:${focus ?? ""}`} onClickCapture={followLink} className="anim-rise min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
         <div className="mx-auto w-full max-w-6xl">
           <ToolView section={section} bookingTab={bookingTab} onBookingTab={setBookingTab} task={task} mapFocus={focus} />
         </div>

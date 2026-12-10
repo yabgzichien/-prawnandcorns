@@ -1090,3 +1090,20 @@ Acceptance: The warning updates with date and time edits, appears after saving a
 **Decision:** Fixed table, with plan cards now offering "Find study time today" and "Upcoming deadlines". Reject plan keeps its secondary weight but gets a border and normal text colour. New chat shows its label from 1024 px up; phones stay icon only, with the existing tooltip and accessible name. A visible "Not saved" tag for temporary chats was tried and removed: the active icon, subtitle and empty state already say it.
 
 **Acceptance:** A plan card's follow-ups are about study time and deadlines. Reject plan reads as a button at 375 px and on desktop. New chat is labelled on desktop and the header does not grow in a temporary chat.
+
+## UX-ADR-042: One motion language for the assistant
+
+**Date:** 10 December 2026
+**Status:** Requested by a team member, local pending review
+
+**Problem:** Parts of the assistant animated and parts jumped: tool pages, menus, the Latest button, notices, help, disclosures and results appeared and vanished instantly, and only buttons marked `.press` answered a press.
+
+**Options reviewed:**
+
+- Animate each component by hand with its own timings. Inconsistent and easy to miss one.
+- Move everything to the motion library. Heavy, and menus built on the native popover would need rewriting.
+- Shared CSS rules for menus, disclosures, button press and results, plus the motion library only where an element must stay mounted to leave (tool pages, notices, Latest).
+
+**Decision:** The third option, using the existing tokens (`--motion-press` 120 ms, `--motion-disclosure` 180 ms, `--motion-layout` 300 ms) and one easing curve. Menus rise from their trigger, native disclosures open by height, every assistant button shrinks slightly while pressed, any status notice rises in, and tool pages slide in and out. All of it is off under reduced motion, which keeps instant state changes.
+
+**Acceptance:** Opening or closing a tool page, a menu, a disclosure, a notice or the Latest button never changes the screen in a single frame. With the system set to reduce motion nothing moves. No animation delays a control by more than 300 ms.
