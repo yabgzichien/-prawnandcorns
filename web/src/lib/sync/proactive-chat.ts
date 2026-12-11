@@ -9,8 +9,64 @@ import { describeChange } from "./describe.ts";
 import { deadlineImpact } from "./deadline-impact.ts";
 import { emailInsight } from "./email-intelligence.ts";
 import { assignmentSuggestion, proactiveActions, type ProactiveContext } from "./proactive-engine.ts";
+import { bandOf, habitSentence, learnedHabit, preferencesForHabit, SKIP_STARTER_SENTENCE } from "../habits.ts";
 import type { Change, Snapshot } from "./types.ts";
 import type { UpdatesProposal } from "../updates/types.ts";
+import { SYSTEM_SHORT, type SystemId } from "../world/types.ts";
+import type { Conflict } from "../conflicts.ts";
+import type { RippleImpact } from "../assistant-intelligence/ripple.ts";
+
+/** One row in the "Used N tools" disclosure under a proactive message. Same shape as a chat tool row. */
+export type ProactiveStep = { id: string; tool: string; input: string; status: "done"; output: string };
+
+/** What the monitor checked before speaking. Plain counts the student and the judges can read. */
+export type ProactiveReasoning = {
+  systems: string[];
+  changes: number;
+  conflicts: number;
+  prepared: number;
+  questions: number;
+  /** One sentence for the message: what was checked, what was found, what is ready, and that nothing changed yet. */
+  line: string;
+  steps: ProactiveStep[];
+};
+
+const count = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+function listWords(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+}
+
+/** Counts each affected item once, whether the conflict check or the ripple check found it. */
+export function proactiveReasoning(input: {
+  live: readonly SystemId[];
+  failed: readonly SystemId[];
+  changes: number;
+  conflicts: readonly Conflict[];
+  ripple: readonly RippleImpact[];
+  proposal: UpdatesProposal;
+  /** Ids of the student's own items, so a session found by both checks counts once. */
+  ownIds?: ReadonlySet<string>;
+}): ProactiveReasoning {
+  const systems = input.live.filter(s => !input.failed.includes(s)).map(s => SYSTEM_SHORT[s]);
+  const flagged = new Set<string>();
+  for (const c of input.conflicts) if (c.kind !== "fee-no-plan") flagged.add(c.refs.find(r => input.ownIds?.has(r)) ?? c.id);
+  for (const r of input.ripple) if (r.attention) flagged.add(r.targetId);
+  const conflicts = flagged.size;
+  const prepared = input.proposal.fixes.filter(f => f.type !== "acknowledge" && f.type !== "ask_question").length;
+  const questions = input.proposal.fixes.filter(f => f.type === "ask_question").length;
+  const checked = systems.length ? `I checked ${count(systems.length, "system")} (${listWords(systems)}) against your plan` : "I checked your plan";
+  const found = conflicts ? `found ${count(conflicts, "conflict")}` : "found no conflicts";
+  const ready = [prepared ? `prepared ${count(prepared, "change")}` : "", questions ? `${count(questions, "question")} for you` : ""].filter(Boolean);
+  const line = `${checked}, ${found}${ready.length ? " and " + listWords(ready) : ""}. I have not changed anything yet.`;
+  const steps: ProactiveStep[] = [
+    { id: "proactive-read", tool: "check_campus_systems", input: systems.join(", ") || "None connected", status: "done", output: `${count(input.changes, "new update")} since the last sync` },
+    { id: "proactive-conflicts", tool: "detect_conflicts", input: "Classes, deadlines, study sessions, bookings and personal events", status: "done", output: conflicts ? `${count(conflicts, "conflict")} found` : "No conflicts found" },
+    { id: "proactive-prepare", tool: "prepare_suggestions", input: "Only your own plan can change", status: "done", output: `${count(prepared, "change")} and ${count(questions, "question")} prepared. Nothing saved.` },
+  ];
+  return { systems, changes: input.changes, conflicts, prepared, questions, line, steps };
+}
 
 export const PROACTIVE_CHAT_KEY = "compass:proactive-chat-delivered:v1";
 export function parseDelivered(raw: string): string[] {
@@ -20,7 +76,7 @@ export function parseDelivered(raw: string): string[] {
   } catch { return []; }
 }
 
-export function buildProactiveChat(ctx: CampusToolContext, proactive: ProactiveContext, snapshot: Snapshot, followUps: readonly Notification[], pending: readonly Change[], dismissed: readonly string[] = []): { text: string; proposal: UpdatesProposal } {
+export function buildProactiveChat(ctx: CampusToolContext, proactive: ProactiveContext, snapshot: Snapshot, followUps: readonly Notification[], pending: readonly Change[], dismissed: readonly string[] = []): { text: string; proposal: UpdatesProposal; reasoning: ProactiveReasoning } {
   // Reuse the existing offline reviewer for known demo fixtures. Unknown
   // email text is never interpreted as an instruction or silently reviewed.
   const facts = new Map<string, ExtractedFact[]>();
@@ -51,26 +107,45 @@ export function buildProactiveChat(ctx: CampusToolContext, proactive: ProactiveC
   });
   // Keep one concrete starter recommendation per delivery. Conflicting changes
   // take precedence; the existing approval card rechecks all fixes on save.
-  const primary = proactiveActions(ctx.changes, followUps, proactive, dismissed)[0];
   const hasRepair = proposal.fixes.some(f => f.type === "move_study_session" || f.type === "remove_study_session");
-  const session = hasRepair ? null : primary?.kind === "assignment" ? primary.session : primary?.kind === "opportunity" ? primary.opportunity.session : primary?.kind === "followup" ? (() => {
-    const change = pending.find(c => c.id === primary.notification.assignmentChangeId);
-    return change ? assignmentSuggestion(change, proactive) : null;
-  })() : null;
+  const starterFor = (p: ProactiveContext) => {
+    const primary = proactiveActions(ctx.changes, followUps, p, dismissed)[0];
+    return hasRepair ? null : primary?.kind === "assignment" ? primary.session : primary?.kind === "opportunity" ? primary.opportunity.session : primary?.kind === "followup" ? (() => {
+      const change = pending.find(c => c.id === primary.notification.assignmentChangeId);
+      return change ? assignmentSuggestion(change, p) : null;
+    })() : null;
+  };
+  // What the student taught Compass on earlier cards shapes the starter session, and Compass says so.
+  const habit = learnedHabit(proactive.habits ?? []);
+  let habitLine = "";
+  let session = habit.skipStarter ? null : starterFor(proactive);
+  if (habit.skipStarter && starterFor(proactive)) habitLine = SKIP_STARTER_SENTENCE;
+  if (session && habit.band && bandOf(session.start) !== habit.band) {
+    const prefs = preferencesForHabit(proactive.plan.preferences, habit.band);
+    const tuned = prefs ? starterFor({ ...proactive, plan: { ...proactive.plan, preferences: prefs } }) : null;
+    if (tuned && bandOf(tuned.start) === habit.band) { session = tuned; habitLine = habitSentence({ band: habit.band }, true); }
+    else habitLine = habitSentence({ band: habit.band }, false);
+  } else if (session && habit.band) habitLine = habitSentence({ band: habit.band }, true);
   if (session) proposal.fixes.unshift({
     id: "proactive-study", type: "add_study_session", sessionId: session.id, taskId: session.taskId, title: session.title,
-    start: session.start, end: session.end, source: "Compass planner", reason: "A suggested starter session around your known commitments. You can keep this time free instead.",
+    start: session.start, end: session.end, source: "Compass planner",
+    reason: (habitLine && habit.band ? habitLine + " " : "") + "A suggested starter session around your known commitments. You can keep this time free instead.",
   });
   const hasAction = proposal.fixes.some(f => f.type !== "acknowledge" && f.type !== "ask_question");
+  const reasoning = proactiveReasoning({ live: proactive.live, failed: proactive.failed, changes: ctx.changes.length, conflicts, ripple, proposal,
+    ownIds: new Set([...(proactive.plan.studySessions ?? []), ...(proactive.plan.personalEvents ?? []), ...(proactive.plan.bookings ?? [])].map(item => item.id)) });
   return {
+    reasoning,
     text: [
       ripple.some(i => i.attention) ? "**A campus update affects your plans.**" : ctx.changes.length ? "**I noticed a new campus update.**" : "**A quick follow-up from Compass.**",
+      ctx.changes.length || hasAction ? reasoning.line : "",
       lines.filter((entry, index) => !ripple.length || index < 2 || entry.important).map(entry => entry.line).join("\n"),
       ripple.length && lines.filter((entry, index) => index >= 2 && !entry.important).length ? "Other campus updates are included in the review." : "",
       ripple.length ? "I checked the related commitments. You can review the impact below." : "",
       ...followUps.map(n => n.text),
+      habitLine,
       ...(!ripple.length ? conflicts.filter(c => c.kind !== "fee-no-plan").slice(0, 2).map(c => c.message) : []),
-      hasAction ? "I've prepared a suggestion below. Nothing changes in your plan until you approve." : proposal.fixes.some(f => f.type === "ask_question") ? "I need your confirmation before making any changes." : "",
+      hasAction ? "Review it below. Nothing changes in your plan until you approve." : proposal.fixes.some(f => f.type === "ask_question") ? "I need your confirmation before making any changes." : "",
     ].filter(Boolean).join("\n\n"),
     proposal,
   };

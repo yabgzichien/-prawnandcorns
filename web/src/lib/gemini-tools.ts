@@ -18,6 +18,7 @@ import { cleanStudentName } from "./onboarding.ts";
 import { draftTicket } from "./aska.ts";
 import type { SearchResponse } from "./knowledge/search.ts";
 import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, leaveWarnings, rangeLabel } from "./leave.ts";
+import { dayOffSummary, isSickDayRequest, planDayOff } from "./day-off.ts";
 import { findRooms, parseRoomRequest } from "./library/search.ts";
 import { checkApplication, problemsOf, warningsOf } from "./events/checks.ts";
 import { draftFromRequest, parseEventRequest } from "./events/request.ts";
@@ -645,7 +646,18 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "prepare_leave_slip": {
         const request = typeof args.request === "string" ? args.request.slice(0, 400) : "";
-        if (!isLeaveRequest(request)) return { value: { error: "That is not about missing class, or it is not in English. If the student did write about missing class in another language, call again once with an English translation of their words. Otherwise do not prepare a leave slip." }, summary: "Not a leave request" };
+        if (!isLeaveRequest(request) && !isSickDayRequest(request)) return { value: { error: "That is not about missing class, or it is not in English. If the student did write about missing class in another language, call again once with an English translation of their words. Otherwise do not prepare a leave slip." }, summary: "Not a leave request" };
+        if (isSickDayRequest(request)) {
+          const plan = planDayOff(request, { classes: ctx.data.classes, assignments: ctx.data.assignments, studySessions: context.studySessions, personalEvents: context.personalEvents, bookings: context.library.bookings, submitted: context.submitted }, DEMO_NOW);
+          return {
+            value: {
+              sickDay: { days: plan.days, datesAssumedToday: plan.datesAssumed, proofRequired: LEAVE_REASON_INFO.sick.proof, classesMissed: plan.classCount, lecturerEmails: plan.mails.map((m) => m.to.name), studySessions: plan.moves.map((f) => f.reason), libraryBookings: plan.bookings.map((b) => b.label + (b.canCancel ? "" : ` (${b.note})`)), warnings: plan.warnings },
+              submitted: false, note: "One card holds the leave slip, the lecturer emails, the study-session moves and the library cancellations. The student attaches proof and approves once; one Undo puts everything back. Nothing is saved or sent yet.",
+            },
+            summary: dayOffSummary(plan).split(". ")[0],
+            card: { kind: "day-off", plan },
+          };
+        }
         const made = draftLeave(request, DEMO_NOW);
         const missed = classesMissed(made.draft.start, made.draft.end).filter((m) => !m.cancelled);
         const info = LEAVE_REASON_INFO[made.draft.reason];

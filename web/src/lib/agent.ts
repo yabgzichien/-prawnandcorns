@@ -28,6 +28,7 @@ import { assessEntry } from "./plans/assess";
 import type { FitSources } from "./eventfit/check";
 import type { UpdatesProposal } from "./updates/types";
 import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, rangeLabel, type LeaveDraft } from "./leave";
+import { dayOffSummary, isSickDayRequest, planDayOff, type DayOffPlan } from "./day-off";
 import { DORM_KIND_LABEL, detectDormIssue, draftTicket, type AskaDraft } from "./aska";
 import { fetchLibraryDay } from "./library/client";
 import { findRooms, parseRoomRequest, type RoomOption } from "./library/search";
@@ -82,6 +83,7 @@ export type AgentCard =
   | { kind: "updates"; proposal: UpdatesProposal }
   | { kind: "aska"; draft: AskaDraft }
   | { kind: "leave"; draft: LeaveDraft; datesAssumed: boolean; reasonAssumed: boolean }
+  | { kind: "day-off"; plan: DayOffPlan }
   | { kind: "event"; draft: EventDraft; issues: Issue[]; notes: string[]; missing: string[] }
   | { kind: "event-status"; items: { id: string; name: string; date: string; status: LineStatus; answered: number; total: number }[] }
   | { kind: "rooms"; summary: string; options: RoomOption[]; alternatives: boolean }
@@ -234,7 +236,7 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (isRecoveryRequest(raw)) return "recovery";
   if (!ctx?.attachment && isLecturerAbsenceQuery(raw)) return "lecturer-absence";
   // being away from class goes to the leave page, not to an email, unless the student asks for an email
-  if (!/\b(e-?mail|mail)\b/.test(t) && isLeaveRequest(raw)) return "leave";
+  if (!/\b(e-?mail|mail)\b/.test(t) && (isLeaveRequest(raw) || isSickDayRequest(raw))) return "leave";
   if (isGapRequest(raw)) return "gap";
   // a routine to keep free ("remember that I play badminton on Tuesday 5 to 7pm"), before anything that reads times
   if (parsePreferenceRequest(raw).isRequest) return "preference";
@@ -690,6 +692,26 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         break;
       }
       case "leave": {
+        if (isSickDayRequest(prompt)) {
+          // one sentence, one card: the slip, the lecturer emails, study sessions and library bookings together
+          const sources = { classes: ctx.timetable?.classes ?? CLASSES, assignments: ctx.assignments ?? ASSIGNMENTS, studySessions: ctx.studySessions, personalEvents: ctx.personalEvents ?? ctx.campus?.plan.personalEvents ?? [], bookings: ctx.library?.bookings ?? [], submitted: ctx.submitted };
+          yield { type: "plan", steps: ["Work out which days you are off sick", "Check classes, study sessions and library bookings on those days", "Prepare one card to approve"] };
+          yield { type: "step", index: 0 };
+          const plan = yield* tool("plan_sick_day", `"${prompt.slice(0, 48)}"`, () => {
+            const value = planDayOff(prompt, sources, DEMO_NOW);
+            return { value, output: `${value.days}: ${value.classCount} classes, ${value.mails.length} lecturer emails, ${value.moves.length} study sessions, ${value.bookings.length} library bookings; nothing saved` };
+          }, signal);
+          yield { type: "step", index: 1 };
+          yield { type: "step", index: 2 };
+          yield* say([
+            `Get some rest. ${dayOffSummary(plan)}`,
+            plan.datesAssumed ? "I did not see a day, so I used today. Change it on the leave page if you need another day." : "",
+            ...plan.warnings,
+            "**Nothing is saved or sent until you approve.** This demo keeps everything in this browser and sends nothing to a real office or lecturer.",
+          ].filter(Boolean).join("\n\n"), signal);
+          yield { type: "card", card: { kind: "day-off", plan } };
+          break;
+        }
         yield { type: "plan", steps: ["Work out why you are absent and which days", "Check which classes fall on those days", "Prepare a leave slip for you to confirm"] };
         yield { type: "step", index: 0 };
         const made = yield* tool("leave.classify", `"${prompt.slice(0, 48)}"`, () => {

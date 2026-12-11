@@ -43,6 +43,7 @@ import { readWelcomeBriefing, subscribeOnboarding, writeWelcomeBriefing } from "
 import { buildWelcomeBriefing } from "@/lib/sync/welcome-briefing";
 import { useStored } from "@/components/portal/useScenario";
 import { buildProactiveChat, parseDelivered, PROACTIVE_CHAT_KEY } from "@/lib/sync/proactive-chat";
+import { readHabits } from "@/lib/habits";
 import { parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
 import type { Notification } from "@/lib/notifications";
 import { DEMO_NOW } from "@/lib/time";
@@ -1185,12 +1186,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const proposal = buildProactiveChat({ ...c, changes: fresh }, {
         live: campus.data.live, failed: campus.failed.map(f => f.system),
         plan: { thisWeek: campus.data.classes, assignments: campus.data.assignments, studySessions, personalEvents, bookings, preferences, submitted },
+        habits: readHabits(),
       }, campus.snapshot!, follow, campus.pending, parseDismissed(dismissedText));
       keys.forEach(key => deliveryAttempts.current.add(key));
       const now = new Date().toISOString();
       const message: PersistedAgentMessage = {
         id: ++idRef.current, role: "agent", text: proposal.text, createdAt: now, done: true, status: "complete",
-        mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: [],
+        mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: fresh.length ? proposal.reasoning.steps : [],
         cards: (proposal.proposal.fixes.length || proposal.proposal.ripple?.length) ? [{ kind: "updates", proposal: proposal.proposal }] : [],
       };
       const saved = commitConversation({

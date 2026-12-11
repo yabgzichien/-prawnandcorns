@@ -25,6 +25,7 @@ import { UpdatesCard } from "./UpdatesCard";
 import type { SimulationParams } from "@/lib/simulation";
 import { AskaCard } from "./AskaCard";
 import { LeaveCard } from "./LeaveCard";
+import { DayOffCard } from "./DayOffCard";
 import { EventCard, EventStatusCard } from "./EventCard";
 import { RoomsCard } from "./RoomsCard";
 import { BookingsCard } from "./BookingsCard";
@@ -120,6 +121,8 @@ export function AgentCardView({
       return <AskaCard draft={card.draft} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} />;
     case "leave":
       return <LeaveCard card={card} />;
+    case "day-off":
+      return <DayOffCard card={card} historical={lifecycle?.historical} cardState={lifecycle?.cardState} onCardStateChange={lifecycle?.onCardStateChange} />;
     case "event":
       return <EventCard card={card} />;
     case "event-status":

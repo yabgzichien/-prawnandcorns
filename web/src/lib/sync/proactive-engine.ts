@@ -6,10 +6,11 @@ import { planRepairs, type PlanRepair } from "./plan-repair.ts";
 import { studyOpportunity, type StudyOpportunity } from "./study-opportunity.ts";
 import type { Change } from "./types.ts";
 import { emailInsight, type EmailInsight } from "./email-intelligence.ts";
+import type { HabitSignal } from "../habits.ts";
 
 export const PROACTIVE_DISMISSED_KEY = "compass:proactive-dismissed:v1";
 const LIMIT = 200;
-export type ProactiveContext = { plan: AssignmentPlanInput; live: readonly SystemId[]; failed: readonly SystemId[] };
+export type ProactiveContext = { plan: AssignmentPlanInput; live: readonly SystemId[]; failed: readonly SystemId[]; /** What the student taught Compass on earlier approval cards. */ habits?: readonly HabitSignal[] };
 export type ProactiveAction =
   | { kind: "repair"; key: string; priority: 100; repair: PlanRepair }
   | { kind: "followup"; key: string; priority: 80; notification: Notification }
