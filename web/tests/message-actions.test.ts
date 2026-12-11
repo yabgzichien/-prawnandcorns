@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { remindOptions, reminderDraftFor, reminderTitle, sharePayload } from "../src/lib/message-actions.ts";
+import { isSeenByAgent, needsTimeDivider, timeDividerLabel, remindOptions, reminderDraftFor, reminderTitle, sharePayload } from "../src/lib/message-actions.ts";
 import { isSocialReactionCandidate, socialReactionFor } from "../src/lib/chat-history/interactions.ts";
 import { validateDraft } from "../src/lib/plans/entries.ts";
 
@@ -99,4 +99,48 @@ test("the Record audio label shows on hover or keyboard focus only, not after a 
   assert.match(panelSource, /text-label opacity-0 group-hover\/mic:opacity-100 group-has-\[:focus-visible\]\/mic:opacity-100/);
   assert.doesNotMatch(panelSource, /group-focus-within\/mic/);
   assert.match(panelSource, /setTimeout\(\(\) => setDictationMessage\(null\), 3000\)/);
+});
+
+test("Seen shows only under the newest student message, once Compass has picked it up", () => {
+  const u = { role: "user" }, a = { role: "agent" };
+  assert.equal(isSeenByAgent([u], 0), false);
+  assert.equal(isSeenByAgent([u, a], 0), true);
+  assert.equal(isSeenByAgent([u, a, u], 0), false);
+  assert.equal(isSeenByAgent([u, a, u], 2), false);
+  assert.equal(isSeenByAgent([u, a, u, a], 2), true);
+  assert.equal(isSeenByAgent([u, a], 1), false);
+  assert.match(panelSource, /isSeenByAgent\(msgs, msgIdx\) && <span className="compass-seen/);
+});
+
+test("a light time label opens the chat and any pause of fifteen minutes or more", () => {
+  const msgs = [
+    { createdAt: "2026-12-11T09:00:00+08:00" },
+    { createdAt: "2026-12-11T09:02:00+08:00" },
+    { createdAt: "2026-12-11T09:20:00+08:00" },
+    { createdAt: "not a date" },
+  ];
+  assert.deepEqual(msgs.map((_, i) => needsTimeDivider(msgs, i)), [true, false, true, false]);
+});
+
+test("time labels read Today, Yesterday or the date, in campus time", () => {
+  const now = at("2026-12-12T02:30:00+08:00");
+  const tz = "Asia/Kuala_Lumpur";
+  assert.equal(timeDividerLabel("2026-12-12T01:05:00+08:00", now, tz), "Today 01:05");
+  assert.equal(timeDividerLabel("2026-12-11T18:30:00+08:00", now, tz), "Yesterday 18:30");
+  assert.equal(timeDividerLabel("2026-11-23T13:20:00+08:00", now, tz), "Mon 23 Nov 13:20");
+  assert.equal(timeDividerLabel("nope", now, tz), "");
+});
+
+test("Compass replies read like a messaging app: avatar beside a bubble, typing dots, time labels", () => {
+  const source = readFileSync(new URL("../src/components/agent/AgentPanel.tsx", import.meta.url), "utf8");
+  assert.match(source, /compass-agent-row[^"]*items-start/);
+  assert.match(source, /compass-chat-avatar/);
+  assert.match(source, /compass-agent-bubble[^"]*rounded-2xl rounded-bl-md bg-surface-2/);
+  assert.match(source, /compass-typing[^"]*" role="status" aria-label=\{`\$\{agentName\} is typing`\}/);
+  assert.match(source, /needsTimeDivider\(msgs, msgIdx\)/);
+  // the avatar sits outside the hover group, so the action row stays one wrapper below the group at most
+  const row = source.indexOf("compass-agent-row");
+  const avatar = source.indexOf("compass-chat-avatar", row);
+  const group = source.indexOf("compass-message-group", row);
+  assert.ok(row > 0 && avatar > row && group > avatar);
 });

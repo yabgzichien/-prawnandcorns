@@ -405,6 +405,16 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 12 Dec 2026, Compass chat looks like a messaging app: reply bubbles with avatar, typing dots, Seen, time labels (Claude, branch `agent-pitch-upgrades`, PR 34)
+
+- Files: `web/src/components/agent/AgentPanel.tsx`, `web/src/lib/message-actions.ts` (`isSeenByAgent`, `needsTimeDivider`, `timeDividerLabel`), `web/src/app/globals.css` (`.compass-seen`, `.compass-typing`), `web/tests/message-actions.test.ts`, and this handoff.
+- Whole-text Compass replies now sit in a left bubble (`rounded-2xl rounded-bl-md bg-surface-2`, same as reply segments). Before, only multi-segment replies had a bubble, so a one-part reply looked like loose text.
+- A 28 px Compass avatar (`avatarSource(agentProfile)`) sits beside every reply, outside `.compass-message-group` so the hover rule for the action row still matches. Cards, tool traces and suggestions stay full width inside the reply column.
+- While a reply has no text, segments or cards yet, a bubble with three bouncing dots shows (`role="status"`, "Compass is typing"; dots stay still with reduced motion). The existing activity line above it is unchanged.
+- "Seen" shows under the student's newest message once Compass has started a reply to it, and disappears when the student sends another.
+- A small time label ("Today 14:05", "Yesterday 09:30", "Mon 23 Nov 13:20", device time zone) opens the chat and any pause of 15 minutes or more. It is `aria-hidden` so screen readers are not given extra noise.
+- Ran in `web/`: `npm run check:copy` passed; `npm test` 732 tests, 729 pass, 0 fail, 3 skipped; `npx tsc --noEmit` clean; `npm run lint` 0 errors (9 older warnings); `npm run build` succeeded. Not checked in a real browser (none in this sandbox), and `npm run test:e2e` was not run.
+
 ### 11 Dec 2026, Message action rows show on hover again, Record audio label only on hover (Claude, branch `agent-pitch-upgrades`, PR 34)
 
 - Files: `web/src/app/globals.css`, `web/src/components/agent/AgentPanel.tsx`, `web/tests/message-actions.test.ts`, and this handoff.

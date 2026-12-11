@@ -1582,6 +1582,19 @@ button:disabled,
   .compass-message-actions button[aria-expanded="true"] { opacity: 1; }
 }
 .compass-message-popover { max-height: calc(100dvh - 16px); overflow: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .compass-seen { animation: compass-seen-in var(--motion-disclosure) ease-out both; }
+}
+@keyframes compass-seen-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* three dots in a bubble while Compass works on a reply, like a messaging app */
+.compass-typing span { width: 0.4rem; height: 0.4rem; border-radius: 999px; background: var(--color-label-3, currentColor); opacity: 0.55; }
+@media (prefers-reduced-motion: no-preference) {
+  .compass-typing span { animation: compass-typing-dot 1.2s ease-in-out infinite; }
+  .compass-typing span:nth-child(2) { animation-delay: 0.15s; }
+  .compass-typing span:nth-child(3) { animation-delay: 0.3s; }
+}
+@keyframes compass-typing-dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-0.2rem); opacity: 0.9; } }
 .compass-message-popover:not(:popover-open) { display: none; }
 .compass-feedback-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {

@@ -36,7 +36,7 @@ import { runGeminiAgent } from "@/lib/gemini-client";
 import { buildInteractionContext, buildDirectedReplyContext, validateDirectedReply, findActiveFeedback, markFeedbackAttempted, sanitizeFeedbackDecision, isReactionOnlyMessage, isSocialReactionCandidate, makeReplyReference, sanitizePersistedSegments, toggleMessageReaction, type MessageReaction, type ReplyReference } from "@/lib/chat-history/interactions";
 import { readAutomaticReactionFollowUps, subscribeAutomaticReactionFollowUps, setAutomaticReactionFollowUps, serverAutomaticReactionFollowUps } from "@/lib/chat-history/feedback-setting";
 import { AgentReactionBadge, MessageGestureSurface, MessageMoreMenu, MessageReplyButton, MessageReactionControl, ReplyPreview, ReplyQuote } from "./MessageInteractions";
-import { remindOptions as buildRemindOptions, reminderDraftFor, sharePayload, type RemindOption } from "@/lib/message-actions";
+import { isSeenByAgent, needsTimeDivider, timeDividerLabel, remindOptions as buildRemindOptions, reminderDraftFor, sharePayload, type RemindOption } from "@/lib/message-actions";
 import type { SimulationParams } from "@/lib/simulation";
 import { useApp, type WidgetPref } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
@@ -2089,7 +2089,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 </div>
               ) : (
                 <div className={`mx-auto flex w-full flex-col gap-4 pt-2 ${isFullscreenDesktop ? "max-w-4xl" : "max-w-3xl"}`}>
-                  {msgs.map((m, msgIdx) => m.role === "user" ? (
+                  {msgs.map((m, msgIdx) => <Fragment key={`${activeConv.id}-${m.id}`}>
+                    {needsTimeDivider(msgs, msgIdx) && <div className="compass-time-divider -mb-1 text-center text-[0.72rem] font-medium text-label-3" aria-hidden="true">{timeDividerLabel(m.createdAt, new Date())}</div>}
+                    {m.role === "user" ? (
                     <div key={`${activeConv.id}-${m.id}`} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex flex-col items-end gap-0 rounded-xl">
                       {editingMsgId === m.id ? (
                         <div role="group" aria-label="Edit message" className="w-full max-w-md space-y-2 rounded-2xl bg-surface-2 p-3">
@@ -2134,6 +2136,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                             <MessageGestureSurface disabled={running || Boolean(picture)} onReply={() => selectReply(m.id)} onCopy={() => void copyResponse(m.text)}>{m.text}</MessageGestureSurface>
                           </motion.div>
                           {msgs[msgIdx + 1]?.role === "agent" && msgs[msgIdx + 1]?.id === m.id + 1 && msgs[msgIdx + 1]?.agentReaction && <AgentReactionBadge emoji={msgs[msgIdx + 1].agentReaction!} />}
+                          {isSeenByAgent(msgs, msgIdx) && <span className="compass-seen mr-1 mt-0.5 text-[0.72rem] leading-4 text-label-3" title="Compass has seen this message">Seen</span>}
                           <div className="flex items-center gap-1">
                             <PromptVersionPager conversation={activeConv} userId={m.id} disabled={running} onSwitch={selectPromptVersion} />
                           {!running && (
@@ -2187,8 +2190,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       onJumpDirected={m.directedReply && validateDirectedReply(msgs, m.directedReply) ? () => jumpToMessage(m.directedReply!.messageId) : undefined}
                       onRegenerate={() => regenerateAgentMsg(m.id)}
                       onRetryDemo={() => regenerateAgentMsg(m.id, "demo")}
+                      avatarSrc={avatarSource(agentProfile)}
+                      avatarCustom={agentProfile.avatar === "custom"}
+                      agentName={agentProfile.name}
                     />
-                  ))}
+                  )}</Fragment>)}
                 </div>
               )}
               </div>
@@ -2418,6 +2424,9 @@ function AgentBubble({
   replyDisabled,
   onRegenerate,
   onRetryDemo,
+  avatarSrc,
+  avatarCustom,
+  agentName,
 }: {
   m: PersistedAgentMessage;
   calendarActionScope?: string;
@@ -2445,6 +2454,9 @@ function AgentBubble({
   replyDisabled: boolean;
   onRegenerate: () => void;
   onRetryDemo: () => void;
+  avatarSrc: string;
+  avatarCustom: boolean;
+  agentName: string;
 }) {
   const [open, setOpen] = useState(false);
   const reduced = useReducedMotion();
@@ -2507,7 +2519,10 @@ function AgentBubble({
   ) : null;
 
   return (
-    <div data-agent-response={m.id} data-latest-agent-response={isLatest ? "true" : undefined} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex min-w-0 flex-col gap-2 rounded-xl">
+    <div className="compass-agent-row flex min-w-0 items-start gap-2">
+    {/* the avatar sits beside the reply like a contact in a messaging app; it is decoration, the name is in the header */}
+    <Image src={avatarSrc} unoptimized={avatarCustom} alt="" width={28} height={28} className="compass-chat-avatar mt-0.5 size-7 shrink-0 rounded-full object-cover" title={agentName} />
+    <div data-agent-response={m.id} data-latest-agent-response={isLatest ? "true" : undefined} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex min-w-0 flex-1 flex-col gap-2 rounded-xl">
       {!m.done && (
         <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
           {traceDisclosure ?? (
@@ -2517,6 +2532,11 @@ function AgentBubble({
             </div>
           )}
         </ActiveProcessingRegion>
+      )}
+      {!m.done && !m.text && !m.segments?.length && !m.cards.length && (
+        <div className="compass-typing inline-flex w-fit items-center gap-1 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-3" role="status" aria-label={`${agentName} is typing`}>
+          <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
+        </div>
       )}
 
       {m.directedReply && <div className="max-w-[92%]"><ReplyQuote reference={m.directedReply} onJump={onJumpDirected} /></div>}
@@ -2534,9 +2554,11 @@ function AgentBubble({
           </div>
         </div>)}
       </div> : m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && (
-        <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
-          <AgentText value={m.text} />
-        </MessageGestureSurface>
+        <div className="compass-agent-bubble w-fit max-w-[96%] min-w-0 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
+          <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
+            <AgentText value={m.text} />
+          </MessageGestureSurface>
+        </div>
       )}
 
       {m.cards.map((c, i) => c.kind === "suggest" || c.kind === "guided-questions" || c.kind === "model-questions" ? null : (
@@ -2612,6 +2634,7 @@ function AgentBubble({
           ))}
         </div>
       )}
+    </div>
     </div>
   );
 }

@@ -64,3 +64,37 @@ export function sharePayload(text: string, from: "agent" | "user"): { title: str
   if (!clean) return null;
   return { title: from === "agent" ? "From XMUM Compass" : "My note in XMUM Compass", text: clean };
 }
+
+/**
+ * "Seen" sits under the student's newest message once Compass has picked it up, the way a messaging
+ * app shows it: only the latest message gets it, and only after a Compass message follows it.
+ */
+export function isSeenByAgent(messages: readonly { role: string }[], index: number): boolean {
+  if (messages[index]?.role !== "user") return false;
+  for (let i = index + 1; i < messages.length; i++) if (messages[i].role === "user") return false;
+  return messages.slice(index + 1).some(m => m.role === "agent");
+}
+
+/** A quiet time line between chat messages: before the first message, and after a pause of 15 minutes or more. */
+export const TIME_DIVIDER_GAP_MS = 15 * 60_000;
+
+export function needsTimeDivider(messages: readonly { createdAt?: string }[], index: number, gapMs = TIME_DIVIDER_GAP_MS): boolean {
+  const at = Date.parse(messages[index]?.createdAt ?? "");
+  if (!Number.isFinite(at)) return false;
+  if (index === 0) return true;
+  const before = Date.parse(messages[index - 1]?.createdAt ?? "");
+  return !Number.isFinite(before) || at - before >= gapMs;
+}
+
+/** "Today 14:05", "Yesterday 09:30" or "Mon 23 Nov 14:05", read in the given time zone (the device's by default). */
+export function timeDividerLabel(iso: string, now: Date, timeZone?: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+  const yesterday = new Date(now.getTime() - 86_400_000);
+  if (day(at) === day(now)) return `Today ${time}`;
+  if (day(at) === day(yesterday)) return `Yesterday ${time}`;
+  const date = new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", day: "numeric", month: "short" }).format(at).replace(",", "");
+  return `${date} ${time}`;
+}
