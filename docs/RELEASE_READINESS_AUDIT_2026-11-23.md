@@ -1,5 +1,7 @@
 # XMUM Compass: Release Readiness Audit
 
+> **Historical snapshot (23 Nov 2026).** This file is kept for reference and is not updated. For the current status, features and production URL (https://xmum-compass.vercel.app), read `HANDOFF.md` and the root `README.md`.
+
 **Audit date:** 23 November 2026
 **Baseline branch:** `feat/compass-planning-mvp`, starting at `8002ae7`
 **Scope:** React UI, Gemini API, deterministic study planner, persistence, Moodle demo wording, security, copy governance and responsive UX.
