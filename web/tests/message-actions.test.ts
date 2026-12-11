@@ -86,3 +86,17 @@ test("every chat bubble gets the three-dot menu with reply, copy, share and remi
   assert.equal(panelSource.match(/<MessageMoreMenu from="user"/g)?.length, 1);
   for (const prop of ["onCopy=", "onShare=", "onRemind="]) assert.ok(panelSource.split("<MessageMoreMenu").slice(1).every(part => part.split("/>")[0].includes(prop)), prop);
 });
+
+const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+
+test("hovering a message shows its action row even when the row sits one wrapper below the message", () => {
+  // the student's own message and a whole reply keep the row inside a flex wrapper, so a direct-child rule alone never matched them
+  assert.match(css, /\.compass-message-group:hover > \* > \.compass-message-actions button/);
+  assert.match(css, /\.compass-message-group:focus-within > \* > \.compass-message-actions button/);
+});
+
+test("the Record audio label shows on hover or keyboard focus only, not after a mouse click leaves focus on the mic", () => {
+  assert.match(panelSource, /text-label opacity-0 group-hover\/mic:opacity-100 group-has-\[:focus-visible\]\/mic:opacity-100/);
+  assert.doesNotMatch(panelSource, /group-focus-within\/mic/);
+  assert.match(panelSource, /setTimeout\(\(\) => setDictationMessage\(null\), 3000\)/);
+});

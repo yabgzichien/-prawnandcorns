@@ -342,6 +342,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [dictationState, setDictation] = useState<DictationState>("idle");
   const supportsRecorder = useSyncExternalStore(noSpeechSubscription, browserHasAudioRecording, serverHasAudioRecording);
   const [dictationMessage, setDictationMessage] = useState<string | null>(null);
+  // "Transcript added" and "No speech detected" are short notes, not a label that stays on screen
+  useEffect(() => {
+    if (!dictationMessage) return;
+    const timer = setTimeout(() => setDictationMessage(null), 3000);
+    return () => clearTimeout(timer);
+  }, [dictationMessage]);
   const [dictationError, setDictationError] = useState<string | null>(null);
   const [geminiConfigured, setGeminiConfigured] = useState<"checking" | "ready" | "missing">("checking");
   const [serverModel, setServerModel] = useState<string | null>(null);
@@ -2304,7 +2310,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                   id="voice-dictation-hint"
                   role={dictationError ? "alert" : "status"}
                   className={`pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(240px,calc(100vw-6rem))] rounded-full border border-sep bg-surface px-3 py-1 text-[0.76rem] font-medium shadow-md transition-opacity duration-150 motion-reduce:transition-none ${
-                    dictationError ? "text-red opacity-100" : dictationBusy || dictationMessage ? "text-label opacity-100" : "text-label opacity-0 group-hover/mic:opacity-100 group-focus-within/mic:opacity-100"
+                    dictationError ? "text-red opacity-100" : dictationBusy || dictationMessage ? "text-label opacity-100" : "text-label opacity-0 group-hover/mic:opacity-100 group-has-[:focus-visible]/mic:opacity-100"
                   }`}
                 >
                   {dictationError ?? (dictation === "unsupported" ? (geminiConfigured === "checking" && supportsRecorder ? "Checking voice..." : "Voice input unavailable")

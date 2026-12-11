@@ -1572,8 +1572,12 @@ button:disabled,
 .compass-message-actions button { transition: opacity var(--motion-press) ease-out, background-color var(--motion-press) ease-out; }
 @media (hover: hover) and (pointer: fine) {
   .compass-message-actions button:not([data-has-reaction="true"]) { opacity: 0; }
+  /* the action row sits directly in the group (reply segments) or one wrapper down (whole replies and
+     the student's own messages, where it shares a row with the version pager or the tool trace) */
   .compass-message-group:hover > .compass-message-actions button,
+  .compass-message-group:hover > * > .compass-message-actions button,
   .compass-message-group:focus-within > .compass-message-actions button,
+  .compass-message-group:focus-within > * > .compass-message-actions button,
   .compass-message-actions button:focus-visible,
   .compass-message-actions button[aria-expanded="true"] { opacity: 1; }
 }
