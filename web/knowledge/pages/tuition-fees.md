@@ -5,8 +5,8 @@ url: https://www.xmu.edu.my/admissions/tuition-fees
 scope: campus-life
 owner: Finance Office
 office: finance
-fetchedOn: 2026-12-08
-hash: 05a66b2a61052ec997c3340b6eefec247cbc15acb05d362d083d8aa45712ae50
+fetchedOn: 2026-12-11
+hash: 7a86f0ec5d7dbddcd8046f09c9df293cf7edfbbdd56b66224b27fc47ad0d8a42
 ---
 ## About Our Tuition Fees
 
@@ -104,7 +104,7 @@ Master in New Energy Science and Engineering [R/0712/7/0008] 08/30 [MQA/FA13686]
 International | 2 years | 30,000 | 60,000 | 3 years | 30,000 | 90,000
 Master in Chemical Engineering [N/0711/7/0001] 04/29 [MQA/PA15290] (Research Mode) Master of Science in Chemical Engineering [R/0711/7/0009] 03/30 [MQA/FA12846] (Mixed Mode) | Malaysian | 2 years | 25,000 | 50,000 | 3 years | 25,000 | 75,000
 International | 2 years | 30,000 | 60,000 | 3 years | 30,000 | 90,000
-Doctor of Philosophy in New Energy Science and Engineering [N/0712/8/0001] 08/27 [MQA/FA13701] | Malaysian | 3 years | 30,000 | 90,000 | 4 years | 30,000 | 120,000
+Doctor of Philosophy in New Energy Science and Engineering [R/0712/8/0001] 08/34 [MQA/FA13701] | Malaysian | 3 years | 30,000 | 90,000 | 4 years | 30,000 | 120,000
 International | 3 years | 35,000 | 105,000 | 4 years | 35,000 | 140,000
 Doctor of Philosophy (Chemical Engineering) [N/0711/8/0001] 04/29 [MQA/PA15337] (Research Mode) | Malaysian | 3 years | 30,000 | 90,000 | 4 years | 30,000 | 120,000
 International | 3 years | 35,000 | 105,000 | 4 years | 35,000 | 140,000 *Remark: The fee does not include the administrative fees, and international students are subject to a 6% Sales and Service Tax (SST). School of Mathematics and Physics
