@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { CalendarClock, ClipboardList, ExternalLink, FileDown, LayoutDashboard, LibraryBig, LifeBuoy, Mail, Megaphone, Menu, ReceiptText, RotateCcw, X } from "lucide-react";
+import { CalendarClock, ClipboardList, ExternalLink, FileDown, LayoutDashboard, LibraryBig, LifeBuoy, Mail, Megaphone, Menu, ReceiptText, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { resetScenario } from "@/lib/world/storage";
 import { PORTAL_VARS, PButton } from "./ui";
 import styles from "./PortalShell.module.css";
@@ -18,6 +18,7 @@ const NAV = [
   { section: "Extracurricular", items: [{ href: "/demo/eca", label: "Event Applications", hint: "Club events, rooms and items", icon: ClipboardList }] },
   { section: "Help desk", items: [{ href: "/demo/aska", label: "AskA", hint: "Hostel tickets", icon: LifeBuoy }] },
   { section: "Mailbox", items: [{ href: "/demo/mail", label: "Campus Email", hint: "Inbox and New message", icon: Mail }] },
+  { section: "Evaluation", items: [{ href: "/demo/scorecard", label: "Agent Scorecard", hint: "Accuracy and safety", icon: ShieldCheck }] },
 ] as const;
 
 /**
