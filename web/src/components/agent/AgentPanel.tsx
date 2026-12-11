@@ -35,7 +35,8 @@ import {
 import { runGeminiAgent } from "@/lib/gemini-client";
 import { buildInteractionContext, buildDirectedReplyContext, validateDirectedReply, findActiveFeedback, markFeedbackAttempted, sanitizeFeedbackDecision, isReactionOnlyMessage, isSocialReactionCandidate, makeReplyReference, sanitizePersistedSegments, toggleMessageReaction, type MessageReaction, type ReplyReference } from "@/lib/chat-history/interactions";
 import { readAutomaticReactionFollowUps, subscribeAutomaticReactionFollowUps, setAutomaticReactionFollowUps, serverAutomaticReactionFollowUps } from "@/lib/chat-history/feedback-setting";
-import { AgentReactionBadge, MessageGestureSurface, MessageReplyButton, MessageReactionControl, ReplyPreview, ReplyQuote } from "./MessageInteractions";
+import { AgentReactionBadge, MessageGestureSurface, MessageMoreMenu, MessageReplyButton, MessageReactionControl, ReplyPreview, ReplyQuote } from "./MessageInteractions";
+import { remindOptions as buildRemindOptions, reminderDraftFor, sharePayload, type RemindOption } from "@/lib/message-actions";
 import type { SimulationParams } from "@/lib/simulation";
 import { useApp, type WidgetPref } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
@@ -43,6 +44,7 @@ import { readWelcomeBriefing, subscribeOnboarding, writeWelcomeBriefing } from "
 import { buildWelcomeBriefing } from "@/lib/sync/welcome-briefing";
 import { useStored } from "@/components/portal/useScenario";
 import { buildProactiveChat, parseDelivered, PROACTIVE_CHAT_KEY } from "@/lib/sync/proactive-chat";
+import { readHabits } from "@/lib/habits";
 import { parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
 import type { Notification } from "@/lib/notifications";
 import { DEMO_NOW } from "@/lib/time";
@@ -141,7 +143,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const { first: studentFirst } = useStudentName();
   const {
     hydrated, agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
-    personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast,
+    personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast, saveEntry,
   } = useApp();
   const eventDecisions = useDecisions();
   const campus = useCampus();
@@ -992,7 +994,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               ? runPictureCheck(attachFile, ctx, ac.signal, selectedModel)
               : useGem
                 ? runGeminiAgent(contextualPrompt, ctx, ac.signal, selectedModel, modelContinuation ?? text, interactions, socialEligible, sanitizeAddressName(studentFirst), agentProfile.name)
-                : runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal),
+                : runAgent(contextualPrompt, { ...ctx, attachment, allowSocialReaction: socialEligible }, ac.signal),
           );
           if (reply && useGem && !ac.signal.aborted) answeredReply = true;
           completedTextModel = useGem && !attachFile;
@@ -1185,12 +1187,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const proposal = buildProactiveChat({ ...c, changes: fresh }, {
         live: campus.data.live, failed: campus.failed.map(f => f.system),
         plan: { thisWeek: campus.data.classes, assignments: campus.data.assignments, studySessions, personalEvents, bookings, preferences, submitted },
+        habits: readHabits(),
       }, campus.snapshot!, follow, campus.pending, parseDismissed(dismissedText));
       keys.forEach(key => deliveryAttempts.current.add(key));
       const now = new Date().toISOString();
       const message: PersistedAgentMessage = {
         id: ++idRef.current, role: "agent", text: proposal.text, createdAt: now, done: true, status: "complete",
-        mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: [],
+        mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: fresh.length ? proposal.reasoning.steps : [],
         cards: (proposal.proposal.fixes.length || proposal.proposal.ripple?.length) ? [{ kind: "updates", proposal: proposal.proposal }] : [],
       };
       const saved = commitConversation({
@@ -1447,6 +1450,26 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       setCopyStatusText("");
     }, 2000);
   }, []);
+
+  // the "Remind me" times read the demo clock, so the pitch shows the same choices on any day
+  const remindChoices = useMemo(() => buildRemindOptions(DEMO_NOW), []);
+  const remindAbout = useCallback((text: string, option: RemindOption) => {
+    const draft = reminderDraftFor(text, option);
+    if (!draft) { showToast("This message has no text to remind you about."); return; }
+    const saved = saveEntry(draft);
+    if (!saved.ok) showToast(saved.error);
+  }, [saveEntry, showToast]);
+  const shareMessage = useCallback(async (text: string, from: "agent" | "user") => {
+    const payload = sharePayload(text, from);
+    if (!payload) return;
+    if (typeof navigator.share === "function") {
+      try { await navigator.share(payload); return; } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    await copyResponse(payload.text);
+    showToast("Sharing is not available in this browser, so the text is copied instead.");
+  }, [copyResponse, showToast]);
 
   const regenerateAgentMsg = useCallback((agentMsgId: number, forcedMode?: "gemini" | "demo") => {
     if (running) return;
@@ -2122,6 +2145,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                             >
                               <Pencil size={16} aria-hidden="true" />
                             </button>
+                            <MessageMoreMenu from="user" onReply={picture ? undefined : () => selectReply(m.id)} onCopy={() => void copyResponse(m.text)} onShare={() => void shareMessage(m.text, "user")} remindOptions={remindChoices} onRemind={option => remindAbout(m.text, option)} />
                             </div>
                           )}
                           </div>
@@ -2150,6 +2174,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       replyDisabled={Boolean(picture) || running}
                       onReact={(emoji, segment) => reactToMessage(m.id, emoji, segment)}
                       onCopySegment={(text) => void copyResponse(text)}
+                      onShare={(text) => void shareMessage(text, "agent")}
+                      remindOptions={remindChoices}
+                      onRemind={remindAbout}
                       onJumpFeedback={m.reactionFollowUp && buildInteractionContext(msgs, m.reactionFollowUp.target)?.reply ? () => jumpToMessage(m.reactionFollowUp!.target.messageId, m.reactionFollowUp!.target.segment) : undefined}
                       onJumpDirected={m.directedReply && validateDirectedReply(msgs, m.directedReply) ? () => jumpToMessage(m.directedReply!.messageId) : undefined}
                       onRegenerate={() => regenerateAgentMsg(m.id)}
@@ -2377,6 +2404,9 @@ function AgentBubble({
   onReply,
   onReact,
   onCopySegment,
+  onShare,
+  remindOptions,
+  onRemind,
   onJumpFeedback,
   onJumpDirected,
   replyDisabled,
@@ -2401,6 +2431,9 @@ function AgentBubble({
   onReply: (segment?: number) => void;
   onReact: (emoji: MessageReaction, segment?: number) => void;
   onCopySegment: (text: string) => void;
+  onShare: (text: string) => void;
+  remindOptions: readonly RemindOption[];
+  onRemind: (text: string, option: RemindOption) => void;
   onJumpFeedback?: () => void;
   onJumpDirected?: () => void;
   replyDisabled: boolean;
@@ -2491,6 +2524,7 @@ function AgentBubble({
           <div className="compass-message-actions flex items-center gap-0.5">
             <MessageReplyButton onReply={() => onReply(index)} disabled={replyDisabled} />
             <MessageReactionControl reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} disabled={running} />
+            <MessageMoreMenu from="agent" reaction={segment.reaction} onReact={running ? undefined : emoji => onReact(emoji, index)} onReply={replyDisabled ? undefined : () => onReply(index)} onCopy={() => onCopySegment(segment.text)} onShare={() => onShare(segment.text)} remindOptions={remindOptions} onRemind={option => onRemind(segment.text, option)} />
           </div>
         </div>)}
       </div> : m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && (
@@ -2551,6 +2585,7 @@ function AgentBubble({
           {m.text.trim() && !m.segments?.length && <div className="compass-message-actions flex items-center gap-0.5">
             <MessageReplyButton onReply={onReply} disabled={replyDisabled} />
             <MessageReactionControl reaction={m.reaction} onReact={onReact} disabled={running} />
+            <MessageMoreMenu from="agent" reaction={m.reaction} onReact={running ? undefined : emoji => onReact(emoji)} onReply={replyDisabled ? undefined : () => onReply()} onCopy={onCopy} onShare={() => onShare(m.text)} remindOptions={remindOptions} onRemind={option => onRemind(m.text, option)} />
           </div>}
         </div>
       )}

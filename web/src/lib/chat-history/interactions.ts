@@ -115,11 +115,32 @@ export function formatInteractionUserContent(prompt: string, context?: Conversat
 }
 
 /** Conservative eligibility gate, not a sentiment classifier. The model chooses whether to react. */
+const SOCIAL_THANKS = /^(?:thanks(?: so much| a lot| again| for (?:your help|helping me))?|thank you(?: so much| very much| again| for (?:your help|helping me))?|thx|ty|many thanks|much appreciated|谢谢(?:你|你的帮助|啦)?|多谢(?:你)?|感谢(?:你|你的帮助)?|terima kasih(?: banyak)?)$/iu;
+const SOCIAL_DONE = /^i (?:finally |just )?(?:finished|completed|submitted|passed|aced) (?:all )?(?:my |the )?(?:assignments?|homework|coursework|project|exams?|tests?|quiz(?:zes)?|presentation|final)$/iu;
+const SOCIAL_PRAISE = /^(?:(?:that(?:'s| is)|this is|you(?:'re| are)) )?(?:so |really )?(?:nice|great|cool|awesome|amazing|perfect|brilliant|helpful|the best)(?: one)?$|^(?:love (?:it|this)|well done|good job|nice work|太棒了|好棒|厉害|辛苦了|你最棒了?)$/iu;
+const SOCIAL_LAUGH = /^(?:(?:ha){2,}|(?:he){2,}|lol|lmao|哈{2,})$/iu;
+const SOCIAL_BYE = /^(?:good ?night|night|bye(?:bye)?|see (?:you|ya)(?: later| tomorrow)?|晚安|拜拜)$/iu;
+
+/** Strip closing punctuation and trailing emoji, so "Thanks 🙏" reads as "Thanks" and a lone "👍" reads as nothing. */
+function socialCore(prompt: string): string {
+  return prompt.trim().replace(/[\p{Extended_Pictographic}\uFE0F\u200d\s!.！。~]+$/gu, "").trim();
+}
+
 export function isSocialReactionCandidate(prompt: string): boolean {
-  const text = prompt.trim().replace(/[!.！。]+$/u, "").trim();
-  if (text.length > 100 || /[?？\n\r]/u.test(text)) return false;
-  return /^(?:thanks(?: so much| a lot| for (?:your help|helping me))?|thank you(?: so much| very much| for (?:your help|helping me))?|many thanks|much appreciated|谢谢(?:你|你的帮助)?|多谢(?:你)?|感谢(?:你|你的帮助)?|terima kasih(?: banyak)?)$/iu.test(text)
-    || /^i (?:finally )?(?:finished|completed|submitted) (?:all )?(?:my |the )?(?:assignments?|homework|coursework|project|exams?)$/iu.test(text);
+  const text = socialCore(prompt);
+  if (!text || text.length > 100 || /[?？\n\r]/u.test(prompt)) return false;
+  return SOCIAL_THANKS.test(text) || SOCIAL_DONE.test(text) || SOCIAL_PRAISE.test(text) || SOCIAL_LAUGH.test(text) || SOCIAL_BYE.test(text);
+}
+
+/** The reaction Compass gives a social message when no text reply is needed. Only for messages isSocialReactionCandidate accepts. */
+export function socialReactionFor(prompt: string): MessageReaction | undefined {
+  if (!isSocialReactionCandidate(prompt)) return undefined;
+  const text = socialCore(prompt);
+  if (SOCIAL_DONE.test(text)) return "🎉";
+  if (SOCIAL_LAUGH.test(text)) return "😂";
+  if (SOCIAL_PRAISE.test(text)) return "🔥";
+  if (SOCIAL_THANKS.test(text)) return "🙏";
+  return "❤️";
 }
 
 export function isReactionOnlyMessage(message: PersistedChatMessage): boolean {

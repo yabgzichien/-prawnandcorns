@@ -15,6 +15,7 @@ import { useCampus } from "@/lib/sync/CampusProvider";
 import { Pill } from "@/components/ui/kit";
 import { RippleSummary, RippleFollowThrough } from "./RippleSummary";
 import { SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
+import { habitSignalsFromReview, recordHabits } from "@/lib/habits";
 
 const when = (iso: string) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${dayShort(d)} ${dateShort(d)}, ${timeOf(d)}` : "invalid time"; };
 const range = (a: string, b: string) => `${when(a)} to ${timeOf(new Date(b))}`;
@@ -202,10 +203,17 @@ export function UpdatesCard({
     );
   };
 
+  // What the student kept, moved or turned down teaches the next plan. Only study sessions count.
+  const learn = (rejectedAll: boolean) => {
+    if (historical) return;
+    recordHabits(habitSignalsFromReview({ proposed: proposal.fixes, effective, chosen: new Set(chosen.map((f) => f.id)), rejectedAll, at: new Date().toISOString() }));
+  };
+
   const approve = () => {
     setError("");
     const result = applyUpdates([...chosen, ...answered]);
     if (result.ok) {
+      learn(false);
       setStatus({ kind: "saved", applyId: result.applyId, summary: result.summary });
       onCardStateChange?.({ status: "saved", summary: result.summary, at: new Date().toISOString() });
     } else setError(result.error);
@@ -277,6 +285,7 @@ export function UpdatesCard({
             <Check size={16} /> {rippleReview ? selectedChanges > 0 ? `Approve ${selectedChanges} ${selectedChanges === 1 ? "change" : "changes"}` : "Mark as reviewed" : `Approve selected (${chosen.length + answered.length})`}
           </button>
           <button type="button" onClick={() => {
+            learn(true);
             setStatus({ kind: "rejected" });
             onCardStateChange?.({ status: "rejected", summary: "Rejected. Nothing was saved.", at: new Date().toISOString() });
           }} className="press btn btn-plain min-h-11 flex-1 justify-center">Reject all</button>
