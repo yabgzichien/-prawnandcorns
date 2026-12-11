@@ -10,7 +10,7 @@ import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atD
 import { WIDGET_META, type WidgetPref } from "./state";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
 import { emailQuestions } from "./communication";
-import type { MessageReaction, ReplyReference } from "./chat-history/interactions";
+import { socialReactionFor, type MessageReaction, type ReplyReference } from "./chat-history/interactions";
 import type { GuidedCommunication } from "./guided-communication";
 import type { ModelGuidedRequest } from "./model-guided-questions";
 import { composeEmail, extractNeed, routeDepartment, type Draft } from "./email";
@@ -127,6 +127,8 @@ export type AgentEvent =
   | { type: "done" };
 
 export type AgentContext = {
+  /** The chat allows a reaction-only answer to this turn (a plain thanks, a celebration, a goodbye). */
+  allowSocialReaction?: boolean;
   widgets: WidgetPref[];
   joined?: string[];
   submitted: string[];
@@ -306,6 +308,13 @@ const todayIdx = TODAY_IDX;
 
 /* ───────────────── the runner ───────────────── */
 export async function* runAgent(prompt: string, ctx: AgentContext, signal?: AbortSignal): AsyncGenerator<AgentEvent> {
+  // a plain thanks or a celebration needs no paragraph: answer with one reaction, like a person would
+  const social = ctx.allowSocialReaction && !ctx.attachment ? socialReactionFor(prompt) : undefined;
+  if (social) {
+    yield { type: "social-reaction", emoji: social };
+    yield { type: "done" };
+    return;
+  }
   // a misspelt campus word should not end in "not sure how to help": if nothing matched, read it again corrected
   if (detectIntent(prompt, ctx) === "help") {
     const corrected = fixCampusTypos(prompt);
