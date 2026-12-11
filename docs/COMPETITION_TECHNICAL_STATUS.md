@@ -1,5 +1,7 @@
 # XMUM Student Companion: Technical status and demo checklist
 
+> **Historical snapshot (23 Nov 2026).** This file is kept for reference and is not updated. For the current status, features and production URL (https://xmum-compass.vercel.app), read `HANDOFF.md` and the root `README.md`.
+
 **Reference:** XMUM AI Agent Innovation Competition 2026 handbook in this repository. Submission deadline: 16 December 2026 (time not stated in handbook); final event: 20 December 2026.
 
 ## What the repository actually contains

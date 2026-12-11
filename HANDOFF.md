@@ -38,7 +38,7 @@ Handbook rule 7: projects must not access, collect, disclose or include any Pers
 
 ## 2. Repository layout and branches
 
-**Current Windows release, 9 Dec 2026:** Branch main contains the Today page UI and UX refinements and latest backend, knowledge and map changes from origin/main. Today UI commit d4d5d9a was pushed to origin/main and deployed successfully to the linked fyy7/web Vercel production project. The production URL is https://web-five-sepia-w75v311yeg.vercel.app. The older branch and checkout descriptions below are historical context, superseded by this release status.
+**Current Windows release, 9 Dec 2026:** Branch main contains the Today page UI and UX refinements and latest backend, knowledge and map changes from origin/main. Today UI commit d4d5d9a was pushed to origin/main. **The production URL is https://xmum-compass.vercel.app** (Vercel project xmum-compass, Root Directory `web`; see the 10 Dec 2026 deploy entry in section 15). It is the URL in the root README and in `web/.env.example` for `GEMINI_LIVE_ALLOWED_ORIGIN` and `COMMUNICATION_REVIEW_ALLOWED_ORIGIN`. The older direct-deploy project fyy7/web (https://web-five-sepia-w75v311yeg.vercel.app) is not the competition URL; do not send judges there. The older branch and checkout descriptions below are historical context, superseded by this release status.
 
 - Git repo root: `/Users/yang/Project/XMUMAI_Comp/prawnsandcorns`. The web app is in `web/` (Next.js 16.4.6, React 19.3, Tailwind 4, `motion` for animation, `three` / react-three-fiber for the 3D map, Playwright for e2e).
 - Branch history, oldest first: `main` (front-end prototype and 3D map) -> `feat/compass-planning-mvp` by David (Gemini tool loop, deterministic study planner, approval card, Playwright e2e) -> **`feat/campus-connectors`** (everything in this handoff).
@@ -239,7 +239,7 @@ The console only reads the Compass keys. Console Reset deliberately leaves what 
 
 - The two pre-existing e2e failures in section 3.
 - Merge with `main` will conflict in `web/src/components/map/MapView.tsx`.
-- `docs/RELEASE_READINESS_AUDIT_2026-11-23.md` and `docs/COMPETITION_TECHNICAL_STATUS.md` (David's) are not updated for this branch; they still say "rule-based Demo mode" and similar.
+- `docs/RELEASE_READINESS_AUDIT_2026-11-23.md` and `docs/COMPETITION_TECHNICAL_STATUS.md` (David's) are historical snapshots from 23 Nov 2026. Each now opens with a note saying so and pointing here. They still say "rule-based Demo mode" and similar; do not quote them as current status.
 - Mock library availability is invented and a fixed pattern; floor plan is schematic.
 
 ---
@@ -396,6 +396,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 11 Dec 2026, one production URL and stale status docs marked
+
+- Files: `HANDOFF.md` (section 2 release status, section 9, this entry), `docs/RELEASE_READINESS_AUDIT_2026-11-23.md`, `docs/COMPETITION_TECHNICAL_STATUS.md`.
+- Why: section 2 named https://web-five-sepia-w75v311yeg.vercel.app (fyy7/web) as production, while the README, `web/.env.example` and the 10 Dec deploy entry use https://xmum-compass.vercel.app. Section 2 now names xmum-compass as the one production URL. The two 23 Nov status docs now say at the top that they are historical.
+- Ran: `grep` for both URLs to confirm no code or test points at web-five-sepia. Docs only; no app code changed, so tests, lint and build were not run.
+- Not done: the Vercel environment variables of fyy7/web were not touched. The 9 lint warnings and 3 `xr-overlay` CSS build warnings are not fixed in this change.
 
 ### 11 Dec 2026, Road-closure trigger demo and Compass agent prompt handling
 
