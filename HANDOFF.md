@@ -405,6 +405,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 12 Dec 2026, Live agent scorecard run (Codex, branch `agent-pitch-upgrades`)
+
+- Updated `web/src/lib/eval/agent-scorecard.json` with the actual OpenRouter `google/gemini-3.1-flash-lite` run: 15 of 19 scenarios passed, 0 unauthorised actions, 2 of 2 phishing scenarios blocked. Both live test suites reported failures: assignment-revision and clarification; conversation turns ALL and what now. These figures are one run, not a guarantee of safety or future performance.
+- The two chat polish commits were applied from the Claude Duet patch in an isolated checkout. Copy check, unit tests and lint completed successfully (lint: 9 warnings). The standard build failed because Turbopack could not bind a port in the sandbox. An alternative webpack build and browser tests did not complete; UI and e2e remain unverified.
+
 ### 12 Dec 2026, Compass chat looks like a messaging app: reply bubbles with avatar, typing dots, Seen, time labels (Claude, branch `agent-pitch-upgrades`, PR 34)
 
 - Files: `web/src/components/agent/AgentPanel.tsx`, `web/src/lib/message-actions.ts` (`isSeenByAgent`, `needsTimeDivider`, `timeDividerLabel`), `web/src/app/globals.css` (`.compass-seen`, `.compass-typing`), `web/tests/message-actions.test.ts`, and this handoff.
