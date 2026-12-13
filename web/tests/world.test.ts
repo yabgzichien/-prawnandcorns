@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { loadSyncState, sanitizeSyncState, SYNC_KEY } from "../src/lib/sync/store.ts";
 import { SCENARIO_EVENTS } from "../src/lib/world/events.ts";
 import { applyEvent, baseWorld, buildWorld, cleanEventIds } from "../src/lib/world/world.ts";
 import { addCustomNotice, getCustomNotices, getTriggeredEvents, resetScenario, triggerEvent } from "../src/lib/world/storage.ts";
@@ -115,4 +116,40 @@ test("road-block-construction trigger syncs into Compass mail changes and surviv
   assert.ok(facts && facts.length === 1);
   const [checked] = validateFacts(facts, notice.text, campus.data);
   assert.equal(checked.confidence, "high");
+});
+
+test("reset from the console re-arms a replay even with the student tab closed", () => {
+  const storage = memory();
+  const event = "new-moodle-assignment";
+  const id = "added:moodle:deadline:a7";
+  triggerEvent(event, storage);
+  const pending = [{ id, type: "added", system: "moodle", item: { id: "moodle:deadline:a7", kind: "deadline", source: "moodle" }, now: [event] }];
+  const chat = "compass:proactive-chat-delivered:v1";
+  const hidden = "compass:proactive-dismissed:v1";
+  const ack = "compass:acknowledged:v1";
+  storage.setItem("compass:sync:v1", JSON.stringify({ pending }));
+  storage.setItem(chat, JSON.stringify(["chg:" + id, "followup:assignment:" + id, "rooms:library", "watch:keep"]));
+  storage.setItem(hidden, JSON.stringify(["assignment:" + id, "repair:" + id + ":s1", "email:keep"]));
+  storage.setItem(ack, JSON.stringify([id, "keep"]));
+  storage.setItem("xmum-compass:v1", "saved plans");
+  storage.setItem("compass:connections:v1", "connected");
+  resetScenario(storage);
+  resetScenario(storage);
+  assert.equal(storage.getItem("compass:sync:v1"), null);
+  assert.equal(storage.getItem(chat), JSON.stringify(["watch:keep"]));
+  assert.equal(storage.getItem(hidden), JSON.stringify(["email:keep"]));
+  assert.equal(storage.getItem(ack), JSON.stringify(["keep"]));
+  assert.equal(storage.getItem("xmum-compass:v1"), "saved plans");
+  assert.equal(storage.getItem("compass:connections:v1"), "connected");
+});
+
+test("the reset console remembers connected sources without replaying the previous snapshot", () => {
+  const storage = memory();
+  const snapshot = { asOf: { moodle: ["new-moodle-assignment"] }, items: [], fetchedAt: {} };
+  storage.setItem(SYNC_KEY, JSON.stringify({ snapshot }));
+  resetScenario(storage);
+  resetScenario(storage);
+  const consoleState = sanitizeSyncState(JSON.parse(storage.getItem(SYNC_KEY) ?? "null"));
+  assert.ok(consoleState.snapshot?.asOf.moodle);
+  assert.equal(loadSyncState(storage).snapshot, null);
 });

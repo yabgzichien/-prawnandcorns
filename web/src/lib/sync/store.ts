@@ -3,6 +3,9 @@ import type { CampusItem } from "../connectors/types.ts";
 import { EMPTY_SYNC, type Change, type Snapshot, type SyncFailure, type SyncState } from "./types.ts";
 
 export const SYNC_KEY = "compass:sync:v1";
+export const PROACTIVE_DISMISSED_KEY = "compass:proactive-dismissed:v1";
+export const PROACTIVE_CHAT_KEY = "compass:proactive-chat-delivered:v1";
+export const ACK_KEY = "compass:acknowledged:v1";
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const KINDS = new Set(["class", "deadline", "fee", "notice", "event"]);
@@ -39,7 +42,10 @@ function store(): StorageLike | null {
 
 export function loadSyncState(storage: StorageLike | null = store()): SyncState {
   if (!storage) return EMPTY_SYNC;
-  try { return sanitizeSyncState(JSON.parse(storage.getItem(SYNC_KEY) ?? "null")); } catch { return EMPTY_SYNC; }
+  try {
+    const saved = JSON.parse(storage.getItem(SYNC_KEY) ?? "null");
+    return saved?.resetPending === true ? EMPTY_SYNC : sanitizeSyncState(saved);
+  } catch { return EMPTY_SYNC; }
 }
 
 export function saveSyncState(state: SyncState, storage: StorageLike | null = store()): boolean {
@@ -49,4 +55,34 @@ export function saveSyncState(state: SyncState, storage: StorageLike | null = st
 
 export function clearSyncState(storage: StorageLike | null = store()): void {
   try { storage?.removeItem(SYNC_KEY); } catch {}
+}
+
+/** Remove only receipts for the old scenario. Personal reminders and saved plans survive. */
+export function clearScenarioReceipts(storage: StorageLike, ids: ReadonlySet<string>): void {
+  function prune(key: string, remove: (value: string) => boolean) {
+    try {
+      const values: unknown = JSON.parse(storage.getItem(key) ?? "[]");
+      if (!Array.isArray(values)) return;
+      const keep = values.filter(value => typeof value !== "string" || !remove(value));
+      if (keep.length !== values.length) storage.setItem(key, JSON.stringify(keep));
+    } catch { /* A malformed receipt list must not prevent the other lists from resetting. */ }
+  }
+  prune(ACK_KEY, id => ids.has(id));
+  prune(PROACTIVE_CHAT_KEY, key => /^(rooms|offline|outage):/.test(key)
+    || ids.has(key.replace(/^(chg:|followup:assignment:)/, "")));
+  prune(PROACTIVE_DISMISSED_KEY, key => ids.has(key.replace(/^(assignment|opportunity|email):/, ""))
+    || (key.startsWith("repair:") && [...ids].some(id => key.startsWith("repair:" + id + ":"))));
+}
+
+/** Only the console may be open. Keep its first-read status, but start the next student sync from scratch. */
+export function resetScenarioSync(storage: StorageLike): void {
+  try {
+    const raw = JSON.parse(storage.getItem(SYNC_KEY) ?? "null");
+    if (raw?.resetPending === true) return;
+    const { pending, snapshot, failed } = sanitizeSyncState(raw);
+    clearScenarioReceipts(storage, new Set(pending.map(change => change.id)));
+    if (!snapshot) return clearSyncState(storage);
+    const readiness = { ...snapshot, items: [], account: undefined };
+    storage.setItem(SYNC_KEY, JSON.stringify({ resetPending: true, snapshot: readiness, failed }));
+  } catch { clearSyncState(storage); }
 }

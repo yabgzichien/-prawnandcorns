@@ -202,16 +202,18 @@ Why: a club committee that needs rooms and items files separate applications, an
 - **Tests**: `tests/events.test.ts` (parser, drafts, checks, decisions, sanitisers, slip, storage, Gemini tool), `tests-e2e/events.spec.ts` (agent to form to submit, clash caught, library request unchanged, desk to Compass to slip download to Undo, 320px).
 - **Not done / ideas**: the desk keeps unsent answers in page memory only (a refresh drops them). No calendar entries for collect and return days yet (reuse `applyUpdates` add_calendar_event). Real per office desks, email to the adviser, and amending a submitted application are not built. The agent does not read decisions in Gemini mode (it only prepares).
 
-### 6.3 Storage keys and who writes them (one writer per key)
+### 6.3 Storage keys and who writes them
 
 | Key | Written by | Cleared by |
 | --- | --- | --- |
 | `xmum-compass:v1` (settings, study sessions, reminders, calendar entries, library bookings, AskA tickets, club event applications, `preferences` routine blocks and `goals`) | Compass window (`lib/state.tsx`, single `persistedOf` helper so no save path forgets a field) | Compass "Reset demo" |
 | `compass:scenario-events:v1`, `compass:custom-mail:v1`, `compass:aska-updates:v1`, `compass:eca-decisions:v1` | Console window | Console "Reset scenario" and Compass "Reset demo" |
 | `compass:habits:v1` (up to 30 study-habit signals from approved, edited or rejected proposals: which time of day the student keeps or drops) | Compass window (`lib/habits.ts` via `UpdatesCard`) | Compass "Reset demo" |
-| `compass:connections:v1`, `compass:sync:v1`, `compass:acknowledged:v1`, `compass:aska-seen:v1`, `compass:eca-seen:v1`, `compass:onboarding:v1` (`done` or `skipped`, written by the first-run welcome), `compass:student-name:v1` (display name typed on the demo sign-in) | Compass window | Compass "Reset demo" |
+| `compass:sync:v1` | Compass writes sync results. The console marks the snapshot for refresh on scenario reset. | Compass "Reset demo" clears the key. Console "Reset scenario" keeps source readiness and discards the previous run's items. |
+| `compass:acknowledged:v1`, `compass:proactive-chat-delivered:v1`, `compass:proactive-dismissed:v1` | Compass during normal use. The console removes scenario receipts on reset. | Console "Reset scenario" removes matching receipts. Compass "Reset demo" clears these keys. |
+| `compass:connections:v1`, `compass:aska-seen:v1`, `compass:eca-seen:v1`, `compass:onboarding:v1` (`done` or `skipped`, written by the first-run welcome), `compass:student-name:v1` (display name typed on the demo sign-in) | Compass window | Compass "Reset demo" |
 
-The console only reads the Compass keys. Console Reset deliberately leaves what the student saved.
+The console can reset a scenario even when the student tab is closed. The next student sync starts from the fictional baseline. Connections, saved study sessions and personal calendar entries survive a scenario reset.
 
 ---
 
@@ -404,6 +406,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 13 Dec 2026, Prepare the scenario replay release
+
+- The console now resets the previous run even when the student tab is closed. The sync store retains connection readiness and clears the old acknowledgements, dismissals and delivery receipts. The first sync compares active scenario events with the fictional starting records. Saved plans survive. Updated world/storage, sync/store, CampusProvider, engine, proactive-chat, proactive-engine, AgentPanel and section 6.3.
+- Tests cover the initial sync, repeated resets and reopening the student page in world.test.ts, sync.test.ts and console-replay.spec.ts. The campus test closes chat before checking its banner. The proactive-chat test selects the page heading by level because the assistant can have the same title.
+- The focused release candidate passed the copy check, TypeScript and production build. Unit tests reported 742 passed and 3 live checks skipped. Lint reported 9 warnings and no errors. The build had 3 XR selector warnings. After fixing the two test assumptions, all 19 selected Chromium cases passed. A separate local replay showed two deliveries across two runs and one unchanged approved study session.
+- Full browser suite, live services, physical devices and browsers other than Chromium remain unverified.
 
 ### 13 Dec 2026, Keep the message reminder menu anchored
 

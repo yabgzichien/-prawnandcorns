@@ -47,6 +47,8 @@ test("console event reaches Compass, the offline agent proposes fixes, approval 
   await planAndConfirm(page);
   const before = await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions.map((s: { start: string }) => s.start));
   expect(before).toHaveLength(3);
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Compass assistant", { exact: true })).toBeHidden();
 
   const consolePage = await context.newPage();
   await consolePage.goto("/demo", { waitUntil: "networkidle" });

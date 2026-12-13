@@ -1198,6 +1198,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         activeConv.temporary || editingMsgId !== null || liveConversationId || dictationBusy || feedbackPending ||
         (agentOpen && agentSeed && agentSeed.nonce !== handled.current)) return;
     const delivered = new Set(parseDelivered(deliveredText));
+    for (const key of deliveryAttempts.current) {
+      if (delivered.has(key)) deliveryAttempts.current.delete(key);
+    }
     const unseen = (key: string) => !delivered.has(key) && !deliveryAttempts.current.has(key);
     const fresh = campus.changes.filter(c => unseen("chg:" + c.id) && !campus.failed.some(f => f.system === c.system));
     const follow = followUps.filter(n => unseen(n.key));

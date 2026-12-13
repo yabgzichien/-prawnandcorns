@@ -8,7 +8,7 @@ import type { Change } from "./types.ts";
 import { emailInsight, type EmailInsight } from "./email-intelligence.ts";
 import type { HabitSignal } from "../habits.ts";
 
-export const PROACTIVE_DISMISSED_KEY = "compass:proactive-dismissed:v1";
+export { PROACTIVE_DISMISSED_KEY } from "./store.ts";
 const LIMIT = 200;
 export type ProactiveContext = { plan: AssignmentPlanInput; live: readonly SystemId[]; failed: readonly SystemId[]; /** What the student taught Compass on earlier approval cards. */ habits?: readonly HabitSignal[] };
 export type ProactiveAction =

@@ -15,7 +15,7 @@ test("campus changes arrive proactively once and plans still require approval", 
   const chat = page.getByRole("complementary", { name: "Compass assistant" })
     .or(page.getByRole("dialog", { name: "Compass assistant" }));
   const openChat = async () => {
-    await page.getByRole("heading", { name: /What.s next/ }).waitFor();
+    await page.getByRole("heading", { level: 1, name: /What.s next/ }).waitFor();
     if (!(await chat.isVisible())) await page.keyboard.press("ControlOrMeta+k");
     await expect(chat).toBeVisible();
   };

@@ -134,3 +134,9 @@ test("tampered sync state is dropped instead of trusted", () => {
   assert.deepEqual(clean.outageSeen, ["moodle-outage"]);
   assert.equal(sanitizeSyncState("junk").snapshot, null);
 });
+
+test("a scenario already triggered on first connection reports only its changes", async () => {
+  const run = await sync(["new-moodle-assignment"], null, ["moodle"]);
+  assert.deepEqual(run.changes.map(c => c.itemId), ["moodle:deadline:a7"]);
+  assert.deepEqual((await sync(["new-moodle-assignment"], run.snapshot, ["moodle"])).changes, []);
+});

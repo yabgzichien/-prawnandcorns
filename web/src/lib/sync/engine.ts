@@ -1,7 +1,9 @@
 import { CONNECTORS } from "../connectors/connectors.ts";
 import type { Connector, ConnectorEnv, ConnectorResult } from "../connectors/types.ts";
 import { SYSTEM_IDS, type SystemId } from "../world/types.ts";
-import { diffSnapshots } from "./diff.ts";
+import { itemsForSystem } from "../agent-tools/server-context.ts";
+import { baseWorld } from "../world/world.ts";
+import { diffSnapshots, diffSystem } from "./diff.ts";
 import type { Snapshot, SyncFailure, SyncOutcome } from "./types.ts";
 
 /**
@@ -43,5 +45,13 @@ export async function syncAll(options: {
       }
     }
   }
-  return { snapshot, changes: diffSnapshots(previous, snapshot), failed };
+  const changes = diffSnapshots(previous, snapshot);
+  // A presenter can post before the student connects. Compare only that new
+  // source with its fictional starting records, never with an empty inbox.
+  for (const system of targets) {
+    if (previous?.asOf[system] || !snapshot.asOf[system]?.length) continue;
+    const initial = itemsForSystem(system, baseWorld()).items;
+    changes.push(...diffSystem(system, initial, snapshot.items, [], [...env.events]));
+  }
+  return { snapshot, changes, failed };
 }

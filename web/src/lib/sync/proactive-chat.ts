@@ -79,7 +79,7 @@ export function proactiveNextStep(fixes: readonly { type: FixType }[]): string |
   return null;
 }
 
-export const PROACTIVE_CHAT_KEY = "compass:proactive-chat-delivered:v1";
+export { PROACTIVE_CHAT_KEY } from "./store.ts";
 export function parseDelivered(raw: string): string[] {
   try {
     const value: unknown = JSON.parse(raw);
