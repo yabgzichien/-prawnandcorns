@@ -405,6 +405,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Verify the chat menu on Chromium before release
+
+- Moved the menu regression into a focused Playwright case independent of reaction persistence. The older desktop test initially timed out locating the assistant in full-screen mode; it was left unchanged.
+- Chromium passed the focused app test: after moving off the message, Reply stayed visible and worked, and Escape restored focus to the three-dot button. A separate Chromium CSS fixture measured menu opacity 0 before and 1 after the fix. Copy, unit, lint and Webpack checks for this app change are recorded below. The full e2e suite and Safari were not run.
+
+
 ### 13 Dec 2026, Keep chat popover actions visible when the pointer leaves the message
 
 - Files: `web/src/app/globals.css`, `web/tests-e2e/message-interactions.spec.ts`, and this handoff.
