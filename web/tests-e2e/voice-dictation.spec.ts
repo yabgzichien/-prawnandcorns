@@ -56,7 +56,7 @@ test("mic button records and transcribes via Gemini without auto-sending", async
       return;
     }
     agentPosts++;
-    await route.continue();
+    await route.fulfill({ status: 500 });
   });
 
   await page.route("**/api/transcribe", async (route) => {
@@ -69,11 +69,17 @@ test("mic button records and transcribes via Gemini without auto-sending", async
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  const dialog = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByRole("complementary", { name: "Compass assistant" })
+    .or(page.getByRole("dialog", { name: "Compass assistant" }));
   const input = dialog.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Please");
 
-  await dialog.getByRole("button", { name: "Start voice dictation" }).click();
+  const startMic = dialog.getByRole("button", { name: "Start voice dictation" });
+  await expect(startMic).toBeEnabled();
+  await expect(dialog.locator("#voice-dictation-hint")).toHaveText("");
+  await expect(startMic).toHaveAccessibleDescription("Audio is sent to the configured AI provider for transcription.");
+  await startMic.tap();
   const stopMicButton = dialog.getByRole("button", { name: "Stop voice dictation" });
   await expect(stopMicButton).toHaveAttribute("aria-pressed", "true");
   await expect(stopMicButton.locator("canvas[aria-hidden='true']")).toBeVisible();
@@ -87,6 +93,7 @@ test("mic button records and transcribes via Gemini without auto-sending", async
   await expect(input).toHaveValue("Please check my timetable tomorrow");
   await expect(dialog.getByRole("status").last()).toContainText("Transcript added");
   await expect(dialog.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
+  await expect(dialog.locator("#voice-dictation-hint")).toHaveText("");
   expect(transcribePosts).toBe(1);
   expect(agentPosts).toBe(0);
   expect(await page.evaluate(() => (window as unknown as { __stoppedTracksCount: () => number }).__stoppedTracksCount())).toBeGreaterThan(0);

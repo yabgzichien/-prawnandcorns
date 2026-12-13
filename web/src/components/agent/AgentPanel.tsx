@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
+import { isDueTodayQuery } from "@/lib/calendar/due-today";
 import { isUpcomingCampusEventsQuery } from "@/lib/events/upcoming";
 import {
   formatFollowUpAction, selectQuickActions,
@@ -357,6 +358,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const useRecorder = supportsRecorder && geminiConfigured === "ready";
   const dictation = (useRecorder || dictationState !== "idle") ? dictationState : "unsupported";
   const dictationBusy = dictation === "starting" || dictation === "listening" || dictation === "stopping";
+  const showDictationStatus = Boolean(dictationError || dictationBusy || dictationMessage);
+  const dictationStatus = dictationError ?? (
+    dictation === "starting" ? "Starting mic..."
+      : dictation === "listening" ? "Listening..."
+      : dictation === "stopping" ? "Transcribing..."
+      : dictationMessage ?? (dictation === "unsupported" && geminiConfigured !== "checking" ? "Voice input unavailable" : "")
+  );
 
   const abort = useRef<AbortController | null>(null);
   const feedbackTask = useRef<{ controller: AbortController; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -768,7 +776,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const contextReply = workspaceContextReply(workspace, targetConv.id, text, { ...campus.data, submitted });
     const guidedRequest = !reply && !contextReply && !repairTask && !paymentAction && !mailTask && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
     const eventListing = !reply && !attachFile && !modelContinuation && isUpcomingCampusEventsQuery(text);
-    const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion || eventListing);
+    const dueToday = !reply && !attachFile && !modelContinuation && isDueTodayQuery(text);
+    const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion || eventListing || dueToday);
     const effectiveMode = mailTask && hasMailTaskConsent(mailTask.id) && geminiConfigured === "ready" && mode === "gemini" ? "gemini" : localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
 
     let liveBookings = ctxRef.current.library?.bookings ?? [];
@@ -988,7 +997,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             streamedCards.push(card);
             patchCurrentAgent(m => ({ ...m, text: streamedText, cards: [card], done: true }));
           }
-        } else if (eventListing || (!reply && !attachFile && /\b(road ?block|road closure|construction|detour)\b/i.test(text))) {
+        } else if (eventListing || dueToday || (!reply && !attachFile && /\b(road ?block|road closure|construction|detour)\b/i.test(text))) {
           await consume(runAgent(text, { ...ctx, intentOverride: undefined }, ac.signal));
         } else if (resolution.intentOverride === "clarify" && !modelContinuation && !reply && !socialEligible) {
           await consume(runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal));
@@ -2288,7 +2297,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 readOnly={dictationBusy}
                 placeholder={"Message " + agentProfile.name}
                 aria-label="Message Compass"
-                aria-describedby="voice-dictation-hint"
                 autoFocus={!isInline}
                 className="max-h-36 w-full min-w-0 resize-none bg-transparent px-2 py-2 text-[1rem] leading-snug !outline-none placeholder:text-label-3"
               />
@@ -2300,31 +2308,27 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 {/* once the chat has started, the campus tools stay in reach beside the add button */}
                 {msgs.length > 0 && !split && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
                 <span className="flex-1" />
-              <div className="group/mic relative shrink-0" data-mic-anchor>
+              <div className="relative shrink-0" data-mic-anchor>
               <button
                 type="button"
                 onClick={toggleDictation}
                 disabled={running || dictation === "unsupported" || dictation === "stopping"}
                 aria-label={dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "Stop voice dictation" : dictation === "unsupported" ? "Voice dictation unavailable" : "Start voice dictation"}
                 aria-pressed={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
-                aria-describedby="voice-dictation-hint"
+                aria-describedby={useRecorder ? "voice-dictation-description" : undefined}
                 className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "bg-red-soft text-red" : "text-label-2 hover:bg-surface-2 hover:text-label"}`}
               >
                 {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <AgentOrb state="composing" /> : dictation === "starting" || dictation === "listening" ? <AgentOrb state="listening" tone="danger" /> : <Mic size={19} />}
               </button>
+                <span id="voice-dictation-description" className="sr-only">Audio is sent to the configured AI provider for transcription.</span>
                 <div
                   id="voice-dictation-hint"
                   role={dictationError ? "alert" : "status"}
-                  className={`pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(240px,calc(100vw-6rem))] rounded-full border border-sep bg-surface px-3 py-1 text-[0.76rem] font-medium shadow-md transition-opacity duration-150 motion-reduce:transition-none ${
-                    dictationError ? "text-red opacity-100" : dictationBusy || dictationMessage ? "text-label opacity-100" : "text-label opacity-0 group-hover/mic:opacity-100 group-has-[:focus-visible]/mic:opacity-100"
-                  }`}
+                  className={showDictationStatus
+                    ? `pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(240px,calc(100vw-6rem))] rounded-full border border-sep bg-surface px-3 py-1 text-[0.76rem] font-medium shadow-md ${dictationError ? "text-red" : "text-label"}`
+                    : "sr-only"}
                 >
-                  {dictationError ?? (dictation === "unsupported" ? (geminiConfigured === "checking" && supportsRecorder ? "Checking voice..." : "Voice input unavailable")
-                    : dictation === "starting" ? "Starting mic..."
-                    : dictation === "listening" ? "Listening..."
-                    : dictation === "stopping" ? "Transcribing..."
-                    : dictationMessage ?? "Record audio")}
-                  {!dictationError && !dictationBusy && !dictationMessage && <span className="sr-only"> Audio is sent to the configured AI provider for transcription.</span>}
+                  {dictationStatus}
                 </div>
               </div>
               <button

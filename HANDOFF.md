@@ -405,6 +405,22 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Prepare today's assignments and the quieter microphone for main
+
+- The exact deadline reply and idle microphone change were verified together before release: 735 unit tests passed, 3 skipped, lint reported 0 errors and 9 existing warnings, and the Webpack production build passed. Four targeted Chromium flows passed on the local preview (deadline reply, event fit, desktop voice and touch voice). The user authorized shipping both together.
+
+### 13 Dec 2026, Answer what is due today with the deadline first
+
+- Compared the weekly deadline list, an expanded dashboard card and an answer-first reply. The narrow English and Chinese today question now uses its own deterministic reply in either mode, with the exact first deadline in Malaysia time, then expandable details and a link to Assignments. General deadline questions keep the existing weekly route.
+- Uses the current canonical Moodle demo snapshot and the demo campus day. Moodle-submitted work is excluded; a local Compass completion remains visible as unsubmitted in the demo, after unmarked items. No model request or calendar write is needed.
+- Copy check passed and all three targeted unit tests passed (routing, timezone, priorities and save status). The integrated Webpack build and TypeScript passed. Unit suite: 735 passed, 3 skipped; lint: 0 errors and 9 existing warnings. Four targeted Chromium tests passed with the compiled Tailwind stylesheet applied to the local Webpack preview. The deadline check covered both languages, collapsed details, the Assignments link and zero conversational AI requests. The event timetable check still passes. Full e2e and Safari were not run. No deployment.
+
+### 13 Dec 2026, Keep the microphone icon quiet when idle
+
+- Files: `web/src/components/agent/AgentPanel.tsx`, `web/tests/message-actions.test.ts`, desktop and touch voice browser specs, and this handoff.
+- Design thesis: the idle microphone is an icon, not a persistent label. Removed the idle caption rather than fading it on hover, so sticky pointer or touch states cannot show it. The icon keeps an accessible name and transcription description. Recording, transcribing, completion, and errors still display their status; completion clears after three seconds.
+- Copy style and all 15 message-action unit tests passed. Desktop hover and keyboard focus stayed quiet; a 320px touch viewport also kept the idle caption blank. Both styled Chromium voice flows passed with mocked audio and transcription: drafts persisted, status cleared, and nothing auto-submitted. No deployment.
+
 ### 13 Dec 2026, Verify Compass chat improvements for release
 
 - Combined the bubble-attached reactions with event-list timetable checks for the main release. Unit and copy checks passed (732 passed, 3 skipped). Lint reported 0 errors and 9 existing warnings.

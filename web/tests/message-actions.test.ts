@@ -98,9 +98,11 @@ test("hovering a message shows its action row even when the row sits one wrapper
   assert.match(css, /\.compass-message-group:focus-within > \* > \.compass-message-actions button/);
 });
 
-test("the Record audio label shows on hover or keyboard focus only, not after a mouse click leaves focus on the mic", () => {
-  assert.match(panelSource, /text-label opacity-0 group-hover\/mic:opacity-100 group-has-\[:focus-visible\]\/mic:opacity-100/);
-  assert.doesNotMatch(panelSource, /group-focus-within\/mic/);
+test("the microphone has no idle caption but keeps accessible transcription information and recording status", () => {
+  assert.doesNotMatch(panelSource, /"Record audio"/);
+  assert.match(panelSource, /showDictationStatus = Boolean\(dictationError \|\| dictationBusy \|\| dictationMessage\)/);
+  assert.match(panelSource, /id="voice-dictation-description" className="sr-only"/);
+  assert.match(panelSource, /id="voice-dictation-hint"[\s\S]*?className=\{showDictationStatus[\s\S]*?: "sr-only"\}/);
   assert.match(panelSource, /setTimeout\(\(\) => setDictationMessage\(null\), 3000\)/);
 });
 

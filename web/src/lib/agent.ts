@@ -2,6 +2,7 @@ import { COURSE_BY_ID, STUDENT, type Assignment, type ClassSession, type Notice 
 import { fixCampusTypos } from "./spelling.ts";
 import { withoutLeadingCourtesy } from "./courtesy.ts";
 import { type Club } from "./data/life";
+import { isDueTodayQuery, todayDeadlines, type TodayDeadline } from "./calendar/due-today.ts";
 import { isUpcomingCampusEventsQuery, upcomingCampusEvents } from "./events/upcoming.ts";
 import { findClubs, getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
@@ -34,7 +35,7 @@ import { DORM_KIND_LABEL, detectDormIssue, draftTicket, type AskaDraft } from ".
 import { fetchLibraryDay } from "./library/client";
 import { findRooms, parseRoomRequest, type RoomOption } from "./library/search";
 import { detectBookingDate, detectBookingFilter, getMyLibraryBookings, isMyBookingsQuery, type MyLibraryBookingsResult } from "./library/bookings";
-import { SLOTS, type CancelledLibraryBooking, type LibraryBooking } from "./library/policy";
+import { SLOTS, ymd, type CancelledLibraryBooking, type LibraryBooking } from "./library/policy";
 import { draftFromRequest, EVENT_EXAMPLE, isEventStatusQuestion, parseEventRequest } from "./events/request";
 import { checkApplication, problemsOf, warningsOf } from "./events/checks";
 import { eventStatusOf, pendingCount } from "./events/decisions";
@@ -91,6 +92,7 @@ export type AgentCard =
   | { kind: "bookings"; result: MyLibraryBookingsResult }
   | { kind: "my-clubs"; result: MyClubsResult }
   | { kind: "documents"; summary: string; items: DocumentMatch[]; exact: boolean; entries: LedgerEntry[] }
+  | { kind: "due-today"; date: string; items: TodayDeadline[]; zh: boolean }
   | { kind: "deadlines"; items: Assignment[] }
   | { kind: "class"; session: ClassSession; notice?: Notice; makeup?: ClassSession; next?: ClassSession }
   | { kind: "schedule"; label: string; items: ClassSession[] }
@@ -230,7 +232,7 @@ async function* say(text: string, signal?: AbortSignal): AsyncGenerator<AgentEve
 const money = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const has = (t: string, re: RegExp) => re.test(t);
 
-type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "construction" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "upcoming-events" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
+type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "construction" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "upcoming-events" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "due-today" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
 
 function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (ctx?.intentOverride) return ctx.intentOverride;
@@ -249,6 +251,7 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (!ctx?.attachment && isWhatIfRequest(raw)) return "what-if";
   // going to an event someone else runs, before organising one: a poster reads a lot like an organiser's request
   if (ctx?.attachment || isEventFitQuestion(raw)) return "eventfit";
+  if (isDueTodayQuery(raw)) return "due-today";
   if (isUpcomingCampusEventsQuery(raw)) return "upcoming-events";
   // club events first: "book rooms and chairs for our event" is not a library study room
   if (parseEventRequest(raw).isEventRequest) return "event";
@@ -898,6 +901,21 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         const asksRevision = /\b(revision|study week|exam weeks?)\b/.test(t);
         yield* say(`It is **${status.label.toLowerCase()}** of Semester 1. ${status.detail}${next ? ` Your next exam is the **${examName(next)}** on ${dayLong(new Date(next.start))} ${dateShort(new Date(next.start))} at ${timeOf(new Date(next.start))}, ${relative(new Date(next.start))}.` : ""}${asksRevision && status.phase === "teaching" ? " So it is not revision week yet." : ""} These dates are a demo timetable, not the exam office's.`, signal);
         yield { type: "card", card: { kind: "exams", status, exams: upcoming, alerts } };
+        break;
+      }
+
+      case "due-today": {
+        const items = todayDeadlines(ctx.assignments ?? campusData.assignments, ctx.submitted);
+        const lead = items[0];
+        const zh = /[\p{Script=Han}]/u.test(t);
+        const iso = ymd(DEMO_NOW.getTime());
+        const date = zh ? `${iso.slice(0, 4)} 年 ${Number(iso.slice(5, 7))} 月 ${Number(iso.slice(8, 10))} 日` : `${dateShort(DEMO_NOW)} ${iso.slice(0, 4)}`;
+        yield* say(!lead
+          ? zh ? `今天没有未提交的作业到期（Moodle 演示数据，${date}）。` : `No unsubmitted assignments are due today in the Moodle demo (${date}).`
+          : zh
+            ? `**${lead.title}** ${lead.passed ? "已过截止时间：" : "今天"} **${lead.time}**${lead.passed ? "（马来西亚时间）。" : " 前要交（马来西亚时间）。"}${lead.markedHere ? " 你在 Compass 标记了完成，但 Moodle 演示数据未显示已提交。" : ""}`
+            : `**${lead.title}** ${lead.passed ? "was due" : "is due"} today at **${lead.time} MYT**.${lead.markedHere ? " Marked done in Compass, but not shown as submitted in the Moodle demo." : ""}`, signal);
+        if (lead) yield { type: "card", card: { kind: "due-today", date, items, zh } };
         break;
       }
 

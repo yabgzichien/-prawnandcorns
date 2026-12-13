@@ -137,6 +137,29 @@ export function AgentCardView({
       return <MyClubsCard result={card.result} onNavigate={onNavigate} historical={lifecycle?.historical} />;
     case "documents":
       return <DocumentsCard card={card} onNavigate={onNavigate} />;
+    case "due-today":
+      return (
+        <section aria-label={card.zh ? "今天到期的作业" : "Assignments due today"} className="rounded-2xl bg-surface px-3.5">
+          <details className="py-1">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-label">
+              {card.zh ? `截止详情（${card.items.length} 项）` : `Deadline details (${card.items.length})`}
+            </summary>
+            <ul className="grid gap-2 pb-3 text-sm">
+              {card.items.map((item, i) => <li key={item.id} className="break-words">
+                {i > 0 && <><strong>{item.title}</strong>{`: ${item.time} MYT, `}</>}
+                {COURSE_BY_ID[item.courseId]?.code ?? item.courseId}{card.zh ? `，占总成绩 ${item.weight}%` : `, ${item.weight}% of the course grade`}
+                {i > 0 && item.passed && <p className="t-caption">{card.zh ? "已过截止时间。" : "The deadline has passed."}</p>}
+                {i > 0 && item.markedHere && <p className="t-caption">{card.zh ? "Compass 标记为完成，Moodle 未显示已提交。" : "Marked done in Compass, not submitted in the Moodle demo."}</p>}
+              </li>)}
+            </ul>
+          </details>
+          <p className="t-caption pb-2">{card.zh ? `Moodle 演示数据，${card.date}。` : `Moodle demo data as of ${card.date}.`}</p>
+          <Link href="/hub?section=assignments" onClick={onNavigate} className="press-row flex min-h-11 items-center justify-between gap-2 border-t border-sep text-sm font-semibold text-accent">
+            {card.zh ? "打开作业列表" : "Open Assignments"} <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
+      );
+
     case "deadlines":
       return <DeadlinesCard items={card.items} onNavigate={onNavigate} conversationId={lifecycle?.conversationId} />;
 

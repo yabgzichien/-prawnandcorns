@@ -80,6 +80,7 @@ const CARD_FALLBACK_TITLES: Record<string, string> = {
   clubs: "Campus clubs",
   "plan-entry": "Calendar entry",
   "study-plan": "Study plan",
+  "due-today": "Assignments due today",
   deadlines: "Assignment deadlines",
   "upcoming-events": "Upcoming campus events",
   "event-fit": "Event fit check",

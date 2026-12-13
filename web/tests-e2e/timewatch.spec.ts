@@ -196,3 +196,28 @@ test.describe("small screens", () => {
     expect(wide).toEqual([]);
   });
 });
+
+test("today deadline leads with the exact time, then discloses Moodle details without using AI", async ({ page }) => {
+  let aiRequests = 0;
+  await page.route("**/api/agent", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { configured: true, model: "gemini-2.5-flash" } });
+    aiRequests++;
+    return route.fulfill({ status: 500 });
+  });
+  await page.goto("/");
+  await page.keyboard.press("ControlOrMeta+k");
+  await ask(page, "What is due today?");
+  const chat = assistant(page);
+  const answer = chat.locator("[data-agent-response]").last();
+  await expect(answer).toContainText("Lab 6: Loops & Arrays is due today at 23:59 MYT.");
+  const details = answer.getByRole("region", { name: "Assignments due today" });
+  await expect(details).toContainText("Moodle demo data as of 23 Nov 2026.");
+  await expect(details.getByText("CST1101, 3% of the course grade")).not.toBeVisible();
+  await details.getByText("Deadline details (1)").click();
+  await expect(details.getByText("CST1101, 3% of the course grade")).toBeVisible();
+  await expect(details.getByRole("link", { name: "Open Assignments" })).toHaveAttribute("href", "/hub?section=assignments");
+  expect(aiRequests).toBe(0);
+  await ask(page, "今天有什么要交？");
+  await expect(chat.locator("[data-agent-response]").last()).toContainText("今天 23:59 前要交");
+  expect(aiRequests).toBe(0);
+});
