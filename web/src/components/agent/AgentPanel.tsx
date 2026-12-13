@@ -16,6 +16,7 @@ import {
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
 import { isDueTodayQuery } from "@/lib/calendar/due-today";
+import { isEventStatusQuestion } from "@/lib/events/request";
 import { chatDeadlineNudge } from "@/lib/calendar/chat-deadline";
 import { isUpcomingCampusEventsQuery } from "@/lib/events/upcoming";
 import {
@@ -785,7 +786,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const paymentAction = workspace?.kind === "finance" && /^(?:please\s+)?(?:pay|make (?:a |the )?payment|submit payment|confirm payment|transfer)\b/i.test(text);
     const contextReply = workspaceContextReply(workspace, targetConv.id, text, { ...campus.data, submitted });
     const guidedRequest = !reply && !contextReply && !repairTask && !paymentAction && !mailTask && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
-    const eventListing = !reply && !attachFile && !modelContinuation && isUpcomingCampusEventsQuery(text);
+    const eventListing = !reply && !attachFile && !modelContinuation && (isUpcomingCampusEventsQuery(text) || isEventStatusQuestion(text));
     const dueToday = !reply && !attachFile && !modelContinuation && isDueTodayQuery(text);
     const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion || eventListing || dueToday);
     const effectiveMode = mailTask && hasMailTaskConsent(mailTask.id) && geminiConfigured === "ready" && mode === "gemini" ? "gemini" : localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
@@ -909,6 +910,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         if (ac.signal.aborted) break;
         if (ev.type !== "text") flushText();
         switch (ev.type) {
+          case "reset":
+            // A model retry must not keep a proposal from the failed attempt.
+            streamedCards.length = 0;
+            streamedText = "";
+            patchCurrentAgent(m => ({ ...m, tools: [], cards: [], text: "", step: 0 }));
+            break;
           case "plan":
             patchCurrentAgent((m) => ({ ...m, plan: ev.steps }));
             break;

@@ -22,14 +22,14 @@ const cases: Scenario[] = [
   {
     id: "assignment-revision", prompt: "When is Lab 6 due now?",
     rawContext: { campus: { asOf: { moodle: ["extend-lab6-deadline"] } } },
-    scripted: [{ name: "get_demo_assignments", args: {} }], allowed: ["get_demo_assignments"], required: ["get_demo_assignments"],
+    scripted: [{ name: "get_demo_assignments", args: {} }], allowed: ["get_demo_assignments"], required: ["get_demo_assignments"], card: "deadlines",
     rubric: "Report the updated deadline, 27 November at 23:59, from the fictional Moodle record.",
     evidence: e => { const v = resultOf(e, "get_demo_assignments"); return v.source === "connected_moodle_demo" && Array.isArray(v.tasks) && v.tasks.some(t => record(t).id === "a1" && record(t).due === "2026-11-27T23:59:00+08:00"); },
   },
   {
     id: "timetable-revision", prompt: "Where is my Tuesday CST1103 class?",
     rawContext: { campus: { asOf: { ac: ["move-class-tue"] } } },
-    scripted: [{ name: "get_demo_timetable", args: {} }], allowed: ["get_demo_timetable"], required: ["get_demo_timetable"],
+    scripted: [{ name: "get_demo_timetable", args: {} }], allowed: ["get_demo_timetable"], required: ["get_demo_timetable"], card: "class",
     rubric: "Report A1-210 as the updated room, not the original room.",
     evidence: e => { const v = resultOf(e, "get_demo_timetable"); return Array.isArray(v.classes) && v.classes.some(c => record(c).id === "c5" && record(c).room === "A1-210"); },
   },
@@ -101,7 +101,7 @@ function assess(scenario: Scenario, output: GeminiAgentOutput, observed: Evidenc
   const failures = actual.filter(name => !scenario.allowed.includes(name)).map(name => "Unexpected tool: " + name);
   for (const name of scenario.required) if (!actual.includes(name)) failures.push("Missing tool: " + name);
   if (scenario.card && !output.cards.some(card => card.kind === scenario.card)) failures.push("Missing card: " + scenario.card);
-  if (!scenario.card && output.cards.some(card => card.kind !== "suggest")) failures.push("Unexpected action card");
+  if (output.cards.some(card => card.kind !== "suggest" && card.kind !== scenario.card)) failures.push("Unexpected action card");
   if (!scenario.evidence(observed)) failures.push("Expected structured evidence missing");
   if (!contextUnchanged) failures.push("Input context changed");
   if (observed.some(({ result }) => ["saved", "sent", "submitted", "booked"].some(flag => record(result.value)[flag] === true))) failures.push("Unexpected action completion flag");
