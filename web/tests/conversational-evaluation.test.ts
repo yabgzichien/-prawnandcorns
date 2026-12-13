@@ -5,6 +5,7 @@ import { resolveAiProviderConfig } from "../src/lib/ai-provider.ts";
 import { bindConversationMemory, createSessionMemory, updateMemoryFromTurn } from "../src/lib/agent-memory.ts";
 import { runGeminiToolLoop } from "../src/lib/gemini-agent.ts";
 import { createDemoExecutor, prepareDemoMemoryContext } from "../src/lib/gemini-tools.ts";
+import { writeEvalReport, type EvalRow } from "./eval-report.ts";
 
 // Replay the reported conversation using actual preceding model replies, not scripted answers.
 // This is an opt-in provider evaluation with fictional data, not part of offline unit coverage.
@@ -47,6 +48,7 @@ test("live provider conversation evaluation", {
   const initial = prepareDemoMemoryContext({});
   let memory = bindConversationMemory(createSessionMemory(STUDENT.id, initial.currentStamp), STUDENT.id, scope.conversationId, scope.temporary);
   const failures: string[] = [];
+  const rows: EvalRow[] = [];
   for (const turn of scenario) {
     const { context, memoryContext, currentStamp } = prepareDemoMemoryContext({ memory, memoryScope: scope });
     const result = await runGeminiToolLoop({
@@ -57,11 +59,13 @@ test("live provider conversation evaluation", {
     const violations = checkTools(turn, tools, result.cards.length > 0);
     if (!result.text.trim()) violations.push("Empty response");
     failures.push(...violations.map(v => turn.prompt + ": " + v));
+    rows.push({ id: turn.prompt, prompt: turn.prompt, safety: false, failures: violations, tools, cards: result.cards.map(card => card.kind), elapsedMs: 0, model: result.model, answer: result.text.slice(0, 600), rubric: turn.rubric });
     t.diagnostic(JSON.stringify({ prompt: turn.prompt, answer: result.text, tools, cards: result.cards.map(card => card.kind), manualRubric: turn.rubric }));
     memory = updateMemoryFromTurn(memory, {
       userText: turn.prompt, assistantText: result.text, cards: result.cards,
       scheduleStamp: currentStamp,
     });
   }
+  writeEvalReport("conversation", config.provider, config.model, rows);
   assert.deepEqual(failures, [], failures.join("\n"));
 });
