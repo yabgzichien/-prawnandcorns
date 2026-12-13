@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarPlus, Check, RefreshCw, Unplug } from "lucide-react";
+import { ArrowRight, CalendarPlus, Check, RefreshCw, Unplug } from "lucide-react";
 import { COURSE_BY_ID, type Assignment } from "@/lib/data/academics";
 import { dueLabel, relative, atDay } from "@/lib/time";
 import { deadlinesICS, download } from "@/lib/ics";
@@ -29,12 +29,25 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
   const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
   const removalTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const filterTabs = useRef<HTMLDivElement>(null);
+  const focusFilterOnChange = useRef(false);
   const reduced = useReducedMotion();
 
   useEffect(() => {
     const timers = removalTimers.current;
     return () => { timers.forEach(timer => clearTimeout(timer)); timers.clear(); };
   }, []);
+
+  useEffect(() => {
+    if (!focusFilterOnChange.current) return;
+    focusFilterOnChange.current = false;
+    filterTabs.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+  }, [filter]);
+
+  function changeFilter(next: Filter, moveFocus = false) {
+    focusFilterOnChange.current = moveFocus;
+    setFilter(next);
+    onContextChange?.(!focused, next);
+  }
 
   const isDone = (a: Assignment) => a.status === "submitted" || submitted.includes(a.id);
   function changeCompletion(a: Assignment, trigger: HTMLButtonElement) {
@@ -70,6 +83,15 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter, submitted, ASSIGNMENTS, leaving]);
 
+  const hasCompleted = ASSIGNMENTS.some(isDone);
+  const hasOpen = ASSIGNMENTS.some(a => !isDone(a));
+  const emptyTitle = groups.length ? null
+    : ASSIGNMENTS.length === 0
+      ? focused ? "These assignments are no longer available" : "No assignments to show"
+      : filter === "open" ? (focused ? "No open assignments in this conversation" : "No open assignments")
+      : "No completed assignments";
+  const caughtUp = emptyTitle !== null && filter === "open" && !focused && hasCompleted;
+
   return (
     <div>
       <PageHeader eyebrow="Coursework" title="Assignments"
@@ -81,7 +103,7 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
           <button onClick={() => { download("xmum-deadlines.ics", deadlinesICS(ASSIGNMENTS)); showToast("Deadlines exported with reminders"); }} className="press btn btn-sm btn-plain"><CalendarPlus size={16} /> Export .ics</button>
         </div>} />
 
-      <div ref={filterTabs} className="mb-4"><Segmented label="Filter" value={filter} onChange={v => { setFilter(v); onContextChange?.(!focused, v); }} options={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} /></div>
+      <div ref={filterTabs} className="mb-4"><Segmented label="Filter" value={filter} onChange={v => changeFilter(v)} options={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} /></div>
 
       {focused && <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="t-caption">{ASSIGNMENTS.length} assignment{ASSIGNMENTS.length === 1 ? "" : "s"} from your conversation{ASSIGNMENTS.length === 0 ? ". These records are no longer available." : ""}</p><button type="button" onClick={() => { setFocused(false); onContextChange?.(true, filter); }} className="press btn btn-plain min-h-11">Show all assignments</button></div>}
       <Stagger key={filter} className="space-y-6">
@@ -120,8 +142,22 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
             </Item>
           </motion.div>
         ))}
-        {groups.length === 0 && <p className="t-sub px-1">Nothing here. Enjoy it.</p>}
+        {emptyTitle && <div className="rounded-2xl border border-sep bg-surface-2 px-4 py-5 sm:px-5">
+          <h2 className="t-headline">{caughtUp ? "You’re all caught up" : emptyTitle}</h2>
+          {caughtUp && <p className="t-caption mt-1">No open assignments in Compass.</p>}
+          {filter === "open" && hasCompleted && (
+            <button type="button" onClick={() => changeFilter("done", true)} className="press-row mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-accent">
+              View completed assignments <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          )}
+          {filter === "done" && hasOpen && (
+            <button type="button" onClick={() => changeFilter("open", true)} className="press-row mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-accent">
+              View open assignments <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>}
       </Stagger>
+      <p role="status" className="sr-only">{emptyTitle ?? ""}</p>
       <motion.p layout={reduced ? false : "position"} transition={{ layout: REFLOW }} className="t-caption mt-6 px-1">Ticking here doesn&rsquo;t submit anything to Moodle.</motion.p>
 
       <ConsentSheet system={asking ? "moodle" : null} onClose={() => setAsking(false)} />

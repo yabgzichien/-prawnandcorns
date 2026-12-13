@@ -11,7 +11,7 @@ import { emailInsight } from "./email-intelligence.ts";
 import { assignmentSuggestion, proactiveActions, type ProactiveContext } from "./proactive-engine.ts";
 import { bandOf, habitSentence, learnedHabit, preferencesForHabit, SKIP_STARTER_SENTENCE } from "../habits.ts";
 import type { Change, Snapshot } from "./types.ts";
-import type { UpdatesProposal } from "../updates/types.ts";
+import type { FixType, UpdatesProposal } from "../updates/types.ts";
 import { SYSTEM_SHORT, type SystemId } from "../world/types.ts";
 import type { Conflict } from "../conflicts.ts";
 import type { RippleImpact } from "../assistant-intelligence/ripple.ts";
@@ -66,6 +66,17 @@ export function proactiveReasoning(input: {
     { id: "proactive-prepare", tool: "prepare_suggestions", input: "Only your own plan can change", status: "done", output: `${count(prepared, "change")} and ${count(questions, "question")} prepared. Nothing saved.` },
   ];
   return { systems, changes: input.changes, conflicts, prepared, questions, line, steps };
+}
+
+/** One next step, based on the real review card, rather than another reminder. */
+export function proactiveNextStep(fixes: readonly { type: FixType }[]): string | null {
+  const types = new Set(fixes.map(fix => fix.type));
+  if (types.has("ask_question")) return "Check the question below before making changes.";
+  if (types.has("move_study_session") || types.has("remove_study_session")) return "Review the suggested change to your study plan.";
+  if (types.has("add_study_session")) return "Check whether the suggested study time works for you.";
+  if (types.has("add_calendar_event")) return "Check the suggested event time before adding it to your calendar.";
+  if (types.has("add_reminder")) return "Check the suggested reminder time before saving it.";
+  return null;
 }
 
 export const PROACTIVE_CHAT_KEY = "compass:proactive-chat-delivered:v1";
@@ -132,12 +143,14 @@ export function buildProactiveChat(ctx: CampusToolContext, proactive: ProactiveC
     reason: (habitLine && habit.band ? habitLine + " " : "") + "A suggested starter session around your known commitments. You can keep this time free instead.",
   });
   const hasAction = proposal.fixes.some(f => f.type !== "acknowledge" && f.type !== "ask_question");
+  const nextStep = proactiveNextStep(proposal.fixes);
   const reasoning = proactiveReasoning({ live: proactive.live, failed: proactive.failed, changes: ctx.changes.length, conflicts, ripple, proposal,
     ownIds: new Set([...(proactive.plan.studySessions ?? []), ...(proactive.plan.personalEvents ?? []), ...(proactive.plan.bookings ?? [])].map(item => item.id)) });
   return {
     reasoning,
     text: [
       ripple.some(i => i.attention) ? "**A campus update affects your plans.**" : ctx.changes.length ? "**I noticed a new campus update.**" : "**A quick follow-up from Compass.**",
+      nextStep ? "**Next step:** " + nextStep : "",
       ctx.changes.length || hasAction ? reasoning.line : "",
       lines.filter((entry, index) => !ripple.length || index < 2 || entry.important).map(entry => entry.line).join("\n"),
       ripple.length && lines.filter((entry, index) => index >= 2 && !entry.important).length ? "Other campus updates are included in the review." : "",
@@ -145,7 +158,7 @@ export function buildProactiveChat(ctx: CampusToolContext, proactive: ProactiveC
       ...followUps.map(n => n.text),
       habitLine,
       ...(!ripple.length ? conflicts.filter(c => c.kind !== "fee-no-plan").slice(0, 2).map(c => c.message) : []),
-      hasAction ? "Review it below. Nothing changes in your plan until you approve." : proposal.fixes.some(f => f.type === "ask_question") ? "I need your confirmation before making any changes." : "",
+      hasAction ? "Nothing is saved until you approve." : "",
     ].filter(Boolean).join("\n\n"),
     proposal,
   };

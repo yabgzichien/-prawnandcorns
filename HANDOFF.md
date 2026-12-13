@@ -405,6 +405,20 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Prepare the assignment empty state and proactive guidance for main
+
+- The user authorized publishing these two changes. Webpack build and TypeScript passed, 737 unit tests passed with 3 skipped, and lint reported 0 errors and 9 existing warnings. Four assignment browser cases and the proactive chat case passed on the local preview, including the completed-work shortcut, delivery deduplication and confirmation before saving a plan.
+
+### 13 Dec 2026, Lead proactive chat messages with one useful next step
+
+- Reused the existing delivery and review rules rather than increasing notification frequency. When an actual proposal exists, the message now puts one review step above the tool audit, based on its typed actions. Questions and schedule repairs take precedence over new suggestions. Acknowledgement-only notices do not manufacture a task. Existing source checks, deduplication and approval gates remain unchanged.
+- Files: proactive chat builder, proactive reasoning unit tests and this handoff. Five focused proactive tests passed. Integrated Webpack build and TypeScript passed, with 737 unit tests passed and 3 skipped, and lint at 0 errors and 9 existing warnings. Chromium passed with chat explicitly opened: one suggestion leads with the next step, is not delivered again on reload, and does not save a study session. No deployment.
+
+### 13 Dec 2026, Give an empty Assignments filter a useful next step
+
+- Design thesis: a clear Open list is confirmation, not a dead end. Replaced generic empty copy with distinct Open, Done and no-records states. Open links to completed assignments only if any are available; an empty Done filter offers Open when that filter has work. Conversation-scoped views do not claim the whole assignment list is clear. Keyboard focus follows the in-place filter change, and the empty heading is announced to assistive technology.
+- Files: AssignmentsView, the assignment-completion browser spec, and this handoff. All four focused Chromium cases passed, including clearing the last open item at 390px, selecting Done by keyboard, and preserving previously completed records. No deployment.
+
 ### 13 Dec 2026, Prepare chat return and assignment motion for main
 
 - The user authorized publishing both changes. Webpack build and TypeScript passed; the unit suite reported 735 passed and 3 skipped, lint reported 0 errors and 9 existing warnings, and all 9 scoped Chromium cases passed. The scoped browser run covered desktop and phone tool return, normal and reduced-motion assignment behavior, deadline details and reply reactions.

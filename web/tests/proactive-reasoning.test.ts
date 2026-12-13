@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildProactiveChat, proactiveReasoning } from "../src/lib/sync/proactive-chat.ts";
+import { buildProactiveChat, proactiveNextStep, proactiveReasoning } from "../src/lib/sync/proactive-chat.ts";
 import { DEFAULT_PREFERENCES } from "../src/lib/goals/types.ts";
 import { ALL, confirmedPlan, contextAfter, sync } from "./campus-helpers.ts";
 
@@ -50,4 +50,19 @@ test("reasoning counts an item flagged by both checks once and leaves out down s
   assert.deepEqual(r.systems, ["Moodle", "AC"]);
   assert.equal(r.conflicts, 1);
   assert.equal(r.line, "I checked 2 systems (Moodle and AC) against your plan, found 1 conflict and prepared 1 change and 1 question for you. I have not changed anything yet.");
+});
+
+test("guidance gives one next step and does not prompt for an automatic acknowledgement", () => {
+  assert.equal(proactiveNextStep([{ type: "acknowledge" }]), null);
+  assert.equal(proactiveNextStep([]), null);
+  assert.equal(proactiveNextStep([{ type: "add_reminder" }, { type: "move_study_session" }]), "Review the suggested change to your study plan.");
+  assert.equal(proactiveNextStep([{ type: "move_study_session" }, { type: "ask_question" }]), "Check the question below before making changes.");
+});
+
+test("a new assignment leads with a concrete next step before the tool reasoning", async () => {
+  const out = await deliver(["new-moodle-assignment"]);
+  const next = proactiveNextStep(out.proposal.fixes);
+  assert.ok(next);
+  assert.ok(out.text.indexOf("**Next step:** " + next) < out.text.indexOf(out.reasoning.line));
+  assert.match(out.text, /I have not changed anything yet/);
 });

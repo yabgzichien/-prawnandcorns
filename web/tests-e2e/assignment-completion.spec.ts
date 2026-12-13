@@ -75,3 +75,33 @@ test("following assignment slides into place after completion", async ({ page })
   expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(8);
   await expect(following).toBeVisible();
 });
+
+test("clearing Open shows a direct way to review completed assignments", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
+  await page.addInitScript(() => {
+    const key = "xmum-compass:v1";
+    localStorage.setItem(key, JSON.stringify({
+      ...JSON.parse(localStorage.getItem(key) ?? "{}"),
+      submitted: ["a0", "a1", "a2", "a4", "a5"],
+    }));
+  });
+  await page.goto("/hub?section=assignments");
+  await page.clock.install();
+  const finalAssignment = page.getByRole("button", { name: /Problem Set 5/ });
+  await expect(finalAssignment).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("heading", { name: "You’re all caught up" })).toHaveCount(0);
+  await finalAssignment.click();
+  await expect(finalAssignment).toHaveAttribute("aria-pressed", "true");
+  await page.clock.runFor(600);
+  await expect(page.getByRole("heading", { name: "You’re all caught up" })).toBeVisible();
+  const review = page.getByRole("button", { name: "View completed assignments" });
+  await review.focus();
+  await page.keyboard.press("Enter");
+  const done = page.getByRole("tab", { name: "Done" });
+  await expect(done).toHaveAttribute("aria-selected", "true");
+  await expect(done).toBeFocused();
+  await expect(finalAssignment).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "You’re all caught up" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
