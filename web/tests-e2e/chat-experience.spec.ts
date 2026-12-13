@@ -43,8 +43,10 @@ test("Upcoming club events shortcut matches the On Campus event list in AI mode"
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Upcoming club events" }).click();
   const assistant = page.getByLabel("Compass assistant", { exact: true });
-  for (const title of titles) await expect(assistant).toContainText(title);
-  await expect(assistant).toContainText(`${titles.length} fictional campus events`);
+  const list = assistant.getByRole("region", { name: "Upcoming campus events" });
+  await expect(list).toContainText("Fictional demo events as of 23 November 2026.");
+  await expect(list.getByRole("listitem")).toHaveCount(titles.length);
+  for (const title of titles) await expect(list.getByRole("button", { name: `Does ${title} fit my timetable?` })).toBeVisible();
   expect(aiRequests).toBe(0);
 });
 

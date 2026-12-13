@@ -2472,6 +2472,18 @@ function AgentBubble({
   const rawSuggestions = isLatest && !running && m.done && m.status !== "error" ? (suggest?.prompts ?? extraSuggestions) : [];
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
 
+  const showTextBubble = Boolean(m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)));
+  const renderActions = (text: string, reaction: MessageReaction | undefined, attached: boolean, segment?: number) => {
+    const reply = () => onReply(segment);
+    const react = (emoji: MessageReaction) => onReact(emoji, segment);
+    const copy = segment === undefined ? onCopy : () => onCopySegment(text);
+    return <div className="compass-message-actions flex items-center gap-0.5">
+      <MessageReactionControl reaction={reaction} onReact={react} disabled={running} attached={attached} />
+      <MessageReplyButton onReply={reply} disabled={replyDisabled} />
+      <MessageMoreMenu from="agent" reaction={reaction} onReact={running ? undefined : react} onReply={replyDisabled ? undefined : reply} onCopy={copy} onShare={() => onShare(text)} remindOptions={remindOptions} onRemind={option => onRemind(text, option)} />
+    </div>;
+  };
+
   const traceDisclosure = hasTrace ? (
         <div ref={traceRef} className="scroll-mb-4 w-full max-w-[66ch] self-start overflow-hidden">
           <button type="button" onClick={() => setOpen(!open)} aria-label={m.done ? `${summary}. ${open ? "Hide" : "Show"} details` : activity.label} aria-expanded={open} className={`press-row inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-lg px-1 text-left text-[0.78rem] font-medium ${m.done ? "text-label-3" : "text-label-2"}`}>
@@ -2547,17 +2559,16 @@ function AgentBubble({
           <div className="rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
             <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><AgentText value={segment.text} /></MessageGestureSurface>
           </div>
-          <div className="compass-message-actions flex items-center gap-0.5">
-            <MessageReplyButton onReply={() => onReply(index)} disabled={replyDisabled} />
-            <MessageReactionControl reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} disabled={running} />
-            <MessageMoreMenu from="agent" reaction={segment.reaction} onReact={running ? undefined : emoji => onReact(emoji, index)} onReply={replyDisabled ? undefined : () => onReply(index)} onCopy={() => onCopySegment(segment.text)} onShare={() => onShare(segment.text)} remindOptions={remindOptions} onRemind={option => onRemind(segment.text, option)} />
-          </div>
+          {renderActions(segment.text, segment.reaction, true, index)}
         </div>)}
-      </div> : m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && (
-        <div className="compass-agent-bubble w-fit max-w-[96%] min-w-0 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
-          <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
-            <AgentText value={m.text} />
-          </MessageGestureSurface>
+      </div> : showTextBubble && (
+        <div className="min-w-0">
+          <div className="compass-agent-bubble w-fit max-w-[96%] min-w-0 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
+            <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
+              <AgentText value={m.text} />
+            </MessageGestureSurface>
+          </div>
+          {m.done && m.text.trim() && renderActions(m.text, m.reaction, true)}
         </div>
       )}
 
@@ -2607,14 +2618,10 @@ function AgentBubble({
         </div>
       )}
 
-      {m.done && (
+      {m.done && (traceDisclosure || (!showTextBubble && m.text.trim() && !m.segments?.length)) && (
         <div className="flex flex-wrap items-start gap-x-2">
           {traceDisclosure}
-          {m.text.trim() && !m.segments?.length && <div className="compass-message-actions flex items-center gap-0.5">
-            <MessageReplyButton onReply={onReply} disabled={replyDisabled} />
-            <MessageReactionControl reaction={m.reaction} onReact={onReact} disabled={running} />
-            <MessageMoreMenu from="agent" reaction={m.reaction} onReact={running ? undefined : emoji => onReact(emoji)} onReply={replyDisabled ? undefined : () => onReply()} onCopy={onCopy} onShare={() => onShare(m.text)} remindOptions={remindOptions} onRemind={option => onRemind(m.text, option)} />
-          </div>}
+          {!showTextBubble && m.text.trim() && !m.segments?.length && renderActions(m.text, m.reaction, false)}
         </div>
       )}
 

@@ -433,6 +433,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
             note: "Fictional demo campus events as of Monday 23 November 2026.",
           },
           summary: `${events.length} upcoming fictional campus event${events.length === 1 ? "" : "s"}`,
+          ...(events.length ? { card: { kind: "upcoming-events" as const, eventIds: events.map(event => event.id) } } : {}),
         };
       }
       case "get_event_applications": {

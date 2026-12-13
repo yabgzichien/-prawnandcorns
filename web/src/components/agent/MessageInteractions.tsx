@@ -42,7 +42,7 @@ export function ReplyPreview({ reference, onCancel }: { reference: ReplyReferenc
   </div>;
 }
 
-export function MessageReactionControl({ reaction, onReact, disabled }: { reaction?: MessageReaction; onReact: (emoji: MessageReaction) => void; disabled?: boolean }) {
+export function MessageReactionControl({ reaction, onReact, disabled, attached }: { reaction?: MessageReaction; onReact: (emoji: MessageReaction) => void; disabled?: boolean; attached?: boolean }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
@@ -79,12 +79,12 @@ export function MessageReactionControl({ reaction, onReact, disabled }: { reacti
       window.removeEventListener("resize", reposition);
     };
   }, [visible]);
-  return <div ref={root} className="relative" onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); }} onKeyDown={e => {
+  return <div ref={root} className={reaction && attached ? "compass-reaction-attached relative" : "relative"} onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); }} onKeyDown={e => {
     if (e.key === "Escape" && visible) { e.preventDefault(); e.stopPropagation(); close(); trigger.current?.focus(); }
   }}>
-    <button ref={trigger} type="button" onClick={() => { if (visible) close(); else setOpen(true); }} data-has-reaction={reaction ? "true" : "false"} className={reaction ? "press flex h-11 min-w-11 items-center justify-center rounded-xl px-2 text-lg hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40" : actionClass} disabled={disabled}
+    <button ref={trigger} type="button" onClick={() => { if (visible) close(); else setOpen(true); }} data-has-reaction={reaction ? "true" : "false"} className={reaction && !attached ? "press flex h-11 min-w-11 items-center justify-center rounded-xl px-2 text-lg hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40" : actionClass} disabled={disabled}
       aria-label={reaction ? `Change reaction: ${names[reaction]}` : "React to response"} aria-expanded={visible} aria-controls={visible ? panelId : undefined} title={reaction ? names[reaction] : "React"}>
-      {reaction ? <span key={reaction} className="compass-reaction-chip compass-reaction-pop inline-flex min-h-7 min-w-8 items-center justify-center rounded-full border border-sep bg-surface-2 px-1.5">{reaction}</span> : <SmilePlus size={16} aria-hidden="true" />}
+      {reaction ? <span key={reaction} className={`compass-reaction-chip compass-reaction-pop inline-flex items-center justify-center rounded-full border border-sep px-1.5 leading-none ${attached ? "h-6 min-w-7 bg-surface text-sm" : "min-h-7 min-w-8 bg-surface-2"}`}>{reaction}</span> : <SmilePlus size={16} aria-hidden="true" />}
     </button>
     {visible && <div ref={picker} id={panelId} popover="manual" role="group" aria-label="Choose reaction" style={{ inset: "auto", margin: 0 }} className="compass-message-popover fixed z-[100] flex w-max max-w-[min(19rem,calc(100vw-16px))] flex-wrap gap-0.5 rounded-2xl border border-sep bg-surface p-1.5 shadow-xl text-label" data-no-history-swipe>
       {MESSAGE_REACTIONS.slice(0, expanded ? undefined : 6).map(emoji => <button key={emoji} type="button" aria-label={reaction === emoji ? `Remove ${names[emoji]} reaction` : `React: ${names[emoji]}`} aria-pressed={reaction === emoji} title={names[emoji]} onClick={() => { onReact(emoji); close(); trigger.current?.focus(); }} className={`press grid h-10 w-10 place-items-center rounded-xl text-xl hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent ${reaction === emoji ? "bg-accent-soft ring-1 ring-accent" : ""}`}>{emoji}</button>)}

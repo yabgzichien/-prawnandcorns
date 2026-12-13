@@ -102,6 +102,7 @@ export type AgentCard =
   | { kind: "clubs"; items: Club[] }
   | { kind: "fees"; due: number; label: string; dueIso: string; paid: number; total: number }
   | { kind: "ge-plan"; stream: Stream; target: number; interests: Interest[]; sets: SetSuggestion[]; href: string }
+  | { kind: "upcoming-events"; eventIds: string[] }
   /** The fields are a proposal the student can edit; the card runs the check itself, so editing re-checks. */
   | { kind: "event-fit"; reading: EventReading; picture?: { name: string; read: boolean } }
   /** What the student said, read into fields they can edit. The card saves only when they press Add. */
@@ -1141,8 +1142,9 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "plan", steps: ["Read demo campus events", "Keep events after the demo time"] };
         yield { type: "step", index: 0 };
         yield { type: "step", index: 1 };
+        if (events.length) yield { type: "card", card: { kind: "upcoming-events", eventIds: events.map(event => event.id) } };
         yield* say(events.length
-          ? `These ${events.length} fictional campus events are coming up as of the demo date, 23 November 2026:\n\n${events.map(event => `- **${event.title}**: ${dateShort(new Date(`${event.date}T${event.start}:00+08:00`))}, ${event.start} to ${event.end}, ${event.where}`).join("\n")}`
+          ? "Pick an event below to see if it fits your timetable."
           : "No upcoming fictional campus events are listed as of the demo date, 23 November 2026.", signal);
         break;
       }

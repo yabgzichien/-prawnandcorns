@@ -82,7 +82,10 @@ test("the offline agent answers with only a reaction when, and only when, the ch
 });
 
 test("every chat bubble gets the three-dot menu with reply, copy, share and remind me", () => {
-  assert.equal(panelSource.match(/<MessageMoreMenu from="agent"/g)?.length, 2);
+  assert.match(panelSource, /const renderActions = .*=> \{[\s\S]*?<MessageMoreMenu from="agent"/);
+  assert.match(panelSource, /renderActions\(segment\.text, segment\.reaction, true, index\)/);
+  assert.match(panelSource, /renderActions\(m\.text, m\.reaction, true\)/);
+  assert.match(panelSource, /renderActions\(m\.text, m\.reaction, false\)/);
   assert.equal(panelSource.match(/<MessageMoreMenu from="user"/g)?.length, 1);
   for (const prop of ["onCopy=", "onShare=", "onRemind="]) assert.ok(panelSource.split("<MessageMoreMenu").slice(1).every(part => part.split("/>")[0].includes(prop)), prop);
 });

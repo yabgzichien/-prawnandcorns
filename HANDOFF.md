@@ -405,6 +405,24 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Verify Compass chat improvements for release
+
+- Combined the bubble-attached reactions with event-list timetable checks for the main release. Unit and copy checks passed (732 passed, 3 skipped). Lint reported 0 errors and 9 existing warnings.
+- Turbopack was blocked by the local worker-port restriction. The Webpack production build passed, including TypeScript. With the project's compiled Tailwind applied to that local preview, all 7 targeted Chromium regressions passed: both event-list flows, desktop and touch reactions, segmented replies, the three-dot menu, and long press. The full browser suite and Safari were not run.
+
+### 13 Dec 2026, Check a campus event from the chat list
+
+- The demo and Gemini event-list responses now render a card backed by canonical fictional event IDs, rather than repeating event details in prose. Compared a second prompt, a dialog and an inline disclosure. Chose the inline disclosure so students stay with the event they picked and can close it from the same control.
+- Each row opens the existing timetable check without calling a model or saving. Students can review editable fields, clashes and warnings before explicitly choosing to add the event. Fictional demo date is still 23 November 2026.
+- Files: the new `UpcomingEventsCard.tsx`, agent card rendering, Demo and Gemini tool and presentation paths, history labels, event coverage and this handoff. Copy style and all 18 event and timetable unit tests passed in the integrated checkout. Both focused Chromium flows passed on the local Webpack dev server: the AI-mode shortcut matched the On Campus list without an AI request, and opening, reviewing, and closing Club Fair left personal events unchanged. Full e2e and Safari were not run. No deployment.
+
+### 13 Dec 2026, Attach AI reply reactions to their chat bubbles
+
+- Files: `web/src/components/agent/AgentPanel.tsx`, `web/src/components/agent/MessageInteractions.tsx`, `web/src/app/globals.css`, `web/tests-e2e/reaction-badge.spec.ts`, `web/tests/message-actions.test.ts`, and this handoff.
+- Design thesis: treat a reaction like part of the message, not a separate toolbar command. Compared a detached reaction row with a small badge attached to the bubble as seen in Messenger on iOS. Chose the badge, using Compass tokens and no group reaction count because each user can apply only one emoji.
+- Acceptance: on whole replies and segments, the selected emoji hugs the bubble without covering text; it stays visible without hover and can be changed or removed with touch or keyboard. Keep the existing 44px trigger, three-dot menu, long press, and reaction storage. Card-only responses retain the original controls.
+- Before: on the production site in Chromium, the control was 54px from the left edge on desktop and touch. The focused 15 tests and full unit suite passed (732 pass, 3 skipped). The existing menu coverage verifies whole replies, segments, and card-only responses retain their actions. Webpack build and TypeScript passed; lint had 0 errors and 9 existing warnings. The Webpack preview does not emit Tailwind utilities with the current Next configuration, so browser geometry was repeated with the project Tailwind stylesheet compiled separately and supplied to the preview only. All 3 styled Chromium tests passed: desktop, 320px touch, and reply segments. The existing three-dot menu and long-press tests passed. Full e2e and Safari were not run. No deployment.
+
 ### 13 Dec 2026, Verify the chat menu on Chromium before release
 
 - Moved the menu regression into a focused Playwright case independent of reaction persistence. The older desktop test initially timed out locating the assistant in full-screen mode; it was left unchanged.

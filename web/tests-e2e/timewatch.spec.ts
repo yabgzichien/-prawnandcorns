@@ -33,6 +33,27 @@ async function openDemo(page: Page) {
   await assistant(page).getByRole("button", { name: "Demo", exact: true }).click();
 }
 
+test("choose an upcoming campus event and check it without saving", async ({ page }) => {
+  await openDemo(page);
+  const savedEvents = () => page.evaluate(() => (JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").personalEvents ?? []) as unknown[]);
+  const before = await savedEvents();
+  await ask(page, "Upcoming club events");
+  const list = assistant(page).getByRole("region", { name: "Upcoming campus events" });
+  const fit = list.getByRole("button", { name: "Does Club Fair fit my timetable?" });
+  await expect(fit).toBeVisible();
+  await fit.click();
+  const card = list.getByLabel("Event time check");
+  await expect(card.getByRole("textbox", { name: "Event" })).toHaveValue("Club Fair");
+  await expect(card.getByLabel("Date", { exact: true })).toHaveValue("2026-11-27");
+  await expect(card.getByLabel("Place", { exact: true })).toHaveValue("Lakeside Walk");
+  await expect(card.getByRole("status")).toBeVisible();
+  expect(await savedEvents()).toEqual(before);
+  await list.getByRole("button", { name: "Close timetable check for Club Fair" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(fit).toBeFocused();
+  expect(await savedEvents()).toEqual(before);
+});
+
 test("a demo event link: Compass reads it from the demo list, checks it, and adds it only when asked, with Undo", async ({ page }) => {
   await page.goto("/hub?section=clubs", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Does Hack-day: Build in 6 hours fit my timetable?" }).click();

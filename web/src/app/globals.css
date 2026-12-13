@@ -1569,6 +1569,18 @@ button:disabled,
 .compass-message-group[tabindex="-1"]:focus { outline: none; }
 .compass-message-group[tabindex="-1"]:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .compass-message-actions { min-height: 44px; }
+/* Keep the same 44px trigger and focus while the selected emoji hugs the
+   bottom of the bubble. Only the compact chip, not the hit area, is painted. */
+.compass-reaction-attached > button {
+  position: relative;
+  inset-block-start: -8px;
+  align-items: start;
+  padding-block-start: 2px;
+}
+.compass-reaction-attached > button:hover { background: transparent; }
+.compass-reaction-attached > button:hover .compass-reaction-chip {
+  background: var(--accent-soft);
+}
 .compass-message-actions button:not(:where(.compass-message-popover button)) {
   transition: opacity var(--motion-press) ease-out, background-color var(--motion-press) ease-out;
 }

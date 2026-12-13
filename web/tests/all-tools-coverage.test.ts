@@ -87,6 +87,8 @@ test("every registered tool in TOOL_EFFECTS executes cleanly via createDemoExecu
   const upcomingVal = upcomingRes.value as { events: { id: string }[] };
   assert.ok(upcomingVal.events.length >= 4);
 
+  assert.deepEqual(upcomingRes.card, { kind: "upcoming-events", eventIds: upcomingVal.events.map(event => event.id) });
+
   const appRes = await executor("get_event_applications", {});
   assert.equal(appRes.card?.kind, "event-status");
 });

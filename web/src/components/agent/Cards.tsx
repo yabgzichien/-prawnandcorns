@@ -1,5 +1,7 @@
 "use client";
 
+import { UpcomingEventsCard } from "./UpcomingEventsCard";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createWorkspaceTask, validDestination, type WorkspaceInput } from "@/lib/workspace-task";
@@ -274,6 +276,9 @@ export function AgentCardView({
         </div>
       );
     }
+
+    case "upcoming-events":
+      return <UpcomingEventsCard eventIds={card.eventIds} historical={lifecycle?.historical} />;
 
     case "event-fit":
       return <EventFitCard card={card} historical={lifecycle?.historical} />;
