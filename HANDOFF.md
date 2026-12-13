@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Simplify the walking panel locally
+
+- Updated web/src/components/map/NavigationPanel.tsx and MapView.tsx. Keep full screen and recenter on the map. Use one remaining distance, one speaker toggle and a clear retry or indoor map action. Show camera guidance only below 1024px with a coarse primary pointer. Documented in docs/ux/DECISIONS.md.
+- Updated web/tests-e2e/walking-navigation.spec.ts. Tested against an isolated copy of 8852823. Copy check, TypeScript and production build passed. Unit tests had 746 passes and 3 skips. Lint had 9 warnings and no errors. All 20 navigation tests and 4 simulated Chromium walks passed, including retry and indoor arrival. Evidence in Compass-rehearsal/Pitch/Navigation-UI. No physical device, Safari, full browser suite or deployment for this change.
+
 ### 13 Dec 2026, Live and Demo chat parity
 
 - Shared timetable, deadlines and fees in campus-cards.ts, agent.ts and gemini-tools.ts. Updated gemini-agent.ts, gemini-client.ts and AgentPanel.tsx to preserve room and schedule actions and clear stale results on retries. Recorded the decisions in docs/ux/DECISIONS.md.

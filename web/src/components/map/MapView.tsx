@@ -711,7 +711,7 @@ export function MapView({ embedded = false, initialFocus, onDestinationChange }:
 
       {walking && <NavigationPanel key={walking.to} {...walking}
         demo={process.env.NODE_ENV !== "production" && params.get("demoLocation") === "1"}
-        following={shownView === "2d" && followLocation} fullscreen={fullscreen} onFullscreen={() => setFullscreen(v => !v)} onWalk={setWalk} onFit={fitWalk} onLocate={focusLocation} onOverview={overviewWalk} onIndoor={openWalkInterior} onClose={() => closeWalk()} />}
+        onWalk={setWalk} onFit={fitWalk} onLocate={focusLocation} onOverview={overviewWalk} onIndoor={openWalkInterior} onClose={() => closeWalk()} />}
       </div>
       <AnimatePresence initial={false}>
         {inside && <InteriorView key={`${inside.destination.place}-${inside.destination.room ?? ""}`} place={inside.destination.place} room={inside.destination.room} dark={false} entryDirection={inside.direction} onEntered={finishEntry} returning={returning} onClose={closeInterior} />}

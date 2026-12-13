@@ -1145,3 +1145,7 @@ Keep the existing detailed layout for quizzes, changed deadlines, multiple updat
 ## Chat results in Demo and live text
 
 13 December 2026. Show the same actionable cards for the same campus records in both modes. Keep a timetable lookup separate from a weekly study proposal. A calendar read used while planning should not attach a second timetable. Use the original room and current room from the academic record. Keep open-ended and compound requests available to the model. Check agreement on fresh and occupied schedules, room changes, exact locations, unknown rooms, and student approval before saving.
+
+## Walking directions on the campus map
+
+13 December 2026. Students checking a route need the destination, the time left and one clear next step. Keep full screen and recenter on the map so the panel does not repeat them. Use a speaker toggle, an expandable list of steps and a route overview. Show retry beside a failed location and offer indoor directions at arrival. A hidden action menu would add extra taps to reach the route. Limit camera guidance to touch layouts below 1024px. Check desktop and phone layouts, keyboard use, GPS loss, arrival, camera cleanup and 2D and 3D route continuity.
