@@ -210,7 +210,8 @@ test("today deadline leads with the exact time, then discloses Moodle details wi
   const chat = assistant(page);
   const answer = chat.locator("[data-agent-response]").last();
   await expect(answer).toContainText("Lab 6: Loops & Arrays is due today at 23:59 MYT.");
-  const details = answer.getByRole("region", { name: "Assignments due today" });
+  const details = answer.locator(".compass-agent-bubble").getByRole("region", { name: "Assignments due today" });
+  await expect(answer.getByRole("region", { name: "Assignments due today" })).toHaveCount(1);
   await expect(details).toContainText("Moodle demo data as of 23 Nov 2026.");
   await expect(details.getByText("CST1101, 3% of the course grade")).not.toBeVisible();
   await details.getByText("Deadline details (1)").click();
@@ -218,6 +219,8 @@ test("today deadline leads with the exact time, then discloses Moodle details wi
   await expect(details.getByRole("link", { name: "Open Assignments" })).toHaveAttribute("href", "/hub?section=assignments");
   expect(aiRequests).toBe(0);
   await ask(page, "今天有什么要交？");
-  await expect(chat.locator("[data-agent-response]").last()).toContainText("今天 23:59 前要交");
+  const zhAnswer = chat.locator("[data-agent-response]").last();
+  await expect(zhAnswer).toContainText("今天 23:59 前要交");
+  await expect(zhAnswer.locator(".compass-agent-bubble").getByRole("region", { name: "今天到期的作业" })).toBeVisible();
   expect(aiRequests).toBe(0);
 });

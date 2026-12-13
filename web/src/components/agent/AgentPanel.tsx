@@ -2477,6 +2477,7 @@ function AgentBubble({
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
 
   const showTextBubble = Boolean(m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)));
+  const inlineDeadline = showTextBubble && !m.segments?.length ? m.cards.find(c => c.kind === "due-today") : undefined;
   const renderActions = (text: string, reaction: MessageReaction | undefined, attached: boolean, segment?: number) => {
     const reply = () => onReply(segment);
     const react = (emoji: MessageReaction) => onReact(emoji, segment);
@@ -2571,12 +2572,13 @@ function AgentBubble({
             <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
               <AgentText value={m.text} />
             </MessageGestureSurface>
+            {inlineDeadline && <AgentCardView card={inlineDeadline} onNavigate={onNavigate} />}
           </div>
           {m.done && m.text.trim() && renderActions(m.text, m.reaction, true)}
         </div>
       )}
 
-      {m.cards.map((c, i) => c.kind === "suggest" || c.kind === "guided-questions" || c.kind === "model-questions" ? null : (
+      {m.cards.map((c, i) => c === inlineDeadline || c.kind === "suggest" || c.kind === "guided-questions" || c.kind === "model-questions" ? null : (
         <motion.div data-agent-card-reveal key={`${m.id}-${i}`} initial={historical || !isLatest || reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.16 }}>
           <AgentCardView
             card={c}

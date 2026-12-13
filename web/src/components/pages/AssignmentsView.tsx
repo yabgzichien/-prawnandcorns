@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarPlus, Check, RefreshCw, Unplug } from "lucide-react";
 import { COURSE_BY_ID, type Assignment } from "@/lib/data/academics";
 import { dueLabel, relative, atDay } from "@/lib/time";
@@ -14,6 +14,7 @@ import { useCampus } from "@/lib/sync/CampusProvider";
 import { markedHereOnly, MOODLE_NOT_SUBMITTED } from "@/lib/sync/view";
 
 type Filter = "open" | "done" | "all";
+const COMPLETION_FEEDBACK_MS = 450;
 
 export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialFilter, onContextChange }: { initialAssignmentIds?: string[]; initialShowAll?: boolean; initialFilter?: Filter; onContextChange?: (showAll: boolean, filter: Filter) => void } = {}) {
   const { submitted, toggleSubmitted, showToast } = useApp();
@@ -24,21 +25,49 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
   const moodleProblem = failed.some((f) => f.system === "moodle");
   const [filter, setFilter] = useState<Filter>(initialFilter ?? (initialAssignmentIds?.length ? "all" : "open"));
   const [asking, setAsking] = useState(false);
+  const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
+  const removalTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const filterTabs = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+
+  useEffect(() => {
+    const timers = removalTimers.current;
+    return () => { timers.forEach(timer => clearTimeout(timer)); timers.clear(); };
+  }, []);
 
   const isDone = (a: Assignment) => a.status === "submitted" || submitted.includes(a.id);
+  function changeCompletion(a: Assignment, trigger: HTMLButtonElement) {
+    const pending = removalTimers.current.get(a.id);
+    if (pending !== undefined) clearTimeout(pending);
+    removalTimers.current.delete(a.id);
+    if (isDone(a)) {
+      setLeaving(previous => { const next = new Set(previous); next.delete(a.id); return next; });
+    } else {
+      // Save immediately, but leave this row in place long enough to show the checked state.
+      setLeaving(previous => new Set(previous).add(a.id));
+      removalTimers.current.set(a.id, setTimeout(() => {
+        removalTimers.current.delete(a.id);
+        if (document.activeElement === trigger) filterTabs.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+        setLeaving(previous => { const next = new Set(previous); next.delete(a.id); return next; });
+      }, COMPLETION_FEEDBACK_MS));
+    }
+    toggleSubmitted(a.id);
+  }
+
   const groups = useMemo(() => {
     const all = [...ASSIGNMENTS].sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime());
-    const list = all.filter((a) => (filter === "all" ? true : filter === "done" ? isDone(a) : !isDone(a)));
+    const inDoneGroup = (a: Assignment) => isDone(a) && (filter === "done" || !leaving.has(a.id));
+    const list = all.filter((a) => filter === "all" || (filter === "done" ? isDone(a) : !inDoneGroup(a)));
     const weekEnd = atDay(7, "00:00");
     const g = [
-      { title: "Overdue", tone: "red", items: list.filter((a) => !isDone(a) && a.status === "overdue") },
-      { title: "This week", tone: "orange", items: list.filter((a) => !isDone(a) && a.status !== "overdue" && new Date(a.due) < weekEnd) },
-      { title: "Later", tone: "blue", items: list.filter((a) => !isDone(a) && new Date(a.due) >= weekEnd) },
-      { title: "Done", tone: "green", items: list.filter(isDone) },
+      { title: "Overdue", tone: "red", items: list.filter((a) => !inDoneGroup(a) && a.status === "overdue") },
+      { title: "This week", tone: "orange", items: list.filter((a) => !inDoneGroup(a) && a.status !== "overdue" && new Date(a.due) < weekEnd) },
+      { title: "Later", tone: "blue", items: list.filter((a) => !inDoneGroup(a) && new Date(a.due) >= weekEnd) },
+      { title: "Done", tone: "green", items: list.filter(inDoneGroup) },
     ];
     return g.filter((x) => x.items.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, submitted, ASSIGNMENTS]);
+  }, [filter, submitted, ASSIGNMENTS, leaving]);
 
   return (
     <div>
@@ -51,7 +80,7 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
           <button onClick={() => { download("xmum-deadlines.ics", deadlinesICS(ASSIGNMENTS)); showToast("Deadlines exported with reminders"); }} className="press btn btn-sm btn-plain"><CalendarPlus size={16} /> Export .ics</button>
         </div>} />
 
-      <div className="mb-4"><Segmented label="Filter" value={filter} onChange={v => { setFilter(v); onContextChange?.(!focused, v); }} options={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} /></div>
+      <div ref={filterTabs} className="mb-4"><Segmented label="Filter" value={filter} onChange={v => { setFilter(v); onContextChange?.(!focused, v); }} options={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} /></div>
 
       {focused && <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="t-caption">{ASSIGNMENTS.length} assignment{ASSIGNMENTS.length === 1 ? "" : "s"} from your conversation{ASSIGNMENTS.length === 0 ? ". These records are no longer available." : ""}</p><button type="button" onClick={() => { setFocused(false); onContextChange?.(true, filter); }} className="press btn btn-plain min-h-11">Show all assignments</button></div>}
       <Stagger key={filter} className="space-y-6">
@@ -65,9 +94,9 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
                 const course = COURSE_BY_ID[a.courseId];
                 return (
                   <li key={a.id}>
-                    <button onClick={() => toggleSubmitted(a.id)} aria-pressed={done} disabled={a.status === "submitted"} className="press-row flex w-full flex-wrap items-center gap-4 px-4 py-3.5 text-left">
+                    <button onClick={event => changeCompletion(a, event.currentTarget)} aria-pressed={done} disabled={a.status === "submitted"} className="press-row flex w-full flex-wrap items-center gap-4 px-4 py-3.5 text-left">
                       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition-colors" style={{ borderColor: done ? "var(--green)" : "var(--label-3)", background: done ? "var(--green)" : "transparent" }}>
-                        <AnimatePresence>{done && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING}><Check size={16} color="#fff" strokeWidth={3.5} /></motion.span>}</AnimatePresence>
+                        <AnimatePresence>{done && <motion.span initial={reduced ? false : { scale: 0 }} animate={{ scale: 1 }} exit={reduced ? undefined : { scale: 0 }} transition={reduced ? { duration: 0 } : SPRING}><Check size={16} color="#fff" strokeWidth={3.5} aria-hidden="true" /></motion.span>}</AnimatePresence>
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className={`block break-words text-[1rem] font-semibold tracking-[-0.012em] ${done ? "text-label-3 line-through" : ""}`}>{a.title}</span>
@@ -79,7 +108,7 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
                       </span>
                       <span className="min-w-0 max-w-full text-right">
                         <span className="tnum block text-[0.88rem] font-semibold" style={{ color: a.status === "overdue" && !done ? "var(--red)" : undefined }}>{a.status === "overdue" && !done ? "Overdue" : dueLabel(new Date(a.due))}</span>
-                        <span className="t-caption">{warn ? "Done here only" : done ? "Submitted" : relative(new Date(a.due))}</span>
+                        <span className="t-caption">{done ? (a.status === "submitted" ? "Submitted" : "Done here only") : relative(new Date(a.due))}</span>
                       </span>
                     </button>
                   </li>

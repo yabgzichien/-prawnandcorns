@@ -139,8 +139,9 @@ export function AgentCardView({
       return <DocumentsCard card={card} onNavigate={onNavigate} />;
     case "due-today":
       return (
-        <section aria-label={card.zh ? "今天到期的作业" : "Assignments due today"} className="rounded-2xl bg-surface px-3.5">
-          <details className="py-1">
+        <section aria-label={card.zh ? "今天到期的作业" : "Assignments due today"} className="mt-2.5 border-t border-sep pt-2">
+          <p className="t-caption">{card.zh ? `Moodle 演示数据，${card.date}。` : `Moodle demo data as of ${card.date}.`}</p>
+          <details>
             <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-label">
               {card.zh ? `截止详情（${card.items.length} 项）` : `Deadline details (${card.items.length})`}
             </summary>
@@ -153,8 +154,7 @@ export function AgentCardView({
               </li>)}
             </ul>
           </details>
-          <p className="t-caption pb-2">{card.zh ? `Moodle 演示数据，${card.date}。` : `Moodle demo data as of ${card.date}.`}</p>
-          <Link href="/hub?section=assignments" onClick={onNavigate} className="press-row flex min-h-11 items-center justify-between gap-2 border-t border-sep text-sm font-semibold text-accent">
+          <Link href="/hub?section=assignments" onClick={onNavigate} className="press-row inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-accent">
             {card.zh ? "打开作业列表" : "Open Assignments"} <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </section>

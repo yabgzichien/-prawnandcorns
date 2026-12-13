@@ -405,6 +405,16 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Prepare assignment completion feedback and compact deadlines for main
+
+- The user authorized publishing both changes. Local gates passed: 735 unit tests, 3 skipped, lint with 0 errors and 9 existing warnings, Webpack production build, and all 6 scoped Chromium checks. The checks cover the visible tick before removal, quick undo, reload, bilingual deadline details and existing reactions.
+
+### 13 Dec 2026, Confirm completion before hiding a row and group today's deadline reply
+
+- Files: the Assignments view, agent reply and card views, and focused Playwright specs. Compared an immediate filter update, a toast, and an in-place checked state. Save the local completion immediately but show the checked row in its original group for 450ms, then apply the filter. A quick second toggle cancels removal. Keyboard focus returns to the active filter when the focused row leaves. Reduced motion keeps the check without the spring. The row says "Done here only" for a local completion even if Moodle is disconnected. Only a Moodle-submitted record says "Submitted".
+- Design thesis: the deadline, demo source, disclosure and next action should read as one reply. Put them in the same compact bubble, with the demo date near the answer and the Assignments link sized to its label. Other tool cards and message actions are unchanged.
+- Copy check and Webpack production build passed. Unit suite: 735 passed, 3 skipped. Final lint: 0 errors, 9 existing warnings. Six targeted styled Chromium cases passed, including checked-state visibility and timing, keyboard focus, reload, quick undo, embedded deadline details in both languages, and reply reactions. Full e2e and Safari were not run. No deployment.
+
 ### 13 Dec 2026, Prepare today's assignments and the quieter microphone for main
 
 - The exact deadline reply and idle microphone change were verified together before release: 735 unit tests passed, 3 skipped, lint reported 0 errors and 9 existing warnings, and the Webpack production build passed. Four targeted Chromium flows passed on the local preview (deadline reply, event fit, desktop voice and touch voice). The user authorized shipping both together.
