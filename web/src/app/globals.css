@@ -1569,11 +1569,15 @@ button:disabled,
 .compass-message-group[tabindex="-1"]:focus { outline: none; }
 .compass-message-group[tabindex="-1"]:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .compass-message-actions { min-height: 44px; }
-.compass-message-actions button { transition: opacity var(--motion-press) ease-out, background-color var(--motion-press) ease-out; }
+.compass-message-actions button:not(:where(.compass-message-popover button)) {
+  transition: opacity var(--motion-press) ease-out, background-color var(--motion-press) ease-out;
+}
 @media (hover: hover) and (pointer: fine) {
-  .compass-message-actions button:not([data-has-reaction="true"]) { opacity: 0; }
-  /* the action row sits directly in the group (reply segments) or one wrapper down (whole replies and
-     the student's own messages, where it shares a row with the version pager or the tool trace) */
+  /* Hide only the inline controls. Top-layer popovers do not reliably keep the
+     message row hovered or focused when the pointer moves onto their actions. */
+  .compass-message-actions button:not([data-has-reaction="true"], :where(.compass-message-popover button)) { opacity: 0; }
+  /* The action row sits directly in the group (reply segments) or one wrapper down
+     (whole replies and outgoing messages). */
   .compass-message-group:hover > .compass-message-actions button,
   .compass-message-group:hover > * > .compass-message-actions button,
   .compass-message-group:focus-within > .compass-message-actions button,

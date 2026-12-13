@@ -405,6 +405,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Keep chat popover actions visible when the pointer leaves the message
+
+- Files: `web/src/app/globals.css`, `web/tests-e2e/message-interactions.spec.ts`, and this handoff.
+- Before: the fine-pointer rule hid every button under the inline action row when the message lost hover and focus, including buttons inside a native popover. Now that rule only hides inline controls. Reactions and menu actions remain visible regardless of where the pointer is. The existing design, keyboard and touch handling are unchanged.
+- Verified: the CSS selector matched the action and emoji buttons before the change and only the inline controls after it in a DOM fixture. `npm test`: 735 total, 732 passed, 3 skipped. Lint: 0 errors, 9 existing warnings. Playwright discovered the updated spec. Added coverage of pointer movement, choosing Reply, and Escape restoring focus.
+- Not verified in a real browser: Chromium download failed and the sandbox denied the local port required by Playwright. The default Turbopack build could not bind a port; `npm run build -- --webpack` completed successfully, including TypeScript and page generation. No deployment.
+
+
 ### 13 Dec 2026, Demo mode answers two kinds of question it used to drop
 
 - Files: new `web/src/lib/courtesy.ts`, `web/src/lib/agent.ts`, `web/src/lib/knowledge/offline.ts`, new `web/tests/demo-non-answers.test.ts`, and this handoff.

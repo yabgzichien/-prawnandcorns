@@ -56,6 +56,28 @@ test("reply to an older answer, react without a request, preserve the quote and 
   await first.getByRole("button", { name: "Remove Thinking reaction" }).click();
   await expect(first.getByRole("button", { name: "React to response" })).toBeVisible();
   expect(requests).toHaveLength(3);
+  const more = first.getByRole("button", { name: "More actions for this response" });
+  await more.click();
+  const moreMenu = first.getByRole("group", { name: "More message actions" });
+  const menuReply = moreMenu.getByRole("button", { name: "Reply", exact: true });
+  await expect(moreMenu).toBeVisible();
+  // Moving from a message to its top-layer popover must not depend on row hover or focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await page.mouse.move(2, 2);
+  await expect(menuReply).toHaveCSS("opacity", "1");
+  await menuReply.hover();
+  await expect(menuReply).toHaveCSS("opacity", "1");
+  await menuReply.click();
+  await expect(moreMenu).toHaveCount(0);
+  await expect(assistant.getByText("Replying to Compass", { exact: true })).toBeVisible();
+  await assistant.getByRole("button", { name: "Cancel reply" }).click();
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(moreMenu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(moreMenu).toHaveCount(0);
+  await expect(more).toBeFocused();
+
   await first.locator("[data-message-gesture]").click({ button: "right" });
   const menu = first.getByRole("group", { name: "Message actions", exact: true });
   await expect(menu).toBeVisible();
