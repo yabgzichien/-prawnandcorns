@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Live and Demo chat parity
+
+- Shared timetable, deadlines and fees in campus-cards.ts, agent.ts and gemini-tools.ts. Updated gemini-agent.ts, gemini-client.ts and AgentPanel.tsx to preserve room and schedule actions and clear stale results on retries. Recorded the decisions in docs/ux/DECISIONS.md.
+- Added chat-parity unit and browser tests and updated all-tools-coverage and campus-agent-evaluation. Two Chromium rehearsals with fictional data and six live text prompts verified two approved moves and the A1-210 destination. Later changes used recorded replies. Safari, phones and voice were not tested.
+
 ### 13 Dec 2026, Release the phone footer and compact Moodle assignment notice
 
 - Updated globals.css and AppShell to keep Compass, Today, Mail and More at the bottom on phones and tablets. At 320px the Today heading and Customise action previously expanded the touch viewport to 333px. Allowing them to wrap keeps the bar in view. UpdatesBanner now offers Review with Compass for a single new assignment. The complete details still appear in chat. Saving a session requires approval.

@@ -92,3 +92,18 @@ test("every registered tool in TOOL_EFFECTS executes cleanly via createDemoExecu
   const appRes = await executor("get_event_applications", {});
   assert.equal(appRes.card?.kind, "event-status");
 });
+
+test("live tool exposes a map card only for an exact campus room", async () => {
+  const run = createDemoExecutor({
+    prompt: "Where is A1-210?", context: sanitizeDemoContext({}), apiKey: "", model: "test",
+  });
+  for (const query of ["A1-210", "a1 210"]) {
+    const { card } = await run("find_demo_room", { query });
+    assert.ok(card?.kind === "room");
+    assert.equal(card.room.code, "A1-210");
+    assert.equal(card.place.id, card.room.place);
+  }
+  for (const query of ["A1", "A1-21", "Z9-999", ""]) {
+    assert.equal((await run("find_demo_room", { query })).card, undefined);
+  }
+});

@@ -10,6 +10,7 @@ import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus, type Place, type Room } from "
 import { CONSTRUCTION_ZONES } from "./data/construction.ts";
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
 import { WIDGET_META, type WidgetPref } from "./state";
+import { courseLocation, timetableCard, openWeek, rankDeadlines, feeCard } from "./campus-cards.ts";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
 import { emailQuestions } from "./communication";
 import { socialReactionFor, type MessageReaction, type ReplyReference } from "./chat-history/interactions";
@@ -120,6 +121,7 @@ export type AgentCard =
   | { kind: "sources"; search: SearchResponse; query: string };
 
 export type AgentEvent =
+  | { type: "reset" }
   | { type: "plan"; steps: string[] }
   | { type: "step"; index: number }
   | { type: "tool"; id: string; tool: string; input: string; status: "running" | "done"; output?: string; elapsedMs?: number }
@@ -289,11 +291,12 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (!isMail && (layoutTarget || (aliasHit && (layoutVerb || exclusiveWidgets || explicitPlacement)))) return "layout";
   if (has(t, /\b(draft|write|compose)\b.*\b(email|e-mail|mail|message|letter)\b|\b(email|e-mail)\b/)) return "email";
   if (has(t, /\b(exams?|finals?|mid-?terms?|revision week|study week|exam weeks?|exam timetable)\b/)) return "exams";
+  if (courseLocation(raw) || /课表/.test(raw)) return "schedule";
   if (has(t, /\b(where|locate|find|directions?|how (do|to) (i )?get)\b/) || has(t, /\b[a-d]\d?-?(g\d{2}|l\d|\d{3}|lib|hall)\b/i)) return "room";
   if (has(t, /\b(next|upcoming)\b.*\b(class|lecture|lesson|tutorial|lab)\b|\bwhat('?s| is) (on|next)\b(?!.*tomorrow)/)) return "next";
   if (has(t, /\b(cancel|cancelled|canceled|still on|still happening|replacement|re-?schedul|moved|changed|make-?up|is my .* class)\b/)) return "class";
-  if (has(t, /\b(due|deadline|deadlines|assignment|assignments|homework|submit|moodle|quiz)\b/)) return "deadlines";
   if (has(t, /\b(fee|fees|tuition|owe|instalment|installment|payment|pay|balance|finance)\b/)) return "fees";
+  if (has(t, /\b(due|deadline|deadlines|assignment|assignments|homework|submit|moodle|quiz)\b/)) return "deadlines";
   if (has(t, /\b(club|clubs|society|societies|join|activity|activities|eca)\b/)) return "clubs";
   if (has(t, /\b(today|tomorrow|schedule|timetable|classes|lecture)\b/)) return "schedule";
   return "help";
@@ -927,12 +930,12 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield* tool("moodle.status", "account: demo", () => ({ output: moodleConnected ? "Connected (demo sync, read-only)" : "Not connected, showing built-in example data", value: moodleConnected }), signal);
         yield { type: "step", index: 1 };
         const week = yield* tool("moodle.get_assignments", "23 to 29 Nov", () => {
-          const items = ASSIGNMENTS.filter((a) => !ctx.submitted.includes(a.id) && a.status !== "submitted" && new Date(a.due) < atDay(7, "00:00"));
+          const items = openWeek(ASSIGNMENTS, ctx.submitted);
           return { output: `${items.length} open, ${ASSIGNMENTS.length - items.length} done or later`, value: items };
         }, signal);
         yield { type: "step", index: 2 };
         const ranked = yield* tool("rank.by_urgency", `${week.length} item${week.length === 1 ? "" : "s"}`, () => {
-          const r = [...week].sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime());
+          const r = rankDeadlines(week);
           return { output: "Sorted by due date", value: r };
         }, signal);
         const hereOnly = ASSIGNMENTS.filter((a) => markedHereOnly(a, ctx.submitted, campusData));
@@ -1150,7 +1153,8 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         }
         yield* tool("finance.next_due", "Unknown", () => ({ output: `${money(next.amount)}, ${relative(new Date(next.due))}`, value: next }), signal);
         yield* say(`You've paid **${money(FINANCE.paid)}** of ${money(FINANCE.tuitionTotal)} tuition. The next instalment of **${money(next.amount)}** is due **${dateShort(new Date(next.due))}** (${relative(new Date(next.due))}). ${FINANCE.dues.some((d) => d.id === "f3") ? `A hostel payment of ${money(1200)} follows on 15 Dec. ` : ""}If you need more time, I can draft an email to the Finance Office.`, signal);
-        yield { type: "card", card: { kind: "fees", due: next.amount, label: next.label, dueIso: next.due, paid: FINANCE.paid, total: FINANCE.tuitionTotal } };
+        const card = feeCard(FINANCE);
+        if (card) yield { type: "card", card };
         yield { type: "card", card: { kind: "suggest", prompts: ["Draft an email to Finance about my fee instalment"] } };
         break;
       }
@@ -1189,19 +1193,27 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       }
 
       case "schedule": {
-        const tomorrow = has(t, /\btomorrow\b/);
         yield { type: "plan", steps: ["Read your timetable", "Mark cancelled or changed classes"] };
         yield { type: "step", index: 0 };
-        const day = tomorrow ? 1 : todayIdx;
-        const list = yield* tool("timetable.get", `${tomorrow ? "Tue 24" : "Mon 23"} Nov`, () => {
-          const l = CLASSES.filter((c) => c.day === day).sort((a, b) => a.start.localeCompare(b.start));
-          return { output: `${l.length} session${l.length === 1 ? "" : "s"}`, value: l };
+        const card = yield* tool("timetable.get", "Current academic timetable", () => {
+          const result = timetableCard(prompt, CLASSES);
+          return { output: result?.kind === "schedule" ? `${result.items.length} sessions` : result?.session.room ?? "Check the day", value: result };
         }, signal);
         yield { type: "step", index: 1 };
-        await sleep(250, signal);
-        const live = list.filter((c) => c.status !== "cancelled");
-        yield* say(`${tomorrow ? "Tomorrow" : "Today"} you have **${live.length} active class${live.length === 1 ? "" : "es"}**${list.length !== live.length ? ` (${list.length - live.length} cancelled)` : ""}.`, signal);
-        yield { type: "card", card: { kind: "schedule", label: tomorrow ? "Tuesday 24 Nov" : "Monday 23 Nov", items: list } };
+        if (!card) {
+          yield* say("Which day should I check? Try a weekday and the course code.", signal);
+        } else {
+          if (card.kind === "class") {
+            const c = card.session;
+            yield* say(c.status === "cancelled" ? "This class was cancelled." : `${c.courseId.toUpperCase()} starts at ${c.start} in **${c.room}**.`, signal);
+          } else {
+            const active = card.items.filter(c => c.status !== "cancelled").length;
+            const cancelled = card.items.length - active;
+            const label = /\btomorrow\b/i.test(prompt) ? "Tomorrow" : /\btoday\b/i.test(prompt) ? "Today" : card.label;
+            yield* say(`${label} you have **${active} active class${active === 1 ? "" : "es"}**${cancelled ? ` (${cancelled} cancelled)` : ""}.`, signal);
+          }
+          yield { type: "card", card };
+        }
         break;
       }
 

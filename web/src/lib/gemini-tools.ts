@@ -1,3 +1,4 @@
+import { courseLocation, timetableCard, openWeek, rankDeadlines, feeCard } from "./campus-cards.ts";
 import { normalizePlaceLabel, placeId, smartGap, recoverDay, type GapOverrides } from "./intelligence.ts";
 import { parseWhatIfRequest, simulateScenario, type SimulationParams } from "./simulation.ts";
 import { computeScheduleStamp, formatMemoryForGemini, sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
@@ -10,7 +11,7 @@ import { hasExplicitClockTime, parseRelativeDate } from "./relative-date.ts";
 import { readingFromArgs } from "./plans/parse.ts";
 import { ASSIGNMENTS } from "./data/academics.ts";
 import { DEPARTMENTS } from "./data/life.ts";
-import { searchCampus } from "./data/campus.ts";
+import { findRoom, PLACE_BY_ID, searchCampus } from "./data/campus.ts";
 import { emailQuestions, needsOnset, needsSymptom } from "./communication.ts";
 import { makeModelGuidedRequest } from "./model-guided-questions.ts";
 import { composeEmail } from "./email.ts";
@@ -233,12 +234,26 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "get_demo_assignments": {
         const tasks = tasksFrom(ctx.data.assignments, context.submitted);
-        return { value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks }, summary: `Read ${tasks.length} fictional assignment${tasks.length === 1 ? "" : "s"}` };
+        const showDeadlines = /\b(deadlines?|assignments?|homework|due)\b/i.test(prompt)
+          && !/\b(plan|schedule|fees?|tuition)\b/i.test(prompt);
+        return {
+          value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks },
+          card: showDeadlines ? { kind: "deadlines", items: rankDeadlines(openWeek(ctx.data.assignments, context.submitted)) } : undefined,
+          summary: `Read ${tasks.length} fictional assignment${tasks.length === 1 ? "" : "s"}`,
+        };
       }
       case "get_demo_timetable": {
         const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-        const classes = ctx.data.classes.map((item) => ({ id: item.id, day: days[item.day], course: item.courseId.toUpperCase(), kind: item.kind, start: item.start, end: item.end, room: item.room, status: item.status }));
-        return { value: { source: ctx.data.live.includes("ac") ? "connected_academic_centre_demo" : "fictional_demo", weekStart: "2026-11-23", timeZone: "Asia/Kuala_Lumpur", classes }, summary: `Read ${classes.length} fictional class slot${classes.length === 1 ? "" : "s"}` };
+        const classes = ctx.data.classes.map(item => ({
+          id: item.id, day: days[item.day], course: item.courseId.toUpperCase(), kind: item.kind,
+          start: item.start, end: item.end, room: item.room, originalRoom: item.originalRoom, status: item.status,
+        }));
+        const showTimetable = courseLocation(prompt) || /\b(timetable|classes|lectures?|next class|class schedule)\b|课表/i.test(prompt);
+        return {
+          value: { source: ctx.data.live.includes("ac") ? "connected_academic_centre_demo" : "fictional_demo", weekStart: "2026-11-23", timeZone: "Asia/Kuala_Lumpur", classes },
+          card: showTimetable ? timetableCard(prompt, ctx.data.classes) : undefined,
+          summary: `Read ${classes.length} fictional class slot${classes.length === 1 ? "" : "s"}`,
+        };
       }
       case "propose_study_plan": {
         // Original prompt, not an LLM-rewritten time, is the input to this deterministic safety check.
@@ -254,11 +269,20 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const matches = query ? searchCampus(query, 5).map((hit) => hit.type === "room"
           ? { code: hit.room.code, name: hit.room.name, floor: hit.room.floor, place: hit.place.name }
           : { place: hit.place.name, category: hit.place.kind }) : [];
-        return { value: { source: "illustrative_campus_directory", matches }, summary: `${matches.length} illustrative match${matches.length === 1 ? "" : "es"}` };
+        const room = query.trim() ? findRoom(query) : undefined;
+        return {
+          value: { source: "illustrative_campus_directory", matches },
+          summary: `${matches.length} illustrative match${matches.length === 1 ? "" : "es"}`,
+          ...(room && PLACE_BY_ID[room.place] ? { card: { kind: "room" as const, room, place: PLACE_BY_ID[room.place] } } : {}),
+        };
       }
       case "get_demo_finance": {
         const f = ctx.data.fees;
-        return { value: { source: f.live ? "connected_finance_demo" : "fictional_demo", currency: f.currency, total: f.tuitionTotal, paid: f.paid, dues: f.dues }, summary: "Read fictional tuition example" };
+        return {
+          value: { source: f.live ? "connected_finance_demo" : "fictional_demo", currency: f.currency, total: f.tuitionTotal, paid: f.paid, dues: f.dues },
+          card: /\b(fees?|tuition|owe|instalments?|installments?|balance|finance)\b/i.test(prompt) ? feeCard(f) : undefined,
+          summary: "Read fictional tuition example",
+        };
       }
       case "get_recent_changes":
         return getRecentChanges(ctx, { forModel: true });

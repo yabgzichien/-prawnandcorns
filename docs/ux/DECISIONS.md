@@ -1137,3 +1137,11 @@ Check both edges, the bottom inset, composer clearance, keyboard and sheet behav
 13 December 2026. Reserve space below the navigation for the notice. Give the assignment title the most space. Show the Moodle source, course code and Malaysian due time. Review with Compass opens the full message with the publisher, weight and workload when available. Keep the study suggestion and its dismissal under a keyboard-accessible calendar control. Saving a session still requires confirmation.
 
 Keep the existing detailed layout for quizzes, changed deadlines, multiple updates, follow-ups and failures. Check narrow screens, dismissal, the keyboard review path and repeat delivery after reset.
+
+## Live room lookup and map handoff
+
+13 December 2026. Use the existing room card for an exact directory match in live chat so students can open the map just as in Demo mode. A partial code or a building search may match many rooms. Keep the list for those searches and never select an arbitrary destination. Verify A1-210, a building and an unknown room without a provider call.
+
+## Chat results in Demo and live text
+
+13 December 2026. Show the same actionable cards for the same campus records in both modes. Keep a timetable lookup separate from a weekly study proposal. A calendar read used while planning should not attach a second timetable. Use the original room and current room from the academic record. Keep open-ended and compound requests available to the model. Check agreement on fresh and occupied schedules, room changes, exact locations, unknown rooms, and student approval before saving.
