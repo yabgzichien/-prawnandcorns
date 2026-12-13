@@ -405,6 +405,17 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Keep the message reminder menu anchored
+
+- The main actions and reminder times now share one open native popover. Compared reopening the panel with a short, anchored content swap; kept the same top layer and opening side so it does not flash or jump across the trigger. A short resize and gentle fade run only when reduced motion is off.
+- Escape or Back from reminder times focuses Remind me; Escape again returns to the ellipsis. Choosing Remind me alone does not save. The explicit time choice still creates the reminder, with the existing Undo.
+- Normal and reduced-motion Chromium checks passed for the same native panel and anchor, keyboard focus and saving only after choosing a time. Existing three-dot, touch and reaction checks passed. No deployment.
+
+### 13 Dec 2026, Confirm clipboard actions in the chat
+
+- Design thesis: acknowledge the completed action without moving the composer. The copy action retains its screen-reader announcement and now shows a short, noninteractive message above the composer, in the chat layer even in full-screen mode. It only shows success after a confirmed clipboard write; failures get a distinct message. Native share fallback uses the same verified result instead of assuming it copied. Reduced motion omits the transition.
+- Files: AgentPanel, clipboard feedback browser spec and this handoff. Copy style, Webpack and TypeScript passed. The unit suite reported 739 passed and 3 skipped; lint reported 0 errors and 9 existing warnings. All 9 focused styled Chromium cases passed, including visible success and failure, keyboard reminder navigation, and reduced motion. Full e2e and Safari were not run. No deployment.
+
 ### 13 Dec 2026, Prepare the quiet chat deadline prompt for release
 
 - The user explicitly chose only Review and Hide, then approved releasing them. No snooze or scheduled alert was added. Webpack and TypeScript passed; 739 unit tests passed and 3 skipped, lint reported no errors and 9 existing warnings, and all 6 scoped Chromium checks passed.

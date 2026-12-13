@@ -1466,7 +1466,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       ok = legacyCopyText(clean);
     }
 
-    let msg = ok ? "Copied" : "Copy failed";
+    let msg = ok ? "Copied to clipboard" : "Could not copy text";
     if (msg === lastCopyAnnounce.current) msg += "\u00A0";
     lastCopyAnnounce.current = msg;
     setCopyStatusText(msg);
@@ -1493,8 +1493,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       }
     }
     await copyResponse(payload.text);
-    showToast("Sharing is not available in this browser, so the text is copied instead.");
-  }, [copyResponse, showToast]);
+  }, [copyResponse]);
 
   const regenerateAgentMsg = useCallback((agentMsgId: number, forcedMode?: "gemini" | "demo") => {
     if (running) return;
@@ -2353,6 +2352,27 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               </button>
             </motion.div>
           )}
+          </AnimatePresence>
+          <AnimatePresence initial={false}>
+            {copyStatusText && (
+              <motion.div
+                key="copy-feedback"
+                data-copy-feedback
+                aria-hidden="true"
+                initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: reduceMotion ? 0 : 0.12 } }}
+                transition={{ duration: reduceMotion ? 0 : 0.15, ease: "easeOut" }}
+                className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-14"
+              >
+                <span className="flex min-w-0 items-center gap-2 rounded-full border border-sep bg-surface px-3 py-2 text-sm font-medium text-label shadow-sm">
+                  {copyStatusText.trim() === "Copied to clipboard"
+                    ? <Check size={16} className="shrink-0 text-green" />
+                    : <AlertCircle size={16} className="shrink-0 text-red" />}
+                  {copyStatusText.trim()}
+                </span>
+              </motion.div>
+            )}
           </AnimatePresence>
           </div>
 

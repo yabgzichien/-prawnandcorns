@@ -119,20 +119,54 @@ export function MessageMoreMenu({ from, reaction, onReact, onReply, onCopy, onSh
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const visible = open && !disabled;
+  const lastView = useRef<"main" | "remind" | null>(null);
+  const placement = useRef<"above" | "below">("below");
+  const previousHeight = useRef(0);
+  const resize = useRef<Animation | null>(null);
   const close = (refocus = false) => { setOpen(false); setView("main"); if (refocus) trigger.current?.focus(); };
+  useLayoutEffect(() => {
+    const box = panel.current;
+    if (!visible || !box) return;
+    box.showPopover();
+    return () => {
+      resize.current?.cancel();
+      resize.current = null;
+      lastView.current = null;
+      if (box.matches(":popover-open")) box.hidePopover();
+    };
+  }, [visible]);
   useLayoutEffect(() => {
     const box = panel.current;
     const button = trigger.current;
     if (!visible || !box || !button) return;
-    box.showPopover();
+    const oldView = lastView.current;
+    const wasAnimating = resize.current?.playState === "running";
+    const oldHeight = wasAnimating ? box.getBoundingClientRect().height : previousHeight.current;
+    resize.current?.cancel();
     const anchor = button.getBoundingClientRect();
-    const rect = box.getBoundingClientRect();
-    const left = from === "user" ? anchor.right - rect.width : anchor.left;
-    box.style.left = `${Math.max(8, Math.min(left, window.innerWidth - rect.width - 8))}px`;
-    const below = anchor.bottom + 6;
-    box.style.top = `${Math.max(8, below + rect.height <= window.innerHeight - 8 ? below : anchor.top - rect.height - 6)}px`;
-    box.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-    return () => { if (box.matches(":popover-open")) box.hidePopover(); };
+    const above = anchor.top - 6 - 8;
+    const below = window.innerHeight - 8 - anchor.bottom - 6;
+    if (oldView === null) placement.current = box.offsetHeight <= below || below >= above ? "below" : "above";
+    const anchoredAbove = placement.current === "above";
+    box.style.maxHeight = `${Math.max(1, anchoredAbove ? above : below)}px`;
+    box.style.top = anchoredAbove ? "auto" : `${anchor.bottom + 6}px`;
+    box.style.bottom = anchoredAbove ? `${window.innerHeight - anchor.top + 6}px` : "auto";
+    const left = from === "user" ? anchor.right - box.offsetWidth : anchor.left;
+    box.style.left = `${Math.max(8, Math.min(left, window.innerWidth - box.offsetWidth - 8))}px`;
+    if (oldView !== view) {
+      box.scrollTop = 0;
+      const focusTarget = oldView === "remind" && view === "main" ? "[data-remind-entry]" : "button";
+      box.querySelector<HTMLButtonElement>(focusTarget)?.focus({ preventScroll: true });
+    }
+    const height = box.offsetHeight;
+    lastView.current = view;
+    previousHeight.current = height;
+    if (oldView !== null && oldView !== view && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (Math.abs(oldHeight - height) > 1) {
+        resize.current = box.animate([{ height: `${oldHeight}px` }, { height: `${height}px` }], { duration: 150, easing: "ease-out" });
+      }
+      box.firstElementChild?.animate([{ opacity: 0.78 }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
+    }
   }, [visible, view, from]);
   useEffect(() => {
     if (!visible) return;
@@ -160,20 +194,20 @@ export function MessageMoreMenu({ from, reaction, onReact, onReply, onCopy, onSh
     {visible && <div ref={panel} id={panelId} popover="manual" role="group" aria-label={view === "remind" ? "Remind me about this message" : "More message actions"} data-message-more-menu={view}
       style={{ inset: "auto", margin: 0 }} data-no-history-swipe
       className="compass-message-popover fixed z-[100] w-64 max-w-[calc(100vw-16px)] rounded-2xl border border-sep bg-surface p-1.5 shadow-xl text-label">
-      {view === "main" ? <>
+      <div key={view}>{view === "main" ? <>
         {onReact && <div className="flex flex-wrap gap-0.5 border-b border-sep pb-1.5 mb-1" role="group" aria-label="Quick reactions">
           {MESSAGE_REACTIONS.slice(0, 6).map(emoji => <button key={emoji} type="button" aria-label={reaction === emoji ? `Remove ${names[emoji]} reaction` : `React: ${names[emoji]}`} aria-pressed={reaction === emoji} title={names[emoji]}
             onClick={() => pick(() => onReact(emoji))} className={`press grid h-10 w-10 place-items-center rounded-xl text-xl hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent ${reaction === emoji ? "bg-accent-soft ring-1 ring-accent" : ""}`}>{emoji}</button>)}
         </div>}
         {onReply && <button type="button" className={menuItemClass} onClick={() => pick(onReply)}><Reply size={16} aria-hidden="true" /> Reply</button>}
-        {remind && <button type="button" className={menuItemClass} onClick={() => setView("remind")}><AlarmClockPlus size={16} aria-hidden="true" /> Remind me</button>}
+        {remind && <button type="button" className={menuItemClass} data-remind-entry onClick={() => setView("remind")}><AlarmClockPlus size={16} aria-hidden="true" /> Remind me</button>}
         {onCopy && <button type="button" className={menuItemClass} onClick={() => pick(onCopy)}><Copy size={15} aria-hidden="true" /> Copy text</button>}
         {onShare && <button type="button" className={menuItemClass} onClick={() => pick(onShare)}><Share2 size={15} aria-hidden="true" /> Share</button>}
       </> : <>
         <button type="button" className={menuItemClass + " text-label-2"} onClick={() => setView("main")}><ChevronLeft size={16} aria-hidden="true" /> Remind me about this</button>
         {remindOptions!.map(option => <button key={option.id} type="button" className={menuItemClass} onClick={() => pick(() => remind?.(option))}>{option.label}</button>)}
         <p className="px-3 pb-1 pt-1.5 text-xs text-label-2">Saved to My plans as a reminder. You can undo it.</p>
-      </>}
+      </>}</div>
     </div>}
   </div>;
 }
