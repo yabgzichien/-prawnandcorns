@@ -2,7 +2,8 @@ import type { TimelineItem } from "../calendar/timeline.ts";
 import { isBlock } from "../calendar/timeline.ts";
 import { isTime } from "../events/checks.ts";
 import { isDate } from "../library/policy.ts";
-import type { PersonalEvent, Reminder } from "../updates/types.ts";
+import { checkFix, type FixContext } from "../updates/validate.ts";
+import type { PersonalEvent, Reminder, PlanState, Fix } from "../updates/types.ts";
 
 // ──────────────────────────────────────────────────────────────────────
 // What the student writes into their own calendar by hand or through the assistant:
@@ -135,7 +136,7 @@ export function freeTimesFor(items: readonly TimelineItem[], d: EntryDraft, limi
  * to the nearest free time that day. Study sessions stay inside 09:00 to 21:00, as the planner requires.
  * Returns null when the study session cannot fit anywhere else that day.
  */
-export function studyMoveFor(items: readonly TimelineItem[], d: EntryDraft): { sessionId: string; title: string; from: FreeTime; to: FreeTime } | null {
+export function studyMoveFor(items: readonly TimelineItem[], d: EntryDraft, plan: PlanState, ctx: FixContext): { sessionId: string; title: string; from: FreeTime; to: FreeTime; fix: Extract<Fix, { type: "move_study_session" }> } | null {
   const study = overlapsFor(items, d).find((i) => i.id.startsWith("saved:study:"));
   if (!study || !study.end) return null;
   const sessionId = study.id.slice("saved:study:".length);
@@ -143,6 +144,15 @@ export function studyMoveFor(items: readonly TimelineItem[], d: EntryDraft): { s
   const e = toMin(study.end.slice(11, 16));
   const busy = busyOn(items, d.date, (i) => i.id === study.id || (!!d.id && i.id === `saved:entry:${d.id}`));
   busy.push([toMin(d.start), toMin(d.end)]);
-  const slot = freeWindows(busy, e - s, s, 9 * 60, 21 * 60, 1)[0];
-  return slot ? { sessionId, title: study.title, from: { start: fromMin(s), end: fromMin(e) }, to: slot } : null;
+  for (const to of freeWindows(busy, e - s, s, 9 * 60, 21 * 60, Infinity)) {
+    const fix = {
+      id: `resolve:${sessionId}`, type: "move_study_session" as const, sessionId,
+      start: isoOf(d.date, to.start), end: isoOf(d.date, to.end),
+      reason: `Makes room for ${d.title.trim() || "your new event"}.`, source: "Compass, to resolve the overlap",
+    };
+    if (checkFix(fix, plan, ctx).ok) {
+      return { sessionId, title: study.title, from: { start: fromMin(s), end: fromMin(e) }, to, fix };
+    }
+  }
+  return null;
 }

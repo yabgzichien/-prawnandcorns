@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Validate calendar study moves before offering them
+
+- Updated web/src/lib/plans/entries.ts and web/src/components/plans/ClashResolver.tsx to check each candidate against the current plan, goals, deadlines, classes and bookings. The button submits the checked move. Added a deadline and elapsed-time regression case in web/tests/clash-resolution.test.ts.
+- Verified the two patches together on 05865da. Copy check passed. Unit tests had 753 passes and 3 skips. Lint reported 9 warnings and no errors. The clean production build passed including TypeScript, with 3 CSS warnings.
+- Chromium headless on the production build had 230 passes, 1 skip and 152 failures. All 152 failing cases also failed when rerun against unmodified 05865da. The full suite remains red. A separate 390 and 1440 px check verified event time replacement and saving a 09:00 study move before an 11:00 deadline. Physical devices, microphone hardware and live services remain unverified.
+
 ### 13 Dec 2026, Clash fixes with real free times
 
 - Clashes: new lib/updates/resolve.ts (alternativeSlots, studyClashes). A blocked study row on UpdatesCard lists the two nearest free times of the same length, checked with the same rules as Approve. A calendar event that overlaps a saved study session can keep its time while that session moves. The calendar editor (ClashResolver in EntryEditor) and EventFitCard offer the nearest free times that day.

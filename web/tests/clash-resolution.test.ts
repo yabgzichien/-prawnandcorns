@@ -56,7 +56,8 @@ test("a manually added event that overlaps gets the nearest free times that day"
 
 test("an event over a saved study session offers to move the session to a free time that day", () => {
   const items = [item("class:a", "14:00", "16:00"), item("saved:study:s1", "19:00", "20:00")];
-  const move = studyMoveFor(items, draft("19:00", "21:00"));
+  const plan = { ...EMPTY_PLAN, studySessions: [{ id: "s1", taskId: "a5", title: "Lab", start: items[1].start, end: items[1].end! }] };
+  const move = studyMoveFor(items, draft("19:00", "21:00"), plan, ctxFor(plan));
   assert.ok(move);
   assert.equal(move.sessionId, "s1");
   assert.deepEqual(move.from, { start: "19:00", end: "20:00" });
@@ -69,4 +70,14 @@ test("microphone errors read in plain words", async () => {
   assert.match(micMessage(new DOMException("Requested device not found", "NotFoundError")), /No microphone found/);
   assert.match(micMessage(new DOMException("x", "NotAllowedError")), /permission denied/);
   assert.equal(micMessage(new Error("Socket closed")), "Socket closed");
+});
+
+test("calendar moves skip late slots and return no move when the earlier slot has passed", () => {
+  const study = item("saved:study:s1", "10:00", "11:00");
+  const plan = { ...EMPTY_PLAN, studySessions: [{ id: "s1", taskId: "a5", title: "Lab", start: study.start, end: study.end! }] };
+  const ctx = { now: "2026-11-24T08:00:00+08:00", classBlocks: [], changeIds: new Set<string>(),
+    tasks: [{ id: "a5", title: "Lab", due: study.end!, weight: 1, status: "todo" as const }] };
+  const event = draft("10:00", "11:00");
+  assert.deepEqual(studyMoveFor([study], event, plan, ctx)?.to, { start: "09:00", end: "10:00" });
+  assert.equal(studyMoveFor([study], event, plan, { ...ctx, now: study.start }), null);
 });

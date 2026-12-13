@@ -2,8 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { freeTimesFor, isoOf, studyMoveFor, type EntryDraft, type FreeTime } from "@/lib/plans/entries";
+import { freeTimesFor, studyMoveFor, type EntryDraft, type FreeTime } from "@/lib/plans/entries";
 import { useTimeline } from "@/components/home/useTimeline";
+import { useCampus } from "@/lib/sync/CampusProvider";
+import { extraHardBlocks } from "@/lib/intelligence";
+import { classBlocksFrom, tasksWithGoals } from "@/lib/planning-demo";
+import { asMalaysiaIso } from "@/lib/planning";
+import { DEMO_NOW } from "@/lib/time";
 import { useApp } from "@/lib/state";
 
 /**
@@ -14,10 +19,16 @@ import { useApp } from "@/lib/state";
  */
 export function ClashResolver({ draft, onUseTime }: { draft: EntryDraft; onUseTime?: (t: FreeTime) => void }) {
   const items = useTimeline();
-  const { applyUpdates } = useApp();
+  const { applyUpdates, studySessions, reminders, personalEvents, goals, submitted, bookings } = useApp();
+  const { data, changes } = useCampus();
   const [error, setError] = useState("");
   const freeTimes = useMemo(() => (onUseTime ? freeTimesFor(items, draft) : []), [items, draft, onUseTime]);
-  const studyMove = useMemo(() => studyMoveFor(items, draft), [items, draft]);
+  const studyMove = useMemo(() => studyMoveFor(items, draft, { studySessions, reminders, personalEvents }, {
+    now: asMalaysiaIso(DEMO_NOW.getTime()),
+    tasks: tasksWithGoals(data.assignments, goals, submitted),
+    classBlocks: [...classBlocksFrom(data.classes), ...extraHardBlocks(bookings)],
+    changeIds: new Set(changes.map((c) => c.id)),
+  }), [items, draft, studySessions, reminders, personalEvents, goals, submitted, bookings, data, changes]);
   if (freeTimes.length === 0 && !studyMove) return null;
   return (
     <div className="rounded-xl bg-accent-soft px-3 py-2.5" data-testid="clash-resolution">
@@ -29,7 +40,7 @@ export function ClashResolver({ draft, onUseTime }: { draft: EntryDraft; onUseTi
         <p className="text-[0.8rem] text-label-2">{freeTimes.length > 0 ? "Or keep this time and move" : "Keep this time and move"} your study session &ldquo;{studyMove.title}&rdquo; from {studyMove.from.start} to {studyMove.to.start} to {studyMove.to.end}.</p>
         <button type="button" className="press btn btn-sm btn-tint mt-1.5" onClick={() => {
           setError("");
-          const r = applyUpdates([{ id: `resolve:${studyMove.sessionId}`, type: "move_study_session", sessionId: studyMove.sessionId, start: isoOf(draft.date, studyMove.to.start), end: isoOf(draft.date, studyMove.to.end), reason: `Makes room for ${draft.title.trim() || "your new event"}.`, source: "Compass, to resolve the overlap" }]);
+          const r = applyUpdates([studyMove.fix]);
           if (!r.ok) setError(r.error);
         }}>Move study session</button>
         {error && <p role="alert" className="mt-1 text-[0.8rem] text-red">{error}</p>}
