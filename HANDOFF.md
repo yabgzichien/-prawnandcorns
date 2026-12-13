@@ -405,6 +405,16 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Prepare the quiet chat deadline prompt for release
+
+- The user explicitly chose only Review and Hide, then approved releasing them. No snooze or scheduled alert was added. Webpack and TypeScript passed; 739 unit tests passed and 3 skipped, lint reported no errors and 9 existing warnings, and all 6 scoped Chromium checks passed.
+
+### 13 Dec 2026, Offer one timely deadline in a quiet new chat
+
+- Compared automatic messages, a repeated banner and an in-place suggestion. Show the earliest open assignment due on the demo campus day within 12 hours, only in an idle blank saved chat with a usable Moodle snapshot. Hide while drafting, using a tool, in temporary chat, or when a campus update already needs attention. Dismissal uses the existing bounded browser preferences and does not rotate the hint to the next item. A changed deadline can qualify again.
+- The concise prompt states the due time and source. Selecting Review uses the existing deterministic today's-deadlines response; merely seeing or dismissing the hint sends no chat message or model request, and never saves anything.
+- Files: AgentPanel, chat-deadline selector, focused unit and Chromium specs, and this handoff. Copy, Webpack and TypeScript passed. The full unit suite reported 739 passed and 3 skipped; lint reported 0 errors and 9 existing warnings. Six Chromium checks passed, including no message before click, hiding during draft, keyboard dismissal across reload, explicit launch of deadline review, existing monitoring and chat return. No deployment.
+
 ### 13 Dec 2026, Prepare the assignment empty state and proactive guidance for main
 
 - The user authorized publishing these two changes. Webpack build and TypeScript passed, 737 unit tests passed with 3 skipped, and lint reported 0 errors and 9 existing warnings. Four assignment browser cases and the proactive chat case passed on the local preview, including the completed-work shortcut, delivery deduplication and confirmation before saving a plan.

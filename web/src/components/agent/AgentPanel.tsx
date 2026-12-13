@@ -16,6 +16,7 @@ import {
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
 import { isDueTodayQuery } from "@/lib/calendar/due-today";
+import { chatDeadlineNudge } from "@/lib/calendar/chat-deadline";
 import { isUpcomingCampusEventsQuery } from "@/lib/events/upcoming";
 import {
   formatFollowUpAction, selectQuickActions,
@@ -46,7 +47,7 @@ import { buildWelcomeBriefing } from "@/lib/sync/welcome-briefing";
 import { useStored } from "@/components/portal/useScenario";
 import { buildProactiveChat, parseDelivered, PROACTIVE_CHAT_KEY } from "@/lib/sync/proactive-chat";
 import { readHabits } from "@/lib/habits";
-import { parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
+import { dismissAction, parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
 import type { Notification } from "@/lib/notifications";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
@@ -163,6 +164,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const agentProfile = useMemo(() => parseAgentProfile(profileText), [profileText]);
   const [profileOpen, setProfileOpen] = useState(false);
   const dismissedText = useStored(PROACTIVE_DISMISSED_KEY);
+  const [hiddenDeadlineKeys, setHiddenDeadlineKeys] = useState<string[]>([]);
+  const quickTasks = useRef<HTMLDivElement>(null);
   const [activeConv, setActiveConv] = useState<ConversationRecord>(() => createConversation(STUDENT.id));
   const [restoredIds, setRestoredIds] = useState<Set<string>>(() => new Set());
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -1762,6 +1765,25 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
   const quickActions = useMemo(() => selectQuickActions(quickActionContext), [quickActionContext]);
 
+  // An idle-chat prompt, not a chat message or notification. Let campus updates
+  // take priority and never interrupt an in-progress draft or temporary chat.
+  const deadlineNudge = !isInline && isOpen && hydrated && campus.hydrated && historyReady &&
+    !activeConv.temporary && !msgs.length && !input.trim() && !picture && !running &&
+    !historyOpen && !toolPage && !helpOpen && !dictationBusy && !liveConversationId && !campus.changes.length
+    ? chatDeadlineNudge(campus.data.assignments, submitted, [...parseDismissed(dismissedText), ...hiddenDeadlineKeys],
+      campus.data.live.includes("moodle") && !campus.failed.some(f => f.system === "moodle"))
+    : null;
+  function dismissDeadlineNudge(key: string) {
+    try {
+      const keys = parseDismissed(localStorage.getItem(PROACTIVE_DISMISSED_KEY) ?? "[]");
+      localStorage.setItem(PROACTIVE_DISMISSED_KEY, JSON.stringify(dismissAction(keys, key)));
+      window.dispatchEvent(new Event("compass:scenario-changed"));
+    } catch {
+      setHiddenDeadlineKeys(previous => dismissAction(previous, key));
+    }
+  }
+
+
   const undoLayout = (before: WidgetPref[]) => { setWidgets(before); showToast("Dashboard restored"); };
 
   const contextChips = [
@@ -2165,7 +2187,23 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                     This conversation won&apos;t appear in your chat history. Confirmed campus actions can still be saved in this browser.
                   </p>}
                   {!activeConv.temporary && <>
-                  <div role="group" aria-label="Quick tasks" className="mt-6 flex flex-wrap gap-2">
+                  {deadlineNudge && <section aria-label="Deadline to check" className="mt-4 rounded-2xl border border-sep bg-surface-2 py-2.5 pl-3.5 pr-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-accent">Due today at {deadlineNudge.time} MYT</p>
+                        <p className="mt-0.5 break-words text-sm font-semibold text-label">{deadlineNudge.title}</p>
+                        <p className="t-caption mt-0.5">Moodle demo data</p>
+                      </div>
+                      <button type="button" aria-label="Hide this deadline suggestion" onClick={event => { dismissDeadlineNudge(deadlineNudge.key); if (!event.detail) quickTasks.current?.querySelector("button")?.focus({ preventScroll: true }); }} className="press grid size-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface">
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <button type="button" onClick={() => {
+                      dismissDeadlineNudge(deadlineNudge.key);
+                      handleSelectAction({ mode: "run", prompt: "What is due today?" });
+                    }} className="press-row inline-flex min-h-11 items-center rounded-md px-1 text-sm font-semibold text-accent">Review today’s deadlines</button>
+                  </section>}
+                  <div ref={quickTasks} role="group" aria-label="Quick tasks" className="mt-6 flex flex-wrap gap-2">
                     {quickActions.map((action) => (
                       <button
                         key={action.id}
