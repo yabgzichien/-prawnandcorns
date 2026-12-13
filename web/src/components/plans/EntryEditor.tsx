@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CalendarDays, CheckSquare, Trash2 } from "lucide-react";
 import { dateLabel, isTime } from "@/lib/events/checks";
 import { hourAfter, overlapsFor, validateDraft, LIMITS, type EntryDraft, type EntryKind } from "@/lib/plans/entries";
+import { ClashResolver } from "./ClashResolver";
 import { scheduledAt, timeText } from "@/lib/calendar/timeline";
 import { useTimeline } from "@/components/home/useTimeline";
 import { Segmented } from "@/components/ui/kit";
@@ -124,6 +125,7 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
           <p className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold">Overlaps:</span> {overlaps.map((i) => `${i.title}, ${timeText(i)}`).join("; ")}. You can still save it.</p>
         </div>
       )}
+      {overlaps.length > 0 && <ClashResolver draft={d} onUseTime={(t) => { setEndIsAuto(false); set({ start: t.start, end: t.end }); }} />}
       {dueConflict && <div role="status" className="flex items-start gap-2 rounded-xl bg-orange-soft px-3 py-2.5 text-[0.85rem] text-orange">
         <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
         <p>Due during {dueConflict.title}. You can still save it.</p>

@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Clash fixes with real free times
+
+- Clashes: new lib/updates/resolve.ts (alternativeSlots, studyClashes). A blocked study row on UpdatesCard lists the two nearest free times of the same length, checked with the same rules as Approve. A calendar event that overlaps a saved study session can keep its time while that session moves. The calendar editor (ClashResolver in EntryEditor) and EventFitCard offer the nearest free times that day.
+- Voice call: microphone errors read in plain words (lib/mic-message.ts), so a laptop without a mic says "No microphone found".
+- Built on top of the bottom navigation and compact Moodle notice release; those files were left as they are.
+
 ### 13 Dec 2026, Simplify the walking panel locally
 
 - Updated web/src/components/map/NavigationPanel.tsx and MapView.tsx. Keep full screen and recenter on the map. Use one remaining distance, one speaker toggle and a clear retry or indoor map action. Show camera guidance only below 1024px with a coarse primary pointer. Documented in docs/ux/DECISIONS.md.

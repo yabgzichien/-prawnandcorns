@@ -40,7 +40,7 @@ export const demoTasks = (submitted: string[] = []): StudyTask[] => tasksFrom(AS
 export function classBlocksFrom(classes: readonly ClassSession[]): BusyBlock[] {
   return classes.filter((item) => item.status !== "cancelled").map((item) => {
     const dates = sessionDate(item);
-    return { label: `${item.courseId} ${item.kind}`, start: asMalaysiaIso(dates.start.getTime()), end: asMalaysiaIso(dates.end.getTime()) };
+    return { label: `${item.courseId.toUpperCase()} ${item.kind}`, start: asMalaysiaIso(dates.start.getTime()), end: asMalaysiaIso(dates.end.getTime()) };
   });
 }
 
