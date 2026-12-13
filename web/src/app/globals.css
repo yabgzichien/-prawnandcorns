@@ -1707,24 +1707,35 @@ button:disabled,
 /* Mobile navigation belongs to the viewport, never to document flow. */
 @media (max-width: 1023px) {
   .app-shell {
-    --mobile-nav-top: max(4px, env(safe-area-inset-top));
-    --mobile-nav-clearance: calc(68px + var(--mobile-nav-top));
-    padding-top: var(--mobile-nav-clearance);
+    --mobile-nav-clearance: calc(60px + max(4px, env(safe-area-inset-bottom)));
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: var(--mobile-nav-clearance);
   }
   .compass-bottom-nav {
     position: fixed;
     z-index: 30;
-    left: 50%;
-    top: var(--mobile-nav-top);
-    transform: translateX(-50%);
-    width: min(366px, calc(100% - 24px));
-    min-height: 60px;
+    inset: auto 0 0;
+    height: var(--mobile-nav-clearance);
+    padding: 3px max(8px, calc((100% - 520px) / 2), env(safe-area-inset-left), env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--sep);
   }
-  .compass-ask-fab { bottom: max(16px, env(safe-area-inset-bottom)); }
+  .app-shell[data-mobile-agent-home="true"] > .compass-bottom-nav {
+    border-color: transparent;
+  }
+  .compass-bottom-nav > :is(a, button) {
+    color: var(--label-2);
+    font-size: 0.6875rem;
+  }
+  .compass-bottom-nav > :is([aria-current="page"], [aria-expanded="true"]) {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .compass-ask-fab { bottom: calc(var(--mobile-nav-clearance) + 12px); }
   /* Sheets open inside main, whose stacking context sits below the nav, so the nav
      would cover a modal's own buttons (the assistant's Send, for one). Hide it while one is open. */
   .app-shell:has(> .app-main [role="dialog"][aria-modal="true"]) > .compass-bottom-nav { display: none; }
-  .app-shell:has(.compass-ask-fab) > .app-main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .app-shell:has(.compass-ask-fab) > .app-main { padding-bottom: 80px; }
 }
 
 /* Identity must shrink within the actual chat panel, not the viewport. */
@@ -1758,10 +1769,18 @@ button:disabled,
     height: 100%;
     min-height: 0;
     gap: 0;
-    padding: 0 0 env(safe-area-inset-bottom);
+    padding: 0;
   }
   .app-shell[data-mobile-agent-home="true"]:not([data-mobile-keyboard]) [data-chat-composer] {
-    padding-bottom: 0.5rem;
+    padding-bottom: 4px;
+  }
+  .app-shell[data-mobile-agent-home="true"] .chat-composer {
+    box-shadow: none;
+    border: 1px solid var(--label-3);
+  }
+  .app-shell[data-mobile-agent-home="true"] .chat-composer:focus-within {
+    border-color: var(--accent);
+    outline: 1px solid var(--accent);
   }
   .app-shell[data-mobile-agent-home="true"] .today-agent {
     flex: 1 1 0%;
@@ -1770,13 +1789,14 @@ button:disabled,
     min-height: 0;
     border: 0;
     border-radius: 0;
+    box-shadow: none;
   }
   .app-shell[data-mobile-agent-home="true"] .today-dashboard,
   .app-shell[data-mobile-agent-home="true"] .today-divider { display: none; }
   .app-shell[data-mobile-agent-home="true"] .mobile-chat-disclosure { display: block; }
   .app-shell[data-mobile-agent-home="true"] .compass-today-window { border-radius: 0; }
   .app-shell[data-mobile-agent-home="true"][data-mobile-keyboard] {
-    padding-top: 0;
+    padding: 0;
     top: var(--agent-viewport-top, 0px);
     bottom: auto;
     height: var(--agent-viewport-height, 100dvh);
@@ -1828,6 +1848,12 @@ button:disabled,
 .brief-customise summary:active { translate:1px 2px; box-shadow:1px 1px 0 #24251f; }
 .brief-title-icon { display:grid; place-items:center; width:38px; height:38px; flex:none; border:1.5px solid #24251f; border-radius:6px; background:#f2dfa3; box-shadow:2px 2px 0 #24251f; }
 .brief-customise { flex:none; }
+@media (max-width: 379px) {
+  /* Keep the mobile layout viewport and its fixed tab bar at screen width. */
+  .compass-today { grid-template-columns: minmax(0, 1fr); }
+  .brief-title { flex-wrap: wrap; }
+  .brief-customise { margin-left: auto; }
+}
 .brief-customise summary { list-style:none; background:#fffef9; }
 .brief-customise summary::-webkit-details-marker { display:none; }
 .brief-customise[open] summary > svg:last-child { rotate:180deg; }
@@ -2041,7 +2067,7 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
 .hub-tile:nth-child(5n+4) { background: var(--green-soft); }
 .hub-tile:nth-child(5n) { background: var(--orange-soft); }
 .hub-tile-icon { border: 1px solid var(--sep); color: var(--label); }
-.hub-nav, .compass-bottom-nav { background: var(--surface); border: 1px solid var(--frame); box-shadow: var(--shadow-sm); }
+.hub-nav { background: var(--surface); border: 1px solid var(--frame); box-shadow: var(--shadow-sm); }
 .glass-thick[role="dialog"], .compass-assistant-surface, .agent-profile-dialog, .live-call-dialog {
   background: var(--surface);
   border: 2px solid var(--frame);

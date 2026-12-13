@@ -122,7 +122,7 @@ Compass pretends to be connected to four university systems. It syncs from them,
 2. **Mock APIs** (`web/src/app/api/mock/**`). Moodle (`/api/mock/moodle?wsfunction=...`, copies real Moodle web service shapes), AC (`ac/timetable`, `ac/notices`), Finance (`finance/account`, `finance/instalments`), Mail (`mail/messages`, `mail/messages/[id]`), Library (`library/rooms?date=`). Every request carries the triggered event ids in header `x-compass-events`. Shared behaviour in `world/mock-http.ts`: 250 ms artificial delay (env `COMPASS_MOCK_DELAY_MS`), outage handling, response stamped `fictional demo data`, read only. Response builders are pure functions in `world/payloads.ts`.
 3. **Connectors** (`web/src/lib/connectors/`). One per system (`connectors.ts`), each fetches its mock API and translates into the **common Compass format** (`types.ts`: Class, Deadline, Fee, Notice, Event items with stable ids like `ac:class:c5`). Normalisers in `normalize.ts`. Fake token and consent state in `connections.ts` (no password ever). Moodle outage: the server cannot remember it failed once, so the **browser reports the outage it has already seen** in header `x-compass-outage-seen`; a system is down only until seen.
 4. **Sync engine** (`web/src/lib/sync/`). `engine.ts` `syncAll` runs connectors in parallel; one failure keeps that system's last data and is reported. `diff.ts` `diffSnapshots` is plain code (not AI): Added, Removed, Changed with exact fields; first sync is a quiet baseline; a system connected later gets its own baseline; changes carry `since` and `now` event lists; `mergePending` folds repeated changes to one item. `describe.ts` makes one plain sentence per change naming the source. `store.ts` persists and sanitises. `CampusProvider.tsx` runs sync on open, on Sync now, on Retry and on console events, and about every three minutes while open, online and connected. `view.ts` converts items into the older page shapes so pages fall back to built-in data when a system is not connected.
-5. **Banner.** `components/shell/UpdatesBanner.tsx`: "N updates from Moodle and AC. Review with Compass?" plus failure lines plus AskA ticket updates. Materialises with blur and scale, hides while the assistant is open.
+5. **Banner.** `components/shell/UpdatesBanner.tsx` shows a single new Moodle assignment below the navigation. Review with Compass opens full details and the calendar button reveals available study options. Other updates retain the existing summary, failure and AskA messages. The banner hides while the assistant is open.
 6. **Agent.** Two interchangeable modes, below.
 7. **Approval card** (`components/agent/UpdatesCard.tsx`): ticked rows with reason and source, inline Edit, questions with "Ask lecturer" (draft email) and Ignore, Approve selected, Reject all. `applyUpdates` in `lib/state.tsx` saves, `undoLastApply` restores (also un-acknowledges).
 
@@ -406,6 +406,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 13 Dec 2026, Release the phone footer and compact Moodle assignment notice
+
+- Updated globals.css and AppShell to keep Compass, Today, Mail and More at the bottom on phones and tablets. At 320px the Today heading and Customise action previously expanded the touch viewport to 333px. Allowing them to wrap keeps the bar in view. UpdatesBanner now offers Review with Compass for a single new assignment. The complete details still appear in chat. Saving a session requires approval.
+- Updated mobile-nav-position, mobile-agent-home, pwa-adaptive, auto-sync, assignment-followup, console-replay and proactive-chat specs and UX decisions 045 and 046. Unrelated working changes stayed out of the release.
+- Checked the isolated release with npm run check:copy, npm test (742 passed, 3 live checks skipped), lint (9 existing warnings, no errors) and a production build (3 XR selector warnings). Separate Chromium checks verified 320, 440 and 1280px layouts, full message details and no unsolicited saves. Physical phones, other browsers, live providers and the full browser suite remain unverified.
+- All 38 selected Chromium cases passed after the viewport fix, including navigation, PWA layouts, assignment delivery, follow-up, replay, approval and Undo.
 
 ### 13 Dec 2026, Prepare the scenario replay release
 

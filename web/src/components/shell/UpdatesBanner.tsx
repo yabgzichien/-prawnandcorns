@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Bell, CalendarClock, CalendarRange, LifeBuoy, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Bell, CalendarClock, CalendarRange, LifeBuoy, RefreshCw, X } from "lucide-react";
 import { alertText, useReplacementAlerts } from "@/components/replacement/useReplacements";
 import { useAskaAlerts } from "@/components/helpdesk/useAska";
 import { useDecisions, useEventAlerts } from "@/components/events/useEventData";
@@ -17,6 +17,7 @@ import { describeChange } from "@/lib/sync/describe";
 import { deadlineImpact } from "@/lib/sync/deadline-impact";
 import { assignmentBusyBlocks } from "@/lib/sync/assignment-plan";
 import { dayShort, dateShort, timeOf } from "@/lib/time";
+import type { DeadlineItem } from "@/lib/connectors/types";
 import type { StudySession } from "@/lib/planning";
 import { Sheet } from "@/components/ui/Sheet";
 import type { Notification } from "@/lib/notifications";
@@ -28,6 +29,52 @@ const list = (systems: SystemId[]) => {
   const names = systems.map((s) => SYSTEM_SHORT[s]);
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 };
+
+const deadlineClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Kuala_Lumpur", hour: "numeric", minute: "2-digit", hour12: true,
+});
+
+function AssignmentNotice({ item, onOpen, onDismiss, study }: {
+  item: DeadlineItem;
+  onOpen: () => void;
+  onDismiss: () => void;
+  study?: { label: string; review: () => void; hide: () => void };
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const due = new Date(item.due);
+  return (
+    <div className="grid w-full min-w-0 grid-cols-[1fr_auto] items-center gap-x-1 gap-y-2 sm:grid-cols-[1fr_auto_auto]">
+      <div className="min-w-0 space-y-1 py-1 [overflow-wrap:anywhere]">
+        <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-label-2">
+          <Bell aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-accent" />
+          New assignment from Moodle
+        </p>
+        <p className="text-base font-semibold leading-tight">{item.title}</p>
+        <p className="flex flex-wrap items-baseline gap-x-2 text-[0.8125rem] text-label-2">
+          {item.courseCode && <span className="border-r border-current/30 pr-2">{item.courseCode}</span>}
+          <span>{Number.isFinite(due.getTime()) ? `Due ${dateShort(due)}, ${deadlineClock.format(due)}` : "Due date unavailable"}</span>
+        </p>
+      </div>
+      <div className="col-span-full row-start-2 flex min-w-0 items-center gap-1.5 pb-1 pr-1 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:p-0">
+        <button type="button" onClick={onOpen} className="press btn btn-primary min-w-0 flex-1 max-sm:px-2!">
+          Review with Compass <ArrowRight aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
+        </button>
+        {study && <button type="button" aria-label="Study options" title="Study options" aria-expanded={expanded}
+          onClick={() => setExpanded(open => !open)}
+          className="press grid size-11 shrink-0 place-items-center rounded-full text-label-2 hover:bg-surface-3 aria-expanded:bg-surface-3">
+          <CalendarClock aria-hidden size={20} strokeWidth={1.75} />
+        </button>}
+      </div>
+      <button type="button" onClick={onDismiss} aria-label="Dismiss for now" className="press col-start-2 row-start-1 grid size-11 place-items-center self-start rounded-full text-label-2 hover:bg-surface-3 sm:col-start-3 sm:self-center">
+        <X aria-hidden size={20} strokeWidth={1.75} />
+      </button>
+      {study && expanded && <div className="col-span-full flex flex-wrap items-center gap-x-3 border-t border-current/15 pt-1 text-sm">
+        <button type="button" onClick={study.review} className="min-h-11 text-left font-medium text-accent hover:underline">Suggested study time: {study.label}. Review</button>
+        <button type="button" onClick={study.hide} className="min-h-11 text-label-2 hover:underline">Hide suggestion</button>
+      </div>}
+    </div>
+  );
+}
 
 /**
  * A translucent layer that floats over the page. It appears when a sync finds something new,
@@ -76,6 +123,21 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
   const opportunity = primary?.kind === "opportunity" ? primary.opportunity : undefined;
   const email = primary?.kind === "email" ? primary.insight : undefined;
 
+  const single = changes.length === 1 ? changes[0] : undefined;
+  const assignment = single?.system === "moodle" && single.type === "added" &&
+    single.item.kind === "deadline" && single.item.activity !== "Quiz" &&
+    (!primary || primary.kind === "assignment") && !failed.length &&
+    !alerts.length && !events.alerts.length && !classes.alerts.length ? single.item : null;
+  const dismiss = () => {
+    if (followUp) onFollowUpSeen?.(followUp.key);
+    setHiddenFor(signature);
+    markSeen();
+    events.markSeen();
+    classes.markSeen();
+  };
+
+  const compact = !!assignment;
+
   // Publish how much of the top the banner covers, so sticky things on the page can sit below it
   // instead of under it. It goes back to zero when the banner leaves.
   const ref = useRef<HTMLDivElement>(null);
@@ -83,15 +145,24 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
     const root = document.documentElement;
     const el = ref.current;
     if (!visible || !el) { root.style.removeProperty("--banner-cover"); return; }
-    const update = () => root.style.setProperty("--banner-cover", `${el.offsetHeight + 12}px`);
+    const header = compact ? el.closest(".app-shell")?.querySelector<HTMLElement>(".compass-topbar") : null;
+    const update = () => {
+      const headerBottom = header?.offsetHeight ? header.offsetHeight + (parseFloat(getComputedStyle(header).top) || 0) : 0;
+      const top = headerBottom + 12;
+      if (compact) el.parentElement?.style.setProperty("--assignment-top", `${top}px`);
+      root.style.setProperty("--banner-cover", `${el.offsetHeight + top}px`);
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
+    if (header) ro.observe(header);
     return () => { ro.disconnect(); root.style.removeProperty("--banner-cover"); };
-  }, [visible]);
+  }, [visible, compact]);
 
   return (<>
-    <div className="pointer-events-none fixed inset-x-3 top-3 z-[45] flex justify-center lg:left-[284px]" aria-live="polite">
+    <div aria-live="polite" className={`pointer-events-none z-[45] flex justify-center ${assignment
+      ? "sticky mx-3 mt-3 top-[max(var(--assignment-top,12px),env(safe-area-inset-top))] empty:hidden"
+      : "fixed inset-x-3 top-3 lg:left-[284px]"}`}>
       <AnimatePresence>
         {visible && (
           <motion.div
@@ -101,8 +172,21 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
             animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
             exit={{ opacity: 0, y: -12, scale: 0.98, filter: "blur(8px)" }}
             transition={SPRING}
-            className="glass-thick pointer-events-auto flex w-full max-w-[640px] flex-col gap-2 rounded-[22px] p-2 pl-4 sm:flex-row sm:items-center"
+            className={`glass-thick pointer-events-auto flex w-full max-w-[640px] flex-col gap-2 rounded-[22px] p-2 pl-4 sm:flex-row sm:items-center ${compact ? "max-h-[65dvh] overflow-y-auto overscroll-contain" : ""}`}
           >
+            {assignment ? (
+              <AssignmentNotice
+                key={assignment.id}
+                item={assignment}
+                onOpen={() => openAgent()}
+                onDismiss={dismiss}
+                study={primary?.kind === "assignment" ? {
+                  label: sessionLabel(primary.session),
+                  review: () => { setReviewError(""); setReview({ changeId: primary.changeId, session: primary.session }); },
+                  hide: hideSuggestion,
+                } : undefined}
+              />
+            ) : <>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-1">
               {followUp && (() => {
                 const change = pending.find(c => c.id === followUp.assignmentChangeId);
@@ -182,8 +266,9 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
               {classes.alerts.length > 0 && <Link href="/hub?section=timetable" onClick={classes.markSeen} className="press btn btn-sm btn-primary">{classes.alerts.some((r) => r.status === "asking") ? "Answer" : "View class"}</Link>}
               {events.alerts.length > 0 && <Link href="/hub?section=events" onClick={events.markSeen} className="press btn btn-sm btn-primary">View booking</Link>}
               {primary && <button type="button" onClick={hideSuggestion} className="press btn btn-sm btn-plain">Hide suggestion</button>}
-              <button onClick={() => { if (followUp) onFollowUpSeen?.(followUp.key); setHiddenFor(signature); markSeen(); events.markSeen(); classes.markSeen(); }} aria-label="Dismiss for now" className="press grid h-9 w-9 place-items-center rounded-full bg-surface-3 text-label-2"><X size={16} /></button>
+              <button onClick={dismiss} aria-label="Dismiss for now" className="press grid h-9 w-9 place-items-center rounded-full bg-surface-3 text-label-2"><X size={16} /></button>
             </div>
+            </>}
           </motion.div>
         )}
       </AnimatePresence>

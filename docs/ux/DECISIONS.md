@@ -1125,3 +1125,15 @@ Acceptance: The warning updates with date and time edits, appears after saving a
 **Decision:** The bar is at the top on every phone screen. Crossing to wide while in the chat opens the assistant panel; crossing to narrow from the dashboard with the assistant closed goes to Today. Whether the assistant is open, and which tool page it shows, are kept in sessionStorage for this tab.
 
 **Acceptance:** The bar sits above the content without covering it; zooming in and out keeps chat as chat and Today as Today; refreshing keeps the route, the open assistant and the open tool.
+
+## UX-ADR-045: Connect the mobile tab bar to the current page
+
+13 December 2026. Students often switch between chat, Today and mail while holding their phone in one hand. The old floating pill left a white strip and two stacked outlines under the composer. Keep the four destinations in a full-width footer on the same cream surface as the conversation. Use a quiet separator on scrolling pages and no line beneath the composer. Keep the controls centered on tablets.
+
+Check both edges, the bottom inset, composer clearance, keyboard and sheet behavior, large labels and phone-to-tablet resizing. Desktop stays on the header navigation.
+
+## UX-ADR-046: Make a single new Moodle assignment easy to scan
+
+13 December 2026. Reserve space below the navigation for the notice. Give the assignment title the most space. Show the Moodle source, course code and Malaysian due time. Review with Compass opens the full message with the publisher, weight and workload when available. Keep the study suggestion and its dismissal under a keyboard-accessible calendar control. Saving a session still requires confirmation.
+
+Keep the existing detailed layout for quizzes, changed deadlines, multiple updates, follow-ups and failures. Check narrow screens, dismissal, the keyboard review path and repeat delivery after reset.

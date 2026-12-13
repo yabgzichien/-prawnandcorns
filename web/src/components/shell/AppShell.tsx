@@ -162,20 +162,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button onClick={resetDemo} aria-label="Reset demo" title="Reset demo" className="press flex min-h-[44px] items-center justify-center gap-2 rounded-xl text-[0.8rem] font-semibold text-label-2"><RotateCcw size={19} /><span className="topbar-label">Reset demo</span></button>
       </header>
 
-      {/* Tab bar (phone): translucent layer, content scrolls under it */}
-      <nav className="compass-bottom-nav glass flex min-w-0 items-center justify-between rounded-[26px] p-1 lg:hidden" aria-label="Primary">
+      <nav className="compass-bottom-nav flex min-w-0 items-center lg:hidden" aria-label="Primary">
         {MOBILE_TABS.map(({ href, label, icon: Icon }) => {
           const on = active(path, href);
           return (
-            <Link key={href} href={href} onClick={() => { closeAgent(); setMoreAt(null); }} aria-label={label} aria-current={on ? "page" : undefined} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: on ? "var(--accent)" : "var(--label-2)" }}>
-              <Icon size={22} strokeWidth={on ? 2.4 : 1.9} />
+            <Link key={href} href={href} onClick={() => { closeAgent(); setMoreAt(null); }} aria-label={label} aria-current={on ? "page" : undefined} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl font-semibold">
+              <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
               <span className="max-w-full truncate text-center leading-tight" data-tab-label>{label === "Mail assistant" ? "Mail" : label}</span>
             </Link>
           );
         })}
-        <button onClick={() => setMore(true)} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold" style={{ color: !MOBILE_TABS.some(n => active(path, n.href)) ? "var(--accent)" : "var(--label-2)" }}>
-          <MoreHorizontal size={22} />
-          More
+        <button onClick={() => setMore(true)} className="press flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl font-semibold" aria-expanded={more} aria-haspopup="dialog" aria-current={!MOBILE_TABS.some(n => active(path, n.href)) ? "page" : undefined}>
+          <MoreHorizontal size={20} strokeWidth={1.75} aria-hidden="true" />
+          <span className="max-w-full truncate text-center leading-tight">More</span>
         </button>
       </nav>
 

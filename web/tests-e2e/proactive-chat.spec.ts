@@ -31,7 +31,7 @@ test("campus changes arrive proactively once and plans still require approval", 
   await expect(chat.locator("[data-agent-response]")).toHaveCount(1);
   await expect(chat.getByRole("region", { name: "Review proposed updates" })).toContainText("Add study session");
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("compass:proactive-chat-delivered:v1") ?? "[]").length)).toBeGreaterThan(0);
-  await expect(page.getByRole("button", { name: "Open Compass", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "New assignment from Moodle" })).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions?.length ?? 0)).toBe(0);
   await trigger(["new-moodle-assignment"]);
   await page.reload();
