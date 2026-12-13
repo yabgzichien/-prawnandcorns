@@ -60,7 +60,21 @@ export function AgentProfileDialog({ profile, onClose }: { profile: AgentProfile
     if (el && !el.open) el.showModal();
     return () => { if (el?.open) el.close(); };
   }, []);
-  return <dialog ref={dialog} className="agent-profile-dialog" aria-label="Customize agent" onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose(); }}>
+  return <dialog
+    ref={dialog}
+    className="agent-profile-dialog"
+    aria-label="Customize agent"
+    onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose(); }}
+    onClick={e => {
+      if (e.target !== e.currentTarget) return;
+      // The native backdrop and the dialog padding both target the dialog.
+      const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect();
+      if (e.clientX < left || e.clientX >= right || e.clientY < top || e.clientY >= bottom) {
+        e.stopPropagation();
+        onClose();
+      }
+    }}
+  >
     <header><div><h2>Your agent</h2><p>Make Compass feel like yours.</p></div><button type="button" className="press live-call-iconButton" aria-label="Close agent settings" onClick={onClose}><X size={19}/></button></header>
     <form onSubmit={e => { e.preventDefault(); if (uploading) return; if (saveAgentProfile(sanitizeAgentProfile(draft))) onClose(); else setError("Could not save preferences in this browser."); }}>
       <AgentProfileEditor profile={draft} onChange={setDraft} onUploadBusy={setUploading}/>
