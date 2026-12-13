@@ -1155,3 +1155,7 @@ Keep the existing detailed layout for quizzes, changed deadlines, multiple updat
 13 December 2026. When a proposed study time lands on a class or an event, the card used to say only to fix or untick the row, which left the student to search the week alone. A blocked study row now lists the two nearest free times of the same length, each checked with the same rules as Approve. A calendar event that overlaps a saved study session offers to keep the event and move the session. The calendar editor and the event time check offer the nearest free times that day. Nothing is saved until the student approves or presses the button, and every move goes through the same checks and Undo.
 
 Check that a blocked row offers at least one valid time when one exists within 7 days, and that course codes in clash messages match the timetable.
+
+## Calendar conflicts and draft times
+
+13 December 2026. Separate warning and suggestion banners split one decision across two surfaces. Group the busy item and available times in one panel. Keep the current time available, show the new draft time after selection and let the student undo before saving. Verify keyboard access, narrow and wide layouts, dark mode and the separate action that moves an existing study session.

@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Calendar suggestions and draft undo
+
+- EntryEditor.tsx groups the conflict and suggested times, shows the new draft time, and restores the original time and automatic end behavior on Undo. ClashResolver.tsx uses equal touch targets and separates moving an existing study session. Recorded the choice in docs/ux/DECISIONS.md and added tests-e2e/calendar-suggestions.spec.ts.
+- On 5974924 with these changes, copy check and production build passed. Unit results were 753 passed and 3 skipped. Lint reported 9 warnings and no errors. Four targeted Chromium tests passed on the production build. Also checked 320, 390, 768 (forced dark theme) and 1440 px layouts and confirmed study changes saved on 390 and 1440 px. The full browser suite, physical devices, Safari and Firefox were not rerun here.
+
 ### 13 Dec 2026, Validate calendar study moves before offering them
 
 - Updated web/src/lib/plans/entries.ts and web/src/components/plans/ClashResolver.tsx to check each candidate against the current plan, goals, deadlines, classes and bookings. The button submits the checked move. Added a deadline and elapsed-time regression case in web/tests/clash-resolution.test.ts.
