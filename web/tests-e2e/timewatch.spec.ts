@@ -224,3 +224,40 @@ test("today deadline leads with the exact time, then discloses Moodle details wi
   await expect(zhAnswer.locator(".compass-agent-bubble").getByRole("region", { name: "今天到期的作业" })).toBeVisible();
   expect(aiRequests).toBe(0);
 });
+
+for (const width of [390, 1280]) {
+  test(`returning from Assignments restores the same deadline, draft and scroll at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    if (width >= 1024) await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openDemo(page);
+    const chat = assistant(page);
+    const answers = chat.locator("[data-agent-response]");
+    for (let i = 0; i < 5; i++) {
+      await ask(page, "What is due today?");
+      await expect(answers).toHaveCount(i + 1);
+      await expect(answers.last().getByRole("region", { name: "Assignments due today" })).toBeVisible();
+    }
+    const input = chat.getByRole("textbox", { name: "Message Compass" });
+    await input.fill("I’ll finish the lab after class.");
+    const originalUrl = page.url();
+    const scroller = chat.locator("[data-chat-scroll]");
+    const first = answers.first().getByRole("region", { name: "Assignments due today" });
+    await first.getByText("Deadline details (1)").click();
+    await expect(first.getByText("CST1101, 3% of the course grade")).toBeVisible();
+    const link = first.getByRole("link", { name: "Open Assignments" });
+    await link.scrollIntoViewIfNeeded();
+    const before = await scroller.evaluate(el => ({ top: el.scrollTop, distance: el.scrollHeight - el.clientHeight - el.scrollTop }));
+    expect(before.distance).toBeGreaterThan(48);
+    await link.click();
+    const tool = page.locator('[data-tool-page="assignments"]');
+    await expect(tool).toBeVisible();
+    await expect(page).toHaveURL(originalUrl);
+    await tool.getByRole("button", { name: "Back to Ask Compass" }).click();
+    await expect(tool).toBeHidden();
+    await expect(answers).toHaveCount(5);
+    await expect(input).toHaveValue("I’ll finish the lab after class.");
+    await expect(first.getByText("CST1101, 3% of the course grade")).toBeVisible();
+    await expect(link).toBeFocused();
+    await expect.poll(async () => Math.abs(await scroller.evaluate(el => el.scrollTop) - before.top)).toBeLessThanOrEqual(2);
+  });
+}

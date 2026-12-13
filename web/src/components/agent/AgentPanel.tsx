@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { deleteConversationTasks, getTaskSnapshot, markTemporaryTaskConversation } from "@/lib/task-store";
 import { ResumeTasks } from "@/components/workspace/ResumeTasks";
@@ -138,6 +138,8 @@ function AgentText({ value }: { value: string }) {
   </div>;
 }
 
+type ChatToolReturn = { conversationId: string; top: number; width: number; trigger: HTMLElement | null };
+
 type ToolPageState = { section: HubSection; conversationId: string; taskId?: string; focus?: string; from?: ToolPageState };
 
 export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolean; followUps?: readonly Notification[] }) {
@@ -149,6 +151,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const eventDecisions = useDecisions();
   const campus = useCampus();
   const desktop = useMediaQuery("(min-width: 1024px)");
+  const reduceMotion = useReducedMotion();
 
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
@@ -375,6 +378,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const messageInput = useRef<HTMLTextAreaElement>(null);
   const idRef = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
+  const toolReturn = useRef<ChatToolReturn | null>(null);
+  const returningFromTool = useRef(false);
   const messagesContent = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
   const nearBottomRef = useRef(true);
@@ -746,6 +751,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     abort.current?.abort();
     const ac = new AbortController();
     abort.current = ac;
+    toolReturn.current = null;
+    returningFromTool.current = false;
     nearBottomRef.current = true;
     followCapRef.current = true;
     setShowJumpLatest(false);
@@ -1592,6 +1599,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   };
 
   const dismiss = () => {
+    toolReturn.current = null;
+    returningFromTool.current = false;
     setProfileOpen(false);
     cancelReactionFeedback();
     setLiveConversationId(null);
@@ -1607,6 +1616,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   };
 
   const switchLayoutMode = useCallback((nextMode: AssistantLayoutMode) => {
+    toolReturn.current = null;
+    returningFromTool.current = false;
     setToolPage(null);
     setChatHidden(false);
     if (inline) {
@@ -1639,10 +1650,60 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     });
   }, [run]);
 
+  const restoreToolReturn = useCallback((finished = false) => {
+    const saved = toolReturn.current;
+    const el = scroller.current;
+    if (!returningFromTool.current || !saved || !el) return;
+    if (saved.conversationId !== activeConvRef.current.id) {
+      toolReturn.current = null;
+      returningFromTool.current = false;
+      return;
+    }
+    nearBottomRef.current = false;
+    followCapRef.current = false;
+    el.scrollTop = saved.top;
+    lastScrollTop.current = el.scrollTop;
+    setShowJumpLatest(el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
+    if (finished) {
+      toolReturn.current = null;
+      returningFromTool.current = false;
+      if (saved.trigger?.isConnected) saved.trigger.focus({ preventScroll: true });
+    }
+  }, []);
+  const backFromTool = useCallback((page: ToolPageState) => {
+    const prev = page.from ?? null;
+    if (!prev) {
+      setChatHidden(false);
+      returningFromTool.current = toolReturn.current?.conversationId === activeConvRef.current.id;
+      if (returningFromTool.current) {
+        nearBottomRef.current = false;
+        followCapRef.current = false;
+      }
+    }
+    setToolPage(prev);
+  }, []);
+  useLayoutEffect(() => {
+    if (toolPage || !returningFromTool.current) return;
+    const el = scroller.current;
+    const saved = toolReturn.current;
+    if (!el || !saved) return;
+    restoreToolReturn();
+    // The wide chat returns to its original width over a transition. Restore the
+    // exact offset after the messages have wrapped back to that width.
+    if (desktop && !inline && (reduceMotion || Math.abs(el.clientWidth - saved.width) <= 1)) restoreToolReturn(true);
+  }, [desktop, inline, reduceMotion, restoreToolReturn, toolPage]);
+
   // A campus tool is its own page: beside the chat on wide screens, over it on narrow ones. No messages, no model call.
   const openTool = useCallback((section: HubSection, focus?: string, from?: ToolPageState) => {
     if (!SECTIONS.some((s) => s.id === section)) return;
     const conversationId = activeConvRef.current.id;
+    const el = scroller.current;
+    if (!toolPage && el) {
+      const focused = document.activeElement;
+      toolReturn.current = { conversationId, top: el.scrollTop, width: el.clientWidth,
+        trigger: focused instanceof HTMLElement && focused !== document.body ? focused : null };
+      returningFromTool.current = false;
+    }
     const key = `${conversationId}:${section}`;
     const kept = getWorkspaceTask(toolTasks[key] ?? null);
     const task = kept ?? (section === "timetable" ? createWorkspaceTask(conversationId, { kind: "timetable", day: 0 })
@@ -1653,7 +1714,22 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (taskId) setToolTasks((all) => ({ ...all, [key]: taskId }));
     setToolPage({ section, conversationId, taskId, focus, from });
     setHistoryOpen(false);
-  }, [toolTasks]);
+  }, [toolPage, toolTasks]);
+  const openChatToolLink = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="/hub?"]') : null;
+    if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+    const url = new URL(link.href);
+    if (url.origin !== window.location.origin || url.pathname !== "/hub" || url.hash ||
+      [...url.searchParams.keys()].some(key => key !== "section")) return;
+    const requested = url.searchParams.get("section");
+    const section = SECTIONS.find(item => item.id === (requested === "library" ? "bookings" : requested));
+    if (!section) return;
+    event.preventDefault();
+    event.stopPropagation(); // skip the route link's assistant dismissal
+    openTool(section.id);
+    if (toolReturn.current) toolReturn.current.trigger = link;
+  };
   useEffect(() => { openToolRef.current = openTool; }, [openTool]);
   useEffect(() => {
     const select = (event: Event) => openTool((event as CustomEvent<HubSection>).detail);
@@ -1750,7 +1826,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   // Only the wide full screen chat has room for the word; beside a tool page the column is too narrow and it wrapped.
   const showNewChatLabel = isFullscreenDesktop && !split;
   const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
-  const reduceMotion = useReducedMotion();
   const composerAction = running ? "stop" : !input.trim() && !picture && !dictationBusy ? "live" : "send";
 
   useEffect(() => {
@@ -1779,11 +1854,14 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         <AnimatePresence initial={false}>
           {split && (
             <motion.div key="tool-split" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} chatHidden={hideSplitChat} onToggleChat={() => setChatHidden((v) => !v)} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => { const prev = split.from ?? null; if (!prev) setChatHidden(false); setToolPage(prev); }} onLeave={dismiss} />
+              <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} chatHidden={hideSplitChat} onToggleChat={() => setChatHidden((v) => !v)} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => backFromTool(split)} onLeave={dismiss} />
             </motion.div>
           )}
         </AnimatePresence>
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} onExitComplete={() => {
+          // Wait for the modal to leave the top layer before returning keyboard focus.
+          requestAnimationFrame(() => restoreToolReturn(true));
+        }}>
         {cover && (
           <motion.dialog
             key="tool-cover"
@@ -1792,10 +1870,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             ref={(el: HTMLDialogElement | null) => { if (el && !el.open) { el.showModal(); el.focus({ preventScroll: true }); } }}
             tabIndex={-1}
             aria-label="Campus tool"
-            onCancel={(event) => { event.preventDefault(); event.stopPropagation(); setToolPage(cover.from ?? null); }}
+            onCancel={(event) => { event.preventDefault(); event.stopPropagation(); backFromTool(cover); }}
             className="m-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-surface p-0 text-label outline-none"
           >
-            <ToolPage section={cover.section} focus={cover.focus} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => setToolPage(cover.from ?? null)} onLeave={dismiss} />
+            <ToolPage section={cover.section} focus={cover.focus} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => backFromTool(cover)} onLeave={dismiss} />
           </motion.dialog>
         )}
         </AnimatePresence>
@@ -1803,6 +1881,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         <div
           inert={hideSplitChat || undefined}
           aria-hidden={hideSplitChat || undefined}
+          onClickCapture={openChatToolLink}
+          onTransitionEnd={event => {
+            if (event.target === event.currentTarget && event.propertyName === "width" && !toolPage) restoreToolReturn(true);
+          }}
           className={`relative flex min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${split ? (hideSplitChat ? "pointer-events-none w-0 opacity-0" : "w-[clamp(380px,21%,440px)] opacity-100") : "w-full"}`}
         >
         {mobileHistory ? <>
@@ -2030,6 +2112,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             <div
               ref={scroller}
               onWheel={event => {
+                if (returningFromTool.current) {
+                  toolReturn.current = null;
+                  returningFromTool.current = false;
+                }
                 if (event.deltaY < 0 && event.currentTarget.scrollTop > 0) {
                   nearBottomRef.current = false;
                   if (followFrame.current !== null) cancelAnimationFrame(followFrame.current);
@@ -2370,7 +2456,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         onEscape={() => {
           if (!desktop && historyOpen) { setHistoryOpen(false); return true; }
           if (editingMsgId !== null) { setEditingMsgId(null); return true; }
-          if (split) { if (historyOpen) setHistoryOpen(false); else setToolPage(split.from ?? null); return true; }
+          if (split) { if (historyOpen) setHistoryOpen(false); else backFromTool(split); return true; }
           return false;
         }}
         label="Compass assistant"

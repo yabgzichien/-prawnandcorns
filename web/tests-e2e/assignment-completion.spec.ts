@@ -45,3 +45,33 @@ test("toggling an assignment back before it leaves cancels its removal", async (
   await page.clock.runFor(600);
   await expect(task).toBeVisible();
 });
+
+test("following assignment slides into place after completion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
+  await page.goto("/hub?section=assignments");
+  const completed = page.getByRole("button", { name: /Problem Set 5/ });
+  const following = page.getByRole("button", { name: /Reflective Essay/ });
+  await expect(following).toBeVisible();
+  await completed.scrollIntoViewIfNeeded();
+  await completed.evaluate((button) => {
+    const group = button.closest("ul")!;
+    const next = [...group.querySelectorAll("button")].find(b => b.textContent?.includes("Reflective Essay"))!;
+    const samples: number[] = [];
+    const started = performance.now();
+    const collect = () => {
+      if (!button.isConnected) samples.push(next.getBoundingClientRect().top);
+      if (performance.now() - started < 1200) requestAnimationFrame(collect);
+      else group.setAttribute("data-test-reflow-positions", JSON.stringify(samples));
+    };
+    requestAnimationFrame(collect);
+    if (!(button instanceof HTMLButtonElement)) throw new Error("Expected an assignment button");
+    button.click();
+  });
+  await expect(completed).toHaveCount(0);
+  const group = following.locator("xpath=ancestor::ul");
+  await expect(group).toHaveAttribute("data-test-reflow-positions", /^\[/);
+  const samples: number[] = JSON.parse((await group.getAttribute("data-test-reflow-positions"))!);
+  expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(8);
+  await expect(following).toBeVisible();
+});

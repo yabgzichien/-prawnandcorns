@@ -42,7 +42,7 @@ export function ToolPage({ section, focus, taskId, conversationId, backTo, chatH
     event.preventDefault();
     onFollow(tool.id, url.searchParams.get("q") ?? undefined);
   };
-  const backTitle = SECTIONS.find((s) => s.id === backTo)?.title ?? "chat";
+  const backTitle = SECTIONS.find((s) => s.id === backTo)?.title ?? "Ask Compass";
   return (
     <section aria-label={`${title} page`} data-tool-page={section} className={`flex min-h-0 min-w-0 flex-1 flex-col bg-surface ${chatHidden ? "" : "border-r border-sep"}`}>
       {/* same padding as the chat header beside it, so the two bottom borders line up and the menu does not touch the divider */}

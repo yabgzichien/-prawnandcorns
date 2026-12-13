@@ -15,6 +15,7 @@ import { markedHereOnly, MOODLE_NOT_SUBMITTED } from "@/lib/sync/view";
 
 type Filter = "open" | "done" | "all";
 const COMPLETION_FEEDBACK_MS = 450;
+const REFLOW = { duration: 0.2, ease: "easeOut" as const };
 
 export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialFilter, onContextChange }: { initialAssignmentIds?: string[]; initialShowAll?: boolean; initialFilter?: Filter; onContextChange?: (showAll: boolean, filter: Filter) => void } = {}) {
   const { submitted, toggleSubmitted, showToast } = useApp();
@@ -85,41 +86,43 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
       {focused && <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="t-caption">{ASSIGNMENTS.length} assignment{ASSIGNMENTS.length === 1 ? "" : "s"} from your conversation{ASSIGNMENTS.length === 0 ? ". These records are no longer available." : ""}</p><button type="button" onClick={() => { setFocused(false); onContextChange?.(true, filter); }} className="press btn btn-plain min-h-11">Show all assignments</button></div>}
       <Stagger key={filter} className="space-y-6">
         {groups.map((g) => (
-          <Item key={g.title}>
-            <h2 className="t-eyebrow mb-2 flex items-center gap-2 px-1"><span className={`h-2 w-2 rounded-full bg-${g.tone}`} style={{ background: `var(--${g.tone === "blue" ? "accent" : g.tone})` }} />{g.title}, {g.items.length}</h2>
-            <ul className="card divide-y divide-sep overflow-hidden">
-              {g.items.map((a) => {
-                const done = isDone(a);
-                const warn = markedHereOnly(a, submitted, data);
-                const course = COURSE_BY_ID[a.courseId];
-                return (
-                  <li key={a.id}>
-                    <button onClick={event => changeCompletion(a, event.currentTarget)} aria-pressed={done} disabled={a.status === "submitted"} className="press-row flex w-full flex-wrap items-center gap-4 px-4 py-3.5 text-left">
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition-colors" style={{ borderColor: done ? "var(--green)" : "var(--label-3)", background: done ? "var(--green)" : "transparent" }}>
-                        <AnimatePresence>{done && <motion.span initial={reduced ? false : { scale: 0 }} animate={{ scale: 1 }} exit={reduced ? undefined : { scale: 0 }} transition={reduced ? { duration: 0 } : SPRING}><Check size={16} color="#fff" strokeWidth={3.5} aria-hidden="true" /></motion.span>}</AnimatePresence>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={`block break-words text-[1rem] font-semibold tracking-[-0.012em] ${done ? "text-label-3 line-through" : ""}`}>{a.title}</span>
-                        <span className="t-caption mt-0.5 flex flex-wrap items-center gap-x-2">
-                          <span className={`inline-flex items-center gap-1.5 ${toneClass[course.tone].fg} font-semibold`}><span className={`h-1.5 w-1.5 rounded-full ${toneClass[course.tone].dot}`} />{course.code}</span>
-                          {a.note && <span className="text-red">{a.note}</span>}
+          <motion.div key={g.title} layout={reduced ? false : "position"} transition={{ layout: REFLOW }}>
+            <Item>
+              <h2 className="t-eyebrow mb-2 flex items-center gap-2 px-1"><span className={`h-2 w-2 rounded-full bg-${g.tone}`} style={{ background: `var(--${g.tone === "blue" ? "accent" : g.tone})` }} />{g.title}, {g.items.length}</h2>
+              <ul className="card divide-y divide-sep overflow-hidden">
+                {g.items.map((a) => {
+                  const done = isDone(a);
+                  const warn = markedHereOnly(a, submitted, data);
+                  const course = COURSE_BY_ID[a.courseId];
+                  return (
+                    <motion.li key={a.id} layout={reduced ? false : "position"} transition={{ layout: REFLOW }}>
+                      <button onClick={event => changeCompletion(a, event.currentTarget)} aria-pressed={done} disabled={a.status === "submitted"} className="press-row flex w-full flex-wrap items-center gap-4 px-4 py-3.5 text-left">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition-colors" style={{ borderColor: done ? "var(--green)" : "var(--label-3)", background: done ? "var(--green)" : "transparent" }}>
+                          <AnimatePresence>{done && <motion.span initial={reduced ? false : { scale: 0 }} animate={{ scale: 1 }} exit={reduced ? undefined : { scale: 0 }} transition={reduced ? { duration: 0 } : SPRING}><Check size={16} color="#fff" strokeWidth={3.5} aria-hidden="true" /></motion.span>}</AnimatePresence>
                         </span>
-                        {warn && <span className="mt-1 block text-[0.8rem] font-semibold text-orange">{MOODLE_NOT_SUBMITTED}. Compass cannot submit for you.</span>}
-                      </span>
-                      <span className="min-w-0 max-w-full text-right">
-                        <span className="tnum block text-[0.88rem] font-semibold" style={{ color: a.status === "overdue" && !done ? "var(--red)" : undefined }}>{a.status === "overdue" && !done ? "Overdue" : dueLabel(new Date(a.due))}</span>
-                        <span className="t-caption">{done ? (a.status === "submitted" ? "Submitted" : "Done here only") : relative(new Date(a.due))}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </Item>
+                        <span className="min-w-0 flex-1">
+                          <span className={`block break-words text-[1rem] font-semibold tracking-[-0.012em] ${done ? "text-label-3 line-through" : ""}`}>{a.title}</span>
+                          <span className="t-caption mt-0.5 flex flex-wrap items-center gap-x-2">
+                            <span className={`inline-flex items-center gap-1.5 ${toneClass[course.tone].fg} font-semibold`}><span className={`h-1.5 w-1.5 rounded-full ${toneClass[course.tone].dot}`} />{course.code}</span>
+                            {a.note && <span className="text-red">{a.note}</span>}
+                          </span>
+                          {warn && <span className="mt-1 block text-[0.8rem] font-semibold text-orange">{MOODLE_NOT_SUBMITTED}. Compass cannot submit for you.</span>}
+                        </span>
+                        <span className="min-w-0 max-w-full text-right">
+                          <span className="tnum block text-[0.88rem] font-semibold" style={{ color: a.status === "overdue" && !done ? "var(--red)" : undefined }}>{a.status === "overdue" && !done ? "Overdue" : dueLabel(new Date(a.due))}</span>
+                          <span className="t-caption">{done ? (a.status === "submitted" ? "Submitted" : "Done here only") : relative(new Date(a.due))}</span>
+                        </span>
+                      </button>
+                    </motion.li>
+                  );
+                })}
+              </ul>
+            </Item>
+          </motion.div>
         ))}
         {groups.length === 0 && <p className="t-sub px-1">Nothing here. Enjoy it.</p>}
       </Stagger>
-      <p className="t-caption mt-6 px-1">Ticking here doesn&rsquo;t submit anything to Moodle.</p>
+      <motion.p layout={reduced ? false : "position"} transition={{ layout: REFLOW }} className="t-caption mt-6 px-1">Ticking here doesn&rsquo;t submit anything to Moodle.</motion.p>
 
       <ConsentSheet system={asking ? "moodle" : null} onClose={() => setAsking(false)} />
     </div>

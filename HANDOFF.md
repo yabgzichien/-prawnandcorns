@@ -405,6 +405,21 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 13 Dec 2026, Prepare chat return and assignment motion for main
+
+- The user authorized publishing both changes. Webpack build and TypeScript passed; the unit suite reported 735 passed and 3 skipped, lint reported 0 errors and 9 existing warnings, and all 9 scoped Chromium cases passed. The scoped browser run covered desktop and phone tool return, normal and reduced-motion assignment behavior, deadline details and reply reactions.
+
+### 13 Dec 2026, Return from a campus tool to the same place in chat
+
+- Plain campus tool links in chat, including Open Assignments on the deadline reply, now open the existing in-chat tool surface instead of dismissing chat and navigating away. Desktop keeps the existing split and phones keep the full-screen tool. Deep links, modified clicks and independent workspaces keep their route behavior.
+- Compared restoring serialized chat on route return with keeping the current reader dock mounted. Reusing the existing in-chat tool keeps the conversation, draft and expanded details intact. Returning restores the pre-tool scroll offset after width settles and moves focus to the original trigger without scrolling.
+- Desktop and phone Chromium checks passed for Open Assignments and Back to Ask Compass: original scroll position, expanded details, draft and keyboard focus survive the return. The desktop test used normal motion, and the phone test used reduced motion.
+
+### 13 Dec 2026, Keep assignment movement continuous after the checkmark
+
+- The existing checked state stays visible before filtering. After the row leaves, the remaining rows, groups and footer move to their new positions without bouncing, over 200ms. Reduced-motion users keep the confirmation check and get immediate reflow. Persistence, focus and undo are unchanged.
+- Files: AssignmentsView, the focused assignment browser spec and this handoff. Copy, lint and Webpack build passed before integration. Three local Chromium cases passed: reduced-motion checkmark and persistence, quick undo, and movement sampled across browser frames. No deployment.
+
 ### 13 Dec 2026, Prepare assignment completion feedback and compact deadlines for main
 
 - The user authorized publishing both changes. Local gates passed: 735 unit tests, 3 skipped, lint with 0 errors and 9 existing warnings, Webpack production build, and all 6 scoped Chromium checks. The checks cover the visible tick before removal, quick undo, reload, bilingual deadline details and existing reactions.
