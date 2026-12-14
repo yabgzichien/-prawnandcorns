@@ -2,6 +2,7 @@
 
 import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from "motion/react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowRight, Bell, BookOpen, CalendarDays, CalendarX2, ChevronLeft, ClipboardCheck, FlaskConical, Info, MapPin, Footprints, RefreshCw, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { SYSTEM_ICON } from "@/components/connections/ConnectionsView";
@@ -51,7 +52,13 @@ export function OnboardingSheet({ enabled }: { enabled: boolean }) {
   const [engaged, setEngaged] = useState(false);
 
   const open = enabled && hydrated && saved === "none" && (engaged || connected.length === 0);
-  const finish = (kind: "done" | "skipped") => { writeOnboarding(kind); writeWelcomeBriefing("pending"); setEngaged(false); };
+  const router = useRouter();
+  const { closeAgent } = useApp();
+  // A phone shows the chat at `/`, so finishing goes to the Today home page, unless the student asked for Compass.
+  const finish = (kind: "done" | "skipped", toChat = false) => {
+    writeOnboarding(kind); writeWelcomeBriefing("pending"); setEngaged(false);
+    if (!toChat && window.matchMedia("(max-width: 1023px)").matches) { closeAgent(); router.replace("/today"); }
+  };
 
   return (
     <AnimatePresence>
@@ -61,7 +68,7 @@ export function OnboardingSheet({ enabled }: { enabled: boolean }) {
   );
 }
 
-function Flow({ engaged, onEngage, onFinish }: { engaged: boolean; onEngage: () => void; onFinish: (kind: "done" | "skipped") => void }) {
+function Flow({ engaged, onEngage, onFinish }: { engaged: boolean; onEngage: () => void; onFinish: (kind: "done" | "skipped", toChat?: boolean) => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<Step>("welcome");
   const [back, setBack] = useState(false);
@@ -484,7 +491,7 @@ function Burst() {
   );
 }
 
-function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind: "done" | "skipped") => void }) {
+function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind: "done" | "skipped", toChat?: boolean) => void }) {
   const { connections, syncing, failed, snapshot, connectMany, syncNow } = useCampus();
   const { openAgent } = useApp();
   const reduce = useReducedMotion();
@@ -518,7 +525,7 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
     </>
   ) : (
     <>
-      <Primary onClick={() => { onFinish("done"); openAgent(); }}><Sparkles size={17} aria-hidden /> Meet Compass</Primary>
+      <Primary onClick={() => { onFinish("done", true); openAgent(); }}><Sparkles size={17} aria-hidden /> Meet Compass</Primary>
       <Quiet onClick={() => onFinish("done")}>Done</Quiet>
     </>
   );

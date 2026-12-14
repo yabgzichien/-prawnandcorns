@@ -406,6 +406,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 14 Dec 2026, Phones land on Today after onboarding (local only)
+
+- User report: on phones, finishing the welcome flow opened the chat. Below 1024 px, Skip for now and Done now close the assistant and go to `/today`. Meet Compass still opens the chat. Wide screens are unchanged.
+- Type check, lint on `components/onboarding` and unit tests were run. In the built-in Chromium pane at 375 px, Skip for now landed on `/today`. Done, Meet Compass, a real phone and Playwright were not exercised. Not committed or pushed.
+
 
 ### 13 Dec 2026, Calendar suggestions and draft undo
 
