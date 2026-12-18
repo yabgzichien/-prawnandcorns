@@ -300,6 +300,29 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+function userLocationTexture(coarse: boolean) {
+  const c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 96;
+  const g = c.getContext("2d")!;
+  // Soft outer halo so the blue dot stays legible over dark roofs and night ground
+  g.fillStyle = coarse ? "rgba(20, 106, 218, 0.24)" : "rgba(20, 106, 218, 0.34)";
+  g.beginPath();
+  g.arc(48, 48, 42, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#ffffff";
+  g.beginPath();
+  g.arc(48, 48, 28, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = coarse ? "rgba(20, 106, 218, 0.65)" : "#146ada";
+  g.beginPath();
+  g.arc(48, 48, 20, 0, Math.PI * 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function WalkOverlay3D({ walk }: { walk: MapWalk }) {
   const line = useMemo<Vec3[]>(() => {
     const points = walk.route?.points ?? [];
@@ -320,20 +343,27 @@ function WalkOverlay3D({ walk }: { walk: MapWalk }) {
     }
     return result;
   }, [walk.route]);
+  const coarse = (walk.fix?.accuracy ?? 0) > 35;
+  const dotMap = useMemo(() => userLocationTexture(coarse), [coarse]);
+  useEffect(() => () => dotMap.dispose(), [dotMap]);
   const at = walk.fix ? fromReal(...walk.fix.point) : null;
   const bridge = walk.fix ? bridgeProgress(walk.fix.point, 5) : null;
   const height = bridge === null ? (at ? Math.max(0.35, groundY(...at) + 0.4) : 0) : footbridgeDeck(bridge) + 0.4;
+  const accuracyRadius = walk.fix ? Math.max(1.5, Math.min(150, walk.fix.accuracy)) * UNITS_PER_M : 0;
   return <>
-    {line.length > 1 && <Line points={line} color={walk.route?.roadPreview ? "#d97706" : "#449cff"} lineWidth={5} dashed={!!walk.route?.roadPreview} dashSize={0.7} gapSize={0.5} />}
+    {line.length > 1 && <Line points={line} color={walk.route?.roadPreview ? "#d97706" : "#449cff"} lineWidth={5} dashed={!!(walk.route?.roadPreview || walk.route?.approximateStart)} dashSize={0.7} gapSize={0.5} renderOrder={16} />}
     {at && walk.fix && <group position={[at[0], height, at[1]]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[Math.max(1, Math.min(100, walk.fix.accuracy)) * UNITS_PER_M, 32]} />
-        <meshBasicMaterial color="#449cff" transparent opacity={0.22} depthWrite={false} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={18}>
+        <circleGeometry args={[accuracyRadius, 36]} />
+        <meshBasicMaterial color="#449cff" transparent opacity={0.22} depthWrite={false} depthTest={false} />
       </mesh>
-      <mesh>
-        <sphereGeometry args={[0.7, 12, 10]} />
-        <meshBasicMaterial color="#449cff" />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={19}>
+        <ringGeometry args={[Math.max(0.1, accuracyRadius - 0.18), accuracyRadius, 36]} />
+        <meshBasicMaterial color="#146ada" transparent opacity={0.55} depthWrite={false} depthTest={false} />
       </mesh>
+      <sprite position={[0, 0.8, 0]} scale={[0.026, 0.026, 1]} renderOrder={25}>
+        <spriteMaterial map={dotMap} sizeAttenuation={false} depthTest={false} transparent toneMapped={false} />
+      </sprite>
     </group>}
   </>;
 }

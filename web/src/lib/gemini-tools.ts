@@ -10,7 +10,8 @@ import { hasExplicitClockTime, parseRelativeDate } from "./relative-date.ts";
 import { readingFromArgs } from "./plans/parse.ts";
 import { ASSIGNMENTS } from "./data/academics.ts";
 import { DEPARTMENTS } from "./data/life.ts";
-import { searchCampus } from "./data/campus.ts";
+import { searchCampus, type Room } from "./data/campus.ts";
+import { isDirectionsRequest, resolveWalkStop } from "./navigation/route.ts";
 import { emailQuestions, needsOnset, needsSymptom } from "./communication.ts";
 import { makeModelGuidedRequest } from "./model-guided-questions.ts";
 import { composeEmail } from "./email.ts";
@@ -249,11 +250,29 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         };
       }
       case "find_demo_room": {
-        const query = typeof args.query === "string" ? args.query.slice(0, 80) : "";
-        const matches = query ? searchCampus(query, 5).map((hit) => hit.type === "room"
+        const query = typeof args.query === "string" ? args.query.slice(0, 80).trim() : "";
+        const rawFrom = typeof args.from === "string" ? args.from.slice(0, 80).trim() : "";
+        const hits = query ? searchCampus(query, 5) : [];
+        const matches = hits.map((hit) => hit.type === "room"
           ? { code: hit.room.code, name: hit.room.name, floor: hit.room.floor, place: hit.place.name }
-          : { place: hit.place.name, category: hit.place.kind }) : [];
-        return { value: { source: "illustrative_campus_directory", matches }, summary: `${matches.length} illustrative match${matches.length === 1 ? "" : "es"}` };
+          : { id: hit.place.id, place: hit.place.name, category: hit.place.kind });
+        const top = hits[0];
+        const wantsDirections = args.navigate === true || isDirectionsRequest(prompt);
+        const origin = rawFrom ? resolveWalkStop(rawFrom)?.code : undefined;
+        let card: GeminiToolResult["card"];
+        if (top) {
+          const room: Room = top.type === "room"
+            ? top.room
+            : { code: top.place.id, place: top.place.id, floor: "Campus building", name: top.place.name, type: "Hall" };
+          const walkTarget = top.type === "room" ? top.room.code : top.place.id;
+          const canWalk = wantsDirections && Boolean(resolveWalkStop(walkTarget));
+          card = { kind: "room", room, place: top.place, ...(canWalk ? { navigate: true } : {}), ...(origin ? { from: origin } : {}) };
+        }
+        return {
+          value: { source: "illustrative_campus_directory", matches, directionsOpened: Boolean(card && card.kind === "room" && card.navigate) },
+          summary: `${matches.length} illustrative match${matches.length === 1 ? "" : "es"}`,
+          ...(card ? { card } : {}),
+        };
       }
       case "get_demo_finance": {
         const f = ctx.data.fees;

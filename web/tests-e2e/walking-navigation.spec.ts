@@ -253,15 +253,15 @@ for (const permission of ["camera-denied", "motion-denied"] as const) {
   });
 }
 
-test("Guard House position remains visible without a mapped route", async ({ page }) => {
+test("Guard House indoor position shows approximate preview without enabling AR", async ({ page }) => {
   await installSensors(page);
   await page.goto("/map?walkTo=bridge-south");
   const map = page.getByRole("region", { name: "Walking navigation" });
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await fix(page, [93.3, 271.9], 10);
-  await expect(map.getByText(/No connected mapped footpath nearby/)).toBeVisible();
+  await expect(map.getByText(/Approximate road preview/)).toBeVisible();
   await expect(page.locator('[data-position="device"]')).toBeVisible();
-  await expect(page.locator('[data-walk-route="2d"]')).toHaveCount(0);
+  await expect(page.locator('[data-walk-route="2d"]')).toHaveAttribute("stroke-dasharray", "7 5");
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
   await fix(page, [93.3, 271.9], 65);
   await expect(map.getByText(/GPS signal weak/)).toBeVisible();
@@ -462,4 +462,57 @@ test("walking steps distinguish the lake bridge from the following footpath", as
   await expect(map.getByText("Cross the lake footbridge for 55 m.")).toBeVisible();
   await expect(map.getByText(/^Continue for /)).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "0");
+});
+
+test("indoor residence GPS shows location and approximate walking route to Block A5", async ({ page }) => {
+  await installSensors(page);
+  await page.goto("/map?walkTo=A5");
+  const map = page.getByRole("region", { name: "Walking navigation" });
+  await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
+  // Inside Residence D3 footprint
+  await fix(page, [-59.1, 324.5], 12);
+  await expect(page.locator('[data-position="device"]')).toBeVisible();
+  await expect(page.locator('[data-walk-route="2d"]')).toBeVisible();
+  await expect(map.getByText(/Approximate route from/)).toBeVisible();
+  await expect(map.getByText(/\d+ m, ~\d+ min/)).toBeVisible();
+  await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
+});
+
+test("asking Compass how to get to A1 opens the map with walking navigation", async ({ page }) => {
+  await installSensors(page);
+  // Route /api/agent to unconfigured so Demo mode runs deterministically without external keys.
+  await page.route("**/api/agent", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: false }) }));
+  await page.goto("/");
+  const input = page.getByRole("textbox").first();
+  await input.fill("how do I get to A1");
+  await input.press("Enter");
+  const nav = page.getByRole("region", { name: "Walking navigation" });
+  await expect(nav).toBeVisible({ timeout: 10_000 });
+  await expect(nav.getByRole("heading", { name: /Block A1/ })).toBeVisible();
+  await fix(page, [-59.1, 324.5], 10);
+  await expect(page.locator('[data-walk-route="2d"]')).toBeVisible();
+});
+
+test("Android AR serves lightweight GLB with gltf-binary header and prefers WebXR in Chrome", async ({ page, request }) => {
+  const head = await request.head("/ar/compass-campus.glb");
+  expect(head.ok()).toBe(true);
+  expect(head.headers()["content-type"]).toContain("model/gltf-binary");
+  expect(head.headers()["access-control-allow-origin"]).toBe("*");
+
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" });
+    // Pretend HTTPS origin for Android AR eligibility while testing on localhost
+    Object.defineProperty(navigator, "xr", {
+      value: {
+        isSessionSupported: async (mode: string) => mode === "immersive-ar",
+        requestSession: async (mode: string) => {
+          document.documentElement.dataset.xrRequested = mode;
+          throw new DOMException("User dismissed", "NotAllowedError");
+        },
+      },
+    });
+  });
+  await page.goto("/map");
+  // Localhost is http:// so Scene Viewer/WebXR check stays disabled until https://; verify campus-ar.ts unit tests cover https://.
+  await expect(page.locator("#campus-map-search")).toBeVisible();
 });

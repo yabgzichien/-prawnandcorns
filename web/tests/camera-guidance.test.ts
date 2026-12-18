@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cameraPose, cameraWalkingProgress, continuousArrowAngle, guidanceDirection, pointAlong, routeCue, smoothHeading, turnAngle } from "../src/lib/navigation/camera-guidance.ts";
-import { isOffWalkingRoute, remainingWalkingPath, resolveWalkStop, routeWalk, walkingCourse, walkingProgress, walkingSteps, type EN, type Fix, type WalkRoute } from "../src/lib/navigation/route.ts";
+import { approximateRouteWalk, isOffWalkingRoute, remainingWalkingPath, resolveWalkStop, routeWalk, walkingCourse, walkingProgress, walkingSteps, type EN, type Fix, type WalkRoute } from "../src/lib/navigation/route.ts";
+import { PLACE_BY_ID, placeCenter } from "../src/lib/data/campus.ts";
 
 test("rear camera heading uses an absolute pose and handles north wrap, a lowered phone and WebKit accuracy", () => {
   const pose = cameraPose({ alpha: 130, beta: 85, gamma: 0, absolute: true });
@@ -168,4 +169,28 @@ test("additional campus approaches connect through existing mapped paths without
   assert.equal(resolveWalkStop("TRACK"), null);
   assert.equal(resolveWalkStop("COURTS"), null);
   assert.equal(resolveWalkStop("East Gate & Guard House")?.stop.roadOnly, true);
+});
+
+test("indoor campus positions and coarse campus GPS produce approximate routes without enabling AR or off-campus routing", () => {
+  const now = 30_000;
+  const a5 = resolveWalkStop("A5")!;
+  for (const dorm of ["D2", "D3", "D4", "LY1"]) {
+    const fix: Fix = { kind: "device", point: placeCenter(PLACE_BY_ID[dorm]), accuracy: 12, at: now };
+    const approx = approximateRouteWalk(fix, a5, now);
+    assert.ok(approx.ok, dorm);
+    assert.ok(approx.route.points.length > 1, dorm);
+    assert.ok(approx.route.approximateStart, dorm);
+    assert.deepEqual(routeCue(approx.route, fix, now), { kind: "route" }, dorm);
+    assert.equal(walkingProgress(approx.route, fix, now), null, dorm);
+  }
+  const coarseBridge = approximateRouteWalk(
+    { kind: "device", point: resolveWalkStop("bridge-north")!.stop.point, accuracy: 65, at: now },
+    resolveWalkStop("bridge-south")!,
+    now,
+  );
+  assert.ok(coarseBridge.ok);
+  assert.deepEqual(approximateRouteWalk({ kind: "device", point: [1000, 1000], accuracy: 10, at: now }, a5, now), { ok: false, reason: "fix" });
+  assert.equal(resolveWalkStop("A block")?.stop.building, "A1");
+  assert.equal(resolveWalkStop("Canteen")?.stop.building, "CANTEEN");
+  assert.equal(resolveWalkStop("B1")?.stop.building, "B1");
 });

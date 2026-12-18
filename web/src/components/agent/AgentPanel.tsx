@@ -135,7 +135,7 @@ function AgentText({ value }: { value: string }) {
   </div>;
 }
 
-type ToolPageState = { section: HubSection; conversationId: string; taskId?: string; focus?: string; from?: ToolPageState };
+type ToolPageState = { section: HubSection; conversationId: string; taskId?: string; focus?: string; walk?: { to: string; from?: string }; from?: ToolPageState };
 
 export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolean; followUps?: readonly Notification[] }) {
   const { first: studentFirst } = useStudentName();
@@ -168,6 +168,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [chatHidden, setChatHidden] = useState(false);
   const toolPageRef = useRef(toolPage);
   useEffect(() => { toolPageRef.current = toolPage; }, [toolPage]);
+  const openToolRef = useRef<((section: HubSection, focus?: string, from?: ToolPageState, walk?: { to: string; from?: string }) => void) | null>(null);
   // kept for the browser session like the tasks themselves, so a reload does not list them under Resume tasks
   const [toolTasks, setToolTasks] = useState<Record<string, string>>(() => {
     try { return JSON.parse(window.sessionStorage.getItem("compass:tool-page-tasks") ?? "{}") ?? {}; } catch { return {}; }
@@ -181,7 +182,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (!historyReady) return;
     try {
       if (toolPageRestored.current) {
-        if (toolPage) window.sessionStorage.setItem("compass:tool-page", JSON.stringify({ section: toolPage.section, conversationId: toolPage.conversationId, taskId: toolPage.taskId, focus: toolPage.focus }));
+        if (toolPage) window.sessionStorage.setItem("compass:tool-page", JSON.stringify({ section: toolPage.section, conversationId: toolPage.conversationId, taskId: toolPage.taskId, focus: toolPage.focus, walk: toolPage.walk }));
         else window.sessionStorage.removeItem("compass:tool-page");
         return;
       }
@@ -189,7 +190,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const saved = JSON.parse(window.sessionStorage.getItem("compass:tool-page") ?? "null") as ToolPageState | null;
       if (!saved || !SECTIONS.some((s) => s.id === saved.section)) return;
       const same = saved.conversationId === activeConv.id;
-      queueMicrotask(() => setToolPage({ section: saved.section, focus: saved.focus, conversationId: activeConv.id, taskId: same ? saved.taskId : undefined }));
+      queueMicrotask(() => setToolPage({ section: saved.section, focus: saved.focus, walk: saved.walk, conversationId: activeConv.id, taskId: same ? saved.taskId : undefined }));
     } catch {}
   }, [historyReady, toolPage, activeConv.id]);
   const todayWindow = useRef<HTMLDialogElement>(null);
@@ -908,6 +909,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           case "card":
             streamedCards.push(ev.card);
             if (ev.card.kind === "layout") setWidgets(ev.card.after);
+            if (ev.card.kind === "room" && ev.card.navigate) {
+              const dest = ev.card.room.code || ev.card.place.id;
+              openToolRef.current?.("map", dest, undefined, { to: dest, from: ev.card.from });
+            }
             patchCurrentAgent((m) => ({ ...m, cards: [...m.cards, ev.card] }));
             break;
           case "directed-reply":
@@ -1082,7 +1087,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
   }, [agentProfile.name, studentFirst, cancelDictation, cancelReactionFeedback, campus.data, submitted, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
 
-  const openToolRef = useRef<((section: HubSection) => void) | null>(null);
   const run = useCallback(async (prompt: string, includeReply = false) => {
     const pic = picture;
     const text = prompt.trim() || (pic ? "Can I go to the event in this picture?" : "");
@@ -1602,7 +1606,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [run]);
 
   // A campus tool is its own page: beside the chat on wide screens, over it on narrow ones. No messages, no model call.
-  const openTool = useCallback((section: HubSection, focus?: string, from?: ToolPageState) => {
+  const openTool = useCallback((section: HubSection, focus?: string, from?: ToolPageState, walk?: { to: string; from?: string }) => {
     if (!SECTIONS.some((s) => s.id === section)) return;
     const conversationId = activeConvRef.current.id;
     const key = `${conversationId}:${section}`;
@@ -1613,14 +1617,24 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       : section === "bookings" ? createWorkspaceTask(conversationId, { kind: "library", selection: null }) : null);
     const taskId = task?.id;
     if (taskId) setToolTasks((all) => ({ ...all, [key]: taskId }));
-    setToolPage({ section, conversationId, taskId, focus, from });
+    setToolPage({ section, conversationId, taskId, focus, walk, from });
     setHistoryOpen(false);
   }, [toolTasks]);
   useEffect(() => { openToolRef.current = openTool; }, [openTool]);
   useEffect(() => {
     const select = (event: Event) => openTool((event as CustomEvent<HubSection>).detail);
+    const openDirections = (event: Event) => {
+      const detail = (event as CustomEvent<{ to: string; from?: string }>).detail;
+      if (!detail?.to) return;
+      event.preventDefault();
+      openTool("map", detail.to, undefined, { to: detail.to, from: detail.from });
+    };
     window.addEventListener("compass:select-tool", select);
-    return () => window.removeEventListener("compass:select-tool", select);
+    window.addEventListener("compass:map-directions", openDirections);
+    return () => {
+      window.removeEventListener("compass:select-tool", select);
+      window.removeEventListener("compass:map-directions", openDirections);
+    };
   }, [openTool]);
 
   const urgentDeadlinesCount = useMemo(
@@ -1741,7 +1755,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         <AnimatePresence initial={false}>
           {split && (
             <motion.div key="tool-split" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              <ToolPage section={split.section} focus={split.focus} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} chatHidden={hideSplitChat} onToggleChat={() => setChatHidden((v) => !v)} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => { const prev = split.from ?? null; if (!prev) setChatHidden(false); setToolPage(prev); }} onLeave={dismiss} />
+              <ToolPage section={split.section} focus={split.focus} walk={split.walk} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} chatHidden={hideSplitChat} onToggleChat={() => setChatHidden((v) => !v)} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => { const prev = split.from ?? null; if (!prev) setChatHidden(false); setToolPage(prev); }} onLeave={dismiss} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -1757,7 +1771,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             onCancel={(event) => { event.preventDefault(); event.stopPropagation(); setToolPage(cover.from ?? null); }}
             className="m-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-surface p-0 text-label outline-none"
           >
-            <ToolPage section={cover.section} focus={cover.focus} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => setToolPage(cover.from ?? null)} onLeave={dismiss} />
+            <ToolPage section={cover.section} focus={cover.focus} walk={cover.walk} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => setToolPage(cover.from ?? null)} onLeave={dismiss} />
           </motion.dialog>
         )}
         </AnimatePresence>

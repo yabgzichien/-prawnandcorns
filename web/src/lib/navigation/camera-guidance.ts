@@ -70,7 +70,7 @@ export type RouteCue =
   | { kind: "direction"; degrees: number; remaining: number };
 
 export function routeCue(route: WalkRoute | null, fix: Fix | null, now: number): RouteCue {
-  if (!route || route.roadPreview || !route.points.length) return { kind: "route" };
+  if (!route || route.roadPreview || route.approximateStart || !route.points.length) return { kind: "route" };
   if (!fix || fixIssue(fix, now) || (fix.kind === "device" && (fix.accuracy > 20))) {
     return { kind: "location" };
   }

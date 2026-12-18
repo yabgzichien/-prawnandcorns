@@ -100,6 +100,7 @@ export function searchCampus(query: string, limit = 8): SearchHit[] {
     const name = norm(p.name);
     let score = 0;
     if (id === q) score = 90;
+    else if ((q === "ablock" || q === "blocka") && /^a[1-5]$/.test(id)) score = id === "a1" ? 85 : 70;
     else if (name.includes(q)) score = 55;
     else if (id.startsWith(q)) score = 45;
     else if (norm(p.kind).includes(q)) score = 20;

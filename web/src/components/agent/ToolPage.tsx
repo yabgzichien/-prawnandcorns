@@ -8,10 +8,12 @@ import { useWorkspaceTask } from "@/components/workspace/useWorkspaceTask";
 import { CampusTools } from "./CampusTools";
 
 /** A campus tool as its own page beside the chat, on screens wide enough for two columns. */
-export function ToolPage({ section, focus, taskId, conversationId, backTo, chatHidden = false, onToggleChat, onOpen, onFollow, onBack, onLeave }: {
+export function ToolPage({ section, focus, walk, taskId, conversationId, backTo, chatHidden = false, onToggleChat, onOpen, onFollow, onBack, onLeave }: {
   section: HubSection;
   /** A room or place to show when the map opens. */
   focus?: string;
+  /** Optional walking directions to start immediately when the map opens. */
+  walk?: { to: string; from?: string };
   taskId?: string;
   conversationId: string;
   /** The page a link here was followed from, which Back returns to. Without one, Back returns to the chat. */
@@ -68,9 +70,9 @@ export function ToolPage({ section, focus, taskId, conversationId, backTo, chatH
         </div>
       </div>
       {/* keyed by tool, so each one starts at its top and rises in when you switch tools */}
-      <div key={`${section}:${focus ?? ""}`} onClickCapture={followLink} className="anim-rise min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
+      <div key={`${section}:${focus ?? ""}:${walk?.to ?? ""}:${walk?.from ?? ""}`} onClickCapture={followLink} className="anim-rise min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
         <div className={`mx-auto w-full ${section === "map" && chatHidden ? "max-w-none" : "max-w-6xl"}`}>
-          <ToolView section={section} bookingTab={bookingTab} onBookingTab={setBookingTab} task={task} mapFocus={focus} />
+          <ToolView section={section} bookingTab={bookingTab} onBookingTab={setBookingTab} task={task} mapFocus={focus} mapWalk={walk} />
         </div>
       </div>
     </section>

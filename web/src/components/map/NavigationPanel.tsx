@@ -5,7 +5,7 @@ import { Camera, LocateFixed, Maximize2, Minimize2, Volume2, VolumeX, X } from "
 import { hasInterior } from "@/lib/data/interiors";
 import { routeCue } from "@/lib/navigation/camera-guidance";
 import {
-  fixIssue, isOffWalkingRoute, mapLocationFix, remainingWalkingPath, resolveWalkStop, routeWalk, walkingProgress, walkingSteps, WALK_STOPS,
+  approximateRouteWalk, fixIssue, isOffWalkingRoute, mapLocationFix, remainingWalkingPath, resolveWalkStop, routeWalk, walkingProgress, walkingSteps, WALK_STOPS,
   type Fix, type MapWalk, type WalkRoute,
 } from "@/lib/navigation/route";
 import { CameraDirections } from "./CameraDirections";
@@ -96,10 +96,8 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
   }, [destination, manualStart]);
   const coarseResult = useMemo(() => {
     if (manualStart || tracking.result?.ok || !displayFix || !destination) return null;
-    const pedestrian = routeWalk({ kind: "position", fix: displayFix }, destination, now);
-    if (pedestrian.ok) return pedestrian;
-    const preview = routeWalk({ kind: "position", fix: displayFix }, destination, now, true);
-    return preview.ok ? preview : null;
+    const approx = approximateRouteWalk(displayFix, destination, now);
+    return approx.ok ? approx : null;
   }, [manualStart, tracking.result, displayFix, destination, now]);
   const result = manualStart ? manual : (tracking.result?.ok ? tracking.result : coarseResult ?? tracking.result);
   const route = result?.ok ? result.route : null;
@@ -112,8 +110,12 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
   const voice = useWalkingVoice(route, progress, arrived, live && !camera);
   const status = arrived ? "You’ve reached the mapped outdoor stop."
     : reading && reading.kind !== "fix" ? locationMessages[reading.kind]
+    : route?.approximateStart && route.metres === 0 ? "You appear to be right beside this stop."
+    : gpsIssue === "inaccurate" && route?.approximateStart ? `GPS signal weak. Showing approximate route from ${route.approximateStart}.`
     : gpsIssue === "inaccurate" && coarseResult?.ok ? "GPS signal weak. Showing approximate route."
     : gpsIssue ? fixMessages[gpsIssue]
+    : route?.approximateStart && route.roadPreview ? `Approximate road preview from ${route.approximateStart}. Step outside for live guidance.`
+    : route?.approximateStart ? `Approximate route from ${route.approximateStart}. Step outside for live guidance.`
     : route?.roadPreview ? "Road preview only. Use a safe walkway."
     : result && !result.ok ? routeMessages[result.reason]
     : !reading && locating ? locationMessages.finding
@@ -175,9 +177,9 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
 
           <div className="flex flex-wrap items-center gap-1.5">
             {route && !arrived && <button type="button" onClick={onFullscreen} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs" aria-pressed={fullscreen}>{fullscreen ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}{fullscreen ? "Exit full screen" : "Full screen"}</button>}
-            {live && route && !route.roadPreview && !arrived && <button type="button" onClick={voice.toggle} aria-pressed={voice.enabled} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs">{voice.enabled ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />} Voice</button>}
+            {live && route && !route.roadPreview && !route.approximateStart && !arrived && <button type="button" onClick={voice.toggle} aria-pressed={voice.enabled} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs">{voice.enabled ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />} Voice</button>}
             {arrived && building && hasInterior(building) && <button type="button" onClick={() => onIndoor(building, destination.room ?? null)} className="press btn btn-primary min-h-11">Open indoor map</button>}
-            {!arrived && route && !route.roadPreview && !manualStart && <button type="button" ref={cameraEntry} onClick={() => { setCameraNotice(""); setCamera(true); }} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs"><Camera size={15} aria-hidden /> AR Guidance</button>}
+            {!arrived && route && !route.roadPreview && !route.approximateStart && !manualStart && <button type="button" ref={cameraEntry} onClick={() => { setCameraNotice(""); setCamera(true); }} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs"><Camera size={15} aria-hidden /> AR Guidance</button>}
             {!arrived && route && !route.roadPreview && manualStart && demo && <button type="button" ref={cameraEntry} onClick={() => setCamera(true)} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs">Demo AR Guidance</button>}
             {!arrived && ((to && !attempt && !manualStart) || manualStart || (reading && reading.kind !== "fix" && reading.kind !== "finding" && reading.kind !== "paused" && reading.kind !== "unsupported")) &&
               <button type="button" onClick={start} className={`press btn ${!attempt && !manualStart ? "btn-primary" : "btn-plain"} min-h-10 px-3 py-1.5 text-xs`}><LocateFixed size={15} aria-hidden />{attempt ? "Retry location" : manualStart ? "Use my location" : "Start navigation"}</button>}
@@ -185,6 +187,25 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
             {route && !arrived && <button type="button" onClick={() => onOverview(route)} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs">Overview</button>}
           </div>
           {voice.message && <p role="status" className="text-sm text-label-2">{voice.message}</p>}
+
+          {!arrived && (manualStart || (!route && (gpsIssue === "outside" || (reading && reading.kind !== "fix" && reading.kind !== "finding" && reading.kind !== "paused")))) && (
+            <label className="block space-y-1 text-xs font-medium text-label-2">
+              <span>Preview from a campus stop</span>
+              <select
+                aria-label="Preview from a campus stop"
+                className={fieldClass}
+                value={manualStart}
+                onChange={(event) => {
+                  setTracking(initialTracking);
+                  setManualStart(event.target.value);
+                  if (!event.target.value) setAttempt((current) => current + 1);
+                }}
+              >
+                <option value="">Use live GPS location</option>
+                {WALK_STOPS.map((stop) => <option key={stop.id} value={stop.id}>{stop.label}</option>)}
+              </select>
+            </label>
+          )}
 
           {route && !route.roadPreview && route.points.length > 1 && !arrived && <details className="text-sm">
             <summary className="press min-h-11 cursor-pointer py-2 font-medium">Walking steps</summary>

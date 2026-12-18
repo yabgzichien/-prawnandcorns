@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { createWorkspaceTask, validDestination, type WorkspaceInput } from "@/lib/workspace-task";
 import { createMailTask } from "@/lib/mail-task";
 import { useState } from "react";
-import { ArrowRight, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, MapPin, Pencil, Undo2 } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, MapPin, Navigation, Pencil, Undo2 } from "lucide-react";
+import { resolveWalkStop } from "@/lib/navigation/route";
 import type { AgentCard } from "@/lib/agent";
 import type { CardResolutionState } from "@/lib/chat-history/types";
 import { COURSE_BY_ID } from "@/lib/data/academics";
@@ -189,17 +190,39 @@ export function AgentCardView({
         </div>
       );
 
-    case "room":
+    case "room": {
+      const dest = validDestination(card.room.code) ? card.room.code : card.place.id;
+      const canWalk = Boolean(resolveWalkStop(dest));
+      const walkParams = new URLSearchParams({ section: "map", focus: dest, walkTo: dest, ...(card.from ? { walkFrom: card.from } : {}) });
       return (
         <div className="flex flex-wrap items-center gap-3 min-w-0 py-2">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><MapPin size={20} /></span>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold tracking-[-0.01em]">{card.room.code}</p>
-            <p className="t-caption break-words">{card.place.name}, {card.room.floor}</p>
+            <p className="font-semibold tracking-[-0.01em]">{card.room.code === card.place.id ? card.place.name : card.room.code}</p>
+            <p className="t-caption break-words">{card.room.code === card.place.id ? card.place.blurb : `${card.place.name}, ${card.room.floor}`}</p>
           </div>
-          <WorkspaceAction input={{ kind: "map", destination: validDestination(card.room.code) ? card.room.code : card.place.id }} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href={`/hub?section=map&focus=${card.room.code}`} className="press btn btn-sm btn-primary">Show on map</WorkspaceAction>
+          <div className="flex flex-wrap items-center gap-2">
+            {canWalk && (
+              <Link
+                href={`/hub?${walkParams.toString()}`}
+                onClick={(event) => {
+                  const custom = new CustomEvent("compass:map-directions", { detail: { to: dest, from: card.from }, cancelable: true });
+                  if (!window.dispatchEvent(custom)) {
+                    event.preventDefault();
+                    return;
+                  }
+                  onNavigate();
+                }}
+                className={`press btn btn-sm ${card.navigate ? "btn-primary" : "btn-tint"}`}
+              >
+                <Navigation size={14} aria-hidden /> Get directions
+              </Link>
+            )}
+            <WorkspaceAction input={{ kind: "map", destination: dest }} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href={`/hub?section=map&focus=${encodeURIComponent(dest)}`} className={`press btn btn-sm ${card.navigate && canWalk ? "btn-plain" : "btn-primary"}`}>Show on map</WorkspaceAction>
+          </div>
         </div>
       );
+    }
 
     case "email":
       return <EmailCard card={card} onNavigate={onNavigate} conversationId={lifecycle?.conversationId} />;

@@ -30,7 +30,7 @@ export function fixIssue(fix: Fix, now: number): "stale" | "inaccurate" | "outsi
 
 // A coarse campus position is useful on the map, but never authorizes routing or AR.
 export function mapLocationFix(fix: Fix, now: number): Fix | null {
-  if (!Number.isFinite(fix.accuracy) || fix.accuracy <= 0 || fix.accuracy > 100) return null;
+  if (!Number.isFinite(fix.accuracy) || fix.accuracy <= 0 || fix.accuracy > 150) return null;
   return fixIssue({ ...fix, accuracy: Math.min(fix.accuracy, 35) }, now) === null ? fix : null;
 }
 
@@ -139,6 +139,11 @@ const mappedStops: Waypoint[] = [
 export const WALK_STOPS = mappedStops.filter((entry) => isOutdoorPosition(entry.point) && (entry.roadOnly ? roadGraph : pedestrianGraph).points.has(key(entry.point)));
 
 export type WalkDestination = { label: string; code: string; stop: Waypoint; room?: string; floor?: string };
+
+export function isDirectionsRequest(prompt: string): boolean {
+  return /\b(directions?|how (do|can|to) (i )?get|navigate|guide me|take me|walk(ing)? (to|from|route|path)|way to|route to|path to)\b/i.test(prompt);
+}
+
 export function resolveWalkStop(raw: string): WalkDestination | null {
   const query = raw.trim().toUpperCase();
   if (!query || query.length > 60) return null;
@@ -147,7 +152,8 @@ export function resolveWalkStop(raw: string): WalkDestination | null {
   const hits = searchCampus(query, 25);
   const exactHit = hits.find((hit) => (hit.type === "room" ? hit.room.name : hit.place.name).toUpperCase() === query);
   const room = Object.hasOwn(ROOM_BY_CODE, query) ? ROOM_BY_CODE[query] : exactHit?.type === "room" ? exactHit.room : undefined;
-  const id = query === "D6" ? "CANTEEN" : query === "LIBRARY" ? "A3" : room?.place ?? exactHit?.place.id ?? query;
+  const fallbackHit = hits.find((hit) => WALK_STOPS.some((point) => point.building === hit.place.id));
+  const id = query === "D6" ? "CANTEEN" : query === "LIBRARY" ? "A3" : room?.place ?? exactHit?.place.id ?? (WALK_STOPS.some((point) => point.building === query) ? query : fallbackHit?.place.id ?? query);
   const stop = WALK_STOPS.find((point) => point.building === id);
   if (!stop) return null;
   return { label: room ? `${room.code}, ${room.name}` : PLACE_BY_ID[id].name, code: room?.code ?? id, stop, room: room?.code, floor: room?.floor };
@@ -167,7 +173,7 @@ export function bridgeProgress(point: EN, tolerance = 0.05): number | null {
 
 export type MapWalk = { route: WalkRoute | null; fix: Fix | null; remainingPath?: EN[] };
 
-export type WalkRoute = { points: EN[]; metres: number; usesBridge: boolean; roadPreview?: boolean };
+export type WalkRoute = { points: EN[]; metres: number; usesBridge: boolean; roadPreview?: boolean; approximateStart?: string };
 type Source = { kind: "waypoint"; stop: Waypoint } | { kind: "position"; fix: Fix };
 export type WalkResult = { ok: true; route: WalkRoute } | { ok: false; reason: "missing_path" | "fix" | "off_path" | "disconnected" };
 
@@ -240,6 +246,34 @@ export function routeWalk(source: Source, destination: WalkDestination, now = Da
   return { ok: false, reason: "disconnected" };
 }
 
+/** Map-only route preview when indoors, slightly off-path, or on coarse campus GPS. Never authorizes AR or live turn-by-turn. */
+export function approximateRouteWalk(fix: Fix, destination: WalkDestination, now = Date.now()): WalkResult {
+  if (!mapLocationFix(fix, now)) return { ok: false, reason: "fix" };
+  const clamped: Fix = { ...fix, accuracy: Math.min(fix.accuracy, 35) };
+  if (isOutdoorPosition(fix.point)) {
+    const ped = routeWalk({ kind: "position", fix: clamped }, destination, now);
+    if (ped.ok) return ped;
+    const road = routeWalk({ kind: "position", fix: clamped }, destination, now, true);
+    if (road.ok) return road;
+  }
+  const nearby = WALK_STOPS
+    .map((stop) => ({ stop, gap: distance(fix.point, stop.point) }))
+    .filter(({ gap }) => gap <= 140)
+    .sort((a, b) => a.gap - b.gap);
+  if (!nearby.length) return { ok: false, reason: "off_path" };
+  const pedLimit = Math.min(140, nearby[0].gap + 45);
+  for (const { stop, gap } of nearby) {
+    if (stop.roadOnly || gap > pedLimit) continue;
+    const ped = routeWalk({ kind: "waypoint", stop }, destination, now, false);
+    if (ped.ok) return { ok: true, route: { ...ped.route, approximateStart: stop.label } };
+  }
+  for (const { stop } of nearby) {
+    const road = routeWalk({ kind: "waypoint", stop }, destination, now, true);
+    if (road.ok) return { ok: true, route: { ...road.route, approximateStart: stop.label } };
+  }
+  return { ok: false, reason: "disconnected" };
+}
+
 export const bearing = (a: EN, b: EN) => (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI + 360) % 360;
 
 /** Course over ground, not device compass heading. Never guess while stationary. */
@@ -273,9 +307,9 @@ export function isOffWalkingRoute(route: WalkRoute, fix: Fix): boolean {
   return !!match && match.gap > Math.max(7, Math.min(18, fix.accuracy));
 }
 
-/** Do not visually mark progress on an unverified road, stale fix or off-route reading. */
+/** Do not visually mark progress on an unverified road, approximate start, stale fix or off-route reading. */
 export function remainingWalkingPath(route: WalkRoute | null, fix: Fix | null, now: number): EN[] | undefined {
-  if (!route || route.roadPreview || !fix || fixIssue(fix, now) || !isOutdoorPosition(fix.point)) return undefined;
+  if (!route || route.roadPreview || route.approximateStart || !fix || fixIssue(fix, now) || !isOutdoorPosition(fix.point)) return undefined;
   const match = matchRoute(route, fix.point);
   if (!match || match.gap > Math.max(7, Math.min(18, fix.accuracy))) return undefined;
   const a = route.points[match.index], b = route.points[match.index + 1];
@@ -283,7 +317,7 @@ export function remainingWalkingPath(route: WalkRoute | null, fix: Fix | null, n
 }
 
 export function walkingProgress(route: WalkRoute | null, fix: Fix | null, now: number) {
-  if (!route || route.roadPreview || !fix || fixIssue(fix, now) || !isOutdoorPosition(fix.point)) return null;
+  if (!route || route.roadPreview || route.approximateStart || !fix || fixIssue(fix, now) || !isOutdoorPosition(fix.point)) return null;
   const match = matchRoute(route, fix.point);
   if (!match || match.gap > Math.max(7, Math.min(18, fix.accuracy))) return null;
   let index = match.index;

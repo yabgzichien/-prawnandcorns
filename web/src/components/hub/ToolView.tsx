@@ -29,6 +29,7 @@ export function ToolView({
   libraryKey,
   task,
   mapFocus,
+  mapWalk,
 }: {
   section: HubSection;
   bookingTab?: BookingTab;
@@ -36,11 +37,12 @@ export function ToolView({
   libraryKey?: string;
   task?: WorkspaceTask | null;
   mapFocus?: string;
+  mapWalk?: { to: string; from?: string } | null;
 }) {
   switch (section) {
     case "timetable": return task?.kind === "timetable" ? <TimetableView initialDay={task.day} onDayChange={day => updateWorkspaceContext(task.id, { kind: "timetable", day })} /> : <TimetableView />;
     case "assignments": return task?.kind === "assignments" ? <AssignmentsView initialAssignmentIds={task.assignmentIds} initialShowAll={task.showAll} initialFilter={task.filter} onContextChange={(showAll, filter) => updateWorkspaceContext(task.id, { kind: "assignments", showAll, filter })} /> : <AssignmentsView />;
-    case "map": return task?.kind === "map" ? <MapView embedded initialFocus={mapFocus ?? task.destination} onDestinationChange={destination => updateWorkspaceContext(task.id, { kind: "map", destination })} /> : <MapView embedded initialFocus={mapFocus} />;
+    case "map": return task?.kind === "map" ? <MapView embedded initialFocus={mapFocus ?? task.destination} initialWalk={mapWalk} onDestinationChange={destination => updateWorkspaceContext(task.id, { kind: "map", destination })} /> : <MapView embedded initialFocus={mapFocus} initialWalk={mapWalk} />;
     case "courses": return <CoursesView />;
     case "clubs": return <ClubsView />;
     case "finance": return <FinanceView />;

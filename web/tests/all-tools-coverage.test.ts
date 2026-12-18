@@ -89,4 +89,25 @@ test("every registered tool in TOOL_EFFECTS executes cleanly via createDemoExecu
 
   const appRes = await executor("get_event_applications", {});
   assert.equal(appRes.card?.kind, "event-status");
+
+  // Spot-check campus directions tool returning a navigable room card
+  const dirExec = createDemoExecutor({
+    prompt: "how do I get to A1",
+    context,
+    apiKey: "",
+    model: "gemini-2.5-flash",
+    searchKnowledge: (q) => searchKnowledge(q, index),
+  });
+  const a1Res = await dirExec("find_demo_room", { query: "A1", navigate: true });
+  assert.equal(a1Res.card?.kind, "room");
+  if (a1Res.card?.kind === "room") {
+    assert.equal(a1Res.card.place.id, "A1");
+    assert.equal(a1Res.card.navigate, true);
+  }
+  const b1Res = await dirExec("find_demo_room", { query: "B1" });
+  assert.equal(b1Res.card?.kind, "room");
+  if (b1Res.card?.kind === "room") {
+    assert.equal(b1Res.card.place.id, "B1");
+    assert.equal(b1Res.card.navigate, true);
+  }
 });

@@ -397,6 +397,41 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Fix indoor/3D campus location and walking routes, agent map directions, and Android Chrome AR launch
+
+- Files: `web/src/lib/navigation/route.ts`, `web/src/lib/navigation/camera-guidance.ts`, `web/src/components/map/Campus3D.tsx`, `web/src/components/map/CampusCanvas.tsx`, `web/src/components/map/NavigationPanel.tsx`, `web/src/components/map/MapView.tsx`, `web/src/lib/data/campus.ts`, `web/src/lib/agent.ts`, `web/src/lib/gemini-agent.ts`, `web/src/lib/gemini-tools.ts`, `web/src/components/agent/AgentPanel.tsx`, `web/src/components/agent/ToolPage.tsx`, `web/src/components/hub/ToolView.tsx`, `web/src/components/agent/Cards.tsx`, `web/src/components/map/CampusArEntry.tsx`, `web/src/components/map/WebXrCampusAr.ts`, `web/next.config.ts`, `web/tests/camera-guidance.test.ts`, `web/tests/all-tools-coverage.test.ts`, `web/tests-e2e/walking-navigation.spec.ts`, and this handoff.
+- Campus location and indoor routing: rendered the 3D user location marker as a screen-sized white-ringed blue dot sprite (`depthTest={false}`, `renderOrder={25}`) and accuracy ring (`depthTest={false}`) in `Campus3D.tsx` so it is no longer hidden underneath building meshes or tiny from top-down view. Added `approximateRouteWalk` in `route.ts` and wired it into `NavigationPanel.tsx` so indoor campus positions (such as inside residences D1 to D5 or LY blocks) and coarse campus GPS (36 to 150 m) show a clearly labelled approximate dashed walking route from the nearest mapped outdoor stop while keeping live turn-by-turn progress and AR Guidance strictly gated on outdoor verified pedestrian fixes. Added a compact starting-point selector when live GPS is off-campus or unavailable.
+- Agent campus directions: fixed the block-code hyphen regex in `agent.ts` (previously turned `A1`/`B1` into `A-1`/`B-1`), added `A block` matching in `campus.ts` and broader `resolveWalkStop` fallback in `route.ts`, returned navigable `room` cards from both Demo mode (`agent.ts`) and AI mode (`find_demo_room` in `gemini-tools.ts` / `gemini-agent.ts`), and wired `AgentPanel.tsx` -> `ToolPage.tsx` -> `ToolView.tsx` -> `MapView.tsx` (`initialWalk`) plus a `Get directions` button in `Cards.tsx` so asking "how do I get to A1" or "how do I get to B1" immediately opens the campus map with the walking path.
+- Android Chrome AR fix: added `Content-Type: model/gltf-binary` and `Access-Control-Allow-Origin: *` headers for `/ar/*.glb` in `next.config.ts`; stopped Android Scene Viewer from requesting the 28 to 29 MB detailed GLB files (which exceed Scene Viewer's 15 MB hard limit) so Android defaults to the 460 KB `compass-campus.glb`; added in-Chrome WebXR `immersive-ar` playback (`WebXrCampusAr.ts`, requesting the session synchronously on tap before lazy-loading Three.js) when `navigator.xr.isSessionSupported('immersive-ar')` is true on Android Chrome, with fallback to the 460 KB Scene Viewer intent.
+- Verified: `cd web && npm run check:copy` passed; `npx tsc --noEmit` passed; `npm test` passed (688 tests: 685 passed, 0 failed, 3 skipped, including new `approximateRouteWalk` and `find_demo_room` direction tests); `npm run lint` passed (0 errors, 9 pre-existing warnings); `npm run build` passed; Playwright Chromium `tests-e2e/walking-navigation.spec.ts` against `next start` passed all 22/22 tests (including indoor D3 to A5 routing, asking Compass "how do I get to A1" to open walking navigation, and `/ar/compass-campus.glb` headers).
+- Not verified: physical Android device in Chrome over HTTPS (WebXR camera passthrough and Google Scene Viewer intent handoff), physical iOS Quick Look, real live LLM round-trip with `find_demo_room`, and the remaining non-map Playwright spec files.
+
+### 15 Dec 2026, Restore solid Frontend to AI APIs arrow without label in tech_architecture_stack.png
+
+- Files: `docs/figures/tech_architecture_stack.png`, `proposal-reference-bundle/tech_architecture_stack.png`, `Proposal.md`, `Proposal for Agentic AI Competition.docx`, and this handoff.
+- Removed the `ephemeral token (Live)` text and replaced the dashed Frontend to AI APIs arrow with the standard solid arrow style while keeping the Backend to AI APIs arrow. Synced into `proposal-reference-bundle/tech_architecture_stack.png`, `Proposal.md` (`image7`), and `Proposal for Agentic AI Competition.docx` (`word/media/image4.png`).
+- Verified: visually inspected the rendered PNG (`2988x1629`), confirmed `Proposal.md` and `Proposal for Agentic AI Competition.docx` updated cleanly, and ran `cd web && npm run check:copy`.
+- Not verified: `Proposal for Agentic AI Competition.pdf` was not re-exported and `docs/TECH_ARCHITECTURE.docx` was not rebuilt.
+
+### 15 Dec 2026, Fix architecture diagram data flow in tech_architecture_stack.png, Proposal.md, and DOCX
+
+- Files: `docs/figures/tech_architecture_stack.png`, `proposal-reference-bundle/tech_architecture_stack.png`, `Proposal.md`, `Proposal for Agentic AI Competition.docx`, and this handoff.
+- Updated `docs/figures/tech_architecture_stack.png` so the architecture flow matches the codebase: added a solid Backend to AI APIs arrow while keeping the solid Frontend to AI APIs arrow (for Gemini Live) without extra label text. Synced the updated figure into `proposal-reference-bundle/tech_architecture_stack.png`, `Proposal.md` (`image7`), and `Proposal for Agentic AI Competition.docx` (`word/media/image4.png`).
+- Verified: visually inspected the rendered PNG (`2988x1629`), confirmed `Proposal.md` and `Proposal for Agentic AI Competition.docx` updated cleanly, and ran `cd web && npm run check:copy`.
+- Not verified: `Proposal for Agentic AI Competition.pdf` was not re-exported (`soffice` is not installed in this environment), `docs/TECH_ARCHITECTURE.docx` was not rebuilt, and Word desktop rendering was not checked.
+
+### 14 Dec 2026, Group proposal audit rules, rubric, and reference files
+
+- Files: `proposal-reference-bundle/` (`XMUM_AI_Agent_Innovation_Competition_2026_Handbook.md`, `AGENTS.md`, `UX_GUIDELINES.md`, `HANDOFF.md`, `tech_architecture_stack.png`, `TECH_ARCHITECTURE.docx`, `RAG_AND_SOURCES.docx`, `proposal_audit.md`, `PROMPT.md`) and this handoff.
+- Copied the competition handbook, copy/repo rules, architecture/RAG reference docs, proposal audit report, and teammate AI prompt into `proposal-reference-bundle/` at the repository root without moving or altering the original files.
+- Verified: `cd web && npm run check:copy` passed; `cd web && npm test` ran during the proposal audit earlier in this session (687 tests: 684 passed, 0 failed, 3 skipped). Application code and tests were not modified, so `npm run lint`, `npm run build`, and `npm run test:e2e` were not run.
+
+### 13 Dec 2026, Add Example Task DOCX with Read-Check-Propose-Approve screenshots
+
+- Files: `example_task_read_check_propose_approve.docx`, `step1_read.png`, `step2_check.png`, `step3_propose.png`, `step4_approve.png`, and this handoff.
+- Generated `example_task_read_check_propose_approve.docx` and saved the four captured screenshots (`step1_read.png`, `step2_check.png`, `step3_propose.png`, `step4_approve.png`) at the repository root for the Example Task table (`Read`, `Check`, `Propose`, `Approve`) from the live local Lab 6 deadline extension flow.
+- Verified: all five files exist at the repository root; no application code or tests were modified, so `npm test`, `npm run lint`, and `npm run build` were not run.
+
 ### 11 Dec 2026, Road-closure trigger demo and Compass agent prompt handling
 
 - Files: `web/src/lib/data/inbox.ts`, `web/src/lib/data/construction.ts`, `web/src/lib/world/events.ts`, `web/src/lib/agent.ts`, `web/src/components/agent/AgentPanel.tsx`, `web/tests/world.test.ts`, and this handoff.

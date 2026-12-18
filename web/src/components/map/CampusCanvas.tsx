@@ -498,7 +498,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
           {/* the walking route sits on the paths, under the buildings, with a light casing so it reads on any ground */}
           {walk?.route && walk.route.points.length > 1 && <path d={D(walk.route.points)} fill="none" stroke="#ffffff" strokeOpacity={0.9} strokeWidth={7.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           {walk?.route && walk.route.points.length > 1 && (
-            <path data-walk-route="2d" d={D(walk.route.points)} fill="none" stroke={walk.route.roadPreview ? "#d97706" : walk.remainingPath ? "#94a3b8" : "#146ada"} strokeDasharray={walk.route.roadPreview ? "7 5" : undefined} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+            <path data-walk-route="2d" d={D(walk.route.points)} fill="none" stroke={walk.route.roadPreview ? "#d97706" : walk.remainingPath ? "#94a3b8" : "#146ada"} strokeDasharray={walk.route.roadPreview || walk.route.approximateStart ? "7 5" : undefined} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
           {walk?.remainingPath && walk.remainingPath.length > 1 && <path data-walk-remaining="2d" d={D(walk.remainingPath)} fill="none" stroke="#146ada" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           {/* sun shadows: length from each building's approximate height, direction from the 3D map's day sun */}

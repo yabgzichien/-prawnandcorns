@@ -5,6 +5,7 @@ import { isUpcomingCampusEventsQuery, upcomingCampusEvents } from "./events/upco
 import { findClubs, getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
 import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus, type Place, type Room } from "./data/campus";
+import { isDirectionsRequest, resolveWalkStop } from "./navigation/route";
 import { CONSTRUCTION_ZONES } from "./data/construction.ts";
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
 import { WIDGET_META, type WidgetPref } from "./state";
@@ -91,7 +92,7 @@ export type AgentCard =
   | { kind: "deadlines"; items: Assignment[] }
   | { kind: "class"; session: ClassSession; notice?: Notice; makeup?: ClassSession; next?: ClassSession }
   | { kind: "schedule"; label: string; items: ClassSession[] }
-  | { kind: "room"; room: Room; place: Place }
+  | { kind: "room"; room: Room; place: Place; navigate?: boolean; from?: string }
   | { kind: "email"; draft: Draft; need: string; clarified?: boolean }
   | { kind: "guided-questions"; request: GuidedCommunication }
   | { kind: "model-questions"; request: ModelGuidedRequest }
@@ -280,7 +281,7 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (!isMail && (layoutTarget || (aliasHit && (layoutVerb || exclusiveWidgets || explicitPlacement)))) return "layout";
   if (has(t, /\b(draft|write|compose)\b.*\b(email|e-mail|mail|message|letter)\b|\b(email|e-mail)\b/)) return "email";
   if (has(t, /\b(exams?|finals?|mid-?terms?|revision week|study week|exam weeks?|exam timetable)\b/)) return "exams";
-  if (has(t, /\b(where|locate|find|directions?|how (do|to) (i )?get)\b/) || has(t, /\b[a-d]\d?-?(g\d{2}|l\d|\d{3}|lib|hall)\b/i)) return "room";
+  if (has(t, /\b(where|locate|find|directions?|how (do|can|to) (i )?get|(navigate|guide me|take me|way|route|path|walk)\s+to)\b/) || has(t, /\b[a-d]\d?-?(g\d{2}|l\d|\d{3}|lib|hall)\b/i)) return "room";
   if (has(t, /\b(next|upcoming)\b.*\b(class|lecture|lesson|tutorial|lab)\b|\bwhat('?s| is) (on|next)\b(?!.*tomorrow)/)) return "next";
   if (has(t, /\b(cancel|cancelled|canceled|still on|still happening|replacement|re-?schedul|moved|changed|make-?up|is my .* class)\b/)) return "class";
   if (has(t, /\b(due|deadline|deadlines|assignment|assignments|homework|submit|moodle|quiz)\b/)) return "deadlines";
@@ -1013,17 +1014,25 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       }
 
       case "room": {
-        yield { type: "plan", steps: ["Work out which place you mean", "Look it up in the campus directory", "Prepare a map link"] };
+        const wantsDirections = isDirectionsRequest(prompt);
+        yield { type: "plan", steps: ["Work out which place you mean", "Look it up in the campus directory", wantsDirections ? "Open walking directions on the map" : "Prepare a map link"] };
         yield { type: "step", index: 0 };
         let query = prompt;
+        let fromCode: string | undefined;
+        const fromTo = prompt.match(/\bfrom\s+([a-z0-9\s&-]{2,30}?)\s+to\s+([a-z0-9\s&-]{2,30})/i);
+        const targetText = fromTo ? fromTo[2] : prompt;
+        if (fromTo) {
+          const origin = resolveWalkStop(fromTo[1].replace(/\b(the|block)\b/gi, "").trim()) ?? resolveWalkStop(fromTo[1].trim());
+          if (origin) fromCode = origin.code;
+        }
         const nextMention = has(t, /\bnext class\b|\bmy class\b/);
         if (nextMention) query = upcomingClasses(DEMO_NOW, CLASSES)[0].room;
         else {
-          const code = prompt.match(/\b([a-dA-D]\d?-?(?:[gG]\d{2}|[lL]\d|\d{3}|[lL][iI][bB]|[sS]\d{2}))\b/);
-          const place = prompt.match(/\b(library|canteen|cafe|café|gym|court|courts|track|statue|gate|hall|[a-d]\d{1})\b/i);
-          query = code?.[1] ?? place?.[1] ?? prompt.replace(/\b(where|is|the|find|locate|how|do|i|get|to)\b/gi, "").trim();
+          const code = targetText.match(/\b([a-dA-D]\d-?(?:[gG]\d{2}|[lL]\d|\d{3}|[lL][iI][bB]|[sS]\d{2}|[hH][aA][lL][lL]))\b/);
+          const place = targetText.match(/\b(library|canteen|cafeteria|lakefront|cafe|café|gym|sports complex|courts?|track|statue|tan kah kee|guard house|gate|hall|block\s*[a-d]\d?|a\s*block|ly\d|[a-d]\d)\b/i);
+          query = code?.[1] ?? place?.[1] ?? targetText.replace(/\b(where|is|the|find|locate|how|do|can|i|get|to|directions?|navigate|guide|me|take|walk|way|route|path|please|building)\b/gi, "").trim();
         }
-        const norm = query.replace(/^([a-dA-D]\d?)(?=[gGlL\d])/, "$1-").toUpperCase();
+        const norm = query.replace(/^([a-dA-D]\d)(?=(?:[gGlLsS]\d|\d{3}|lib\b|hall\b))/i, "$1-").replace(/\s+/g, " ").trim().toUpperCase();
         yield { type: "step", index: 1 };
         const hit = yield* tool("campus.search", `"${norm}"`, () => {
           const hits = searchCampus(norm, 3);
@@ -1034,15 +1043,27 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "step", index: 2 };
         yield* tool("map.build_link", hit ? (hit.type === "room" ? hit.room.code : hit.place.id) : "Unknown", () => ({ output: "Ready", value: true }), signal);
         if (!hit) {
-          yield* say("I couldn't find that place. Try a room code like **A3-G01**, or a place like *Library* or *Canteen*.", signal);
-          yield { type: "card", card: { kind: "suggest", prompts: ["Where is A5-L2?", "Where is the canteen?"] } };
+          yield* say("I couldn't find that place. Try a block like **A1** or **B1**, a room code like **A3-G01**, or a place like *Library* or *Canteen*.", signal);
+          yield { type: "card", card: { kind: "suggest", prompts: ["How do I get to A1?", "How do I get to B1?"] } };
         } else if (hit.type === "room") {
-          yield* say(`**${hit.room.code}** is the ${hit.room.name} in **${hit.place.name}**, ${hit.room.floor.toLowerCase()}${hit.room.seats ? ` (${hit.room.seats} seats)` : ""}. Tap the button to see it on the map.`, signal);
-          yield { type: "card", card: { kind: "room", room: hit.room, place: hit.place } };
+          const canWalk = wantsDirections && Boolean(resolveWalkStop(hit.room.code));
+          yield* say(
+            canWalk
+              ? `Opening walking directions to **${hit.room.code}** (${hit.place.name}, ${hit.room.floor.toLowerCase()}) on the campus map.`
+              : `**${hit.room.code}** is the ${hit.room.name} in **${hit.place.name}**, ${hit.room.floor.toLowerCase()}${hit.room.seats ? ` (${hit.room.seats} seats)` : ""}. Tap the button to see it on the map.`,
+            signal,
+          );
+          yield { type: "card", card: { kind: "room", room: hit.room, place: hit.place, ...(canWalk ? { navigate: true } : {}), ...(fromCode ? { from: fromCode } : {}) } };
         } else {
-          yield* say(`**${hit.place.name}**: ${hit.place.blurb.toLowerCase()}. Open the map to see where it is.`, signal);
-          const r = Object.values(ROOM_BY_CODE).find((x) => x.place === hit.place.id);
-          yield { type: "card", card: { kind: "room", room: r ?? { code: hit.place.id, place: hit.place.id, floor: "Unknown", name: hit.place.name, type: "Hall" }, place: hit.place } };
+          const canWalk = wantsDirections && Boolean(resolveWalkStop(hit.place.id));
+          yield* say(
+            canWalk
+              ? `Opening walking directions to **${hit.place.name}** on the campus map.`
+              : `**${hit.place.name}**: ${hit.place.blurb.toLowerCase()}. Open the map to see where it is.`,
+            signal,
+          );
+          const placeRoom: Room = { code: hit.place.id, place: hit.place.id, floor: "Campus building", name: hit.place.name, type: "Hall" };
+          yield { type: "card", card: { kind: "room", room: placeRoom, place: hit.place, ...(canWalk ? { navigate: true } : {}), ...(fromCode ? { from: fromCode } : {}) } };
         }
         break;
       }

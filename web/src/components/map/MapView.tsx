@@ -56,7 +56,7 @@ function modeForLocalTime(date = new Date()): Mode {
   return "night";
 }
 
-export function MapView({ embedded = false, initialFocus, onDestinationChange }: { embedded?: boolean; initialFocus?: string | null; onDestinationChange?: (destination: string | null) => void }) {
+export function MapView({ embedded = false, initialFocus, initialWalk, onDestinationChange }: { embedded?: boolean; initialFocus?: string | null; initialWalk?: { to: string; from?: string } | null; onDestinationChange?: (destination: string | null) => void }) {
   const params = useSearchParams();
   const [openingFocus] = useState(initialFocus);
   const manualSelection = useRef(false);
@@ -64,9 +64,11 @@ export function MapView({ embedded = false, initialFocus, onDestinationChange }:
   const disclosureTransition = {duration:reduceMotion ? 0 : 0.24,ease:[0.2,0.8,0.25,1] as const};
   const trip = useMemo(() => campusTrip(params.get("from"), params.get("via"), params.get("to"), params.get("outbound"), params.get("onward")), [params]);
   const [dismissedTrip, setDismissedTrip] = useState<string | null>(null);
-  const [walking, setWalking] = useState(() => params.get("walkTo") ? {
-    to: params.get("walkTo") ?? "", from: params.get("walkFrom") ?? "", startWithLocation: !params.get("walkFrom"),
-  } : null);
+  const [walking, setWalking] = useState(() => {
+    const to = initialWalk?.to || params.get("walkTo") || "";
+    const from = initialWalk?.from || params.get("walkFrom") || "";
+    return to ? { to, from, startWithLocation: !from } : null;
+  });
   const [walk, setWalk] = useState<MapWalk>({ route: null, fix: null });
   const [locateAttempt, setLocateAttempt] = useState(0);
   const [passiveFix, setPassiveFix] = useState<Fix | null>(null);
