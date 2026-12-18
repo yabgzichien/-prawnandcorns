@@ -203,7 +203,7 @@ export function Atmosphere({ look, mode, lite = false }: { look: ModeLook; mode:
   return (
     <>
       <Sky look={look} />
-      <hemisphereLight args={[look.hemiSky, look.hemiGround, look.hemiIntensity]} />
+      <hemisphereLight args={[look.hemiSky, look.hemiGround, lite ? look.hemiIntensity + look.env * 0.65 : look.hemiIntensity]} />
       <directionalLight
         position={look.sunPos}
         color={look.sun}
@@ -219,7 +219,7 @@ export function Atmosphere({ look, mode, lite = false }: { look: ModeLook; mode:
         shadow-bias={-0.0004}
         shadow-normalBias={0.04}
       />
-      <Environment key={mode} resolution={64} frames={1} environmentIntensity={look.env}>
+      {!lite && <Environment key={mode} resolution={64} frames={1} environmentIntensity={look.env}>
         <Lightformer form="rect" color={look.skyTop} intensity={1.2} scale={[400, 400, 1]} position={[0, 120, 0]} />
         <Lightformer form="rect" color={look.skyHorizon} intensity={2} scale={[400, 40, 1]} position={[0, 15, -180]} />
         <Lightformer form="rect" color={look.skyHorizon} intensity={2} scale={[400, 40, 1]} position={[-180, 15, 0]} />
@@ -230,7 +230,7 @@ export function Atmosphere({ look, mode, lite = false }: { look: ModeLook; mode:
           scale={30}
           position={sunDir.clone().multiplyScalar(160).toArray()}
         />
-      </Environment>
+      </Environment>}
       {look.clouds && <Clouds color={look.clouds} />}
       {look.stars && !lite && <Stars radius={300} depth={80} count={1200} factor={7} saturation={0} fade speed={0.4} />}
     </>

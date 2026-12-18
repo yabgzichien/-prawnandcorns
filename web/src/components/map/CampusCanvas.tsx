@@ -214,8 +214,15 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
 
   const stopAnims = () => { anims.current.forEach((a) => a.stop()); anims.current = []; };
 
+  const worldEls = useRef<Array<{ el: SVGGElement; wx: number; wy: number }>>([]);
+  const paintRaf = useRef<number | null>(null);
+  const lastScaleText = useRef("");
+  const lastScalePx = useRef(-1);
+  const lastCourse = useRef(NaN);
+
   // The scene transform and world-anchored labels/pins are written straight to the DOM : no React render per frame.
   const paint = useCallback(() => {
+    paintRaf.current = null;
     const s = sc.get(), x = tx.get(), y = ty.get();
     const { course, pivot } = rotation.current;
     const radians = -course * Math.PI / 180;
@@ -223,25 +230,48 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     const px = pivot?.[0] ?? 0, py = -(pivot?.[1] ?? 0);
     const ox = x + s * (px - cos * px + sin * py), oy = y + s * (py - sin * px - cos * py);
     g.current?.setAttribute("transform", `matrix(${s*cos} ${s*sin} ${-s*sin} ${s*cos} ${ox} ${oy})`);
-    svg.current?.querySelectorAll<SVGGElement>("[data-world]").forEach((el) => {
-      const [wx, wy] = el.dataset.world!.split(",").map(Number);
+    for (const { el, wx, wy } of worldEls.current) {
       el.setAttribute("transform", `translate(${s * (cos * wx - sin * wy) + ox} ${s * (sin * wx + cos * wy) + oy})`);
-    });
+    }
     // scale bar and north arrow follow the zoom and the travel-up rotation
     const bar = niceScale(s);
-    if (scaleBar.current) scaleBar.current.style.width = `${bar.px}px`;
-    if (scaleText.current) scaleText.current.textContent = bar.metres >= 1000 ? `${bar.metres / 1000} km` : `${bar.metres} m`;
-    if (northArrow.current) northArrow.current.style.transform = `rotate(${-course}deg)`;
+    if (scaleBar.current && lastScalePx.current !== bar.px) {
+      lastScalePx.current = bar.px;
+      scaleBar.current.style.width = `${bar.px}px`;
+    }
+    const nextText = bar.metres >= 1000 ? `${bar.metres / 1000} km` : `${bar.metres} m`;
+    if (scaleText.current && lastScaleText.current !== nextText) {
+      lastScaleText.current = nextText;
+      scaleText.current.textContent = nextText;
+    }
+    if (northArrow.current && lastCourse.current !== course) {
+      lastCourse.current = course;
+      northArrow.current.style.transform = `rotate(${-course}deg)`;
+    }
   }, [sc, tx, ty]);
+  // Coalesce simultaneous tx/ty/sc updates (pinch-zoom, diagonal pan) into one DOM write per animation frame.
+  const schedulePaint = useCallback(() => {
+    if (paintRaf.current !== null) return;
+    paintRaf.current = requestAnimationFrame(paint);
+  }, [paint]);
+  useEffect(() => () => { if (paintRaf.current !== null) cancelAnimationFrame(paintRaf.current); }, []);
   useLayoutEffect(() => { rotation.current = { course, pivot }; paint(); }, [course, pivot, paint]);
-  useMotionValueEvent(tx, "change", paint);
-  useMotionValueEvent(ty, "change", paint);
+  useMotionValueEvent(tx, "change", schedulePaint);
+  useMotionValueEvent(ty, "change", schedulePaint);
   useMotionValueEvent(sc, "change", (s) => {
-    paint();
+    schedulePaint();
     const b = s < 0.8 ? 0 : s < 1.6 ? 1 : s < 3.2 ? 2 : 3;
     setBucket((o) => (o === b ? o : b));
   });
-  useLayoutEffect(paint); // labels re-mount on state changes; re-apply their transforms
+  useLayoutEffect(() => {
+    const items: Array<{ el: SVGGElement; wx: number; wy: number }> = [];
+    svg.current?.querySelectorAll<SVGGElement>("[data-world]").forEach((el) => {
+      const [wx, wy] = el.dataset.world!.split(",").map(Number);
+      items.push({ el, wx, wy });
+    });
+    worldEls.current = items;
+    paint();
+  }); // labels re-mount on state changes; refresh cached refs and re-apply transforms
 
   /** Pan limits at scale s: keep at least 30% of the viewport covered by campus. */
   const bounds = useCallback((s: number) => {

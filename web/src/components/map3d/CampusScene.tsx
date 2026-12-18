@@ -42,9 +42,9 @@ const START_NARROW: CameraView = {
 };
 /** Containers this wide or narrower start from the wider top-down view. */
 const NARROW_PX = 768;
-// Cap DPR to 1.5 (1.25 in lite) so Retina laptops and phones stay smooth without over-shading.
+// Cap DPR to 1.5 on desktop and 1 on phones (lite) so mobile GPUs avoid 1.56x-9x over-shading.
 const MAP_DPR_FULL: [number, number] = [1, 1.5];
-const MAP_DPR_LITE: [number, number] = [1, 1.25];
+const MAP_DPR_LITE: [number, number] = [1, 1];
 
 type Start = CameraView & { intro: boolean };
 
@@ -399,6 +399,7 @@ export default function CampusScene({
             ref={controlsRef}
             makeDefault
             enableDamping
+            dampingFactor={isLite ? 0.14 : 0.08}
             enabled={interactive}
             zoomToCursor
             minDistance={6}

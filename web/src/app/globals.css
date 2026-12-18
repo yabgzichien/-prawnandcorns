@@ -607,6 +607,15 @@ body {
   border: 1px solid var(--sep);
   box-shadow: inset 0 1px 0 var(--hairline-top), var(--shadow-lg);
 }
+/* Avoid expensive per-frame backdrop-filter GPU readbacks over the live WebGL/SVG map on phones. */
+@media (max-width: 1023px) {
+  [data-campus-map-viewport="true"] .glass,
+  [data-campus-map-viewport="true"] .glass-thick {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+  }
+}
 
 /* Press feedback lands on pointer-down, instantly. */
 .press { transition: transform 120ms ease-out, background-color 120ms ease-out, opacity 120ms; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

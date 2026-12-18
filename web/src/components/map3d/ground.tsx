@@ -46,7 +46,7 @@ import { sportsEmission } from "./sportsLighting";
 
 // canvas px per world unit (balanced for fast startup and crisp top-down map rendering)
 const PX_FULL = 14;
-const PX_LITE = 9;
+const PX_LITE = 7;
 
 /** The darker outline on each side of a walkway (world units, about 1.1 m). */
 const PATH_EDGE = 0.16;
@@ -294,13 +294,23 @@ function makeGroundTexture(lite: boolean): THREE.CanvasTexture {
 
   // soft shade under trees and buildings (cheap ambient occlusion)
   const trees = lite ? [...thinForLite(campusTrees()), ...thinForLite(plantation())] : [...campusTrees(), ...plantation()];
-  for (const t of trees) {
-    const rad = (t.kind === "oil" ? 1.9 : t.kind === "palm" ? 1.2 : 1.6) * t.s;
-    const g = ctx.createRadialGradient(t.x, t.z, 0, t.x, t.z, rad);
-    g.addColorStop(0, "rgba(0,0,0,0.3)");
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(t.x - rad, t.z - rad, rad * 2, rad * 2);
+  if (lite) {
+    ctx.fillStyle = "rgba(0,0,0,0.16)";
+    for (const t of trees) {
+      const rad = (t.kind === "oil" ? 1.7 : t.kind === "palm" ? 1.05 : 1.4) * t.s;
+      ctx.beginPath();
+      ctx.arc(t.x, t.z, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    for (const t of trees) {
+      const rad = (t.kind === "oil" ? 1.9 : t.kind === "palm" ? 1.2 : 1.6) * t.s;
+      const g = ctx.createRadialGradient(t.x, t.z, 0, t.x, t.z, rad);
+      g.addColorStop(0, "rgba(0,0,0,0.3)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(t.x - rad, t.z - rad, rad * 2, rad * 2);
+    }
   }
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.45)";
@@ -329,7 +339,7 @@ function makeGroundTexture(lite: boolean): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = lite ? 4 : 8;
+  tex.anisotropy = lite ? 2 : 8;
   return tex;
 }
 

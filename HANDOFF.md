@@ -407,6 +407,15 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Optimize mobile 2D and 3D campus map performance
+
+- Files: `web/src/components/map/NavigationPanel.tsx`, `web/src/components/map/CampusCanvas.tsx`, `web/src/components/map/MapView.tsx`, `web/src/components/map3d/CampusScene.tsx`, `web/src/components/map3d/atmosphere.tsx`, `web/src/components/map3d/ground.tsx`, `web/src/components/map3d/vegetation.tsx`, `web/src/app/globals.css`, `web/tests-e2e/walking-navigation.spec.ts`, and this handoff.
+- Navigation stability: decoupled `coarseResult` from the 800 ms freshness clock and deduplicated `onFit` by route key in `NavigationPanel.tsx` so indoor or weak-GPS navigation no longer re-renders `MapView`/`Campus3D` or restarts the 3D camera `Flyer` spring every 800 ms.
+- 2D map smoothness: cached `[data-world]` label elements and parsed coordinates in `CampusCanvas.tsx`, coalesced simultaneous `tx`/`ty`/`sc` changes into a single `requestAnimationFrame` paint per frame, and skipped redundant scale-bar/north-arrow DOM writes. Hid the 2D SVG layer (`invisible`) in `MapView.tsx` while 3D is active so phones skip compositing it behind WebGL.
+- Mobile 3D GPU and startup cost: set `MAP_DPR_LITE` to `[1, 1]` and faster damping in `CampusScene.tsx`; skipped `<Environment>` PMREM IBL sampling in `lite` mode in `atmosphere.tsx` (compensated via hemisphere light); lowered `PX_LITE` from 9 to 7, anisotropy to 2, and replaced per-tree radial gradients with simple translucent discs in `lite` mode in `ground.tsx`; halved palm frond segments and disabled bush shadows in `lite` mode in `vegetation.tsx`; disabled `backdrop-filter` blur on floating map-viewport `.glass`/`.glass-thick` controls below 1024 px in `globals.css` to avoid per-frame WebGL/SVG GPU readbacks.
+- Verified: `cd web && npm run check:copy` passed; `npx tsc --noEmit` passed; `npm test` passed; `npm run lint` passed (0 errors); `npm run build` passed; Playwright Chromium `tests-e2e/walking-navigation.spec.ts` against `next start` passed (22/23 on first run due to strict-mode locator `/\d+ m/` matching `5 min` and `297 m` after the merge; tightened locator to `/^\d+ m$/` and re-ran the test, 1/1 passed, followed by `npm run check:copy`).
+- Not verified: physical Android or iOS frame-rate measurements, Safari/Firefox, and the remaining non-map Playwright spec files.
+
 ### 19 Dec 2026, Merge origin/main with local campus/AR/directions and proposal commit
 
 - Merged `origin/main` (`6a22722`) into local `main` (`f4d20a6`) and resolved conflicts in `web/src/components/agent/AgentPanel.tsx`, `web/src/components/map/NavigationPanel.tsx`, `web/src/lib/agent.ts`, `web/src/lib/gemini-tools.ts`, and `web/tests-e2e/walking-navigation.spec.ts`.

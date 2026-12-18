@@ -510,7 +510,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
         />
         </div>
       )}
-      <div data-map-layer="2d" className={`map-layer absolute inset-0 ${shownView === "2d" ? "z-[1] opacity-100" : "z-[1] opacity-100 pointer-events-none"}`} inert={shownView !== "2d"} aria-hidden={shownView !== "2d"}><CampusCanvas ref={canvas} furniture inset={(panelVisible || walking) && desktop ? { right: 400, top: 12 } : { top: 12, bottom: 34 }} selected={selected} kinds={kinds} pins={pins} walk={activeWalk} follow={(!!walking || (locateAttempt > 0 && !!passiveDisplayFix)) && shownView === "2d" && followLocation} courseUp={courseUp} onExplore={exploreMap} onSelect={(id) => { if (id && walking) exploreMap(); choose(id, null); }} onSelectConstruction={focusConstruction} /></div>
+      <div data-map-layer="2d" className={`map-layer absolute inset-0 ${shownView === "2d" ? "z-[1] opacity-100" : "invisible z-[1] opacity-0 pointer-events-none"}`} inert={shownView !== "2d"} aria-hidden={shownView !== "2d"}><CampusCanvas ref={canvas} furniture inset={(panelVisible || walking) && desktop ? { right: 400, top: 12 } : { top: 12, bottom: 34 }} selected={selected} kinds={kinds} pins={pins} walk={activeWalk} follow={(!!walking || (locateAttempt > 0 && !!passiveDisplayFix)) && shownView === "2d" && followLocation} courseUp={courseUp} onExplore={exploreMap} onSelect={(id) => { if (id && walking) exploreMap(); choose(id, null); }} onSelectConstruction={focusConstruction} /></div>
       {!walking && !activeTrip && CONSTRUCTION_ZONES.length > 0 && (
         <button
           type="button"

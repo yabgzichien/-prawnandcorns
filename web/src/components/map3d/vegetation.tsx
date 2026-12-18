@@ -44,10 +44,9 @@ export function jitter(g: THREE.BufferGeometry, amount: number) {
   return g;
 }
 
-function frond(top: THREE.Vector3, angle: number, length: number, lift: number, droop: number, width: number) {
+function frond(top: THREE.Vector3, angle: number, length: number, lift: number, droop: number, width: number, seg = 6) {
   const dir = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
   const side = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
-  const seg = 6;
   const rows: THREE.Vector3[][] = [];
   for (let i = 0; i <= seg; i++) {
     const s = i / seg;
@@ -98,7 +97,7 @@ export function trumpetTreeGeometry() {
   ])!;
 }
 
-export function palmGeometry(kind: "palm" | "oil") {
+export function palmGeometry(kind: "palm" | "oil", lite = false) {
   const parts: THREE.BufferGeometry[] = [];
   let top: THREE.Vector3;
   if (kind === "palm") {
@@ -107,20 +106,21 @@ export function palmGeometry(kind: "palm" | "oil") {
       new THREE.Vector3(0.15, 2.6, 0),
       new THREE.Vector3(0.6, 4.8, 0),
     );
-    parts.push(colored(new THREE.TubeGeometry(curve, 8, 0.13, 6, false), "#8a7458"));
+    parts.push(colored(new THREE.TubeGeometry(curve, lite ? 5 : 8, 0.13, lite ? 5 : 6, false), "#8a7458"));
     top = new THREE.Vector3(0.6, 4.8, 0);
     parts.push(colored(new THREE.IcosahedronGeometry(0.22, 0).translate(0.6, 4.65, 0), "#6b5a2a"));
   } else {
-    parts.push(colored(new THREE.CylinderGeometry(0.26, 0.36, 1.5, 7).translate(0, 0.75, 0), "#5e4a34"));
+    parts.push(colored(new THREE.CylinderGeometry(0.26, 0.36, 1.5, lite ? 5 : 7).translate(0, 0.75, 0), "#5e4a34"));
     top = new THREE.Vector3(0, 1.45, 0);
   }
-  const n = kind === "palm" ? 9 : 14;
+  const n = kind === "palm" ? (lite ? 7 : 9) : (lite ? 9 : 14);
+  const seg = lite ? 3 : 6;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + (i % 2) * 0.2;
     const f =
       kind === "palm"
-        ? frond(top, a, 2.5, 0.7, 1.9, 0.32)
-        : frond(top, a, 2.2 + (i % 3) * 0.2, 1.4, 1.5 + (i % 2) * 0.3, 0.28);
+        ? frond(top, a, 2.5, 0.7, 1.9, 0.32, seg)
+        : frond(top, a, 2.2 + (i % 3) * 0.2, 1.4, 1.5 + (i % 2) * 0.3, 0.28, seg);
     parts.push(colored(f, kind === "palm" ? (i % 2 ? "#4e9a3c" : "#3f8a35") : i % 2 ? "#2f6b2a" : "#3a7a30"));
   }
   return mergeGeometries(parts)!;
@@ -169,16 +169,16 @@ export function Vegetation({ lite = false }: { lite?: boolean }) {
   const oil = useMemo(() => (lite ? thinForLite(plantation()) : plantation()), [lite]);
   const shadows = !lite;
   const rainGeo = useMemo(rainTreeGeometry, []);
-  const palmGeo = useMemo(() => palmGeometry("palm"), []);
+  const palmGeo = useMemo(() => palmGeometry("palm", lite), [lite]);
   const trumpetGeo = useMemo(trumpetTreeGeometry, []);
-  const oilGeo = useMemo(() => palmGeometry("oil"), []);
+  const oilGeo = useMemo(() => palmGeometry("oil", lite), [lite]);
   return (
     <>
       <PlantInstances items={broad} geometry={rainGeo} castShadow={shadows} />
       <PlantInstances items={palms} geometry={palmGeo} castShadow={shadows} />
       <PlantInstances items={trumpets} geometry={trumpetGeo} castShadow={shadows} />
       <PlantInstances items={oil} geometry={oilGeo} castShadow={shadows} />
-      <Bushes />
+      <Bushes castShadow={shadows} />
       <Hedges castShadow={shadows} />
     </>
   );
@@ -262,7 +262,7 @@ function Hedges({ castShadow }: { castShadow: boolean }) {
   );
 }
 
-function Bushes() {
+function Bushes({ castShadow }: { castShadow: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const items = bushes();
   const geo = useMemo(
@@ -281,7 +281,7 @@ function Bushes() {
     if (ref.current!.instanceColor) ref.current!.instanceColor.needsUpdate = true;
   }, [items]);
   return (
-    <instancedMesh ref={ref} args={[geo, undefined, items.length]} castShadow receiveShadow>
+    <instancedMesh ref={ref} args={[geo, undefined, items.length]} castShadow={castShadow} receiveShadow={castShadow}>
       <meshStandardMaterial flatShading roughness={0.85} />
     </instancedMesh>
   );

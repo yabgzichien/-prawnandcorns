@@ -99,9 +99,9 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
   }, [destination, manualStart]);
   const coarseResult = useMemo(() => {
     if (manualStart || tracking.result?.ok || !displayFix || !destination) return null;
-    const approx = approximateRouteWalk(displayFix, destination, now);
+    const approx = approximateRouteWalk(displayFix, destination, displayFix.at);
     return approx.ok ? approx : null;
-  }, [manualStart, tracking.result, displayFix, destination, now]);
+  }, [manualStart, tracking.result, displayFix, destination]);
   const result = manualStart ? manual : (tracking.result?.ok ? tracking.result : coarseResult ?? tracking.result);
   const route = result?.ok ? result.route : null;
   const live = !manualStart && attempt > 0;
@@ -147,7 +147,16 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
     focusedAttempt.current = attempt;
     if (!route) onLocate(displayFix);
   }, [attempt, displayFix, route, onLocate]);
-  useEffect(() => { if (route) onFit(route, live); }, [route, live, onFit]);
+  const fittedRouteKey = useRef("");
+  useEffect(() => {
+    if (!route) { fittedRouteKey.current = ""; return; }
+    const start = route.points[0];
+    const end = route.points.at(-1);
+    const key = `${route.points.length}:${Math.round(route.metres)}:${start?.[0] ?? 0},${start?.[1] ?? 0}:${end?.[0] ?? 0},${end?.[1] ?? 0}`;
+    if (fittedRouteKey.current === key) return;
+    fittedRouteKey.current = key;
+    onFit(route, live);
+  }, [route, live, onFit]);
 
   const distance = progress?.remaining ?? (route ? Math.round(route.metres) : 0);
   const walking = route && !arrived && !route.roadPreview;

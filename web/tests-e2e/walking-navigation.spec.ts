@@ -479,7 +479,7 @@ test("indoor residence GPS shows location and approximate walking route to Block
   await expect(page.locator('[data-position="device"]')).toBeVisible();
   await expect(page.locator('[data-walk-route="2d"]')).toBeVisible();
   await expect(map.getByText(/Approximate route from/)).toBeVisible();
-  await expect(map.getByText(/\d+ m/)).toBeVisible();
+  await expect(map.getByText(/^\d+ m$/)).toBeVisible();
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
 });
 
