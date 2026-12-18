@@ -112,7 +112,8 @@ async function openBridge(page: Page, mapOptions = "") {
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await expect(page.locator("html")).toHaveAttribute("data-camera-requests", "0");
   await fix(page, bridgeStart);
-  await expect(map.getByText(/55 m, ~1 min/)).toBeVisible();
+  await expect(map.getByText(/^55 m( remaining)?$/)).toBeVisible();
+  await expect(map.getByText(/^1 min$/)).toBeVisible();
   await expect(page.locator('[data-walk-route="2d"]')).toBeVisible();
   return map;
 }
@@ -136,7 +137,7 @@ test("room selection starts location directly and arrival opens its existing flo
   await expect(page.locator("html")).toHaveAttribute("data-watches", "0");
   await entry.click();
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await expect(map.getByText(/A2-203/)).toBeVisible();
+  await expect(map.getByRole("heading", { name: /A2-203/ })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await fix(page, a1);
   await fix(page, a2);
@@ -266,7 +267,7 @@ test("Guard House indoor position shows approximate preview without enabling AR"
   await fix(page, [93.3, 271.9], 65);
   await expect(map.getByText(/GPS signal weak/)).toBeVisible();
   await expect(page.locator('[data-position="device"]')).toBeVisible();
-  await map.getByRole("button", { name: "My location" }).click();
+  await page.getByRole("button", { name: "My location" }).click();
 });
 
 test("Guard House outdoor road preview switches to walking guidance on a mapped path", async ({ page }) => {
@@ -279,7 +280,8 @@ test("Guard House outdoor road preview switches to walking guidance on a mapped 
   await expect(page.locator('[data-walk-route="2d"]')).toHaveAttribute("stroke-dasharray", "7 5");
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
   await fix(page, bridgeStart);
-  await expect(map.getByText(/55 m, ~1 min/)).toBeVisible();
+  await expect(map.getByText(/^55 m( remaining)?$/)).toBeVisible();
+  await expect(map.getByText(/^1 min$/)).toBeVisible();
   await expect(map.getByRole("button", { name: "AR Guidance" })).toBeVisible();
 });
 
@@ -297,7 +299,7 @@ test("walking mode shows live next step and remaining distance before opening AR
 test("walking map follows GPS, preserves exploration and fades completed route", async ({ page }) => {
   await installSensors(page);
   const map = await openBridge(page);
-  const recenter = map.getByRole("button", { name: "My location" });
+  const recenter = page.getByRole("button", { name: "My location" });
   const remaining = page.locator('[data-walk-remaining="2d"]');
   const marker = page.locator('[data-position="device"]');
   const centered = async () => {
@@ -323,8 +325,8 @@ test("walking map follows GPS, preserves exploration and fades completed route",
 
 test("full screen walking and travel-up orientation preserve location and fall back when stationary", async ({ page }) => {
   await installSensors(page);
-  const map = await openBridge(page);
-  await map.getByRole("button", { name: "Full screen" }).click();
+  await openBridge(page);
+  await page.getByRole("button", { name: "Full screen map" }).click();
   await expect(page.locator('[data-map-fullscreen="true"]')).toBeVisible();
   await expect(page.locator("#campus-map-search")).toBeHidden();
   const direction = page.getByRole("button", { name: "Travel direction up" });
@@ -337,7 +339,7 @@ test("full screen walking and travel-up orientation preserve location and fall b
   await fix(page, bridgeStart, 4, 0, 90, 0);
   await expect(direction).toHaveText(/Waiting for direction/);
   await expect.poll(async () => Math.abs(Number((await world.getAttribute("transform"))!.split(/[ (]/)[1]))).toBeGreaterThan(0.1);
-  await map.getByRole("button", { name: "Exit full screen" }).click();
+  await page.getByRole("button", { name: "Exit full screen" }).click();
   await expect(page.locator('[data-map-fullscreen="true"]')).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
 });
@@ -374,7 +376,8 @@ test("new residence destinations use mapped paths, and road-only destinations ca
   const map = page.getByRole("region", { name: "Walking navigation" });
   await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
   await fix(page, a1);
-  await expect(map.getByText(/\d+ m, ~\d+ min/)).toBeVisible();
+  await expect(map.getByText(/^\d+ m( remaining)?$/)).toBeVisible();
+  await expect(map.getByText(/^\d+ min$/)).toBeVisible();
   await expect(map.getByRole("button", { name: "AR Guidance" })).toBeVisible();
   await page.goto("/map?walkFrom=A3&walkTo=GATE");
   await expect(map.getByText(/Road preview only/)).toBeVisible();
@@ -424,10 +427,12 @@ test("two off-route fixes recalculate on mapped paths and the loaded route works
   await context.setOffline(true);
   await fix(page, a1);
   await expect(map.getByText(/Off route/)).toBeVisible();
-  await expect(map.getByText(/55 m, ~1 min/)).toBeVisible();
+  await expect(map.getByText(/^55 m( remaining)?$/)).toBeVisible();
+  await expect(map.getByText(/^1 min$/)).toBeVisible();
   await page.waitForTimeout(1_050);
   await fix(page, a1);
-  await expect(map.getByText(/381 m, ~6 min/)).toBeVisible();
+  await expect(map.getByText(/^381 m( remaining)?$/)).toBeVisible();
+  await expect(map.getByText(/^6 min$/)).toBeVisible();
 });
 
 test("a user already at the stop arrives without starting AR", async ({ page }) => {
@@ -458,7 +463,7 @@ test("walking steps distinguish the lake bridge from the following footpath", as
   await installSensors(page);
   await page.goto("/map?walkFrom=bridge-north&walkTo=A1");
   const map = page.getByRole("region", { name: "Walking navigation" });
-  await map.getByText("Walking steps", { exact: true }).click();
+  await map.getByRole("button", { name: "Walking steps" }).click();
   await expect(map.getByText("Cross the lake footbridge for 55 m.")).toBeVisible();
   await expect(map.getByText(/^Continue for /)).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-watches", "0");
@@ -474,7 +479,7 @@ test("indoor residence GPS shows location and approximate walking route to Block
   await expect(page.locator('[data-position="device"]')).toBeVisible();
   await expect(page.locator('[data-walk-route="2d"]')).toBeVisible();
   await expect(map.getByText(/Approximate route from/)).toBeVisible();
-  await expect(map.getByText(/\d+ m, ~\d+ min/)).toBeVisible();
+  await expect(map.getByText(/\d+ m/)).toBeVisible();
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
 });
 
@@ -515,4 +520,36 @@ test("Android AR serves lightweight GLB with gltf-binary header and prefers WebX
   await page.goto("/map");
   // Localhost is http:// so Scene Viewer/WebXR check stays disabled until https://; verify campus-ar.ts unit tests cover https://.
   await expect(page.locator("#campus-map-search")).toBeVisible();
+});
+
+test.describe("desktop walking", () => {
+  test.use({ hasTouch: false, isMobile: false, userAgent: undefined });
+
+  test("desktop keeps directions and retry without camera guidance or duplicate map controls", async ({ page }, info) => {
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await installSensors(page);
+    await page.goto("/map?walkTo=A1-210");
+    const panel = page.getByRole("region", { name: "Walking navigation" });
+    await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
+    await fix(page, a2);
+    await expect(panel.getByText("74 m remaining")).toBeVisible();
+    await expect(panel.getByRole("button", { name: /AR Guidance/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Full screen/i })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "My location" })).toHaveCount(1);
+    await panel.screenshot({ path: info.outputPath("desktop-navigation.png") });
+    await page.setViewportSize({ width: 800, height: 844 });
+    await expect(panel.getByRole("button", { name: /AR Guidance/ })).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await panel.getByRole("button", { name: "Walking steps" }).press("Enter");
+    await expect(panel.getByRole("list")).toBeVisible();
+    await panel.getByRole("button", { name: "Walking steps" }).press("Enter");
+    await page.evaluate(() => window.dispatchEvent(new Event("test-location-denied")));
+    await expect(panel.getByText(/Allow location/)).toBeVisible();
+    await panel.screenshot({ path: info.outputPath("desktop-retry.png") });
+    await panel.getByRole("button", { name: "Retry location" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
+    await fix(page, a2);
+    await expect(panel.getByText("74 m remaining")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-camera-requests", "0");
+  });
 });

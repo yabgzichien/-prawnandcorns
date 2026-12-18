@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { deleteConversationTasks, getTaskSnapshot, markTemporaryTaskConversation } from "@/lib/task-store";
 import { ResumeTasks } from "@/components/workspace/ResumeTasks";
@@ -15,6 +15,9 @@ import {
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
+import { isDueTodayQuery } from "@/lib/calendar/due-today";
+import { isEventStatusQuestion } from "@/lib/events/request";
+import { chatDeadlineNudge } from "@/lib/calendar/chat-deadline";
 import { isUpcomingCampusEventsQuery } from "@/lib/events/upcoming";
 import {
   formatFollowUpAction, selectQuickActions,
@@ -35,7 +38,8 @@ import {
 import { runGeminiAgent } from "@/lib/gemini-client";
 import { buildInteractionContext, buildDirectedReplyContext, validateDirectedReply, findActiveFeedback, markFeedbackAttempted, sanitizeFeedbackDecision, isReactionOnlyMessage, isSocialReactionCandidate, makeReplyReference, sanitizePersistedSegments, toggleMessageReaction, type MessageReaction, type ReplyReference } from "@/lib/chat-history/interactions";
 import { readAutomaticReactionFollowUps, subscribeAutomaticReactionFollowUps, setAutomaticReactionFollowUps, serverAutomaticReactionFollowUps } from "@/lib/chat-history/feedback-setting";
-import { AgentReactionBadge, MessageGestureSurface, MessageReplyButton, MessageReactionControl, ReplyPreview, ReplyQuote } from "./MessageInteractions";
+import { AgentReactionBadge, MessageGestureSurface, MessageMoreMenu, MessageReplyButton, MessageReactionControl, ReplyPreview, ReplyQuote } from "./MessageInteractions";
+import { isSeenByAgent, needsTimeDivider, timeDividerLabel, remindOptions as buildRemindOptions, reminderDraftFor, sharePayload, type RemindOption } from "@/lib/message-actions";
 import type { SimulationParams } from "@/lib/simulation";
 import { useApp, type WidgetPref } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
@@ -43,7 +47,8 @@ import { readWelcomeBriefing, subscribeOnboarding, writeWelcomeBriefing } from "
 import { buildWelcomeBriefing } from "@/lib/sync/welcome-briefing";
 import { useStored } from "@/components/portal/useScenario";
 import { buildProactiveChat, parseDelivered, PROACTIVE_CHAT_KEY } from "@/lib/sync/proactive-chat";
-import { parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
+import { readHabits } from "@/lib/habits";
+import { dismissAction, parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
 import type { Notification } from "@/lib/notifications";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
@@ -135,17 +140,20 @@ function AgentText({ value }: { value: string }) {
   </div>;
 }
 
+type ChatToolReturn = { conversationId: string; top: number; width: number; trigger: HTMLElement | null };
+
 type ToolPageState = { section: HubSection; conversationId: string; taskId?: string; focus?: string; walk?: { to: string; from?: string }; from?: ToolPageState };
 
 export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolean; followUps?: readonly Notification[] }) {
   const { first: studentFirst } = useStudentName();
   const {
     hydrated, agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
-    personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast,
+    personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast, saveEntry,
   } = useApp();
   const eventDecisions = useDecisions();
   const campus = useCampus();
   const desktop = useMediaQuery("(min-width: 1024px)");
+  const reduceMotion = useReducedMotion();
 
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
@@ -157,6 +165,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const agentProfile = useMemo(() => parseAgentProfile(profileText), [profileText]);
   const [profileOpen, setProfileOpen] = useState(false);
   const dismissedText = useStored(PROACTIVE_DISMISSED_KEY);
+  const [hiddenDeadlineKeys, setHiddenDeadlineKeys] = useState<string[]>([]);
+  const quickTasks = useRef<HTMLDivElement>(null);
   const [activeConv, setActiveConv] = useState<ConversationRecord>(() => createConversation(STUDENT.id));
   const [restoredIds, setRestoredIds] = useState<Set<string>>(() => new Set());
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -341,6 +351,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [dictationState, setDictation] = useState<DictationState>("idle");
   const supportsRecorder = useSyncExternalStore(noSpeechSubscription, browserHasAudioRecording, serverHasAudioRecording);
   const [dictationMessage, setDictationMessage] = useState<string | null>(null);
+  // "Transcript added" and "No speech detected" are short notes, not a label that stays on screen
+  useEffect(() => {
+    if (!dictationMessage) return;
+    const timer = setTimeout(() => setDictationMessage(null), 3000);
+    return () => clearTimeout(timer);
+  }, [dictationMessage]);
   const [dictationError, setDictationError] = useState<string | null>(null);
   const [geminiConfigured, setGeminiConfigured] = useState<"checking" | "ready" | "missing">("checking");
   const [serverModel, setServerModel] = useState<string | null>(null);
@@ -350,6 +366,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const useRecorder = supportsRecorder && geminiConfigured === "ready";
   const dictation = (useRecorder || dictationState !== "idle") ? dictationState : "unsupported";
   const dictationBusy = dictation === "starting" || dictation === "listening" || dictation === "stopping";
+  const showDictationStatus = Boolean(dictationError || dictationBusy || dictationMessage);
+  const dictationStatus = dictationError ?? (
+    dictation === "starting" ? "Starting mic..."
+      : dictation === "listening" ? "Listening..."
+      : dictation === "stopping" ? "Transcribing..."
+      : dictationMessage ?? (dictation === "unsupported" && geminiConfigured !== "checking" ? "Voice input unavailable" : "")
+  );
 
   const abort = useRef<AbortController | null>(null);
   const feedbackTask = useRef<{ controller: AbortController; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -360,6 +383,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const messageInput = useRef<HTMLTextAreaElement>(null);
   const idRef = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
+  const toolReturn = useRef<ChatToolReturn | null>(null);
+  const returningFromTool = useRef(false);
   const messagesContent = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
   const nearBottomRef = useRef(true);
@@ -731,6 +756,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     abort.current?.abort();
     const ac = new AbortController();
     abort.current = ac;
+    toolReturn.current = null;
+    returningFromTool.current = false;
     nearBottomRef.current = true;
     followCapRef.current = true;
     setShowJumpLatest(false);
@@ -760,8 +787,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const paymentAction = workspace?.kind === "finance" && /^(?:please\s+)?(?:pay|make (?:a |the )?payment|submit payment|confirm payment|transfer)\b/i.test(text);
     const contextReply = workspaceContextReply(workspace, targetConv.id, text, { ...campus.data, submitted });
     const guidedRequest = !reply && !contextReply && !repairTask && !paymentAction && !mailTask && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
-    const eventListing = !reply && !attachFile && !modelContinuation && isUpcomingCampusEventsQuery(text);
-    const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion || eventListing);
+    const eventListing = !reply && !attachFile && !modelContinuation && (isUpcomingCampusEventsQuery(text) || isEventStatusQuestion(text));
+    const dueToday = !reply && !attachFile && !modelContinuation && isDueTodayQuery(text);
+    const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion || eventListing || dueToday);
     const effectiveMode = mailTask && hasMailTaskConsent(mailTask.id) && geminiConfigured === "ready" && mode === "gemini" ? "gemini" : localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
 
     let liveBookings = ctxRef.current.library?.bookings ?? [];
@@ -883,6 +911,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         if (ac.signal.aborted) break;
         if (ev.type !== "text") flushText();
         switch (ev.type) {
+          case "reset":
+            // A model retry must not keep a proposal from the failed attempt.
+            streamedCards.length = 0;
+            streamedText = "";
+            patchCurrentAgent(m => ({ ...m, tools: [], cards: [], text: "", step: 0 }));
+            break;
           case "plan":
             patchCurrentAgent((m) => ({ ...m, plan: ev.steps }));
             break;
@@ -985,7 +1019,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             streamedCards.push(card);
             patchCurrentAgent(m => ({ ...m, text: streamedText, cards: [card], done: true }));
           }
-        } else if (eventListing || (!reply && !attachFile && /\b(road ?block|road closure|construction|detour)\b/i.test(text))) {
+        } else if (eventListing || dueToday || (!reply && !attachFile && /\b(road ?block|road closure|construction|detour)\b/i.test(text))) {
           await consume(runAgent(text, { ...ctx, intentOverride: undefined }, ac.signal));
         } else if (resolution.intentOverride === "clarify" && !modelContinuation && !reply && !socialEligible) {
           await consume(runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal));
@@ -997,7 +1031,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               ? runPictureCheck(attachFile, ctx, ac.signal, selectedModel)
               : useGem
                 ? runGeminiAgent(contextualPrompt, ctx, ac.signal, selectedModel, modelContinuation ?? text, interactions, socialEligible, sanitizeAddressName(studentFirst), agentProfile.name)
-                : runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal),
+                : runAgent(contextualPrompt, { ...ctx, attachment, allowSocialReaction: socialEligible }, ac.signal),
           );
           if (reply && useGem && !ac.signal.aborted) answeredReply = true;
           completedTextModel = useGem && !attachFile;
@@ -1175,6 +1209,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         activeConv.temporary || editingMsgId !== null || liveConversationId || dictationBusy || feedbackPending ||
         (agentOpen && agentSeed && agentSeed.nonce !== handled.current)) return;
     const delivered = new Set(parseDelivered(deliveredText));
+    for (const key of deliveryAttempts.current) {
+      if (delivered.has(key)) deliveryAttempts.current.delete(key);
+    }
     const unseen = (key: string) => !delivered.has(key) && !deliveryAttempts.current.has(key);
     const fresh = campus.changes.filter(c => unseen("chg:" + c.id) && !campus.failed.some(f => f.system === c.system));
     const follow = followUps.filter(n => unseen(n.key));
@@ -1189,12 +1226,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const proposal = buildProactiveChat({ ...c, changes: fresh }, {
         live: campus.data.live, failed: campus.failed.map(f => f.system),
         plan: { thisWeek: campus.data.classes, assignments: campus.data.assignments, studySessions, personalEvents, bookings, preferences, submitted },
+        habits: readHabits(),
       }, campus.snapshot!, follow, campus.pending, parseDismissed(dismissedText));
       keys.forEach(key => deliveryAttempts.current.add(key));
       const now = new Date().toISOString();
       const message: PersistedAgentMessage = {
         id: ++idRef.current, role: "agent", text: proposal.text, createdAt: now, done: true, status: "complete",
-        mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: [],
+        mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: fresh.length ? proposal.reasoning.steps : [],
         cards: (proposal.proposal.fixes.length || proposal.proposal.ripple?.length) ? [{ kind: "updates", proposal: proposal.proposal }] : [],
       };
       const saved = commitConversation({
@@ -1442,7 +1480,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       ok = legacyCopyText(clean);
     }
 
-    let msg = ok ? "Copied" : "Copy failed";
+    let msg = ok ? "Copied to clipboard" : "Could not copy text";
     if (msg === lastCopyAnnounce.current) msg += "\u00A0";
     lastCopyAnnounce.current = msg;
     setCopyStatusText(msg);
@@ -1451,6 +1489,25 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       setCopyStatusText("");
     }, 2000);
   }, []);
+
+  // the "Remind me" times read the demo clock, so the pitch shows the same choices on any day
+  const remindChoices = useMemo(() => buildRemindOptions(DEMO_NOW), []);
+  const remindAbout = useCallback((text: string, option: RemindOption) => {
+    const draft = reminderDraftFor(text, option);
+    if (!draft) { showToast("This message has no text to remind you about."); return; }
+    const saved = saveEntry(draft);
+    if (!saved.ok) showToast(saved.error);
+  }, [saveEntry, showToast]);
+  const shareMessage = useCallback(async (text: string, from: "agent" | "user") => {
+    const payload = sharePayload(text, from);
+    if (!payload) return;
+    if (typeof navigator.share === "function") {
+      try { await navigator.share(payload); return; } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    await copyResponse(payload.text);
+  }, [copyResponse]);
 
   const regenerateAgentMsg = useCallback((agentMsgId: number, forcedMode?: "gemini" | "demo") => {
     if (running) return;
@@ -1558,6 +1615,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   };
 
   const dismiss = () => {
+    toolReturn.current = null;
+    returningFromTool.current = false;
     setProfileOpen(false);
     cancelReactionFeedback();
     setLiveConversationId(null);
@@ -1573,6 +1632,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   };
 
   const switchLayoutMode = useCallback((nextMode: AssistantLayoutMode) => {
+    toolReturn.current = null;
+    returningFromTool.current = false;
     setToolPage(null);
     setChatHidden(false);
     if (inline) {
@@ -1605,10 +1666,60 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     });
   }, [run]);
 
+  const restoreToolReturn = useCallback((finished = false) => {
+    const saved = toolReturn.current;
+    const el = scroller.current;
+    if (!returningFromTool.current || !saved || !el) return;
+    if (saved.conversationId !== activeConvRef.current.id) {
+      toolReturn.current = null;
+      returningFromTool.current = false;
+      return;
+    }
+    nearBottomRef.current = false;
+    followCapRef.current = false;
+    el.scrollTop = saved.top;
+    lastScrollTop.current = el.scrollTop;
+    setShowJumpLatest(el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
+    if (finished) {
+      toolReturn.current = null;
+      returningFromTool.current = false;
+      if (saved.trigger?.isConnected) saved.trigger.focus({ preventScroll: true });
+    }
+  }, []);
+  const backFromTool = useCallback((page: ToolPageState) => {
+    const prev = page.from ?? null;
+    if (!prev) {
+      setChatHidden(false);
+      returningFromTool.current = toolReturn.current?.conversationId === activeConvRef.current.id;
+      if (returningFromTool.current) {
+        nearBottomRef.current = false;
+        followCapRef.current = false;
+      }
+    }
+    setToolPage(prev);
+  }, []);
+  useLayoutEffect(() => {
+    if (toolPage || !returningFromTool.current) return;
+    const el = scroller.current;
+    const saved = toolReturn.current;
+    if (!el || !saved) return;
+    restoreToolReturn();
+    // The wide chat returns to its original width over a transition. Restore the
+    // exact offset after the messages have wrapped back to that width.
+    if (desktop && !inline && (reduceMotion || Math.abs(el.clientWidth - saved.width) <= 1)) restoreToolReturn(true);
+  }, [desktop, inline, reduceMotion, restoreToolReturn, toolPage]);
+
   // A campus tool is its own page: beside the chat on wide screens, over it on narrow ones. No messages, no model call.
   const openTool = useCallback((section: HubSection, focus?: string, from?: ToolPageState, walk?: { to: string; from?: string }) => {
     if (!SECTIONS.some((s) => s.id === section)) return;
     const conversationId = activeConvRef.current.id;
+    const el = scroller.current;
+    if (!toolPage && el) {
+      const focused = document.activeElement;
+      toolReturn.current = { conversationId, top: el.scrollTop, width: el.clientWidth,
+        trigger: focused instanceof HTMLElement && focused !== document.body ? focused : null };
+      returningFromTool.current = false;
+    }
     const key = `${conversationId}:${section}`;
     const kept = getWorkspaceTask(toolTasks[key] ?? null);
     const task = kept ?? (section === "timetable" ? createWorkspaceTask(conversationId, { kind: "timetable", day: 0 })
@@ -1619,7 +1730,22 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (taskId) setToolTasks((all) => ({ ...all, [key]: taskId }));
     setToolPage({ section, conversationId, taskId, focus, walk, from });
     setHistoryOpen(false);
-  }, [toolTasks]);
+  }, [toolPage, toolTasks]);
+  const openChatToolLink = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="/hub?"]') : null;
+    if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+    const url = new URL(link.href);
+    if (url.origin !== window.location.origin || url.pathname !== "/hub" || url.hash ||
+      [...url.searchParams.keys()].some(key => key !== "section")) return;
+    const requested = url.searchParams.get("section");
+    const section = SECTIONS.find(item => item.id === (requested === "library" ? "bookings" : requested));
+    if (!section) return;
+    event.preventDefault();
+    event.stopPropagation(); // skip the route link's assistant dismissal
+    openTool(section.id);
+    if (toolReturn.current) toolReturn.current.trigger = link;
+  };
   useEffect(() => { openToolRef.current = openTool; }, [openTool]);
   useEffect(() => {
     const select = (event: Event) => openTool((event as CustomEvent<HubSection>).detail);
@@ -1661,6 +1787,25 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   );
 
   const quickActions = useMemo(() => selectQuickActions(quickActionContext), [quickActionContext]);
+
+  // An idle-chat prompt, not a chat message or notification. Let campus updates
+  // take priority and never interrupt an in-progress draft or temporary chat.
+  const deadlineNudge = !isInline && isOpen && hydrated && campus.hydrated && historyReady &&
+    !activeConv.temporary && !msgs.length && !input.trim() && !picture && !running &&
+    !historyOpen && !toolPage && !helpOpen && !dictationBusy && !liveConversationId && !campus.changes.length
+    ? chatDeadlineNudge(campus.data.assignments, submitted, [...parseDismissed(dismissedText), ...hiddenDeadlineKeys],
+      campus.data.live.includes("moodle") && !campus.failed.some(f => f.system === "moodle"))
+    : null;
+  function dismissDeadlineNudge(key: string) {
+    try {
+      const keys = parseDismissed(localStorage.getItem(PROACTIVE_DISMISSED_KEY) ?? "[]");
+      localStorage.setItem(PROACTIVE_DISMISSED_KEY, JSON.stringify(dismissAction(keys, key)));
+      window.dispatchEvent(new Event("compass:scenario-changed"));
+    } catch {
+      setHiddenDeadlineKeys(previous => dismissAction(previous, key));
+    }
+  }
+
 
   const undoLayout = (before: WidgetPref[]) => { setWidgets(before); showToast("Dashboard restored"); };
 
@@ -1726,7 +1871,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   // Only the wide full screen chat has room for the word; beside a tool page the column is too narrow and it wrapped.
   const showNewChatLabel = isFullscreenDesktop && !split;
   const showFullscreenBackground = !isInline && (!desktop || isFullscreenDesktop);
-  const reduceMotion = useReducedMotion();
   const composerAction = running ? "stop" : !input.trim() && !picture && !dictationBusy ? "live" : "send";
 
   useEffect(() => {
@@ -1755,11 +1899,14 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         <AnimatePresence initial={false}>
           {split && (
             <motion.div key="tool-split" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              <ToolPage section={split.section} focus={split.focus} walk={split.walk} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} chatHidden={hideSplitChat} onToggleChat={() => setChatHidden((v) => !v)} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => { const prev = split.from ?? null; if (!prev) setChatHidden(false); setToolPage(prev); }} onLeave={dismiss} />
+              <ToolPage section={split.section} focus={split.focus} walk={split.walk} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} chatHidden={hideSplitChat} onToggleChat={() => setChatHidden((v) => !v)} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => backFromTool(split)} onLeave={dismiss} />
             </motion.div>
           )}
         </AnimatePresence>
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} onExitComplete={() => {
+          // Wait for the modal to leave the top layer before returning keyboard focus.
+          requestAnimationFrame(() => restoreToolReturn(true));
+        }}>
         {cover && (
           <motion.dialog
             key="tool-cover"
@@ -1768,10 +1915,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             ref={(el: HTMLDialogElement | null) => { if (el && !el.open) { el.showModal(); el.focus({ preventScroll: true }); } }}
             tabIndex={-1}
             aria-label="Campus tool"
-            onCancel={(event) => { event.preventDefault(); event.stopPropagation(); setToolPage(cover.from ?? null); }}
+            onCancel={(event) => { event.preventDefault(); event.stopPropagation(); backFromTool(cover); }}
             className="m-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-surface p-0 text-label outline-none"
           >
-            <ToolPage section={cover.section} focus={cover.focus} walk={cover.walk} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => setToolPage(cover.from ?? null)} onLeave={dismiss} />
+            <ToolPage section={cover.section} focus={cover.focus} walk={cover.walk} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => backFromTool(cover)} onLeave={dismiss} />
           </motion.dialog>
         )}
         </AnimatePresence>
@@ -1779,6 +1926,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         <div
           inert={hideSplitChat || undefined}
           aria-hidden={hideSplitChat || undefined}
+          onClickCapture={openChatToolLink}
+          onTransitionEnd={event => {
+            if (event.target === event.currentTarget && event.propertyName === "width" && !toolPage) restoreToolReturn(true);
+          }}
           className={`relative flex min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${split ? (hideSplitChat ? "pointer-events-none w-0 opacity-0" : "w-[clamp(380px,21%,440px)] opacity-100") : "w-full"}`}
         >
         {mobileHistory ? <>
@@ -2006,6 +2157,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             <div
               ref={scroller}
               onWheel={event => {
+                if (returningFromTool.current) {
+                  toolReturn.current = null;
+                  returningFromTool.current = false;
+                }
                 if (event.deltaY < 0 && event.currentTarget.scrollTop > 0) {
                   nearBottomRef.current = false;
                   if (followFrame.current !== null) cancelAnimationFrame(followFrame.current);
@@ -2055,7 +2210,23 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                     This conversation won&apos;t appear in your chat history. Confirmed campus actions can still be saved in this browser.
                   </p>}
                   {!activeConv.temporary && <>
-                  <div role="group" aria-label="Quick tasks" className="mt-6 flex flex-wrap gap-2">
+                  {deadlineNudge && <section aria-label="Deadline to check" className="mt-4 rounded-2xl border border-sep bg-surface-2 py-2.5 pl-3.5 pr-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-accent">Due today at {deadlineNudge.time} MYT</p>
+                        <p className="mt-0.5 break-words text-sm font-semibold text-label">{deadlineNudge.title}</p>
+                        <p className="t-caption mt-0.5">Moodle demo data</p>
+                      </div>
+                      <button type="button" aria-label="Hide this deadline suggestion" onClick={event => { dismissDeadlineNudge(deadlineNudge.key); if (!event.detail) quickTasks.current?.querySelector("button")?.focus({ preventScroll: true }); }} className="press grid size-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface">
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <button type="button" onClick={() => {
+                      dismissDeadlineNudge(deadlineNudge.key);
+                      handleSelectAction({ mode: "run", prompt: "What is due today?" });
+                    }} className="press-row inline-flex min-h-11 items-center rounded-md px-1 text-sm font-semibold text-accent">Review today’s deadlines</button>
+                  </section>}
+                  <div ref={quickTasks} role="group" aria-label="Quick tasks" className="mt-6 flex flex-wrap gap-2">
                     {quickActions.map((action) => (
                       <button
                         key={action.id}
@@ -2074,7 +2245,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 </div>
               ) : (
                 <div className={`mx-auto flex w-full flex-col gap-4 pt-2 ${isFullscreenDesktop ? "max-w-4xl" : "max-w-3xl"}`}>
-                  {msgs.map((m, msgIdx) => m.role === "user" ? (
+                  {msgs.map((m, msgIdx) => <Fragment key={`${activeConv.id}-${m.id}`}>
+                    {needsTimeDivider(msgs, msgIdx) && <div className="compass-time-divider -mb-1 text-center text-[0.72rem] font-medium text-label-3" aria-hidden="true">{timeDividerLabel(m.createdAt, new Date())}</div>}
+                    {m.role === "user" ? (
                     <div key={`${activeConv.id}-${m.id}`} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex flex-col items-end gap-0 rounded-xl">
                       {editingMsgId === m.id ? (
                         <div role="group" aria-label="Edit message" className="w-full max-w-md space-y-2 rounded-2xl bg-surface-2 p-3">
@@ -2119,6 +2292,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                             <MessageGestureSurface disabled={running || Boolean(picture)} onReply={() => selectReply(m.id)} onCopy={() => void copyResponse(m.text)}>{m.text}</MessageGestureSurface>
                           </motion.div>
                           {msgs[msgIdx + 1]?.role === "agent" && msgs[msgIdx + 1]?.id === m.id + 1 && msgs[msgIdx + 1]?.agentReaction && <AgentReactionBadge emoji={msgs[msgIdx + 1].agentReaction!} />}
+                          {isSeenByAgent(msgs, msgIdx) && <span className="compass-seen mr-1 mt-0.5 text-[0.72rem] leading-4 text-label-3" title="Compass has seen this message">Seen</span>}
                           <div className="flex items-center gap-1">
                             <PromptVersionPager conversation={activeConv} userId={m.id} disabled={running} onSwitch={selectPromptVersion} />
                           {!running && (
@@ -2136,6 +2310,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                             >
                               <Pencil size={16} aria-hidden="true" />
                             </button>
+                            <MessageMoreMenu from="user" onReply={picture ? undefined : () => selectReply(m.id)} onCopy={() => void copyResponse(m.text)} onShare={() => void shareMessage(m.text, "user")} remindOptions={remindChoices} onRemind={option => remindAbout(m.text, option)} />
                             </div>
                           )}
                           </div>
@@ -2164,12 +2339,18 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       replyDisabled={Boolean(picture) || running}
                       onReact={(emoji, segment) => reactToMessage(m.id, emoji, segment)}
                       onCopySegment={(text) => void copyResponse(text)}
+                      onShare={(text) => void shareMessage(text, "agent")}
+                      remindOptions={remindChoices}
+                      onRemind={remindAbout}
                       onJumpFeedback={m.reactionFollowUp && buildInteractionContext(msgs, m.reactionFollowUp.target)?.reply ? () => jumpToMessage(m.reactionFollowUp!.target.messageId, m.reactionFollowUp!.target.segment) : undefined}
                       onJumpDirected={m.directedReply && validateDirectedReply(msgs, m.directedReply) ? () => jumpToMessage(m.directedReply!.messageId) : undefined}
                       onRegenerate={() => regenerateAgentMsg(m.id)}
                       onRetryDemo={() => regenerateAgentMsg(m.id, "demo")}
+                      avatarSrc={avatarSource(agentProfile)}
+                      avatarCustom={agentProfile.avatar === "custom"}
+                      agentName={agentProfile.name}
                     />
-                  ))}
+                  )}</Fragment>)}
                 </div>
               )}
               </div>
@@ -2195,6 +2376,27 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               </button>
             </motion.div>
           )}
+          </AnimatePresence>
+          <AnimatePresence initial={false}>
+            {copyStatusText && (
+              <motion.div
+                key="copy-feedback"
+                data-copy-feedback
+                aria-hidden="true"
+                initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: reduceMotion ? 0 : 0.12 } }}
+                transition={{ duration: reduceMotion ? 0 : 0.15, ease: "easeOut" }}
+                className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-14"
+              >
+                <span className="flex min-w-0 items-center gap-2 rounded-full border border-sep bg-surface px-3 py-2 text-sm font-medium text-label shadow-sm">
+                  {copyStatusText.trim() === "Copied to clipboard"
+                    ? <Check size={16} className="shrink-0 text-green" />
+                    : <AlertCircle size={16} className="shrink-0 text-red" />}
+                  {copyStatusText.trim()}
+                </span>
+              </motion.div>
+            )}
           </AnimatePresence>
           </div>
 
@@ -2263,7 +2465,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 readOnly={dictationBusy}
                 placeholder={"Message " + agentProfile.name}
                 aria-label="Message Compass"
-                aria-describedby="voice-dictation-hint"
                 autoFocus={!isInline}
                 className="max-h-36 w-full min-w-0 resize-none bg-transparent px-2 py-2 text-[1rem] leading-snug !outline-none placeholder:text-label-3"
               />
@@ -2275,31 +2476,27 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 {/* once the chat has started, the campus tools stay in reach beside the add button */}
                 {msgs.length > 0 && !split && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
                 <span className="flex-1" />
-              <div className="group/mic relative shrink-0" data-mic-anchor>
+              <div className="relative shrink-0" data-mic-anchor>
               <button
                 type="button"
                 onClick={toggleDictation}
                 disabled={running || dictation === "unsupported" || dictation === "stopping"}
                 aria-label={dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "Stop voice dictation" : dictation === "unsupported" ? "Voice dictation unavailable" : "Start voice dictation"}
                 aria-pressed={dictation === "starting" || dictation === "listening" || dictation === "stopping"}
-                aria-describedby="voice-dictation-hint"
+                aria-describedby={useRecorder ? "voice-dictation-description" : undefined}
                 className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "bg-red-soft text-red" : "text-label-2 hover:bg-surface-2 hover:text-label"}`}
               >
                 {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <AgentOrb state="composing" /> : dictation === "starting" || dictation === "listening" ? <AgentOrb state="listening" tone="danger" /> : <Mic size={19} />}
               </button>
+                <span id="voice-dictation-description" className="sr-only">Audio is sent to the configured AI provider for transcription.</span>
                 <div
                   id="voice-dictation-hint"
                   role={dictationError ? "alert" : "status"}
-                  className={`pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(240px,calc(100vw-6rem))] rounded-full border border-sep bg-surface px-3 py-1 text-[0.76rem] font-medium shadow-md transition-opacity duration-150 motion-reduce:transition-none ${
-                    dictationError ? "text-red opacity-100" : dictationBusy || dictationMessage ? "text-label opacity-100" : "text-label opacity-0 group-hover/mic:opacity-100 group-focus-within/mic:opacity-100"
-                  }`}
+                  className={showDictationStatus
+                    ? `pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(240px,calc(100vw-6rem))] rounded-full border border-sep bg-surface px-3 py-1 text-[0.76rem] font-medium shadow-md ${dictationError ? "text-red" : "text-label"}`
+                    : "sr-only"}
                 >
-                  {dictationError ?? (dictation === "unsupported" ? (geminiConfigured === "checking" && supportsRecorder ? "Checking voice..." : "Voice input unavailable")
-                    : dictation === "starting" ? "Starting mic..."
-                    : dictation === "listening" ? "Listening..."
-                    : dictation === "stopping" ? "Transcribing..."
-                    : dictationMessage ?? "Record audio")}
-                  {!dictationError && !dictationBusy && !dictationMessage && <span className="sr-only"> Audio is sent to the configured AI provider for transcription.</span>}
+                  {dictationStatus}
                 </div>
               </div>
               <button
@@ -2341,7 +2538,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         onEscape={() => {
           if (!desktop && historyOpen) { setHistoryOpen(false); return true; }
           if (editingMsgId !== null) { setEditingMsgId(null); return true; }
-          if (split) { if (historyOpen) setHistoryOpen(false); else setToolPage(split.from ?? null); return true; }
+          if (split) { if (historyOpen) setHistoryOpen(false); else backFromTool(split); return true; }
           return false;
         }}
         label="Compass assistant"
@@ -2391,11 +2588,17 @@ function AgentBubble({
   onReply,
   onReact,
   onCopySegment,
+  onShare,
+  remindOptions,
+  onRemind,
   onJumpFeedback,
   onJumpDirected,
   replyDisabled,
   onRegenerate,
   onRetryDemo,
+  avatarSrc,
+  avatarCustom,
+  agentName,
 }: {
   m: PersistedAgentMessage;
   calendarActionScope?: string;
@@ -2415,11 +2618,17 @@ function AgentBubble({
   onReply: (segment?: number) => void;
   onReact: (emoji: MessageReaction, segment?: number) => void;
   onCopySegment: (text: string) => void;
+  onShare: (text: string) => void;
+  remindOptions: readonly RemindOption[];
+  onRemind: (text: string, option: RemindOption) => void;
   onJumpFeedback?: () => void;
   onJumpDirected?: () => void;
   replyDisabled: boolean;
   onRegenerate: () => void;
   onRetryDemo: () => void;
+  avatarSrc: string;
+  avatarCustom: boolean;
+  agentName: string;
 }) {
   const [open, setOpen] = useState(false);
   const reduced = useReducedMotion();
@@ -2434,6 +2643,19 @@ function AgentBubble({
 
   const rawSuggestions = isLatest && !running && m.done && m.status !== "error" ? (suggest?.prompts ?? extraSuggestions) : [];
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
+
+  const showTextBubble = Boolean(m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)));
+  const inlineDeadline = showTextBubble && !m.segments?.length ? m.cards.find(c => c.kind === "due-today") : undefined;
+  const renderActions = (text: string, reaction: MessageReaction | undefined, attached: boolean, segment?: number) => {
+    const reply = () => onReply(segment);
+    const react = (emoji: MessageReaction) => onReact(emoji, segment);
+    const copy = segment === undefined ? onCopy : () => onCopySegment(text);
+    return <div className="compass-message-actions flex items-center gap-0.5">
+      <MessageReactionControl reaction={reaction} onReact={react} disabled={running} attached={attached} />
+      <MessageReplyButton onReply={reply} disabled={replyDisabled} />
+      <MessageMoreMenu from="agent" reaction={reaction} onReact={running ? undefined : react} onReply={replyDisabled ? undefined : reply} onCopy={copy} onShare={() => onShare(text)} remindOptions={remindOptions} onRemind={option => onRemind(text, option)} />
+    </div>;
+  };
 
   const traceDisclosure = hasTrace ? (
         <div ref={traceRef} className="scroll-mb-4 w-full max-w-[66ch] self-start overflow-hidden">
@@ -2482,7 +2704,10 @@ function AgentBubble({
   ) : null;
 
   return (
-    <div data-agent-response={m.id} data-latest-agent-response={isLatest ? "true" : undefined} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex min-w-0 flex-col gap-2 rounded-xl">
+    <div className="compass-agent-row flex min-w-0 items-start gap-2">
+    {/* the avatar sits beside the reply like a contact in a messaging app; it is decoration, the name is in the header */}
+    <Image src={avatarSrc} unoptimized={avatarCustom} alt="" width={28} height={28} className="compass-chat-avatar mt-0.5 size-7 shrink-0 rounded-full object-cover" title={agentName} />
+    <div data-agent-response={m.id} data-latest-agent-response={isLatest ? "true" : undefined} data-chat-message-id={m.id} tabIndex={-1} className="compass-message-group flex min-w-0 flex-1 flex-col gap-2 rounded-xl">
       {!m.done && (
         <ActiveProcessingRegion active={activity.borderBeam} phase={activity.phase}>
           {traceDisclosure ?? (
@@ -2493,6 +2718,11 @@ function AgentBubble({
           )}
         </ActiveProcessingRegion>
       )}
+      {!m.done && !m.text && !m.segments?.length && !m.cards.length && (
+        <div className="compass-typing inline-flex w-fit items-center gap-1 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-3" role="status" aria-label={`${agentName} is typing`}>
+          <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
+        </div>
+      )}
 
       {m.directedReply && <div className="max-w-[92%]"><ReplyQuote reference={m.directedReply} onJump={onJumpDirected} /></div>}
       {m.reactionFollowUp && <div className="max-w-[92%]"><div className="mb-1 text-xs text-label-2">Following up on your {m.reactionFollowUp.emoji} reaction</div><ReplyQuote reference={m.reactionFollowUp.target} onJump={onJumpFeedback} /></div>}
@@ -2502,18 +2732,21 @@ function AgentBubble({
           <div className="rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
             <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={() => onReply(index)} reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} onCopy={() => onCopySegment(segment.text)}><AgentText value={segment.text} /></MessageGestureSurface>
           </div>
-          <div className="compass-message-actions flex items-center gap-0.5">
-            <MessageReplyButton onReply={() => onReply(index)} disabled={replyDisabled} />
-            <MessageReactionControl reaction={segment.reaction} onReact={emoji => onReact(emoji, index)} disabled={running} />
-          </div>
+          {renderActions(segment.text, segment.reaction, true, index)}
         </div>)}
-      </div> : m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)) && (
-        <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
-          <AgentText value={m.text} />
-        </MessageGestureSurface>
+      </div> : showTextBubble && (
+        <div className="min-w-0">
+          <div className="compass-agent-bubble w-fit max-w-[96%] min-w-0 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5">
+            <MessageGestureSurface disabled={replyDisabled || !m.done} onReply={onReply} reaction={m.reaction} onReact={onReact} onCopy={onCopy}>
+              <AgentText value={m.text} />
+            </MessageGestureSurface>
+            {inlineDeadline && <AgentCardView card={inlineDeadline} onNavigate={onNavigate} />}
+          </div>
+          {m.done && m.text.trim() && renderActions(m.text, m.reaction, true)}
+        </div>
       )}
 
-      {m.cards.map((c, i) => c.kind === "suggest" || c.kind === "guided-questions" || c.kind === "model-questions" ? null : (
+      {m.cards.map((c, i) => c === inlineDeadline || c.kind === "suggest" || c.kind === "guided-questions" || c.kind === "model-questions" ? null : (
         <motion.div data-agent-card-reveal key={`${m.id}-${i}`} initial={historical || !isLatest || reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.16 }}>
           <AgentCardView
             card={c}
@@ -2559,13 +2792,10 @@ function AgentBubble({
         </div>
       )}
 
-      {m.done && (
+      {m.done && (traceDisclosure || (!showTextBubble && m.text.trim() && !m.segments?.length)) && (
         <div className="flex flex-wrap items-start gap-x-2">
           {traceDisclosure}
-          {m.text.trim() && !m.segments?.length && <div className="compass-message-actions flex items-center gap-0.5">
-            <MessageReplyButton onReply={onReply} disabled={replyDisabled} />
-            <MessageReactionControl reaction={m.reaction} onReact={onReact} disabled={running} />
-          </div>}
+          {!showTextBubble && m.text.trim() && !m.segments?.length && renderActions(m.text, m.reaction, false)}
         </div>
       )}
 
@@ -2585,6 +2815,7 @@ function AgentBubble({
           ))}
         </div>
       )}
+    </div>
     </div>
   );
 }

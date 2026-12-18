@@ -39,6 +39,6 @@ test("the assistant lists every campus tool, and on phones each opens on its own
     await expect(page).toHaveURL(home);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), service.name).toBeLessThanOrEqual(390);
   }
-  await screen.getByRole("button", { name: "Back to chat" }).click();
+  await screen.getByRole("button", { name: "Back to Ask Compass" }).click();
   await expect(screen).toBeHidden();
 });

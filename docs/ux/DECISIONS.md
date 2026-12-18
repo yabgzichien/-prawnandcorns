@@ -1125,3 +1125,37 @@ Acceptance: The warning updates with date and time edits, appears after saving a
 **Decision:** The bar is at the top on every phone screen. Crossing to wide while in the chat opens the assistant panel; crossing to narrow from the dashboard with the assistant closed goes to Today. Whether the assistant is open, and which tool page it shows, are kept in sessionStorage for this tab.
 
 **Acceptance:** The bar sits above the content without covering it; zooming in and out keeps chat as chat and Today as Today; refreshing keeps the route, the open assistant and the open tool.
+
+## UX-ADR-045: Connect the mobile tab bar to the current page
+
+13 December 2026. Students often switch between chat, Today and mail while holding their phone in one hand. The old floating pill left a white strip and two stacked outlines under the composer. Keep the four destinations in a full-width footer on the same cream surface as the conversation. Use a quiet separator on scrolling pages and no line beneath the composer. Keep the controls centered on tablets.
+
+Check both edges, the bottom inset, composer clearance, keyboard and sheet behavior, large labels and phone-to-tablet resizing. Desktop stays on the header navigation.
+
+## UX-ADR-046: Make a single new Moodle assignment easy to scan
+
+13 December 2026. Reserve space below the navigation for the notice. Give the assignment title the most space. Show the Moodle source, course code and Malaysian due time. Review with Compass opens the full message with the publisher, weight and workload when available. Keep the study suggestion and its dismissal under a keyboard-accessible calendar control. Saving a session still requires confirmation.
+
+Keep the existing detailed layout for quizzes, changed deadlines, multiple updates, follow-ups and failures. Check narrow screens, dismissal, the keyboard review path and repeat delivery after reset.
+
+## Live room lookup and map handoff
+
+13 December 2026. Use the existing room card for an exact directory match in live chat so students can open the map just as in Demo mode. A partial code or a building search may match many rooms. Keep the list for those searches and never select an arbitrary destination. Verify A1-210, a building and an unknown room without a provider call.
+
+## Chat results in Demo and live text
+
+13 December 2026. Show the same actionable cards for the same campus records in both modes. Keep a timetable lookup separate from a weekly study proposal. A calendar read used while planning should not attach a second timetable. Use the original room and current room from the academic record. Keep open-ended and compound requests available to the model. Check agreement on fresh and occupied schedules, room changes, exact locations, unknown rooms, and student approval before saving.
+
+## Walking directions on the campus map
+
+13 December 2026. Students checking a route need the destination, the time left and one clear next step. Keep full screen and recenter on the map so the panel does not repeat them. Use a speaker toggle, an expandable list of steps and a route overview. Show retry beside a failed location and offer indoor directions at arrival. A hidden action menu would add extra taps to reach the route. Limit camera guidance to touch layouts below 1024px. Check desktop and phone layouts, keyboard use, GPS loss, arrival, camera cleanup and 2D and 3D route continuity.
+
+## A clash comes with a way out
+
+13 December 2026. When a proposed study time lands on a class or an event, the card used to say only to fix or untick the row, which left the student to search the week alone. A blocked study row now lists the two nearest free times of the same length, each checked with the same rules as Approve. A calendar event that overlaps a saved study session offers to keep the event and move the session. The calendar editor and the event time check offer the nearest free times that day. Nothing is saved until the student approves or presses the button, and every move goes through the same checks and Undo.
+
+Check that a blocked row offers at least one valid time when one exists within 7 days, and that course codes in clash messages match the timetable.
+
+## Calendar conflicts and draft times
+
+13 December 2026. Separate warning and suggestion banners split one decision across two surfaces. Group the busy item and available times in one panel. Keep the current time available, show the new draft time after selection and let the student undo before saving. Verify keyboard access, narrow and wide layouts, dark mode and the separate action that moves an existing study session.

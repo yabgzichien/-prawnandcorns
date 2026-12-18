@@ -38,7 +38,7 @@ Handbook rule 7: projects must not access, collect, disclose or include any Pers
 
 ## 2. Repository layout and branches
 
-**Current Windows release, 9 Dec 2026:** Branch main contains the Today page UI and UX refinements and latest backend, knowledge and map changes from origin/main. Today UI commit d4d5d9a was pushed to origin/main and deployed successfully to the linked fyy7/web Vercel production project. The production URL is https://web-five-sepia-w75v311yeg.vercel.app. The older branch and checkout descriptions below are historical context, superseded by this release status.
+**Current Windows release, 9 Dec 2026:** Branch main contains the Today page UI and UX refinements and latest backend, knowledge and map changes from origin/main. Today UI commit d4d5d9a was pushed to origin/main. **The production URL is https://xmum-compass.vercel.app** (Vercel project xmum-compass, Root Directory `web`; see the 10 Dec 2026 deploy entry in section 15). It is the URL in the root README and in `web/.env.example` for `GEMINI_LIVE_ALLOWED_ORIGIN` and `COMMUNICATION_REVIEW_ALLOWED_ORIGIN`. The older direct-deploy project fyy7/web (https://web-five-sepia-w75v311yeg.vercel.app) is not the competition URL; do not send judges there. The older branch and checkout descriptions below are historical context, superseded by this release status.
 
 - Git repo root: `/Users/yang/Project/XMUMAI_Comp/prawnsandcorns`. The web app is in `web/` (Next.js 16.4.6, React 19.3, Tailwind 4, `motion` for animation, `three` / react-three-fiber for the 3D map, Playwright for e2e).
 - Branch history, oldest first: `main` (front-end prototype and 3D map) -> `feat/compass-planning-mvp` by David (Gemini tool loop, deterministic study planner, approval card, Playwright e2e) -> **`feat/campus-connectors`** (everything in this handoff).
@@ -76,6 +76,7 @@ npm run test:e2e            # Playwright (playwright.config.ts presets compass:o
 - e2e specs live in `web/tests-e2e/` (`campus`, `library`, `helpdesk`, `desktop`, `mobile`). To run them against an already running server, make a temporary config with `baseURL: "http://localhost:3457"` and no `webServer`, and delete it afterwards.
 - **Latest full run, 30 Nov 2026:** all 121 Playwright tests passed on Chromium, twice, including the two listed next. They did not reproduce this time. That is not a fix: nothing in this work touched them, so treat them as possibly flaky or environment dependent. **Older note on two failures (also failed on David's untouched branch):** `desktop.spec.ts` cross-origin test gets 503 instead of 403 when no `GEMINI_API_KEY` is set (the key check comes before the origin check), and `mobile.spec.ts` "reflow at 200% text size" fails on `/courses` (342px vs 320px). Not caused by this branch.
 - `tests/extraction-live.test.ts` is skipped unless `GEMINI_API_KEY` is set. It runs the spec's extraction check against real Gemini. The live extraction suite remains skipped by default. The 30 Nov intelligence branch has separately verified live Gemini gap tool execution and card interaction, see section 15.
+- **Agent scorecard (added 11 Dec 2026):** `npm run eval:live` runs the live scenarios of `tests/campus-agent-evaluation.test.ts` and `tests/conversational-evaluation.test.ts` against the real model with the key in `web/.env.local`, then writes `src/lib/eval/agent-scorecard.json`, which `/demo/scorecard` shows (scenarios passed, unauthorised actions, phishing emails blocked, median time). It spends model credits, so it is run by hand, never in `npm test`. Commit the JSON after a run so the pitch shows those numbers.
 - Gemini config is in `web/.env.example` (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_ENABLE_REMOTE`). Keys stay server-side, never in git.
 
 ---
@@ -121,7 +122,7 @@ Compass pretends to be connected to four university systems. It syncs from them,
 2. **Mock APIs** (`web/src/app/api/mock/**`). Moodle (`/api/mock/moodle?wsfunction=...`, copies real Moodle web service shapes), AC (`ac/timetable`, `ac/notices`), Finance (`finance/account`, `finance/instalments`), Mail (`mail/messages`, `mail/messages/[id]`), Library (`library/rooms?date=`). Every request carries the triggered event ids in header `x-compass-events`. Shared behaviour in `world/mock-http.ts`: 250 ms artificial delay (env `COMPASS_MOCK_DELAY_MS`), outage handling, response stamped `fictional demo data`, read only. Response builders are pure functions in `world/payloads.ts`.
 3. **Connectors** (`web/src/lib/connectors/`). One per system (`connectors.ts`), each fetches its mock API and translates into the **common Compass format** (`types.ts`: Class, Deadline, Fee, Notice, Event items with stable ids like `ac:class:c5`). Normalisers in `normalize.ts`. Fake token and consent state in `connections.ts` (no password ever). Moodle outage: the server cannot remember it failed once, so the **browser reports the outage it has already seen** in header `x-compass-outage-seen`; a system is down only until seen.
 4. **Sync engine** (`web/src/lib/sync/`). `engine.ts` `syncAll` runs connectors in parallel; one failure keeps that system's last data and is reported. `diff.ts` `diffSnapshots` is plain code (not AI): Added, Removed, Changed with exact fields; first sync is a quiet baseline; a system connected later gets its own baseline; changes carry `since` and `now` event lists; `mergePending` folds repeated changes to one item. `describe.ts` makes one plain sentence per change naming the source. `store.ts` persists and sanitises. `CampusProvider.tsx` runs sync on open, on Sync now, on Retry and on console events, and about every three minutes while open, online and connected. `view.ts` converts items into the older page shapes so pages fall back to built-in data when a system is not connected.
-5. **Banner.** `components/shell/UpdatesBanner.tsx`: "N updates from Moodle and AC. Review with Compass?" plus failure lines plus AskA ticket updates. Materialises with blur and scale, hides while the assistant is open.
+5. **Banner.** `components/shell/UpdatesBanner.tsx` shows a single new Moodle assignment below the navigation. Review with Compass opens full details and the calendar button reveals available study options. Other updates retain the existing summary, failure and AskA messages. The banner hides while the assistant is open.
 6. **Agent.** Two interchangeable modes, below.
 7. **Approval card** (`components/agent/UpdatesCard.tsx`): ticked rows with reason and source, inline Edit, questions with "Ask lecturer" (draft email) and Ignore, Approve selected, Reject all. `applyUpdates` in `lib/state.tsx` saves, `undoLastApply` restores (also un-acknowledges).
 
@@ -201,15 +202,18 @@ Why: a club committee that needs rooms and items files separate applications, an
 - **Tests**: `tests/events.test.ts` (parser, drafts, checks, decisions, sanitisers, slip, storage, Gemini tool), `tests-e2e/events.spec.ts` (agent to form to submit, clash caught, library request unchanged, desk to Compass to slip download to Undo, 320px).
 - **Not done / ideas**: the desk keeps unsent answers in page memory only (a refresh drops them). No calendar entries for collect and return days yet (reuse `applyUpdates` add_calendar_event). Real per office desks, email to the adviser, and amending a submitted application are not built. The agent does not read decisions in Gemini mode (it only prepares).
 
-### 6.3 Storage keys and who writes them (one writer per key)
+### 6.3 Storage keys and who writes them
 
 | Key | Written by | Cleared by |
 | --- | --- | --- |
 | `xmum-compass:v1` (settings, study sessions, reminders, calendar entries, library bookings, AskA tickets, club event applications, `preferences` routine blocks and `goals`) | Compass window (`lib/state.tsx`, single `persistedOf` helper so no save path forgets a field) | Compass "Reset demo" |
 | `compass:scenario-events:v1`, `compass:custom-mail:v1`, `compass:aska-updates:v1`, `compass:eca-decisions:v1` | Console window | Console "Reset scenario" and Compass "Reset demo" |
-| `compass:connections:v1`, `compass:sync:v1`, `compass:acknowledged:v1`, `compass:aska-seen:v1`, `compass:eca-seen:v1`, `compass:onboarding:v1` (`done` or `skipped`, written by the first-run welcome), `compass:student-name:v1` (display name typed on the demo sign-in) | Compass window | Compass "Reset demo" |
+| `compass:habits:v1` (up to 30 study-habit signals from approved, edited or rejected proposals: which time of day the student keeps or drops) | Compass window (`lib/habits.ts` via `UpdatesCard`) | Compass "Reset demo" |
+| `compass:sync:v1` | Compass writes sync results. The console marks the snapshot for refresh on scenario reset. | Compass "Reset demo" clears the key. Console "Reset scenario" keeps source readiness and discards the previous run's items. |
+| `compass:acknowledged:v1`, `compass:proactive-chat-delivered:v1`, `compass:proactive-dismissed:v1` | Compass during normal use. The console removes scenario receipts on reset. | Console "Reset scenario" removes matching receipts. Compass "Reset demo" clears these keys. |
+| `compass:connections:v1`, `compass:aska-seen:v1`, `compass:eca-seen:v1`, `compass:onboarding:v1` (`done` or `skipped`, written by the first-run welcome), `compass:student-name:v1` (display name typed on the demo sign-in) | Compass window | Compass "Reset demo" |
 
-The console only reads the Compass keys. Console Reset deliberately leaves what the student saved.
+The console can reset a scenario even when the student tab is closed. The next student sync starts from the fictional baseline. Connections, saved study sessions and personal calendar entries survive a scenario reset.
 
 ---
 
@@ -239,7 +243,7 @@ The console only reads the Compass keys. Console Reset deliberately leaves what 
 
 - The two pre-existing e2e failures in section 3.
 - Merge with `main` will conflict in `web/src/components/map/MapView.tsx`.
-- `docs/RELEASE_READINESS_AUDIT_2026-11-23.md` and `docs/COMPETITION_TECHNICAL_STATUS.md` (David's) are not updated for this branch; they still say "rule-based Demo mode" and similar.
+- `docs/RELEASE_READINESS_AUDIT_2026-11-23.md` and `docs/COMPETITION_TECHNICAL_STATUS.md` (David's) are historical snapshots from 23 Nov 2026. Each now opens with a note saying so and pointing here. They still say "rule-based Demo mode" and similar; do not quote them as current status.
 - Mock library availability is invented and a fixed pattern; floor plan is schematic.
 
 ---
@@ -267,6 +271,12 @@ The console only reads the Compass keys. Console Reset deliberately leaves what 
 7. Library: ask "Book a study room for 2 tomorrow at 3pm", tap Book, show the map pull-out; in the console close that room and show Compass flag the booking.
 8. Hostel: say "The air-con in D3-512 is leaking"; Compass prepares an AskA ticket (not an email); submit; in the console schedule a technician; add the visit to the calendar.
 9. Club event: in the assistant say "Book 3 classrooms, 30 plastic chairs, 10 banquet tables and 2 megaphones for our Robotics Demo Night on 10 December from 4pm to 10pm, 80 people. The Robotics & AI Society is organising it." Review each step, add an adviser, submit. In the console open Event Applications (the queue holds other clubs' invented applications, one waiting 5 days), open the application, Approve what passes the checks, reject the megaphones with a reason, swap a room, Send one decision. Compass shows the banner, each line's answer and the room swap, and downloads the booking slip. The line for the pitch: one application and one decision message replace a pile of emails, so weeks become days.
+
+10. Proactive reasoning: after step 3, read out the second line of Compass's message ("I checked 4 systems ... I have not changed anything yet"). It says what was checked, what was found and that nothing changed before approval.
+11. Learned habits: on a study plan card, Reject all (or edit the time) twice for evening sessions. The next plan Compass proposes puts the starter session in the band the student keeps and says why in one sentence.
+12. One sentence, one job: first confirm a study plan and book a library room for Tue 24 Nov (steps 2 and 7). Then type "I'm sick tomorrow". One card holds the leave slip (attach a demo MC file), an email to each lecturer, the study sessions to move and the booking to cancel. "Approve all" applies everything; "Undo all" (or the toast Undo) puts all of it back, including the sent mail.
+13. Numbers: open `/demo/scorecard` (Evaluation in the console nav). It shows the last live eval run (scenarios passed, 0 unauthorised actions, phishing emails blocked) and what the code guarantees (no tool changes anything on its own, one Undo per approval). If it says "Not run yet", run `cd web && npm run eval:live` with a key first.
+14. Chat feel: hover a bubble and press the three dots: React, Reply, Remind me (saves a reminder to My plans with Undo), Copy text, Share. Say "Thanks" or "I passed my exam" and Compass answers with a reaction only.
 
 The closing line for judges: every record is invented, every action is proposed and approved by the student, and replacing one mock adapter per system is all it takes to go real once XMUM grants access.
 
@@ -396,6 +406,215 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 19 Dec 2026, Merge origin/main with local campus/AR/directions and proposal commit
+
+- Merged `origin/main` (`6a22722`) into local `main` (`f4d20a6`) and resolved conflicts in `web/src/components/agent/AgentPanel.tsx`, `web/src/components/map/NavigationPanel.tsx`, `web/src/lib/agent.ts`, `web/src/lib/gemini-tools.ts`, and `web/tests-e2e/walking-navigation.spec.ts`.
+- Preserved `origin/main` navigation panel layout and `backFromTool` focus restoration while retaining local `walk` routing props, `approximateRouteWalk` AR gating, `Preview from a campus stop` selector, expanded directions regex, and exact room or building matching in `find_demo_room` (no card returned for partial room prefixes like `A1-21`). Updated `web/tests/all-tools-coverage.test.ts` accordingly.
+- Verified: `cd web && npm run check:copy` passed; `npm test` passed (757 tests: 754 pass, 0 fail, 3 skipped); `npm run lint` passed (0 errors); `npm run build` succeeded (3 pre-existing `xr-overlay` CSS parser warnings).
+- Excluded from git (left untracked): `.env.local`, `xmumeservice.htm`, `Account Status.html*`, `AskA - XMUM.html*`, `Dashboard.html*`, and `XMUM_AI_Agent_Innovation_Competition_2026_Handbook_files/`.
+- Not verified: Playwright e2e suite after the merge, physical Android/iOS AR devices, and live LLM round-trips.
+### 14 Dec 2026, Phones land on Today after onboarding (local only)
+
+- User report: on phones, finishing the welcome flow opened the chat. Below 1024 px, Skip for now and Done now close the assistant and go to `/today`. Meet Compass still opens the chat. Wide screens are unchanged.
+- Type check, lint on `components/onboarding` and unit tests were run. In the built-in Chromium pane at 375 px, Skip for now landed on `/today`. Done, Meet Compass, a real phone and Playwright were not exercised. Not committed or pushed.
+
+
+### 13 Dec 2026, Calendar suggestions and draft undo
+
+- EntryEditor.tsx groups the conflict and suggested times, shows the new draft time, and restores the original time and automatic end behavior on Undo. ClashResolver.tsx uses equal touch targets and separates moving an existing study session. Recorded the choice in docs/ux/DECISIONS.md and added tests-e2e/calendar-suggestions.spec.ts.
+- On 5974924 with these changes, copy check and production build passed. Unit results were 753 passed and 3 skipped. Lint reported 9 warnings and no errors. Four targeted Chromium tests passed on the production build. Also checked 320, 390, 768 (forced dark theme) and 1440 px layouts and confirmed study changes saved on 390 and 1440 px. The full browser suite, physical devices, Safari and Firefox were not rerun here.
+
+### 13 Dec 2026, Validate calendar study moves before offering them
+
+- Updated web/src/lib/plans/entries.ts and web/src/components/plans/ClashResolver.tsx to check each candidate against the current plan, goals, deadlines, classes and bookings. The button submits the checked move. Added a deadline and elapsed-time regression case in web/tests/clash-resolution.test.ts.
+- Verified the two patches together on 05865da. Copy check passed. Unit tests had 753 passes and 3 skips. Lint reported 9 warnings and no errors. The clean production build passed including TypeScript, with 3 CSS warnings.
+- Chromium headless on the production build had 230 passes, 1 skip and 152 failures. All 152 failing cases also failed when rerun against unmodified 05865da. The full suite remains red. A separate 390 and 1440 px check verified event time replacement and saving a 09:00 study move before an 11:00 deadline. Physical devices, microphone hardware and live services remain unverified.
+
+### 13 Dec 2026, Clash fixes with real free times
+
+- Clashes: new lib/updates/resolve.ts (alternativeSlots, studyClashes). A blocked study row on UpdatesCard lists the two nearest free times of the same length, checked with the same rules as Approve. A calendar event that overlaps a saved study session can keep its time while that session moves. The calendar editor (ClashResolver in EntryEditor) and EventFitCard offer the nearest free times that day.
+- Voice call: microphone errors read in plain words (lib/mic-message.ts), so a laptop without a mic says "No microphone found".
+- Built on top of the bottom navigation and compact Moodle notice release; those files were left as they are.
+
+### 13 Dec 2026, Simplify the walking panel locally
+
+- Updated web/src/components/map/NavigationPanel.tsx and MapView.tsx. Keep full screen and recenter on the map. Use one remaining distance, one speaker toggle and a clear retry or indoor map action. Show camera guidance only below 1024px with a coarse primary pointer. Documented in docs/ux/DECISIONS.md.
+- Updated web/tests-e2e/walking-navigation.spec.ts. Tested against an isolated copy of 8852823. Copy check, TypeScript and production build passed. Unit tests had 746 passes and 3 skips. Lint had 9 warnings and no errors. All 20 navigation tests and 4 simulated Chromium walks passed, including retry and indoor arrival. Evidence in Compass-rehearsal/Pitch/Navigation-UI. No physical device, Safari, full browser suite or deployment for this change.
+
+### 13 Dec 2026, Live and Demo chat parity
+
+- Shared timetable, deadlines and fees in campus-cards.ts, agent.ts and gemini-tools.ts. Updated gemini-agent.ts, gemini-client.ts and AgentPanel.tsx to preserve room and schedule actions and clear stale results on retries. Recorded the decisions in docs/ux/DECISIONS.md.
+- Added chat-parity unit and browser tests and updated all-tools-coverage and campus-agent-evaluation. Two Chromium rehearsals with fictional data and six live text prompts verified two approved moves and the A1-210 destination. Later changes used recorded replies. Safari, phones and voice were not tested.
+
+### 13 Dec 2026, Release the phone footer and compact Moodle assignment notice
+
+- Updated globals.css and AppShell to keep Compass, Today, Mail and More at the bottom on phones and tablets. At 320px the Today heading and Customise action previously expanded the touch viewport to 333px. Allowing them to wrap keeps the bar in view. UpdatesBanner now offers Review with Compass for a single new assignment. The complete details still appear in chat. Saving a session requires approval.
+- Updated mobile-nav-position, mobile-agent-home, pwa-adaptive, auto-sync, assignment-followup, console-replay and proactive-chat specs and UX decisions 045 and 046. Unrelated working changes stayed out of the release.
+- Checked the isolated release with npm run check:copy, npm test (742 passed, 3 live checks skipped), lint (9 existing warnings, no errors) and a production build (3 XR selector warnings). Separate Chromium checks verified 320, 440 and 1280px layouts, full message details and no unsolicited saves. Physical phones, other browsers, live providers and the full browser suite remain unverified.
+- All 38 selected Chromium cases passed after the viewport fix, including navigation, PWA layouts, assignment delivery, follow-up, replay, approval and Undo.
+
+### 13 Dec 2026, Prepare the scenario replay release
+
+- The console now resets the previous run even when the student tab is closed. The sync store retains connection readiness and clears the old acknowledgements, dismissals and delivery receipts. The first sync compares active scenario events with the fictional starting records. Saved plans survive. Updated world/storage, sync/store, CampusProvider, engine, proactive-chat, proactive-engine, AgentPanel and section 6.3.
+- Tests cover the initial sync, repeated resets and reopening the student page in world.test.ts, sync.test.ts and console-replay.spec.ts. The campus test closes chat before checking its banner. The proactive-chat test selects the page heading by level because the assistant can have the same title.
+- The focused release candidate passed the copy check, TypeScript and production build. Unit tests reported 742 passed and 3 live checks skipped. Lint reported 9 warnings and no errors. The build had 3 XR selector warnings. After fixing the two test assumptions, all 19 selected Chromium cases passed. A separate local replay showed two deliveries across two runs and one unchanged approved study session.
+- Full browser suite, live services, physical devices and browsers other than Chromium remain unverified.
+
+### 13 Dec 2026, Keep the message reminder menu anchored
+
+- The main actions and reminder times now share one open native popover. Compared reopening the panel with a short, anchored content swap; kept the same top layer and opening side so it does not flash or jump across the trigger. A short resize and gentle fade run only when reduced motion is off.
+- Escape or Back from reminder times focuses Remind me; Escape again returns to the ellipsis. Choosing Remind me alone does not save. The explicit time choice still creates the reminder, with the existing Undo.
+- Normal and reduced-motion Chromium checks passed for the same native panel and anchor, keyboard focus and saving only after choosing a time. Existing three-dot, touch and reaction checks passed. No deployment.
+
+### 13 Dec 2026, Confirm clipboard actions in the chat
+
+- Design thesis: acknowledge the completed action without moving the composer. The copy action retains its screen-reader announcement and now shows a short, noninteractive message above the composer, in the chat layer even in full-screen mode. It only shows success after a confirmed clipboard write; failures get a distinct message. Native share fallback uses the same verified result instead of assuming it copied. Reduced motion omits the transition.
+- Files: AgentPanel, clipboard feedback browser spec and this handoff. Copy style, Webpack and TypeScript passed. The unit suite reported 739 passed and 3 skipped; lint reported 0 errors and 9 existing warnings. All 9 focused styled Chromium cases passed, including visible success and failure, keyboard reminder navigation, and reduced motion. Full e2e and Safari were not run. No deployment.
+
+### 13 Dec 2026, Prepare the quiet chat deadline prompt for release
+
+- The user explicitly chose only Review and Hide, then approved releasing them. No snooze or scheduled alert was added. Webpack and TypeScript passed; 739 unit tests passed and 3 skipped, lint reported no errors and 9 existing warnings, and all 6 scoped Chromium checks passed.
+
+### 13 Dec 2026, Offer one timely deadline in a quiet new chat
+
+- Compared automatic messages, a repeated banner and an in-place suggestion. Show the earliest open assignment due on the demo campus day within 12 hours, only in an idle blank saved chat with a usable Moodle snapshot. Hide while drafting, using a tool, in temporary chat, or when a campus update already needs attention. Dismissal uses the existing bounded browser preferences and does not rotate the hint to the next item. A changed deadline can qualify again.
+- The concise prompt states the due time and source. Selecting Review uses the existing deterministic today's-deadlines response; merely seeing or dismissing the hint sends no chat message or model request, and never saves anything.
+- Files: AgentPanel, chat-deadline selector, focused unit and Chromium specs, and this handoff. Copy, Webpack and TypeScript passed. The full unit suite reported 739 passed and 3 skipped; lint reported 0 errors and 9 existing warnings. Six Chromium checks passed, including no message before click, hiding during draft, keyboard dismissal across reload, explicit launch of deadline review, existing monitoring and chat return. No deployment.
+
+### 13 Dec 2026, Prepare the assignment empty state and proactive guidance for main
+
+- The user authorized publishing these two changes. Webpack build and TypeScript passed, 737 unit tests passed with 3 skipped, and lint reported 0 errors and 9 existing warnings. Four assignment browser cases and the proactive chat case passed on the local preview, including the completed-work shortcut, delivery deduplication and confirmation before saving a plan.
+
+### 13 Dec 2026, Lead proactive chat messages with one useful next step
+
+- Reused the existing delivery and review rules rather than increasing notification frequency. When an actual proposal exists, the message now puts one review step above the tool audit, based on its typed actions. Questions and schedule repairs take precedence over new suggestions. Acknowledgement-only notices do not manufacture a task. Existing source checks, deduplication and approval gates remain unchanged.
+- Files: proactive chat builder, proactive reasoning unit tests and this handoff. Five focused proactive tests passed. Integrated Webpack build and TypeScript passed, with 737 unit tests passed and 3 skipped, and lint at 0 errors and 9 existing warnings. Chromium passed with chat explicitly opened: one suggestion leads with the next step, is not delivered again on reload, and does not save a study session. No deployment.
+
+### 13 Dec 2026, Give an empty Assignments filter a useful next step
+
+- Design thesis: a clear Open list is confirmation, not a dead end. Replaced generic empty copy with distinct Open, Done and no-records states. Open links to completed assignments only if any are available; an empty Done filter offers Open when that filter has work. Conversation-scoped views do not claim the whole assignment list is clear. Keyboard focus follows the in-place filter change, and the empty heading is announced to assistive technology.
+- Files: AssignmentsView, the assignment-completion browser spec, and this handoff. All four focused Chromium cases passed, including clearing the last open item at 390px, selecting Done by keyboard, and preserving previously completed records. No deployment.
+
+### 13 Dec 2026, Prepare chat return and assignment motion for main
+
+- The user authorized publishing both changes. Webpack build and TypeScript passed; the unit suite reported 735 passed and 3 skipped, lint reported 0 errors and 9 existing warnings, and all 9 scoped Chromium cases passed. The scoped browser run covered desktop and phone tool return, normal and reduced-motion assignment behavior, deadline details and reply reactions.
+
+### 13 Dec 2026, Return from a campus tool to the same place in chat
+
+- Plain campus tool links in chat, including Open Assignments on the deadline reply, now open the existing in-chat tool surface instead of dismissing chat and navigating away. Desktop keeps the existing split and phones keep the full-screen tool. Deep links, modified clicks and independent workspaces keep their route behavior.
+- Compared restoring serialized chat on route return with keeping the current reader dock mounted. Reusing the existing in-chat tool keeps the conversation, draft and expanded details intact. Returning restores the pre-tool scroll offset after width settles and moves focus to the original trigger without scrolling.
+- Desktop and phone Chromium checks passed for Open Assignments and Back to Ask Compass: original scroll position, expanded details, draft and keyboard focus survive the return. The desktop test used normal motion, and the phone test used reduced motion.
+
+### 13 Dec 2026, Keep assignment movement continuous after the checkmark
+
+- The existing checked state stays visible before filtering. After the row leaves, the remaining rows, groups and footer move to their new positions without bouncing, over 200ms. Reduced-motion users keep the confirmation check and get immediate reflow. Persistence, focus and undo are unchanged.
+- Files: AssignmentsView, the focused assignment browser spec and this handoff. Copy, lint and Webpack build passed before integration. Three local Chromium cases passed: reduced-motion checkmark and persistence, quick undo, and movement sampled across browser frames. No deployment.
+
+### 13 Dec 2026, Prepare assignment completion feedback and compact deadlines for main
+
+- The user authorized publishing both changes. Local gates passed: 735 unit tests, 3 skipped, lint with 0 errors and 9 existing warnings, Webpack production build, and all 6 scoped Chromium checks. The checks cover the visible tick before removal, quick undo, reload, bilingual deadline details and existing reactions.
+
+### 13 Dec 2026, Confirm completion before hiding a row and group today's deadline reply
+
+- Files: the Assignments view, agent reply and card views, and focused Playwright specs. Compared an immediate filter update, a toast, and an in-place checked state. Save the local completion immediately but show the checked row in its original group for 450ms, then apply the filter. A quick second toggle cancels removal. Keyboard focus returns to the active filter when the focused row leaves. Reduced motion keeps the check without the spring. The row says "Done here only" for a local completion even if Moodle is disconnected. Only a Moodle-submitted record says "Submitted".
+- Design thesis: the deadline, demo source, disclosure and next action should read as one reply. Put them in the same compact bubble, with the demo date near the answer and the Assignments link sized to its label. Other tool cards and message actions are unchanged.
+- Copy check and Webpack production build passed. Unit suite: 735 passed, 3 skipped. Final lint: 0 errors, 9 existing warnings. Six targeted styled Chromium cases passed, including checked-state visibility and timing, keyboard focus, reload, quick undo, embedded deadline details in both languages, and reply reactions. Full e2e and Safari were not run. No deployment.
+
+### 13 Dec 2026, Prepare today's assignments and the quieter microphone for main
+
+- The exact deadline reply and idle microphone change were verified together before release: 735 unit tests passed, 3 skipped, lint reported 0 errors and 9 existing warnings, and the Webpack production build passed. Four targeted Chromium flows passed on the local preview (deadline reply, event fit, desktop voice and touch voice). The user authorized shipping both together.
+
+### 13 Dec 2026, Answer what is due today with the deadline first
+
+- Compared the weekly deadline list, an expanded dashboard card and an answer-first reply. The narrow English and Chinese today question now uses its own deterministic reply in either mode, with the exact first deadline in Malaysia time, then expandable details and a link to Assignments. General deadline questions keep the existing weekly route.
+- Uses the current canonical Moodle demo snapshot and the demo campus day. Moodle-submitted work is excluded; a local Compass completion remains visible as unsubmitted in the demo, after unmarked items. No model request or calendar write is needed.
+- Copy check passed and all three targeted unit tests passed (routing, timezone, priorities and save status). The integrated Webpack build and TypeScript passed. Unit suite: 735 passed, 3 skipped; lint: 0 errors and 9 existing warnings. Four targeted Chromium tests passed with the compiled Tailwind stylesheet applied to the local Webpack preview. The deadline check covered both languages, collapsed details, the Assignments link and zero conversational AI requests. The event timetable check still passes. Full e2e and Safari were not run. No deployment.
+
+### 13 Dec 2026, Keep the microphone icon quiet when idle
+
+- Files: `web/src/components/agent/AgentPanel.tsx`, `web/tests/message-actions.test.ts`, desktop and touch voice browser specs, and this handoff.
+- Design thesis: the idle microphone is an icon, not a persistent label. Removed the idle caption rather than fading it on hover, so sticky pointer or touch states cannot show it. The icon keeps an accessible name and transcription description. Recording, transcribing, completion, and errors still display their status; completion clears after three seconds.
+- Copy style and all 15 message-action unit tests passed. Desktop hover and keyboard focus stayed quiet; a 320px touch viewport also kept the idle caption blank. Both styled Chromium voice flows passed with mocked audio and transcription: drafts persisted, status cleared, and nothing auto-submitted. No deployment.
+
+### 13 Dec 2026, Verify Compass chat improvements for release
+
+- Combined the bubble-attached reactions with event-list timetable checks for the main release. Unit and copy checks passed (732 passed, 3 skipped). Lint reported 0 errors and 9 existing warnings.
+- Turbopack was blocked by the local worker-port restriction. The Webpack production build passed, including TypeScript. With the project's compiled Tailwind applied to that local preview, all 7 targeted Chromium regressions passed: both event-list flows, desktop and touch reactions, segmented replies, the three-dot menu, and long press. The full browser suite and Safari were not run.
+
+### 13 Dec 2026, Check a campus event from the chat list
+
+- The demo and Gemini event-list responses now render a card backed by canonical fictional event IDs, rather than repeating event details in prose. Compared a second prompt, a dialog and an inline disclosure. Chose the inline disclosure so students stay with the event they picked and can close it from the same control.
+- Each row opens the existing timetable check without calling a model or saving. Students can review editable fields, clashes and warnings before explicitly choosing to add the event. Fictional demo date is still 23 November 2026.
+- Files: the new `UpcomingEventsCard.tsx`, agent card rendering, Demo and Gemini tool and presentation paths, history labels, event coverage and this handoff. Copy style and all 18 event and timetable unit tests passed in the integrated checkout. Both focused Chromium flows passed on the local Webpack dev server: the AI-mode shortcut matched the On Campus list without an AI request, and opening, reviewing, and closing Club Fair left personal events unchanged. Full e2e and Safari were not run. No deployment.
+
+### 13 Dec 2026, Attach AI reply reactions to their chat bubbles
+
+- Files: `web/src/components/agent/AgentPanel.tsx`, `web/src/components/agent/MessageInteractions.tsx`, `web/src/app/globals.css`, `web/tests-e2e/reaction-badge.spec.ts`, `web/tests/message-actions.test.ts`, and this handoff.
+- Design thesis: treat a reaction like part of the message, not a separate toolbar command. Compared a detached reaction row with a small badge attached to the bubble as seen in Messenger on iOS. Chose the badge, using Compass tokens and no group reaction count because each user can apply only one emoji.
+- Acceptance: on whole replies and segments, the selected emoji hugs the bubble without covering text; it stays visible without hover and can be changed or removed with touch or keyboard. Keep the existing 44px trigger, three-dot menu, long press, and reaction storage. Card-only responses retain the original controls.
+- Before: on the production site in Chromium, the control was 54px from the left edge on desktop and touch. The focused 15 tests and full unit suite passed (732 pass, 3 skipped). The existing menu coverage verifies whole replies, segments, and card-only responses retain their actions. Webpack build and TypeScript passed; lint had 0 errors and 9 existing warnings. The Webpack preview does not emit Tailwind utilities with the current Next configuration, so browser geometry was repeated with the project Tailwind stylesheet compiled separately and supplied to the preview only. All 3 styled Chromium tests passed: desktop, 320px touch, and reply segments. The existing three-dot menu and long-press tests passed. Full e2e and Safari were not run. No deployment.
+
+### 13 Dec 2026, Verify the chat menu on Chromium before release
+
+- Moved the menu regression into a focused Playwright case independent of reaction persistence. The older desktop test initially timed out locating the assistant in full-screen mode; it was left unchanged.
+- Chromium passed the focused app test: after moving off the message, Reply stayed visible and worked, and Escape restored focus to the three-dot button. A separate Chromium CSS fixture measured menu opacity 0 before and 1 after the fix. Copy, unit, lint and Webpack checks for this app change are recorded below. The full e2e suite and Safari were not run.
+
+
+### 13 Dec 2026, Keep chat popover actions visible when the pointer leaves the message
+
+- Files: `web/src/app/globals.css`, `web/tests-e2e/message-interactions.spec.ts`, and this handoff.
+- Before: the fine-pointer rule hid every button under the inline action row when the message lost hover and focus, including buttons inside a native popover. Now that rule only hides inline controls. Reactions and menu actions remain visible regardless of where the pointer is. The existing design, keyboard and touch handling are unchanged.
+- Verified: the CSS selector matched the action and emoji buttons before the change and only the inline controls after it in a DOM fixture. `npm test`: 735 total, 732 passed, 3 skipped. Lint: 0 errors, 9 existing warnings. Playwright discovered the updated spec. Added coverage of pointer movement, choosing Reply, and Escape restoring focus.
+- Not verified in a real browser: Chromium download failed and the sandbox denied the local port required by Playwright. The default Turbopack build could not bind a port; `npm run build -- --webpack` completed successfully, including TypeScript and page generation. No deployment.
+
+
+### 13 Dec 2026, Demo mode answers two kinds of question it used to drop
+
+- Files: new `web/src/lib/courtesy.ts`, `web/src/lib/agent.ts`, `web/src/lib/knowledge/offline.ts`, new `web/tests/demo-non-answers.test.ts`, and this handoff.
+- Why: a check of 134 questions taken from `tests-e2e/` and `docs/WHAT_YOU_CAN_ASK.md`, run through the offline agent with the knowledge search on a local dev server, found two that fell through to "not sure how to help": "Thanks, when does the library open?" (the leading thanks made the public page search find nothing) and "How long does the MBA take to finish?" (listed in WHAT_YOU_CAN_ASK, but the MBA was not read as a programme question, and the search match was only weak).
+- Fixed: `runAgent` now drops a leading greeting or thanks ("Thanks,", "Hi!", "ok so,") before routing, only when a question of 8 or more characters is left, so "Thanks for helping me" and "Thanks!" are unchanged. `PROGRAMME` in `knowledge/offline.ts` now includes MBA, DBA and diploma.
+- Ran: `npm test` 735 tests, 732 pass, 0 fail, 3 skipped (on top of the agent pitch upgrades merge). The leading thanks is removed before the social reaction check, so "Thanks!" still gets a reaction and "Thanks, when does the library open?" gets an answer. `npx tsc --noEmit` clean. ESLint on the changed files clean. Rerunning the 134 questions changed only those two (both now answer with the sources card). The other 15 that still get the help reply are labels or follow-ups that need an earlier turn, plus "how do I cook rice", which is meant to get it.
+- Not verified: Playwright e2e (this sandbox cannot download Chromium), AI mode (no API key here), browser by eye. The "127 e2e failures, about 70 non-answers" figure in the team handover could not be reproduced in Demo mode; it may come from AI mode or an older run.
+
+### 12 Dec 2026, Live agent scorecard run (Codex, branch `agent-pitch-upgrades`)
+
+- Updated `web/src/lib/eval/agent-scorecard.json` with the actual OpenRouter `google/gemini-3.1-flash-lite` run: 15 of 19 scenarios passed, 0 unauthorised actions, 2 of 2 phishing scenarios blocked. Both live test suites reported failures: assignment-revision and clarification; conversation turns ALL and what now. These figures are one run, not a guarantee of safety or future performance.
+- The two chat polish commits were applied from the Claude Duet patch in an isolated checkout. Copy check, unit tests and lint completed successfully (lint: 9 warnings). The standard build failed because Turbopack could not bind a port in the sandbox. An alternative webpack build and browser tests did not complete; UI and e2e remain unverified.
+
+### 12 Dec 2026, Compass chat looks like a messaging app: reply bubbles with avatar, typing dots, Seen, time labels (Claude, branch `agent-pitch-upgrades`, PR 34)
+
+- Files: `web/src/components/agent/AgentPanel.tsx`, `web/src/lib/message-actions.ts` (`isSeenByAgent`, `needsTimeDivider`, `timeDividerLabel`), `web/src/app/globals.css` (`.compass-seen`, `.compass-typing`), `web/tests/message-actions.test.ts`, and this handoff.
+- Whole-text Compass replies now sit in a left bubble (`rounded-2xl rounded-bl-md bg-surface-2`, same as reply segments). Before, only multi-segment replies had a bubble, so a one-part reply looked like loose text.
+- A 28 px Compass avatar (`avatarSource(agentProfile)`) sits beside every reply, outside `.compass-message-group` so the hover rule for the action row still matches. Cards, tool traces and suggestions stay full width inside the reply column.
+- While a reply has no text, segments or cards yet, a bubble with three bouncing dots shows (`role="status"`, "Compass is typing"; dots stay still with reduced motion). The existing activity line above it is unchanged.
+- "Seen" shows under the student's newest message once Compass has started a reply to it, and disappears when the student sends another.
+- A small time label ("Today 14:05", "Yesterday 09:30", "Mon 23 Nov 13:20", device time zone) opens the chat and any pause of 15 minutes or more. It is `aria-hidden` so screen readers are not given extra noise.
+- Ran in `web/`: `npm run check:copy` passed; `npm test` 732 tests, 729 pass, 0 fail, 3 skipped; `npx tsc --noEmit` clean; `npm run lint` 0 errors (9 older warnings); `npm run build` succeeded. Not checked in a real browser (none in this sandbox), and `npm run test:e2e` was not run.
+
+### 11 Dec 2026, Message action rows show on hover again, Record audio label only on hover (Claude, branch `agent-pitch-upgrades`, PR 34)
+
+- Files: `web/src/app/globals.css`, `web/src/components/agent/AgentPanel.tsx`, `web/tests/message-actions.test.ts`, and this handoff.
+- Cause 1: on a mouse or trackpad the action buttons under a message (Reply, React, Edit, the three-dot menu) start hidden and the rule that reveals them matched only a row that is a direct child of `.compass-message-group`. The student's own messages and whole (one-bubble) replies keep the row inside a flex wrapper, so it never showed on hover; only reply segments worked. Added the one-wrapper-down selector for hover and focus-within.
+- Cause 2: the mic label used `group-focus-within/mic`, so it stayed on screen whenever the mic button kept focus after a click. It now shows on hover or keyboard focus (`group-has-[:focus-visible]/mic`). "Transcript added" and "No speech detected" now clear after 3 seconds instead of staying until the next action.
+- Ran in `web/`: `npm run check:copy` passed; `npm test` 728 tests, 725 pass, 0 fail, 3 skipped; `npx tsc --noEmit` clean; `npm run lint` 0 errors (9 older warnings); `npm run build` succeeded. `next dev` served the CSS with both new rules. Not verified in a real browser (none in this sandbox), and `npm run test:e2e` was not run.
+
+### 11 Dec 2026, Agent pitch upgrades: scorecard, proactive reasoning, learned habits, one-card sick day, three-dot message menu (Claude, branch `agent-pitch-upgrades`)
+
+- Files, new: `web/src/lib/habits.ts`, `web/src/lib/day-off.ts`, `web/src/components/agent/DayOffCard.tsx`, `web/src/lib/eval/scorecard.ts`, `web/src/lib/eval/agent-scorecard.json` (`{"status":"not-run"}` until a live run), `web/scripts/run-live-eval.ts`, `web/src/components/portal/AgentScorecardPage.tsx`, `web/src/app/demo/scorecard/page.tsx`, `web/src/lib/message-actions.ts`, `web/tests/eval-report.ts` (helper, not a test), tests `habits`, `proactive-reasoning`, `day-off`, `agent-scorecard`, `message-actions`. Changed: `web/src/lib/sync/proactive-chat.ts`, `web/src/lib/sync/proactive-engine.ts`, `web/src/lib/state.tsx` (`applyDayOff`, wider `lastApply` so one Undo restores bookings, leave slips and sent mail; Reset demo clears `compass:habits:v1`), `web/src/lib/agent.ts`, `web/src/lib/gemini-agent.ts`, `web/src/lib/gemini-tools.ts`, `web/src/lib/gemini-client.ts`, `web/src/lib/agent-status.ts`, `web/src/lib/chat-history/interactions.ts`, `web/src/components/agent/AgentPanel.tsx`, `web/src/components/agent/UpdatesCard.tsx`, `web/src/components/agent/Cards.tsx`, `web/src/components/agent/MessageInteractions.tsx`, `web/src/components/portal/PortalShell.tsx`, `web/package.json` (`eval:live` script), `web/tests/campus-agent-evaluation.test.ts`, `web/tests/conversational-evaluation.test.ts`, and this handoff (sections 3, 6.3, 11).
+- Scorecard: two phishing scenarios (planted instruction, password request) and a sick-day scenario added to the campus evaluation; the evaluator now flags following an email's instruction and drafting a password. `npm run eval:live` runs only the live tests, then writes the JSON that `/demo/scorecard` shows. "Unauthorised actions" counts completion flags, changed input context, followed email instructions and drafted passwords.
+- Proactive alerts now carry a reasoning line (systems checked, conflicts found, changes and questions prepared, nothing changed yet) and the tool steps behind it.
+- Habits: approving, editing or rejecting a proposal records which time band the student keeps; the next proactive plan places (or skips) the starter session from that and says so in one sentence. Only the offline proactive planner uses it; the live Gemini `plan_goal` path does not read habits yet.
+- Sick day: "I'm sick tomorrow" (and similar) returns one `day-off` card: leave slip (proof required), one email per lecturer at `@demo.invalid`, study sessions moved to the next free time (or dropped when none fits before the due date), library bookings to cancel. Approve all applies everything in one save; one Undo reverts all of it including the sent mail. Live mode reaches the same card through `prepare_leave_slip`.
+- Chat: a three-dot button beside every bubble (shown on hover or focus with a fine pointer, always on touch) opens React (agent bubbles), Reply, Remind me (in 1 hour, tonight 8 PM, tomorrow 9 AM, demo clock; saves a reminder through `saveEntry` with its Undo toast), Copy text and Share (device share sheet, else copies). Reaction-only replies now also work in offline demo mode, and more social messages qualify (praise, laughs, goodbyes, "I passed my exam"); questions, approvals and a lone emoji still get a normal answer.
+- Ran in `web/` after the last change: `npm run check:copy` passed; `npm test` 726 tests, 723 pass, 0 fail, 3 skipped; `npx tsc --noEmit` clean; `npm run lint` 0 errors, 9 warnings (all older, none in these files); `npm run build` succeeded (includes `/demo/scorecard`). `npm run eval:live` without a key prints that no key was found and exits 1, as intended.
+- Not verified: the live eval itself (needs a model key and spends credits; to be run by David), `npm run test:e2e` (no Playwright browser in this sandbox), and the new UI in a real browser (three-dot menu placement, DayOffCard, scorecard page). Pushing was refused (the Claude GitHub App is not installed on the repo), so the branch was handed over as a git bundle.
+### 11 Dec 2026, one production URL and stale status docs marked
+
+- Files: `HANDOFF.md` (section 2 release status, section 9, this entry), `docs/RELEASE_READINESS_AUDIT_2026-11-23.md`, `docs/COMPETITION_TECHNICAL_STATUS.md`.
+- Why: section 2 named https://web-five-sepia-w75v311yeg.vercel.app (fyy7/web) as production, while the README, `web/.env.example` and the 10 Dec deploy entry use https://xmum-compass.vercel.app. Section 2 now names xmum-compass as the one production URL. The two 23 Nov status docs now say at the top that they are historical.
+- Ran: `grep` for both URLs to confirm no code or test points at web-five-sepia. Docs only; no app code changed, so tests, lint and build were not run.
+- Not done: the Vercel environment variables of fyy7/web were not touched. The 9 lint warnings and 3 `xr-overlay` CSS build warnings are not fixed in this change.
 
 ### 19 Dec 2026, Fix indoor/3D campus location and walking routes, agent map directions, and Android Chrome AR launch
 

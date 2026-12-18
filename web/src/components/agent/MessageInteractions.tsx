@@ -1,6 +1,7 @@
-import { Copy, Reply, SmilePlus, X } from "lucide-react";
+import { AlarmClockPlus, ChevronLeft, Copy, Ellipsis, Reply, Share2, SmilePlus, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { MESSAGE_REACTIONS, type MessageReaction, type ReplyReference } from "@/lib/chat-history/interactions";
+import type { RemindOption } from "@/lib/message-actions";
 
 const names: Record<MessageReaction, string> = {
   "👍": "Thumbs up", "❤️": "Heart", "😂": "Laugh", "😮": "Surprised", "😢": "Sad",
@@ -41,7 +42,7 @@ export function ReplyPreview({ reference, onCancel }: { reference: ReplyReferenc
   </div>;
 }
 
-export function MessageReactionControl({ reaction, onReact, disabled }: { reaction?: MessageReaction; onReact: (emoji: MessageReaction) => void; disabled?: boolean }) {
+export function MessageReactionControl({ reaction, onReact, disabled, attached }: { reaction?: MessageReaction; onReact: (emoji: MessageReaction) => void; disabled?: boolean; attached?: boolean }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
@@ -78,16 +79,135 @@ export function MessageReactionControl({ reaction, onReact, disabled }: { reacti
       window.removeEventListener("resize", reposition);
     };
   }, [visible]);
-  return <div ref={root} className="relative" onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); }} onKeyDown={e => {
+  return <div ref={root} className={reaction && attached ? "compass-reaction-attached relative" : "relative"} onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); }} onKeyDown={e => {
     if (e.key === "Escape" && visible) { e.preventDefault(); e.stopPropagation(); close(); trigger.current?.focus(); }
   }}>
-    <button ref={trigger} type="button" onClick={() => { if (visible) close(); else setOpen(true); }} data-has-reaction={reaction ? "true" : "false"} className={reaction ? "press flex h-11 min-w-11 items-center justify-center rounded-xl px-2 text-lg hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40" : actionClass} disabled={disabled}
+    <button ref={trigger} type="button" onClick={() => { if (visible) close(); else setOpen(true); }} data-has-reaction={reaction ? "true" : "false"} className={reaction && !attached ? "press flex h-11 min-w-11 items-center justify-center rounded-xl px-2 text-lg hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40" : actionClass} disabled={disabled}
       aria-label={reaction ? `Change reaction: ${names[reaction]}` : "React to response"} aria-expanded={visible} aria-controls={visible ? panelId : undefined} title={reaction ? names[reaction] : "React"}>
-      {reaction ? <span key={reaction} className="compass-reaction-chip compass-reaction-pop inline-flex min-h-7 min-w-8 items-center justify-center rounded-full border border-sep bg-surface-2 px-1.5">{reaction}</span> : <SmilePlus size={16} aria-hidden="true" />}
+      {reaction ? <span key={reaction} className={`compass-reaction-chip compass-reaction-pop inline-flex items-center justify-center rounded-full border border-sep px-1.5 leading-none ${attached ? "h-6 min-w-7 bg-surface text-sm" : "min-h-7 min-w-8 bg-surface-2"}`}>{reaction}</span> : <SmilePlus size={16} aria-hidden="true" />}
     </button>
     {visible && <div ref={picker} id={panelId} popover="manual" role="group" aria-label="Choose reaction" style={{ inset: "auto", margin: 0 }} className="compass-message-popover fixed z-[100] flex w-max max-w-[min(19rem,calc(100vw-16px))] flex-wrap gap-0.5 rounded-2xl border border-sep bg-surface p-1.5 shadow-xl text-label" data-no-history-swipe>
       {MESSAGE_REACTIONS.slice(0, expanded ? undefined : 6).map(emoji => <button key={emoji} type="button" aria-label={reaction === emoji ? `Remove ${names[emoji]} reaction` : `React: ${names[emoji]}`} aria-pressed={reaction === emoji} title={names[emoji]} onClick={() => { onReact(emoji); close(); trigger.current?.focus(); }} className={`press grid h-10 w-10 place-items-center rounded-xl text-xl hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent ${reaction === emoji ? "bg-accent-soft ring-1 ring-accent" : ""}`}>{emoji}</button>)}
       {!expanded && <button type="button" onClick={() => setExpanded(true)} className="press grid h-10 w-10 place-items-center rounded-xl text-label-2 hover:bg-surface-2" aria-label="More reactions" title="More reactions">+</button>}
+    </div>}
+  </div>;
+}
+
+const menuItemClass = "press flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40";
+
+/**
+ * The three-dot button that sits beside a chat bubble. On a pointer device it shows when the
+ * pointer is near the bubble (the same hover rule as Reply and React); on touch it is always there.
+ * Every action is the student's own tap: Remind me saves a reminder only after a time is picked,
+ * and that save has its own Undo.
+ */
+export function MessageMoreMenu({ from, reaction, onReact, onReply, onCopy, onShare, remindOptions, onRemind, disabled }: {
+  from: "agent" | "user";
+  reaction?: MessageReaction;
+  onReact?: (emoji: MessageReaction) => void;
+  onReply?: () => void;
+  onCopy?: () => void;
+  onShare?: () => void;
+  remindOptions?: readonly RemindOption[];
+  onRemind?: (option: RemindOption) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"main" | "remind">("main");
+  const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const visible = open && !disabled;
+  const lastView = useRef<"main" | "remind" | null>(null);
+  const placement = useRef<"above" | "below">("below");
+  const previousHeight = useRef(0);
+  const resize = useRef<Animation | null>(null);
+  const close = (refocus = false) => { setOpen(false); setView("main"); if (refocus) trigger.current?.focus(); };
+  useLayoutEffect(() => {
+    const box = panel.current;
+    if (!visible || !box) return;
+    box.showPopover();
+    return () => {
+      resize.current?.cancel();
+      resize.current = null;
+      lastView.current = null;
+      if (box.matches(":popover-open")) box.hidePopover();
+    };
+  }, [visible]);
+  useLayoutEffect(() => {
+    const box = panel.current;
+    const button = trigger.current;
+    if (!visible || !box || !button) return;
+    const oldView = lastView.current;
+    const wasAnimating = resize.current?.playState === "running";
+    const oldHeight = wasAnimating ? box.getBoundingClientRect().height : previousHeight.current;
+    resize.current?.cancel();
+    const anchor = button.getBoundingClientRect();
+    const above = anchor.top - 6 - 8;
+    const below = window.innerHeight - 8 - anchor.bottom - 6;
+    if (oldView === null) placement.current = box.offsetHeight <= below || below >= above ? "below" : "above";
+    const anchoredAbove = placement.current === "above";
+    box.style.maxHeight = `${Math.max(1, anchoredAbove ? above : below)}px`;
+    box.style.top = anchoredAbove ? "auto" : `${anchor.bottom + 6}px`;
+    box.style.bottom = anchoredAbove ? `${window.innerHeight - anchor.top + 6}px` : "auto";
+    const left = from === "user" ? anchor.right - box.offsetWidth : anchor.left;
+    box.style.left = `${Math.max(8, Math.min(left, window.innerWidth - box.offsetWidth - 8))}px`;
+    if (oldView !== view) {
+      box.scrollTop = 0;
+      const focusTarget = oldView === "remind" && view === "main" ? "[data-remind-entry]" : "button";
+      box.querySelector<HTMLButtonElement>(focusTarget)?.focus({ preventScroll: true });
+    }
+    const height = box.offsetHeight;
+    lastView.current = view;
+    previousHeight.current = height;
+    if (oldView !== null && oldView !== view && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (Math.abs(oldHeight - height) > 1) {
+        resize.current = box.animate([{ height: `${oldHeight}px` }, { height: `${height}px` }], { duration: 150, easing: "ease-out" });
+      }
+      box.firstElementChild?.animate([{ opacity: 0.78 }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
+    }
+  }, [visible, view, from]);
+  useEffect(() => {
+    if (!visible) return;
+    const shut = () => { setOpen(false); setView("main"); };
+    const outside = (event: PointerEvent) => { if (event.target instanceof Node && !root.current?.contains(event.target)) shut(); };
+    const moved = (event: Event) => { if (!(event.target instanceof Node && panel.current?.contains(event.target))) shut(); };
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("wheel", moved, { passive: true, capture: true });
+    window.addEventListener("resize", moved);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("wheel", moved, true);
+      window.removeEventListener("resize", moved);
+    };
+  }, [visible]);
+  const pick = (action?: () => void) => { close(true); action?.(); };
+  const remind = remindOptions?.length && onRemind ? onRemind : undefined;
+  return <div ref={root} className="relative" onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); }} onKeyDown={e => {
+    if (e.key === "Escape" && visible) { e.preventDefault(); e.stopPropagation(); if (view === "remind") setView("main"); else close(true); }
+  }}>
+    <button ref={trigger} type="button" onClick={() => (visible ? close() : setOpen(true))} disabled={disabled} className={actionClass}
+      aria-label={from === "agent" ? "More actions for this response" : "More actions for your message"} aria-expanded={visible} aria-controls={visible ? panelId : undefined} aria-haspopup="true" title="More">
+      <Ellipsis size={16} aria-hidden="true" />
+    </button>
+    {visible && <div ref={panel} id={panelId} popover="manual" role="group" aria-label={view === "remind" ? "Remind me about this message" : "More message actions"} data-message-more-menu={view}
+      style={{ inset: "auto", margin: 0 }} data-no-history-swipe
+      className="compass-message-popover fixed z-[100] w-64 max-w-[calc(100vw-16px)] rounded-2xl border border-sep bg-surface p-1.5 shadow-xl text-label">
+      <div key={view}>{view === "main" ? <>
+        {onReact && <div className="flex flex-wrap gap-0.5 border-b border-sep pb-1.5 mb-1" role="group" aria-label="Quick reactions">
+          {MESSAGE_REACTIONS.slice(0, 6).map(emoji => <button key={emoji} type="button" aria-label={reaction === emoji ? `Remove ${names[emoji]} reaction` : `React: ${names[emoji]}`} aria-pressed={reaction === emoji} title={names[emoji]}
+            onClick={() => pick(() => onReact(emoji))} className={`press grid h-10 w-10 place-items-center rounded-xl text-xl hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent ${reaction === emoji ? "bg-accent-soft ring-1 ring-accent" : ""}`}>{emoji}</button>)}
+        </div>}
+        {onReply && <button type="button" className={menuItemClass} onClick={() => pick(onReply)}><Reply size={16} aria-hidden="true" /> Reply</button>}
+        {remind && <button type="button" className={menuItemClass} data-remind-entry onClick={() => setView("remind")}><AlarmClockPlus size={16} aria-hidden="true" /> Remind me</button>}
+        {onCopy && <button type="button" className={menuItemClass} onClick={() => pick(onCopy)}><Copy size={15} aria-hidden="true" /> Copy text</button>}
+        {onShare && <button type="button" className={menuItemClass} onClick={() => pick(onShare)}><Share2 size={15} aria-hidden="true" /> Share</button>}
+      </> : <>
+        <button type="button" className={menuItemClass + " text-label-2"} onClick={() => setView("main")}><ChevronLeft size={16} aria-hidden="true" /> Remind me about this</button>
+        {remindOptions!.map(option => <button key={option.id} type="button" className={menuItemClass} onClick={() => pick(() => remind?.(option))}>{option.label}</button>)}
+        <p className="px-3 pb-1 pt-1.5 text-xs text-label-2">Saved to My plans as a reminder. You can undo it.</p>
+      </>}</div>
     </div>}
   </div>;
 }

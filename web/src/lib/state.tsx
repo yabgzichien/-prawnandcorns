@@ -11,7 +11,8 @@ import { checkBooking, checkCancel, bookingId, sanitizeBookings, sanitizeCancell
 import { tryUndoLibraryBooking } from "./library/bookings";
 import { LIBRARY_ROOM_BY_ID } from "./library/rooms";
 import { checkLeave, nextSlipId, sanitizeSlips, slipFrom, MAX_SAVED_SLIPS, type LeaveDraft, type LeaveSlip } from "./leave";
-import { reviewTicketMessage, resolveTicketLocation } from "./communication";
+import { reviewMessage, reviewTicketMessage, resolveTicketLocation } from "./communication";
+import { addSent, parseSent, SENT_MAIL_KEY } from "./sent-mail";
 import { nextTicketId, sanitizeTickets, type AskaDraft, type AskaTicket } from "./aska";
 import { applicationFrom, nextApplicationId, sanitizeApplications, MAX_SAVED_APPLICATIONS } from "./events/application";
 import { checkApplication, problemsOf } from "./events/checks";
@@ -28,6 +29,9 @@ import { STUDENT_STREAM } from "./electives/catalogue";
 import type { ElectiveShortlist } from "./electives/types";
 import { sanitizeGoals, sanitizePreferences } from "./goals/sanitize";
 import { DEFAULT_PREFERENCES, type Goal, type Preferences } from "./goals/types";
+
+/** What the student approved on a day-off card. Only the parts they kept ticked are here. */
+export type DayOffApproval = { leave: LeaveDraft | null; mails: { to: { name: string; email: string }; subject: string; body: string }[]; fixes: Fix[]; cancelBookingIds: string[] };
 
 import { eventFromDraft, LIMITS, newEntryId, reminderFromDraft, sanitizeTodos, todoFromDraft, upsert, validateDraft, type EntryDraft, type EntryKind, type Todo } from "./plans/entries";
 import { DEFAULT_WIDGETS, mergeWidgets, type WidgetId, type WidgetPref } from "./widget-layout";
@@ -72,7 +76,8 @@ type State = {
   /** Things the student wants finished by a time, with their planned sessions in studySessions. Saved in this browser only. */
   goals: Goal[];
   /** Set after an approval, until it is undone or replaced. Not saved, so a reload ends it. */
-  lastApply: { id: number; before: Pick<State, "studySessions" | "reminders" | "personalEvents">; ackIds: string[]; summary: string } | null;
+  /** The last approved batch, so one Undo can put it all back. A day off also restores bookings, leave slips and sent mail. */
+  lastApply: { id: number; before: Pick<State, "studySessions" | "reminders" | "personalEvents"> & Partial<Pick<State, "bookings" | "cancelledBookings" | "leaveSlips">>; ackIds: string[]; summary: string; sentMail?: string | null } | null;
   /** A prepared help desk ticket waiting for the student to review and submit. Opened from the agent, the help desk or the mail assistant. */
   askaDraft: AskaDraft | null;
   /** A prepared club event application waiting for the student to go through it and submit. Not saved. */
@@ -116,7 +121,7 @@ type Action =
   | { type: "studySessions"; sessions: StudySession[] }
   | { type: "todos"; todos: Todo[] }
   | { type: "verifiedCalendar"; personalEvents: PersonalEvent[]; calendarReceipts: CalendarReceipt[]; lastApply: State["lastApply"] }
-  | { type: "plan"; plan: Pick<State, "studySessions" | "reminders" | "personalEvents">; lastApply: State["lastApply"] }
+  | { type: "plan"; plan: Pick<State, "studySessions" | "reminders" | "personalEvents"> & Partial<Pick<State, "bookings" | "cancelledBookings" | "leaveSlips">>; lastApply: State["lastApply"] }
   | { type: "bookings"; bookings: LibraryBooking[]; cancelledBookings?: CancelledLibraryBooking[] }
   | { type: "tickets"; tickets: AskaTicket[] }
   | { type: "leaveSlips"; slips: LeaveSlip[] }
@@ -222,6 +227,8 @@ type Ctx = State & {
   /** Saves approved fixes to the student's own plan, with one undo step for the whole batch. */
   applyUpdates: (fixes: Fix[]) => { ok: true; summary: string; applyId: number } | { ok: false; error: string };
   undoLastApply: () => boolean;
+  /** Files a sick day in one step: the leave slip, the lecturer emails (saved as sent in this browser), study-session moves and library cancellations. All or nothing, with one Undo. */
+  applyDayOff: (input: DayOffApproval) => { ok: true; summary: string; applyId: number } | { ok: false; error: string };
   /** Saves an event the student chose to go to. Only called from a button press, with Undo in the toast. */
   addPersonalEvent: (ev: PersonalEvent) => { ok: true } | { ok: false; error: string };
   openAgent: (seed?: string) => void;
@@ -284,6 +291,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!last || (applyId !== undefined && last.id !== applyId)) return false;
     const snapshot = persistedOf(s, last.before);
     if (!persistDemoSnapshot(() => localStorage, KEY, snapshot)) return false;
+    if (last.sentMail !== undefined) {
+      try {
+        if (last.sentMail === null) localStorage.removeItem(SENT_MAIL_KEY); else localStorage.setItem(SENT_MAIL_KEY, last.sentMail);
+        window.dispatchEvent(new Event("compass:scenario-changed"));
+      } catch { /* the plan is already back; a sent-mail copy that stays only shows as sent in the demo */ }
+    }
     dispatch({ type: "plan", plan: last.before, lastApply: null });
     c.unacknowledge(last.ackIds);
     showToast(`Undone: ${last.summary}`);
@@ -594,6 +607,73 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ok: true, summary: result.summary, applyId };
     },
     undoLastApply: () => undoApply(),
+    applyDayOff: (input) => {
+      if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
+      const before = { studySessions: state.studySessions, reminders: state.reminders, personalEvents: state.personalEvents, bookings: state.bookings, cancelledBookings: state.cancelledBookings, leaveSlips: state.leaveSlips };
+      const done: string[] = [];
+      // leave slip: the same checks as the leave form
+      let leaveSlips = state.leaveSlips;
+      if (input.leave) {
+        if (state.leaveSlips.length >= MAX_SAVED_SLIPS) return { ok: false, error: `You already have ${MAX_SAVED_SLIPS} leave slips saved. Reset the demo to start again.` };
+        const problems = checkLeave(input.leave, DEMO_NOW);
+        if (problems.length > 0) return { ok: false, error: problems[0].message };
+        const slip = slipFrom(input.leave, nextSlipId(state.leaveSlips), asMalaysiaIso(DEMO_NOW.getTime()));
+        leaveSlips = [...state.leaveSlips, slip];
+        done.push(`leave slip ${slip.id}`);
+      }
+      // library bookings: each must still be saved and still cancellable
+      let bookings = state.bookings;
+      let cancelledBookings = state.cancelledBookings;
+      for (const id of input.cancelBookingIds) {
+        const booking = bookings.find((b) => b.id === id);
+        if (!booking) return { ok: false, error: "A library booking on the card is no longer saved. Ask again for a fresh plan." };
+        const check = checkCancel(booking, DEMO_NOW);
+        if (!check.ok) return check;
+        bookings = bookings.filter((b) => b.id !== id);
+        cancelledBookings = [{ ...booking, cancelledAt: new Date().toISOString() }, ...cancelledBookings.filter((b) => b.id !== id)].slice(0, 6);
+      }
+      if (input.cancelBookingIds.length) done.push(`${input.cancelBookingIds.length} library ${input.cancelBookingIds.length === 1 ? "booking" : "bookings"} cancelled`);
+      // study sessions: checked by the same code as every other approval, with the cancelled bookings no longer blocking
+      let plan: Pick<State, "studySessions" | "reminders" | "personalEvents"> = { studySessions: state.studySessions, reminders: state.reminders, personalEvents: state.personalEvents };
+      if (input.fixes.length) {
+        const result = applyFixes(plan, input.fixes, {
+          now: asMalaysiaIso(DEMO_NOW.getTime()),
+          tasks: tasksWithGoals(campus.data.assignments, state.goals, state.submitted),
+          classBlocks: [...classBlocksFrom(campus.data.classes), ...extraHardBlocks(bookings)],
+          changeIds: new Set(campus.changes.map((c) => c.id)),
+        });
+        if (!result.ok) return result;
+        plan = result.plan;
+        done.push(`${input.fixes.length} study ${input.fixes.length === 1 ? "session" : "sessions"} updated`);
+      }
+      // emails: saved as sent in this browser only, like the Send button
+      let sentMail: string | null | undefined;
+      let nextSent: string | null = null;
+      if (input.mails.length) {
+        for (const m of input.mails) { const issue = reviewMessage(m.subject, m.body)[0]; if (issue) return { ok: false, error: issue }; }
+        try { sentMail = localStorage.getItem(SENT_MAIL_KEY); } catch { return { ok: false, error: "Unable to save in this browser. Check that site storage is enabled and space is available, then try again." }; }
+        const now = new Date().toISOString();
+        nextSent = JSON.stringify(input.mails.reduce((list, m) => addSent(list, { to: m.to, subject: m.subject, body: m.body }, now), parseSent(sentMail ?? "[]")));
+        done.push(`${input.mails.length} ${input.mails.length === 1 ? "email" : "emails"} sent in the demo`);
+      }
+      if (!done.length) return { ok: false, error: "Tick at least one thing to approve." };
+      const after = { ...plan, bookings, cancelledBookings, leaveSlips };
+      if (!persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, after))) {
+        return { ok: false, error: "Unable to save in this browser. Check that site storage is enabled and space is available, then try again." };
+      }
+      if (nextSent !== null) {
+        try { localStorage.setItem(SENT_MAIL_KEY, nextSent); window.dispatchEvent(new Event("compass:scenario-changed")); }
+        catch {
+          persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, before));
+          return { ok: false, error: "Unable to save in this browser. Check that site storage is enabled and space is available, then try again." };
+        }
+      }
+      const summary = `Day off saved: ${done.join(", ")}.`;
+      const applyId = ++applySeq.current;
+      dispatch({ type: "plan", plan: after, lastApply: { id: applyId, before, ackIds: [], summary, ...(sentMail !== undefined ? { sentMail } : {}) } });
+      showToast(summary, () => { undoApply(applyId); });
+      return { ok: true, summary, applyId };
+    },
     addPersonalEvent: (ev) => {
       if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
       if (!isMyIso(ev.start) || !isMyIso(ev.end) || ev.end <= ev.start || !ev.title.trim()) return { ok: false, error: "Add a title, a date and a time first." };
@@ -616,6 +696,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(KEY);
         localStorage.removeItem("compass:time-alerts-seen:v1");
         localStorage.removeItem("compass:assignment-watch:v1");
+        localStorage.removeItem("compass:habits:v1");
         localStorage.removeItem(LS_CHATS_KEY);
         localStorage.removeItem(LS_META_KEY);
         void chatHistoryStore.clearProfile();

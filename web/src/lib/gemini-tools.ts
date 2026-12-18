@@ -1,3 +1,4 @@
+import { courseLocation, timetableCard, openWeek, rankDeadlines, feeCard } from "./campus-cards.ts";
 import { normalizePlaceLabel, placeId, smartGap, recoverDay, type GapOverrides } from "./intelligence.ts";
 import { parseWhatIfRequest, simulateScenario, type SimulationParams } from "./simulation.ts";
 import { computeScheduleStamp, formatMemoryForGemini, sanitizeAgentMemory, type AgentSessionMemory } from "./agent-memory.ts";
@@ -10,7 +11,7 @@ import { hasExplicitClockTime, parseRelativeDate } from "./relative-date.ts";
 import { readingFromArgs } from "./plans/parse.ts";
 import { ASSIGNMENTS } from "./data/academics.ts";
 import { DEPARTMENTS } from "./data/life.ts";
-import { searchCampus, type Room } from "./data/campus.ts";
+import { findRoom, PLACE_BY_ID, searchCampus, type Room } from "./data/campus.ts";
 import { isDirectionsRequest, resolveWalkStop } from "./navigation/route.ts";
 import { emailQuestions, needsOnset, needsSymptom } from "./communication.ts";
 import { makeModelGuidedRequest } from "./model-guided-questions.ts";
@@ -19,6 +20,7 @@ import { cleanStudentName } from "./onboarding.ts";
 import { draftTicket } from "./aska.ts";
 import type { SearchResponse } from "./knowledge/search.ts";
 import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, leaveWarnings, rangeLabel } from "./leave.ts";
+import { dayOffSummary, isSickDayRequest, planDayOff } from "./day-off.ts";
 import { findRooms, parseRoomRequest } from "./library/search.ts";
 import { checkApplication, problemsOf, warningsOf } from "./events/checks.ts";
 import { draftFromRequest, parseEventRequest } from "./events/request.ts";
@@ -233,12 +235,26 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "get_demo_assignments": {
         const tasks = tasksFrom(ctx.data.assignments, context.submitted);
-        return { value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks }, summary: `Read ${tasks.length} fictional assignment${tasks.length === 1 ? "" : "s"}` };
+        const showDeadlines = /\b(deadlines?|assignments?|homework|due)\b/i.test(prompt)
+          && !/\b(plan|schedule|fees?|tuition)\b/i.test(prompt);
+        return {
+          value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks },
+          card: showDeadlines ? { kind: "deadlines", items: rankDeadlines(openWeek(ctx.data.assignments, context.submitted)) } : undefined,
+          summary: `Read ${tasks.length} fictional assignment${tasks.length === 1 ? "" : "s"}`,
+        };
       }
       case "get_demo_timetable": {
         const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-        const classes = ctx.data.classes.map((item) => ({ id: item.id, day: days[item.day], course: item.courseId.toUpperCase(), kind: item.kind, start: item.start, end: item.end, room: item.room, status: item.status }));
-        return { value: { source: ctx.data.live.includes("ac") ? "connected_academic_centre_demo" : "fictional_demo", weekStart: "2026-11-23", timeZone: "Asia/Kuala_Lumpur", classes }, summary: `Read ${classes.length} fictional class slot${classes.length === 1 ? "" : "s"}` };
+        const classes = ctx.data.classes.map(item => ({
+          id: item.id, day: days[item.day], course: item.courseId.toUpperCase(), kind: item.kind,
+          start: item.start, end: item.end, room: item.room, originalRoom: item.originalRoom, status: item.status,
+        }));
+        const showTimetable = courseLocation(prompt) || /\b(timetable|classes|lectures?|next class|class schedule)\b|课表/i.test(prompt);
+        return {
+          value: { source: ctx.data.live.includes("ac") ? "connected_academic_centre_demo" : "fictional_demo", weekStart: "2026-11-23", timeZone: "Asia/Kuala_Lumpur", classes },
+          card: showTimetable ? timetableCard(prompt, ctx.data.classes) : undefined,
+          summary: `Read ${classes.length} fictional class slot${classes.length === 1 ? "" : "s"}`,
+        };
       }
       case "propose_study_plan": {
         // Original prompt, not an LLM-rewritten time, is the input to this deterministic safety check.
@@ -260,13 +276,15 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const wantsDirections = args.navigate === true || isDirectionsRequest(prompt);
         const origin = rawFrom ? resolveWalkStop(rawFrom)?.code : undefined;
         let card: GeminiToolResult["card"];
-        if (top) {
-          const room: Room = top.type === "room"
-            ? top.room
-            : { code: top.place.id, place: top.place.id, floor: "Campus building", name: top.place.name, type: "Hall" };
-          const walkTarget = top.type === "room" ? top.room.code : top.place.id;
-          const canWalk = wantsDirections && Boolean(resolveWalkStop(walkTarget));
-          card = { kind: "room", room, place: top.place, ...(canWalk ? { navigate: true } : {}), ...(origin ? { from: origin } : {}) };
+        const exactRoom = query ? findRoom(query) : undefined;
+        const exactPlace = !exactRoom && top?.type === "place" ? top.place : undefined;
+        if (exactRoom && PLACE_BY_ID[exactRoom.place]) {
+          const canWalk = wantsDirections && Boolean(resolveWalkStop(exactRoom.code));
+          card = { kind: "room", room: exactRoom, place: PLACE_BY_ID[exactRoom.place], ...(canWalk ? { navigate: true } : {}), ...(origin ? { from: origin } : {}) };
+        } else if (exactPlace) {
+          const room: Room = { code: exactPlace.id, place: exactPlace.id, floor: "Campus building", name: exactPlace.name, type: "Hall" };
+          const canWalk = wantsDirections && Boolean(resolveWalkStop(exactPlace.id));
+          card = { kind: "room", room, place: exactPlace, ...(canWalk ? { navigate: true } : {}), ...(origin ? { from: origin } : {}) };
         }
         return {
           value: { source: "illustrative_campus_directory", matches, directionsOpened: Boolean(card && card.kind === "room" && card.navigate) },
@@ -276,7 +294,11 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "get_demo_finance": {
         const f = ctx.data.fees;
-        return { value: { source: f.live ? "connected_finance_demo" : "fictional_demo", currency: f.currency, total: f.tuitionTotal, paid: f.paid, dues: f.dues }, summary: "Read fictional tuition example" };
+        return {
+          value: { source: f.live ? "connected_finance_demo" : "fictional_demo", currency: f.currency, total: f.tuitionTotal, paid: f.paid, dues: f.dues },
+          card: /\b(fees?|tuition|owe|instalments?|installments?|balance|finance)\b/i.test(prompt) ? feeCard(f) : undefined,
+          summary: "Read fictional tuition example",
+        };
       }
       case "get_recent_changes":
         return getRecentChanges(ctx, { forModel: true });
@@ -451,6 +473,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
             note: "Fictional demo campus events as of Monday 23 November 2026.",
           },
           summary: `${events.length} upcoming fictional campus event${events.length === 1 ? "" : "s"}`,
+          ...(events.length ? { card: { kind: "upcoming-events" as const, eventIds: events.map(event => event.id) } } : {}),
         };
       }
       case "get_event_applications": {
@@ -664,7 +687,18 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "prepare_leave_slip": {
         const request = typeof args.request === "string" ? args.request.slice(0, 400) : "";
-        if (!isLeaveRequest(request)) return { value: { error: "That is not about missing class, or it is not in English. If the student did write about missing class in another language, call again once with an English translation of their words. Otherwise do not prepare a leave slip." }, summary: "Not a leave request" };
+        if (!isLeaveRequest(request) && !isSickDayRequest(request)) return { value: { error: "That is not about missing class, or it is not in English. If the student did write about missing class in another language, call again once with an English translation of their words. Otherwise do not prepare a leave slip." }, summary: "Not a leave request" };
+        if (isSickDayRequest(request)) {
+          const plan = planDayOff(request, { classes: ctx.data.classes, assignments: ctx.data.assignments, studySessions: context.studySessions, personalEvents: context.personalEvents, bookings: context.library.bookings, submitted: context.submitted }, DEMO_NOW);
+          return {
+            value: {
+              sickDay: { days: plan.days, datesAssumedToday: plan.datesAssumed, proofRequired: LEAVE_REASON_INFO.sick.proof, classesMissed: plan.classCount, lecturerEmails: plan.mails.map((m) => m.to.name), studySessions: plan.moves.map((f) => f.reason), libraryBookings: plan.bookings.map((b) => b.label + (b.canCancel ? "" : ` (${b.note})`)), warnings: plan.warnings },
+              submitted: false, note: "One card holds the leave slip, the lecturer emails, the study-session moves and the library cancellations. The student attaches proof and approves once; one Undo puts everything back. Nothing is saved or sent yet.",
+            },
+            summary: dayOffSummary(plan).split(". ")[0],
+            card: { kind: "day-off", plan },
+          };
+        }
         const made = draftLeave(request, DEMO_NOW);
         const missed = classesMissed(made.draft.start, made.draft.end).filter((m) => !m.cancelled);
         const info = LEAVE_REASON_INFO[made.draft.reason];

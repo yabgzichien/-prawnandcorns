@@ -1,6 +1,8 @@
 import { COURSE_BY_ID, STUDENT, type Assignment, type ClassSession, type Notice } from "./data/academics";
 import { fixCampusTypos } from "./spelling.ts";
+import { withoutLeadingCourtesy } from "./courtesy.ts";
 import { type Club } from "./data/life";
+import { isDueTodayQuery, todayDeadlines, type TodayDeadline } from "./calendar/due-today.ts";
 import { isUpcomingCampusEventsQuery, upcomingCampusEvents } from "./events/upcoming.ts";
 import { findClubs, getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
@@ -9,9 +11,10 @@ import { isDirectionsRequest, resolveWalkStop } from "./navigation/route";
 import { CONSTRUCTION_ZONES } from "./data/construction.ts";
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
 import { WIDGET_META, type WidgetPref } from "./state";
+import { courseLocation, timetableCard, openWeek, rankDeadlines, feeCard } from "./campus-cards.ts";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
 import { emailQuestions } from "./communication";
-import type { MessageReaction, ReplyReference } from "./chat-history/interactions";
+import { socialReactionFor, type MessageReaction, type ReplyReference } from "./chat-history/interactions";
 import type { GuidedCommunication } from "./guided-communication";
 import type { ModelGuidedRequest } from "./model-guided-questions";
 import { composeEmail, extractNeed, routeDepartment, type Draft } from "./email";
@@ -29,11 +32,12 @@ import { assessEntry } from "./plans/assess";
 import type { FitSources } from "./eventfit/check";
 import type { UpdatesProposal } from "./updates/types";
 import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, rangeLabel, type LeaveDraft } from "./leave";
+import { dayOffSummary, isSickDayRequest, planDayOff, type DayOffPlan } from "./day-off";
 import { DORM_KIND_LABEL, detectDormIssue, draftTicket, type AskaDraft } from "./aska";
 import { fetchLibraryDay } from "./library/client";
 import { findRooms, parseRoomRequest, type RoomOption } from "./library/search";
 import { detectBookingDate, detectBookingFilter, getMyLibraryBookings, isMyBookingsQuery, type MyLibraryBookingsResult } from "./library/bookings";
-import { SLOTS, type CancelledLibraryBooking, type LibraryBooking } from "./library/policy";
+import { SLOTS, ymd, type CancelledLibraryBooking, type LibraryBooking } from "./library/policy";
 import { draftFromRequest, EVENT_EXAMPLE, isEventStatusQuestion, parseEventRequest } from "./events/request";
 import { checkApplication, problemsOf, warningsOf } from "./events/checks";
 import { eventStatusOf, pendingCount } from "./events/decisions";
@@ -83,12 +87,14 @@ export type AgentCard =
   | { kind: "updates"; proposal: UpdatesProposal }
   | { kind: "aska"; draft: AskaDraft }
   | { kind: "leave"; draft: LeaveDraft; datesAssumed: boolean; reasonAssumed: boolean }
+  | { kind: "day-off"; plan: DayOffPlan }
   | { kind: "event"; draft: EventDraft; issues: Issue[]; notes: string[]; missing: string[] }
   | { kind: "event-status"; items: { id: string; name: string; date: string; status: LineStatus; answered: number; total: number }[] }
   | { kind: "rooms"; summary: string; options: RoomOption[]; alternatives: boolean }
   | { kind: "bookings"; result: MyLibraryBookingsResult }
   | { kind: "my-clubs"; result: MyClubsResult }
   | { kind: "documents"; summary: string; items: DocumentMatch[]; exact: boolean; entries: LedgerEntry[] }
+  | { kind: "due-today"; date: string; items: TodayDeadline[]; zh: boolean }
   | { kind: "deadlines"; items: Assignment[] }
   | { kind: "class"; session: ClassSession; notice?: Notice; makeup?: ClassSession; next?: ClassSession }
   | { kind: "schedule"; label: string; items: ClassSession[] }
@@ -100,6 +106,7 @@ export type AgentCard =
   | { kind: "clubs"; items: Club[] }
   | { kind: "fees"; due: number; label: string; dueIso: string; paid: number; total: number }
   | { kind: "ge-plan"; stream: Stream; target: number; interests: Interest[]; sets: SetSuggestion[]; href: string }
+  | { kind: "upcoming-events"; eventIds: string[] }
   /** The fields are a proposal the student can edit; the card runs the check itself, so editing re-checks. */
   | { kind: "event-fit"; reading: EventReading; picture?: { name: string; read: boolean } }
   /** What the student said, read into fields they can edit. The card saves only when they press Add. */
@@ -115,6 +122,7 @@ export type AgentCard =
   | { kind: "sources"; search: SearchResponse; query: string };
 
 export type AgentEvent =
+  | { type: "reset" }
   | { type: "plan"; steps: string[] }
   | { type: "step"; index: number }
   | { type: "tool"; id: string; tool: string; input: string; status: "running" | "done"; output?: string; elapsedMs?: number }
@@ -126,6 +134,8 @@ export type AgentEvent =
   | { type: "done" };
 
 export type AgentContext = {
+  /** The chat allows a reaction-only answer to this turn (a plain thanks, a celebration, a goodbye). */
+  allowSocialReaction?: boolean;
   widgets: WidgetPref[];
   joined?: string[];
   submitted: string[];
@@ -225,7 +235,7 @@ async function* say(text: string, signal?: AbortSignal): AsyncGenerator<AgentEve
 const money = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const has = (t: string, re: RegExp) => re.test(t);
 
-type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "construction" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "upcoming-events" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
+type Intent = "leave" | "goal" | "advice" | "preference" | "clarify" | "gap-option" | "lecturer-absence" | "what-if" | "gap" | "recovery" | "review" | "construction" | "eventfit" | "plan" | "exams" | "event" | "eventstatus" | "upcoming-events" | "my-bookings" | "booking" | "invoice" | "dorm" | "study" | "ge" | "next" | "layout" | "email" | "room" | "class" | "due-today" | "deadlines" | "fees" | "my-clubs" | "clubs" | "schedule" | "campus-info" | "help";
 
 function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (ctx?.intentOverride) return ctx.intentOverride;
@@ -235,7 +245,7 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (isRecoveryRequest(raw)) return "recovery";
   if (!ctx?.attachment && isLecturerAbsenceQuery(raw)) return "lecturer-absence";
   // being away from class goes to the leave page, not to an email, unless the student asks for an email
-  if (!/\b(e-?mail|mail)\b/.test(t) && isLeaveRequest(raw)) return "leave";
+  if (!/\b(e-?mail|mail)\b/.test(t) && (isLeaveRequest(raw) || isSickDayRequest(raw))) return "leave";
   if (isGapRequest(raw)) return "gap";
   // a routine to keep free ("remember that I play badminton on Tuesday 5 to 7pm"), before anything that reads times
   if (parsePreferenceRequest(raw).isRequest) return "preference";
@@ -244,6 +254,7 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (!ctx?.attachment && isWhatIfRequest(raw)) return "what-if";
   // going to an event someone else runs, before organising one: a poster reads a lot like an organiser's request
   if (ctx?.attachment || isEventFitQuestion(raw)) return "eventfit";
+  if (isDueTodayQuery(raw)) return "due-today";
   if (isUpcomingCampusEventsQuery(raw)) return "upcoming-events";
   // club events first: "book rooms and chairs for our event" is not a library study room
   if (parseEventRequest(raw).isEventRequest) return "event";
@@ -281,11 +292,12 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (!isMail && (layoutTarget || (aliasHit && (layoutVerb || exclusiveWidgets || explicitPlacement)))) return "layout";
   if (has(t, /\b(draft|write|compose)\b.*\b(email|e-mail|mail|message|letter)\b|\b(email|e-mail)\b/)) return "email";
   if (has(t, /\b(exams?|finals?|mid-?terms?|revision week|study week|exam weeks?|exam timetable)\b/)) return "exams";
+  if (courseLocation(raw) || /课表/.test(raw)) return "schedule";
   if (has(t, /\b(where|locate|find|directions?|how (do|can|to) (i )?get|(navigate|guide me|take me|way|route|path|walk)\s+to)\b/) || has(t, /\b[a-d]\d?-?(g\d{2}|l\d|\d{3}|lib|hall)\b/i)) return "room";
   if (has(t, /\b(next|upcoming)\b.*\b(class|lecture|lesson|tutorial|lab)\b|\bwhat('?s| is) (on|next)\b(?!.*tomorrow)/)) return "next";
   if (has(t, /\b(cancel|cancelled|canceled|still on|still happening|replacement|re-?schedul|moved|changed|make-?up|is my .* class)\b/)) return "class";
-  if (has(t, /\b(due|deadline|deadlines|assignment|assignments|homework|submit|moodle|quiz)\b/)) return "deadlines";
   if (has(t, /\b(fee|fees|tuition|owe|instalment|installment|payment|pay|balance|finance)\b/)) return "fees";
+  if (has(t, /\b(due|deadline|deadlines|assignment|assignments|homework|submit|moodle|quiz)\b/)) return "deadlines";
   if (has(t, /\b(club|clubs|society|societies|join|activity|activities|eca)\b/)) return "clubs";
   if (has(t, /\b(today|tomorrow|schedule|timetable|classes|lecture)\b/)) return "schedule";
   return "help";
@@ -303,8 +315,18 @@ function parseHour(t: string): number | null {
 
 const todayIdx = TODAY_IDX;
 
+
 /* ───────────────── the runner ───────────────── */
 export async function* runAgent(prompt: string, ctx: AgentContext, signal?: AbortSignal): AsyncGenerator<AgentEvent> {
+  // "Thanks, when does the library open?" is a question, not small talk: route it without the greeting
+  prompt = withoutLeadingCourtesy(prompt);
+  // a plain thanks or a celebration needs no paragraph: answer with one reaction, like a person would
+  const social = ctx.allowSocialReaction && !ctx.attachment ? socialReactionFor(prompt) : undefined;
+  if (social) {
+    yield { type: "social-reaction", emoji: social };
+    yield { type: "done" };
+    return;
+  }
   // a misspelt campus word should not end in "not sure how to help": if nothing matched, read it again corrected
   if (detectIntent(prompt, ctx) === "help") {
     const corrected = fixCampusTypos(prompt);
@@ -691,6 +713,26 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         break;
       }
       case "leave": {
+        if (isSickDayRequest(prompt)) {
+          // one sentence, one card: the slip, the lecturer emails, study sessions and library bookings together
+          const sources = { classes: ctx.timetable?.classes ?? CLASSES, assignments: ctx.assignments ?? ASSIGNMENTS, studySessions: ctx.studySessions, personalEvents: ctx.personalEvents ?? ctx.campus?.plan.personalEvents ?? [], bookings: ctx.library?.bookings ?? [], submitted: ctx.submitted };
+          yield { type: "plan", steps: ["Work out which days you are off sick", "Check classes, study sessions and library bookings on those days", "Prepare one card to approve"] };
+          yield { type: "step", index: 0 };
+          const plan = yield* tool("plan_sick_day", `"${prompt.slice(0, 48)}"`, () => {
+            const value = planDayOff(prompt, sources, DEMO_NOW);
+            return { value, output: `${value.days}: ${value.classCount} classes, ${value.mails.length} lecturer emails, ${value.moves.length} study sessions, ${value.bookings.length} library bookings; nothing saved` };
+          }, signal);
+          yield { type: "step", index: 1 };
+          yield { type: "step", index: 2 };
+          yield* say([
+            `Get some rest. ${dayOffSummary(plan)}`,
+            plan.datesAssumed ? "I did not see a day, so I used today. Change it on the leave page if you need another day." : "",
+            ...plan.warnings,
+            "**Nothing is saved or sent until you approve.** This demo keeps everything in this browser and sends nothing to a real office or lecturer.",
+          ].filter(Boolean).join("\n\n"), signal);
+          yield { type: "card", card: { kind: "day-off", plan } };
+          break;
+        }
         yield { type: "plan", steps: ["Work out why you are absent and which days", "Check which classes fall on those days", "Prepare a leave slip for you to confirm"] };
         yield { type: "step", index: 0 };
         const made = yield* tool("leave.classify", `"${prompt.slice(0, 48)}"`, () => {
@@ -866,6 +908,21 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         break;
       }
 
+      case "due-today": {
+        const items = todayDeadlines(ctx.assignments ?? campusData.assignments, ctx.submitted);
+        const lead = items[0];
+        const zh = /[\p{Script=Han}]/u.test(t);
+        const iso = ymd(DEMO_NOW.getTime());
+        const date = zh ? `${iso.slice(0, 4)} 年 ${Number(iso.slice(5, 7))} 月 ${Number(iso.slice(8, 10))} 日` : `${dateShort(DEMO_NOW)} ${iso.slice(0, 4)}`;
+        yield* say(!lead
+          ? zh ? `今天没有未提交的作业到期（Moodle 演示数据，${date}）。` : `No unsubmitted assignments are due today in the Moodle demo (${date}).`
+          : zh
+            ? `**${lead.title}** ${lead.passed ? "已过截止时间：" : "今天"} **${lead.time}**${lead.passed ? "（马来西亚时间）。" : " 前要交（马来西亚时间）。"}${lead.markedHere ? " 你在 Compass 标记了完成，但 Moodle 演示数据未显示已提交。" : ""}`
+            : `**${lead.title}** ${lead.passed ? "was due" : "is due"} today at **${lead.time} MYT**.${lead.markedHere ? " Marked done in Compass, but not shown as submitted in the Moodle demo." : ""}`, signal);
+        if (lead) yield { type: "card", card: { kind: "due-today", date, items, zh } };
+        break;
+      }
+
       case "deadlines": {
         yield { type: "plan", steps: ["Check Moodle sync status", "Read assignments due 23 to 29 Nov", "Rank by urgency and weight"] };
         yield { type: "step", index: 0 };
@@ -874,12 +931,12 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield* tool("moodle.status", "account: demo", () => ({ output: moodleConnected ? "Connected (demo sync, read-only)" : "Not connected, showing built-in example data", value: moodleConnected }), signal);
         yield { type: "step", index: 1 };
         const week = yield* tool("moodle.get_assignments", "23 to 29 Nov", () => {
-          const items = ASSIGNMENTS.filter((a) => !ctx.submitted.includes(a.id) && a.status !== "submitted" && new Date(a.due) < atDay(7, "00:00"));
+          const items = openWeek(ASSIGNMENTS, ctx.submitted);
           return { output: `${items.length} open, ${ASSIGNMENTS.length - items.length} done or later`, value: items };
         }, signal);
         yield { type: "step", index: 2 };
         const ranked = yield* tool("rank.by_urgency", `${week.length} item${week.length === 1 ? "" : "s"}`, () => {
-          const r = [...week].sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime());
+          const r = rankDeadlines(week);
           return { output: "Sorted by due date", value: r };
         }, signal);
         const hereOnly = ASSIGNMENTS.filter((a) => markedHereOnly(a, ctx.submitted, campusData));
@@ -1117,7 +1174,8 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         }
         yield* tool("finance.next_due", "Unknown", () => ({ output: `${money(next.amount)}, ${relative(new Date(next.due))}`, value: next }), signal);
         yield* say(`You've paid **${money(FINANCE.paid)}** of ${money(FINANCE.tuitionTotal)} tuition. The next instalment of **${money(next.amount)}** is due **${dateShort(new Date(next.due))}** (${relative(new Date(next.due))}). ${FINANCE.dues.some((d) => d.id === "f3") ? `A hostel payment of ${money(1200)} follows on 15 Dec. ` : ""}If you need more time, I can draft an email to the Finance Office.`, signal);
-        yield { type: "card", card: { kind: "fees", due: next.amount, label: next.label, dueIso: next.due, paid: FINANCE.paid, total: FINANCE.tuitionTotal } };
+        const card = feeCard(FINANCE);
+        if (card) yield { type: "card", card };
         yield { type: "card", card: { kind: "suggest", prompts: ["Draft an email to Finance about my fee instalment"] } };
         break;
       }
@@ -1127,8 +1185,9 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "plan", steps: ["Read demo campus events", "Keep events after the demo time"] };
         yield { type: "step", index: 0 };
         yield { type: "step", index: 1 };
+        if (events.length) yield { type: "card", card: { kind: "upcoming-events", eventIds: events.map(event => event.id) } };
         yield* say(events.length
-          ? `These ${events.length} fictional campus events are coming up as of the demo date, 23 November 2026:\n\n${events.map(event => `- **${event.title}**: ${dateShort(new Date(`${event.date}T${event.start}:00+08:00`))}, ${event.start} to ${event.end}, ${event.where}`).join("\n")}`
+          ? "Pick an event below to see if it fits your timetable."
           : "No upcoming fictional campus events are listed as of the demo date, 23 November 2026.", signal);
         break;
       }
@@ -1155,19 +1214,27 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       }
 
       case "schedule": {
-        const tomorrow = has(t, /\btomorrow\b/);
         yield { type: "plan", steps: ["Read your timetable", "Mark cancelled or changed classes"] };
         yield { type: "step", index: 0 };
-        const day = tomorrow ? 1 : todayIdx;
-        const list = yield* tool("timetable.get", `${tomorrow ? "Tue 24" : "Mon 23"} Nov`, () => {
-          const l = CLASSES.filter((c) => c.day === day).sort((a, b) => a.start.localeCompare(b.start));
-          return { output: `${l.length} session${l.length === 1 ? "" : "s"}`, value: l };
+        const card = yield* tool("timetable.get", "Current academic timetable", () => {
+          const result = timetableCard(prompt, CLASSES);
+          return { output: result?.kind === "schedule" ? `${result.items.length} sessions` : result?.session.room ?? "Check the day", value: result };
         }, signal);
         yield { type: "step", index: 1 };
-        await sleep(250, signal);
-        const live = list.filter((c) => c.status !== "cancelled");
-        yield* say(`${tomorrow ? "Tomorrow" : "Today"} you have **${live.length} active class${live.length === 1 ? "" : "es"}**${list.length !== live.length ? ` (${list.length - live.length} cancelled)` : ""}.`, signal);
-        yield { type: "card", card: { kind: "schedule", label: tomorrow ? "Tuesday 24 Nov" : "Monday 23 Nov", items: list } };
+        if (!card) {
+          yield* say("Which day should I check? Try a weekday and the course code.", signal);
+        } else {
+          if (card.kind === "class") {
+            const c = card.session;
+            yield* say(c.status === "cancelled" ? "This class was cancelled." : `${c.courseId.toUpperCase()} starts at ${c.start} in **${c.room}**.`, signal);
+          } else {
+            const active = card.items.filter(c => c.status !== "cancelled").length;
+            const cancelled = card.items.length - active;
+            const label = /\btomorrow\b/i.test(prompt) ? "Tomorrow" : /\btoday\b/i.test(prompt) ? "Today" : card.label;
+            yield* say(`${label} you have **${active} active class${active === 1 ? "" : "es"}**${cancelled ? ` (${cancelled} cancelled)` : ""}.`, signal);
+          }
+          yield { type: "card", card };
+        }
         break;
       }
 

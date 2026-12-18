@@ -62,7 +62,9 @@ test("configured transcription bypasses broken browser speech and preserves the 
     return route.fulfill({ json: { transcript: "check my timetable", saved: false } });
   });
   await page.goto("/");
-  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.keyboard.press("ControlOrMeta+k");
+  const chat = page.getByRole("complementary", { name: "Compass assistant" })
+    .or(page.getByRole("dialog", { name: "Compass assistant" }));
   // The provider label is gone from the header; voice dictation turning on shows the AI configuration loaded.
   await expect(chat.getByRole("button", { name: "Start voice dictation" })).toBeEnabled();
   const input = chat.getByRole("textbox", { name: "Message Compass" });
@@ -70,7 +72,13 @@ test("configured transcription bypasses broken browser speech and preserves the 
   const form = chat.locator("form").filter({ has: page.getByRole("textbox", { name: "Message Compass" }) });
   const initialHeight = (await form.boundingBox())!.height;
   const hint = chat.locator("[data-mic-anchor] #voice-dictation-hint");
-  await chat.getByRole("button", { name: "Start voice dictation" }).click();
+  const startMic = chat.getByRole("button", { name: "Start voice dictation" });
+  await expect(startMic).toBeEnabled();
+  await startMic.hover();
+  await startMic.focus();
+  await expect(chat.locator("#voice-dictation-hint")).toHaveText("");
+  await expect(startMic).toHaveAccessibleDescription("Audio is sent to the configured AI provider for transcription.");
+  await startMic.click();
   await expect(chat.locator("#voice-dictation-hint")).toContainText("Listening");
   await expect(hint).toHaveCSS("position", "absolute");
   const mic = await chat.getByRole("button", { name: "Stop voice dictation" }).boundingBox();
@@ -83,6 +91,7 @@ test("configured transcription bypasses broken browser speech and preserves the 
   expect(uploads).toBe(1);
   expect(sends).toBe(0);
   await expect(chat.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
+  await expect(chat.locator("#voice-dictation-hint")).toHaveText("");
   expect(await page.evaluate(() => (window as unknown as { __stoppedTracksCount: () => number }).__stoppedTracksCount())).toBeGreaterThan(0);
 });
 

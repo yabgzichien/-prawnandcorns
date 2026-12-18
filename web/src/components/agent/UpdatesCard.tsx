@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, Copy, ExternalLink, Mail, Pencil, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, Copy, ExternalLink, Mail, Pencil, Sparkles, Undo2 } from "lucide-react";
 import { extraHardBlocks } from "@/lib/intelligence";
 import { checkFix, type FixCheck } from "@/lib/updates/validate";
+import { alternativeSlots, studyClashes } from "@/lib/updates/resolve";
 import type { Fix, UpdatesProposal } from "@/lib/updates/types";
 import type { CardResolutionState } from "@/lib/chat-history/types";
 import { classBlocksFrom, tasksWithGoals } from "@/lib/planning-demo";
@@ -15,6 +16,7 @@ import { useCampus } from "@/lib/sync/CampusProvider";
 import { Pill } from "@/components/ui/kit";
 import { RippleSummary, RippleFollowThrough } from "./RippleSummary";
 import { SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
+import { habitSignalsFromReview, recordHabits } from "@/lib/habits";
 
 const when = (iso: string) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${dayShort(d)} ${dateShort(d)}, ${timeOf(d)}` : "invalid time"; };
 const range = (a: string, b: string) => `${when(a)} to ${timeOf(new Date(b))}`;
@@ -62,6 +64,8 @@ export function UpdatesCard({
   const [editing, setEditing] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, "asked" | "ignored">>({});
   const [draftFor, setDraftFor] = useState<string | null>(null);
+  // Moves Compass added while resolving a clash (keep the new event, move the study session). Not saved until approved.
+  const [extras, setExtras] = useState<Fix[]>([]);
   const [status, setStatus] = useState<{ kind: "review" } | { kind: "saved"; applyId: number; summary: string } | { kind: "rejected" }>(() => {
     if (cardState?.status === "saved") return { kind: "saved", applyId: -1, summary: cardState.summary };
     if (cardState?.status === "rejected") return { kind: "rejected" };
@@ -69,7 +73,7 @@ export function UpdatesCard({
   });
   const [error, setError] = useState("");
 
-  const effective = useMemo(() => proposal.fixes.map((f): Fix => ({ ...f, ...(edits[f.id] ?? {}) } as Fix)), [proposal.fixes, edits]);
+  const effective = useMemo(() => [...proposal.fixes, ...extras].map((f): Fix => ({ ...f, ...(edits[f.id] ?? {}) } as Fix)), [proposal.fixes, extras, edits]);
   const plan = useMemo(() => ({ studySessions, reminders, personalEvents }), [studySessions, reminders, personalEvents]);
   const ctx = useMemo(() => ({
     now: asMalaysiaIso(DEMO_NOW.getTime()), tasks: tasksWithGoals(data.assignments, goals, submitted), classBlocks: [...classBlocksFrom(data.classes), ...extraHardBlocks(bookings)],
@@ -185,6 +189,15 @@ export function UpdatesCard({
               </div>
             )}
             {bad && isSelected && <p className="mt-1.5 text-[0.8rem] text-red" role="alert">{bad}</p>}
+            {bad && isSelected && reviewing && <Resolution options={alternativeSlots(f, plan, ctx).map((o) => ({ key: o.start, label: `Move to ${range(o.start, o.end)}`, apply: () => set(f.id, { start: o.start, end: o.end }) }))} />}
+            {!bad && isSelected && reviewing && f.type === "add_calendar_event" && (() => {
+              const clash = studyClashes(f, studySessions).find((s) => !effective.some((x) => x.type === "move_study_session" && x.sessionId === s.id));
+              if (!clash) return null;
+              const withEvent = { ...plan, personalEvents: [...plan.personalEvents, { id: `pending:${f.id}`, title: f.title, start: f.start, end: f.end }] };
+              const move: Fix = { id: `resolve:${f.id}:${clash.id}`, type: "move_study_session", sessionId: clash.id, start: clash.start, end: clash.end, reason: `Makes room for ${f.title}.`, source: "Compass, to resolve the overlap" };
+              const slot = alternativeSlots(move, withEvent, ctx, 1)[0];
+              return <Resolution intro={`Keep ${f.title} and move your study session "${clash.title}" instead?`} options={slot ? [{ key: slot.start, label: `Move study to ${range(slot.start, slot.end)}`, apply: () => { setExtras((xs) => [...xs, { ...move, start: slot.start, end: slot.end }]); setSelected((cur) => new Set(cur).add(move.id)); } }] : []} />;
+            })()}
           </div>
           {editable(f) && (
             <button
@@ -202,10 +215,17 @@ export function UpdatesCard({
     );
   };
 
+  // What the student kept, moved or turned down teaches the next plan. Only study sessions count.
+  const learn = (rejectedAll: boolean) => {
+    if (historical) return;
+    recordHabits(habitSignalsFromReview({ proposed: proposal.fixes, effective, chosen: new Set(chosen.map((f) => f.id)), rejectedAll, at: new Date().toISOString() }));
+  };
+
   const approve = () => {
     setError("");
     const result = applyUpdates([...chosen, ...answered]);
     if (result.ok) {
+      learn(false);
       setStatus({ kind: "saved", applyId: result.applyId, summary: result.summary });
       onCardStateChange?.({ status: "saved", summary: result.summary, at: new Date().toISOString() });
     } else setError(result.error);
@@ -277,13 +297,27 @@ export function UpdatesCard({
             <Check size={16} /> {rippleReview ? selectedChanges > 0 ? `Approve ${selectedChanges} ${selectedChanges === 1 ? "change" : "changes"}` : "Mark as reviewed" : `Approve selected (${chosen.length + answered.length})`}
           </button>
           <button type="button" onClick={() => {
+            learn(true);
             setStatus({ kind: "rejected" });
             onCardStateChange?.({ status: "rejected", summary: "Rejected. Nothing was saved.", at: new Date().toISOString() });
           }} className="press btn btn-plain min-h-11 flex-1 justify-center">Reject all</button>
         </div>
-        {blocked.length > 0 && <p className="mt-2 text-[0.78rem] text-red" role="status">Fix or untick the highlighted rows before approving.</p>}
+        {blocked.length > 0 && <p className="mt-2 text-[0.78rem] text-red" role="status">Pick one of the free times Compass found, edit the time, or untick the highlighted rows before approving.</p>}
       </div>
     </section>
+  );
+}
+
+/** Concrete ways out of a clash, worked out by code against the same checks as Approve. One tap fills the row; nothing is saved until Approve. */
+function Resolution({ options, intro = "Compass found free times:" }: { options: { key: string; label: string; apply: () => void }[]; intro?: string }) {
+  if (options.length === 0) return <p className="mt-1.5 text-[0.78rem] text-label-2">No free time of the same length was found nearby. Edit the time or untick this row.</p>;
+  return (
+    <div className="mt-2 rounded-xl bg-accent-soft px-2.5 py-2" data-testid="clash-resolution">
+      <p className="flex items-center gap-1.5 text-[0.78rem] font-semibold text-accent"><Sparkles size={13} aria-hidden /> {intro}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {options.map((o) => <button key={o.key} type="button" onClick={o.apply} className="press btn btn-sm btn-tint">{o.label}</button>)}
+      </div>
+    </div>
   );
 }
 

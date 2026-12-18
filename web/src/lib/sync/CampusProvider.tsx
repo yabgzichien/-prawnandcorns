@@ -19,11 +19,9 @@ import { REPLACEMENTS_KEY, REPLACEMENT_ANSWERS_KEY, REPLACEMENT_SEEN_KEY, type R
 import { mergePending } from "./diff.ts";
 import { syncAll } from "./engine.ts";
 import { startAutoSync } from "./auto-sync.ts";
-import { clearSyncState, loadSyncState, saveSyncState } from "./store.ts";
+import { ACK_KEY, clearScenarioReceipts, clearSyncState, loadSyncState, saveSyncState } from "./store.ts";
 import { EMPTY_SYNC, type Change, type Snapshot, type SyncFailure, type SyncState } from "./types.ts";
 import { baseCampusData, campusDataFrom, type CampusData } from "./view.ts";
-
-const ACK_KEY = "compass:acknowledged:v1";
 
 // The lecturer desk (console window) writes replacement classes to its own key. Compass lays them over the timetable.
 const subscribeReplacements = (fn: () => void) => subscribeStorage([REPLACEMENTS_KEY], fn);
@@ -94,6 +92,7 @@ export function CampusProvider({ children }: { children: ReactNode }) {
   const { hydrated, connections, sync, syncing, acknowledged } = local;
   const ackRef = useRef<string[]>([]);
   const stateRef = useRef<SyncState>(EMPTY_SYNC);
+  const scenarioRun = useRef(0);
   const running = useRef(false);
   const again = useRef(false);
 
@@ -113,6 +112,7 @@ export function CampusProvider({ children }: { children: ReactNode }) {
         again.current = false;
         const connected = connectedOf(getConnections());
         if (connected.length === 0) break;
+        const run = scenarioRun.current;
         const prev = stateRef.current;
         const out = await syncAll({
           connected, previous: prev.snapshot,
@@ -122,6 +122,7 @@ export function CampusProvider({ children }: { children: ReactNode }) {
             now: () => new Date().toISOString(),
           },
         });
+        if (run !== scenarioRun.current) continue;
         // An outage only counts as seen while its event is still active, so resetting the scenario re-arms it.
         const active = new Set(getTriggeredEvents());
         const seen = new Set(prev.outageSeen.filter((id) => active.has(id)));
@@ -147,8 +148,27 @@ export function CampusProvider({ children }: { children: ReactNode }) {
     ackRef.current = readAck();
     dispatch({ type: "hydrate", connections: conn, sync: saved, acknowledged: ackRef.current });
     if (connectedOf(conn).length) void syncNow();
-    return subscribeScenario(() => { void syncNow(); });
-  }, [syncNow, bare]);
+    let active = getTriggeredEvents().length > 0;
+    return subscribeScenario(() => {
+      const next = getTriggeredEvents().length > 0;
+      if (active && !next) {
+        // Replaying an identical scenario reuses the same change IDs. Retire
+        // delivery receipts for that run without touching the student's plan.
+        scenarioRun.current++;
+        const ids = new Set(stateRef.current.pending.map(c => c.id));
+        const ack = ackRef.current.filter(id => !ids.has(id));
+        ackRef.current = ack;
+        dispatch({ type: "ack", acknowledged: ack });
+        commit(EMPTY_SYNC);
+        try {
+          clearScenarioReceipts(localStorage, ids);
+          localStorage.setItem(ACK_KEY, JSON.stringify(ack));
+        } catch { /* In-memory reset still works without storage. */ }
+      }
+      active = next;
+      void syncNow();
+    });
+  }, [syncNow, bare, commit]);
 
   // The demo console does not poll. Browsers may suspend hidden tabs or installed apps.
   useEffect(() => {

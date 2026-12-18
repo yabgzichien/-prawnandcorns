@@ -5,11 +5,17 @@ import { checkCitations } from "./knowledge/cite";
 import { campusRequest } from "./agent-tools/request";
 import type { SelectableGeminiModel } from "./gemini-model-selection";
 
-const SUPPORTED_CARDS = new Set([
-  "smart-gap", "what-if", "day-recovery", "study-plan", "updates", "email", "aska", "leave",
-  "rooms", "bookings", "my-clubs", "documents", "event", "event-fit", "plan-entry",
-  "ge-plan", "exams", "suggest", "goal-plan", "advice", "preference", "model-questions", "sources",
-]);
+// A new card must opt in here. Workspace actions and browser-only flows stay local.
+const liveCards = {
+  "schedule": true, "class": true, "room": true, "deadlines": true, "fees": true,
+  "clubs": true, "event-status": true, "smart-gap": true, "what-if": true, "day-recovery": true,
+  "study-plan": true, "updates": true, "email": true, "aska": true, "leave": true,
+  "day-off": true, "rooms": true, "bookings": true, "my-clubs": true, "documents": true,
+  "event": true, "event-fit": true, "upcoming-events": true, "plan-entry": true, "ge-plan": true,
+  "exams": true, "suggest": true, "goal-plan": true, "advice": true, "preference": true,
+  "model-questions": true, "sources": true,
+  "layout": false, "tool": false, "guided-questions": false, "due-today": false,
+} as const satisfies Record<AgentCard["kind"], boolean>;
 
 /** Drops any [n] the model wrote that no public-page passage in this answer carries (spec 6.6). */
 function checkedCitations(text: string, cards: AgentCard[]): string {
@@ -18,7 +24,8 @@ function checkedCitations(text: string, cards: AgentCard[]): string {
 }
 
 function isSupportedCard(card: unknown): card is AgentCard {
-  return Boolean(card && typeof card === "object" && "kind" in card && SUPPORTED_CARDS.has(String((card as { kind: unknown }).kind)));
+  if (!card || typeof card !== "object" || !("kind" in card) || typeof card.kind !== "string") return false;
+  return liveCards[card.kind as AgentCard["kind"]] === true;
 }
 
 /** The client never talks directly to Google. Only this same-origin route is called. */
@@ -60,6 +67,8 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
       }
       if (ev.type === "reset") {
         streamedCards.length = 0;
+        sawToolOrText = false;
+        yield { type: "reset" };
         finalReaction = undefined;
         finalSegments = undefined;
         finalDirected = undefined;
@@ -83,6 +92,16 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
         if (!sawToolOrText) { sawToolOrText = true; yield { type: "step", index: 1 }; }
         yield { type: "text", text: presentGeminiAnswer(ev.text, streamedCards, activeModel, fallbackFrom) };
       } else if (ev.type === "final") {
+        // A proxy can deliver the final result without the earlier card frames.
+        if (Array.isArray(ev.cards)) {
+          const seen = new Set(streamedCards.map(card => JSON.stringify(card)));
+          for (const card of ev.cards) {
+            if (!isSupportedCard(card) || seen.has(JSON.stringify(card))) continue;
+            seen.add(JSON.stringify(card));
+            streamedCards.push(card);
+            yield { type: "card", card };
+          }
+        }
         finalReaction = allowSocialReaction && !streamedCards.length && Array.isArray(ev.tools) && !ev.tools.length && Array.isArray(ev.cards) && !ev.cards.length ? sanitizeMessageReaction(ev.agentReaction) : undefined;
         const segments = sanitizeMessageSegments(ev.messageSegments);
         finalSegments = !ev.fallbackFrom && !streamedCards.length && Array.isArray(ev.cards) && !ev.cards.length && !finalReaction && segments?.join("\n\n") === ev.text ? segments : undefined;

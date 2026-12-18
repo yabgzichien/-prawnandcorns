@@ -8,7 +8,7 @@ test("Compass proactively follows up once, without a chat prompt, and stops afte
   await expect(page.getByRole("region", { name: "Moodle" }).getByText(/Last read at/)).toBeVisible();
   await page.evaluate(() => localStorage.setItem("compass:scenario-events:v1", JSON.stringify(["new-moodle-assignment"])));
   await page.clock.fastForward(195_000);
-  await expect(page.getByRole("status").filter({ hasText: /published a new assignment/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /New assignment from Moodle/ })).toBeVisible();
   const followup = page.getByRole("status").filter({ hasText: /Compass follow-up/ });
   await expect(followup).toHaveCount(0);
   await page.clock.fastForward(24 * 60 * 60_000 + 60_000);

@@ -1,5 +1,6 @@
 import type { LivePreferences } from "./agent-profile";
 import { appendLiveText, decodePcm16, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
+import { micMessage } from "./mic-message";
 
 export type LiveStatus = "connecting" | "listening" | "speaking" | "ended" | "error";
 export type LiveCallbacks = {
@@ -99,7 +100,7 @@ export class LiveClient {
       socket.onerror = () => this.finish("error", "Connection failed. Check your network and try again.");
       socket.onclose = () => this.finish("error", "Live connection ended. Start a new call to continue.");
     } catch (error) {
-      this.finish("error", error instanceof DOMException && error.name === "NotAllowedError" ? "Microphone permission denied." : error instanceof Error ? error.message : "Unable to start Live Conversation.");
+      this.finish("error", micMessage(error));
     }
   }
 
@@ -214,3 +215,4 @@ export class LiveClient {
     if (notify) this.callbacks.onStatus(status, message);
   }
 }
+

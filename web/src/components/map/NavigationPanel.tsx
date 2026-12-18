@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, LocateFixed, Maximize2, Minimize2, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, ChevronDown, LocateFixed, Route, Volume2, VolumeX, X } from "lucide-react";
+import { useMediaQuery } from "@/lib/hooks";
 import { hasInterior } from "@/lib/data/interiors";
 import { routeCue } from "@/lib/navigation/camera-guidance";
 import {
@@ -13,6 +14,9 @@ import { useWalkingLocation, type LocationReading } from "./useWalkingLocation";
 import { useWalkingVoice } from "./useWalkingVoice";
 
 import { acceptWalkingFix, initialTracking } from "@/lib/navigation/tracking";
+const cameraLayout = "(max-width: 1023px) and (pointer: coarse)";
+const iconButton = "press grid size-11 shrink-0 place-items-center rounded-full hover:bg-surface-3 aria-pressed:bg-accent-soft aria-pressed:text-accent";
+const routeAction = "press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-sm font-semibold text-accent sm:px-2 hover:bg-surface-3";
 const fieldClass = "min-h-11 w-full rounded-xl border border-sep bg-surface-2 px-3 text-base text-label";
 
 const locationMessages: Record<Exclude<LocationReading["kind"], "fix">, string> = {
@@ -35,14 +39,11 @@ const routeMessages = {
   disconnected: "No continuous mapped path from here.",
 };
 
-export function NavigationPanel({ from, to, startWithLocation, demo, following, fullscreen, onFullscreen, onWalk, onFit, onLocate, onOverview, onIndoor, onClose }: {
+export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onFit, onLocate, onOverview, onIndoor, onClose }: {
   from: string;
   to: string;
   startWithLocation: boolean;
   demo: boolean;
-  following: boolean;
-  fullscreen: boolean;
-  onFullscreen: () => void;
   onWalk: (walk: MapWalk) => void;
   onFit: (route: WalkRoute, live: boolean) => void;
   onLocate: (fix: Fix) => void;
@@ -58,6 +59,8 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
   const [tracking, setTracking] = useState(initialTracking);
   const [attempt, setAttempt] = useState(startWithLocation && destination && !from ? 1 : 0);
   const [manualStart, setManualStart] = useState(() => resolveWalkStop(from)?.stop.id ?? "");
+  const mobile = useMediaQuery(cameraLayout);
+  const [stepsOpen, setStepsOpen] = useState(false);
   const [camera, setCamera] = useState(false);
   const [cameraNotice, setCameraNotice] = useState("");
   const [clock, setClock] = useState(0);
@@ -107,7 +110,7 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
   const progress = !manualStart && !tracking.arrived ? walkingProgress(route, usableFix, now) : null;
   const building = destination?.stop.building;
   const arrived = !manualStart && tracking.arrived;
-  const voice = useWalkingVoice(route, progress, arrived, live && !camera);
+  const voice = useWalkingVoice(route, progress, arrived, live && !(mobile && camera));
   const status = arrived ? "You’ve reached the mapped outdoor stop."
     : reading && reading.kind !== "fix" ? locationMessages[reading.kind]
     : route?.approximateStart && route.metres === 0 ? "You appear to be right beside this stop."
@@ -120,9 +123,17 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
     : result && !result.ok ? routeMessages[result.reason]
     : !reading && locating ? locationMessages.finding
     : !manualStart && route && usableFix && isOffWalkingRoute(route, usableFix) ? "Off route. Checking nearby footpaths."
-    : !manualStart && route && fix && fix.accuracy > 20 ? "GPS signal weak for AR Guidance."
+    : !manualStart && route && fix && fix.accuracy > 20 ? "GPS signal weak. Try an open area."
     : !manualStart && route && fix && cue.kind === "location" ? "Waiting for a closer GPS fix."
     : "";
+
+  useEffect(() => {
+    if (!camera) return;
+    const layout = window.matchMedia(cameraLayout);
+    const closeCamera = () => { if (!layout.matches) setCamera(false); };
+    layout.addEventListener("change", closeCamera);
+    return () => layout.removeEventListener("change", closeCamera);
+  }, [camera]);
 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
@@ -138,23 +149,34 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
   }, [attempt, displayFix, route, onLocate]);
   useEffect(() => { if (route) onFit(route, live); }, [route, live, onFit]);
 
-  const routeSummary = route && !arrived && route.metres > 0
-    ? `${Math.round(route.metres)} m, ~${Math.max(1, Math.ceil(route.metres / 72))} min${route.roadPreview ? " (road preview)" : ""}`
-    : null;
+  const distance = progress?.remaining ?? (route ? Math.round(route.metres) : 0);
+  const walking = route && !arrived && !route.roadPreview;
+  const retry = reading && ["unavailable", "timeout", "denied"].includes(reading.kind);
+  const startLabel = retry ? "Retry location" : manualStart ? "Use my location" : to && !attempt ? "Start navigation" : null;
 
   return (
-    <section aria-label="Walking navigation" className="z-20 flex max-h-[48%] shrink-0 flex-col border-t border-sep bg-surface lg:absolute lg:right-3 lg:top-3 lg:w-[384px] lg:max-h-[calc(100%-1.5rem)] lg:rounded-[28px] lg:border lg:shadow-lg">
-      <div className="flex shrink-0 items-start justify-between gap-3 px-3 pt-3 pb-2 lg:px-5 lg:pt-5">
+    <section aria-label="Walking navigation" className="z-20 max-h-[48%] shrink-0 overflow-y-auto overscroll-contain border-t border-sep bg-surface px-3 pt-3 pb-1 lg:absolute lg:px-4 lg:pb-2 lg:right-3 lg:top-3 lg:w-[352px] lg:max-h-[calc(100%-1.5rem)] lg:rounded-2xl lg:border-none lg:shadow-lg">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start" aria-label={progress ? "Live walking progress" : undefined}>
         <div className="min-w-0">
-          <h2 ref={heading} tabIndex={-1} className="truncate text-base font-semibold">
-            {destination ? destination.label : "Walking navigation"}
+          <h2 ref={heading} tabIndex={-1} className="break-words text-base font-semibold outline-none!">
+            {destination?.room ? <><span className="sm:hidden">{destination.room}</span><span className="hidden sm:inline">{destination.label}</span></> : destination?.label ?? "Walking navigation"}
           </h2>
-          {routeSummary && <p className="text-sm font-medium text-label-2">{routeSummary}</p>}
+          {route && !arrived && distance > 0 && <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-label-2 tabular-nums">
+            <strong className="text-xl font-semibold text-accent">{Math.max(1, Math.ceil(distance / 72))} min</strong>
+            <span>{distance} m{progress && <span className="max-[359px]:sr-only"> remaining</span>}</span>
+          </p>}
         </div>
-        <button type="button" aria-label="End navigation" onClick={onClose} className="press grid size-11 shrink-0 place-items-center rounded-full bg-surface-2"><X size={19} aria-hidden /></button>
+        {live && walking && <button type="button" onClick={voice.toggle} aria-label="Voice" title={voice.enabled ? "Mute directions" : "Enable voice directions"} aria-pressed={voice.enabled} className={iconButton}>
+          {voice.enabled ? <Volume2 size={20} strokeWidth={1.75} aria-hidden /> : <VolumeX size={20} strokeWidth={1.75} aria-hidden />}
+        </button>}
+        <button type="button" aria-label="End navigation" title="End navigation" onClick={onClose} className={iconButton}><X size={20} strokeWidth={1.75} aria-hidden /></button>
+        {progress && <p className="col-span-full mt-1 text-sm leading-5">
+          {progress.nextDistance < distance && <span className="font-semibold">In {progress.nextDistance} m: </span>}
+          <span>{progress.instruction}</span>
+        </p>}
       </div>
 
-      <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-5 lg:px-5 lg:pb-5">
+      <div className="pb-1 text-sm">
         {!to && (!destination || (!attempt && !manualStart)) && <form className="mt-1 space-y-2" onSubmit={(event) => { event.preventDefault(); start(); }}>
           <label className="block text-sm font-medium" htmlFor="walk-destination">Destination</label>
           <input className={fieldClass} id="walk-destination" list="walk-stops" value={query} onChange={(event) => { setQuery(event.target.value); setDestination(resolveWalkStop(event.target.value)); }} placeholder="Building, room or outdoor stop" />
@@ -164,32 +186,31 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
         </form>}
 
         {to && !destination && <p role="status" className="mt-2 text-sm text-label-2">{routeMessages.missing_path}</p>}
-        {destination && <div className="space-y-2.5">
-          {cameraNotice && <div className="rounded-xl bg-surface-2 p-2.5 text-sm" role="status">{cameraNotice} Walking map is still active.</div>}
-          {status && <p role="status" className="text-sm text-label-2">{status}</p>}
-
-          {progress && <div className="rounded-2xl bg-surface-2 px-3 py-2.5" aria-label="Live walking progress">
-            <p className="text-xs font-medium text-label-2">Next step</p>
-            <p className="text-base font-semibold leading-snug">{progress.instruction}</p>
-            <p className="text-sm text-label-2">{progress.nextDistance} m to next step</p>
-            <p className="mt-1 text-sm font-medium">{progress.remaining} m remaining, approx. {Math.max(1, Math.ceil(progress.remaining / 72))} min</p>
+        {destination && <>
+          {mobile && cameraNotice && <p role="status" className="mt-2 text-label-2">{cameraNotice} Walking map is still active.</p>}
+          {status && <p role="status" className="mt-2 text-label-2">{status}</p>}
+          {voice.message && <p role="status" className="mt-2 text-label-2">{voice.message}</p>}
+          {arrived && building && hasInterior(building) && <button type="button" onClick={() => onIndoor(building, destination.room ?? null)} className="press mt-3 min-h-11 w-full rounded-xl bg-accent px-3 font-semibold text-accent-fg">Open indoor map</button>}
+          {!arrived && startLabel && <button type="button" onClick={start} className="press mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 font-semibold text-accent-fg">
+            <LocateFixed size={20} strokeWidth={1.75} aria-hidden />{startLabel}
+          </button>}
+          {route && !arrived && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-1 border-t border-sep pt-1">
+            <button type="button" onClick={() => onOverview(route)} className={routeAction}>
+              <Route size={16} strokeWidth={1.75} aria-hidden />Overview
+            </button>
+            {mobile && walking && !route.approximateStart && !retry && (!manualStart || demo) &&
+              <button type="button" ref={cameraEntry} onClick={() => { setCameraNotice(""); setCamera(true); }}
+                aria-label={manualStart ? "Demo AR Guidance" : "AR Guidance"} className={routeAction}>
+                <Camera size={16} strokeWidth={1.75} aria-hidden />{manualStart ? "Demo AR" : "AR"}
+              </button>}
+            {walking && route.points.length > 1 &&
+              <button type="button" className={routeAction} aria-label="Walking steps" aria-expanded={stepsOpen} onClick={() => setStepsOpen(open => !open)}>
+                <span className="hidden sm:inline">Walking steps</span><span className="sm:hidden">Steps</span>
+                <ChevronDown size={16} strokeWidth={1.75} className={stepsOpen ? "rotate-180" : ""} aria-hidden />
+              </button>}
           </div>}
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {route && !arrived && <button type="button" onClick={onFullscreen} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs" aria-pressed={fullscreen}>{fullscreen ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}{fullscreen ? "Exit full screen" : "Full screen"}</button>}
-            {live && route && !route.roadPreview && !route.approximateStart && !arrived && <button type="button" onClick={voice.toggle} aria-pressed={voice.enabled} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs">{voice.enabled ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />} Voice</button>}
-            {arrived && building && hasInterior(building) && <button type="button" onClick={() => onIndoor(building, destination.room ?? null)} className="press btn btn-primary min-h-11">Open indoor map</button>}
-            {!arrived && route && !route.roadPreview && !route.approximateStart && !manualStart && <button type="button" ref={cameraEntry} onClick={() => { setCameraNotice(""); setCamera(true); }} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs"><Camera size={15} aria-hidden /> AR Guidance</button>}
-            {!arrived && route && !route.roadPreview && manualStart && demo && <button type="button" ref={cameraEntry} onClick={() => setCamera(true)} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs">Demo AR Guidance</button>}
-            {!arrived && ((to && !attempt && !manualStart) || manualStart || (reading && reading.kind !== "fix" && reading.kind !== "finding" && reading.kind !== "paused" && reading.kind !== "unsupported")) &&
-              <button type="button" onClick={start} className={`press btn ${!attempt && !manualStart ? "btn-primary" : "btn-plain"} min-h-10 px-3 py-1.5 text-xs`}><LocateFixed size={15} aria-hidden />{attempt ? "Retry location" : manualStart ? "Use my location" : "Start navigation"}</button>}
-            {displayFix && !arrived && <button type="button" aria-pressed={following} onClick={() => onLocate(displayFix)} className={`press btn ${following ? "btn-tint" : "btn-plain"} min-h-10 px-3 py-1.5 text-xs`}><LocateFixed size={15} aria-hidden /> My location</button>}
-            {route && !arrived && <button type="button" onClick={() => onOverview(route)} className="press btn btn-plain min-h-10 px-3 py-1.5 text-xs">Overview</button>}
-          </div>
-          {voice.message && <p role="status" className="text-sm text-label-2">{voice.message}</p>}
-
           {!arrived && (manualStart || (!route && (gpsIssue === "outside" || (reading && reading.kind !== "fix" && reading.kind !== "finding" && reading.kind !== "paused")))) && (
-            <label className="block space-y-1 text-xs font-medium text-label-2">
+            <label className="mt-2 block space-y-1 text-xs font-medium text-label-2">
               <span>Preview from a campus stop</span>
               <select
                 aria-label="Preview from a campus stop"
@@ -206,15 +227,11 @@ export function NavigationPanel({ from, to, startWithLocation, demo, following, 
               </select>
             </label>
           )}
-
-          {route && !route.roadPreview && route.points.length > 1 && !arrived && <details className="text-sm">
-            <summary className="press min-h-11 cursor-pointer py-2 font-medium">Walking steps</summary>
-            <ol className="list-decimal space-y-1 pl-5 text-label-2">{walkingSteps(route).map((step, index) => <li key={index}>{step}</li>)}</ol>
-          </details>}
-        </div>}
-
+          {stepsOpen && walking && route.points.length > 1 &&
+            <ol className="list-decimal space-y-2 pl-6 pb-2">{walkingSteps(route).map((step, index) => <li key={index}>{step}</li>)}</ol>}
+        </>}
       </div>
-      {camera && destination && <CameraDirections route={route} destination={destination.label} demoLocation={demo}
+      {mobile && camera && destination && <CameraDirections route={route} destination={destination.label} demoLocation={demo}
         fix={usableFix} arrived={arrived} locationError={status} onFallback={(reason) => {
           setCameraNotice(reason);
           setCamera(false);

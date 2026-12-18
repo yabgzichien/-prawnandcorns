@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CalendarDays, CheckSquare, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckSquare, Trash2, Undo2 } from "lucide-react";
 import { dateLabel, isTime } from "@/lib/events/checks";
 import { hourAfter, overlapsFor, validateDraft, LIMITS, type EntryDraft, type EntryKind } from "@/lib/plans/entries";
+import { ClashResolver } from "./ClashResolver";
 import { scheduledAt, timeText } from "@/lib/calendar/timeline";
 import { useTimeline } from "@/components/home/useTimeline";
 import { Segmented } from "@/components/ui/kit";
@@ -36,6 +37,7 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
   const [d, setD] = useState<EntryDraft>(initial);
   const [error, setError] = useState("");
   const [touched, setTouched] = useState(false);
+  const startRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const items = useTimeline();
@@ -44,9 +46,14 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
 
   useEffect(() => { if (autoFocus) titleRef.current?.focus({ preventScroll: true }); }, [autoFocus]);
 
-  const set = (patch: Partial<EntryDraft>) => { setError(""); setD((cur) => ({ ...cur, ...patch })); };
+  const [previousTime, setPreviousTime] = useState<{ start: string; end: string; auto: boolean } | null>(null);
+  const set = (patch: Partial<EntryDraft>) => {
+    if ("start" in patch || "end" in patch || "date" in patch) setPreviousTime(null);
+    setError("");
+    setD((cur) => ({ ...cur, ...patch }));
+  };
   const setStart = (start: string) => set({ start, ...(d.kind === "event" && endIsAuto && isTime(start) ? { end: hourAfter(start) } : {}) });
-  const setKind = (kind: EntryKind) => { if (stickyActions) formRef.current?.parentElement?.scrollTo({ top: 0 }); setError(""); setD((cur) => ({ ...cur, kind, end: kind === "event" ? cur.end || hourAfter(cur.start) : "" })); };
+  const setKind = (kind: EntryKind) => { setPreviousTime(null); if (stickyActions) formRef.current?.parentElement?.scrollTo({ top: 0 }); setError(""); setD((cur) => ({ ...cur, kind, end: kind === "event" ? cur.end || hourAfter(cur.start) : "" })); };
 
   const overlaps = useMemo(() => overlapsFor(items, d), [items, d]);
   const dueConflict = d.kind === "todo" ? scheduledAt(items, d.date, d.start)[0] : undefined;
@@ -100,7 +107,7 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
           <div className={d.kind === "event" ? "grid grid-cols-2 gap-2.5" : ""}>
             <div>
               <label htmlFor={id("start")} className={label}>{d.kind === "event" ? "Starts" : "Time"}</label>
-              <input id={id("start")} type="time" value={d.start} onChange={(e) => setStart(e.target.value)} className={field} />
+              <input ref={startRef} id={id("start")} type="time" value={d.start} onChange={(e) => setStart(e.target.value)} className={field} />
             </div>
             {d.kind === "event" && (
               <div>
@@ -118,10 +125,36 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
         </>
       )}
 
-      {overlaps.length > 0 && (
-        <div role="status" className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-[0.85rem]" style={{ background: "var(--orange-soft)", color: "var(--orange)" }}>
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
-          <p className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold">Overlaps:</span> {overlaps.map((i) => `${i.title}, ${timeText(i)}`).join("; ")}. You can still save it.</p>
+      {overlaps.length > 0 ? (
+        <div className="rounded-2xl border border-sep bg-surface-2 px-3 py-3 text-sm">
+          <div role="status" className="flex items-start gap-2">
+            <AlertTriangle size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-orange" aria-hidden />
+            <div className="min-w-0 flex-1">
+              {overlaps.map((item, index) => (
+                <p key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-2">
+                  <span className="font-semibold [overflow-wrap:anywhere]">{index === 0 && "Overlaps: "}{item.title}</span>
+                  <span className="whitespace-nowrap tabular-nums text-label-2">{timeText(item)}</span>
+                </p>
+              ))}
+              <p className="mt-0.5 text-label-2">You can still save this time.</p>
+            </div>
+          </div>
+          <ClashResolver draft={d} onUseTime={(time) => {
+            set(time);
+            setPreviousTime({ start: d.start, end: d.end, auto: endIsAuto });
+            setEndIsAuto(false);
+          }} />
+        </div>
+      ) : previousTime && (
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-accent-soft pl-3 pr-1 text-sm">
+          <span role="status" className="tabular-nums">Draft time: <strong>{d.start} to {d.end}</strong></span>
+          <button autoFocus type="button" className="press flex min-h-11 scroll-mb-24 items-center gap-1 rounded-lg px-2 font-semibold" onClick={() => {
+            setEndIsAuto(previousTime.auto);
+            set({ start: previousTime.start, end: previousTime.end });
+            startRef.current?.focus();
+          }}>
+            <Undo2 size={16} strokeWidth={1.75} aria-hidden /> Undo
+          </button>
         </div>
       )}
       {dueConflict && <div role="status" className="flex items-start gap-2 rounded-xl bg-orange-soft px-3 py-2.5 text-[0.85rem] text-orange">

@@ -16,6 +16,7 @@ export function presentGeminiAnswer(
   if (cards.some(c => c.kind === "day-recovery")) return fallback + "Here is the conflict check and any proposed moves. Review the results below; nothing has been saved.";
   // The model tends to restate the requested day and time, but a closest match can be another day.
   if (cards.some(c => c.kind === "rooms" && c.alternatives)) return fallback + "No free room matches that exact day and time, so these are the closest free rooms. Check the date and time on each room, then tap Book. Nothing is booked yet.";
+  if (cards.some(c => c.kind === "upcoming-events")) return fallback + "Pick an event below to see if it fits your timetable.";
   const bookingsCard = cards.find((card): card is Extract<AgentCard, { kind: "bookings" }> => card.kind === "bookings");
   if (bookingsCard) return fallback + normalizeGeneratedCopy(modelText || bookingsCard.result.message);
   const studyCard = cards.find((card): card is Extract<AgentCard, { kind: "study-plan" }> => card.kind === "study-plan");

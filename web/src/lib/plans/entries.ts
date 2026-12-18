@@ -2,7 +2,8 @@ import type { TimelineItem } from "../calendar/timeline.ts";
 import { isBlock } from "../calendar/timeline.ts";
 import { isTime } from "../events/checks.ts";
 import { isDate } from "../library/policy.ts";
-import type { PersonalEvent, Reminder } from "../updates/types.ts";
+import { checkFix, type FixContext } from "../updates/validate.ts";
+import type { PersonalEvent, Reminder, PlanState, Fix } from "../updates/types.ts";
 
 // ──────────────────────────────────────────────────────────────────────
 // What the student writes into their own calendar by hand or through the assistant:
@@ -95,4 +96,63 @@ export function overlapsFor(items: readonly TimelineItem[], d: EntryDraft): Time
     const e = i.end && i.end.slice(0, 10) === i.start.slice(0, 10) ? toMin(i.end.slice(11, 16)) : s + 30;
     return s < b && a < e;
   });
+}
+
+export type FreeTime = { start: string; end: string };
+
+/** Busy minutes on one date, from the calendar, leaving out the entry being edited and anything listed in `skip`. */
+function busyOn(items: readonly TimelineItem[], date: string, skip: (i: TimelineItem) => boolean): [number, number][] {
+  return items.filter((i) => i.kind !== "todo" && isBlock(i) && i.date === date && i.state !== "cancelled" && !skip(i)).map((i) => {
+    const s = toMin(i.start.slice(11, 16));
+    const e = i.end && i.end.slice(0, 10) === i.start.slice(0, 10) ? toMin(i.end.slice(11, 16)) : s + 30;
+    return [s, e] as [number, number];
+  });
+}
+
+/** Free windows of `length` minutes on `date`, between `from` and `to`, nearest to `near` first (a later time wins a tie). Steps of 30 minutes. */
+function freeWindows(busy: [number, number][], length: number, near: number, from: number, to: number, limit: number, gap = 0): FreeTime[] {
+  const out: { s: number; dist: number }[] = [];
+  for (let s = Math.ceil(from / 30) * 30; s + length <= to; s += 30) {
+    if (busy.some(([a, b]) => s < b + gap && a - gap < s + length)) continue;
+    out.push({ s, dist: Math.abs(s - near) * 2 + (s < near ? 1 : 0) });
+  }
+  return out.sort((a, b) => a.dist - b.dist).slice(0, limit).map(({ s }) => ({ start: fromMin(s), end: fromMin(s + length) }));
+}
+
+/**
+ * When a new event overlaps something, the nearest free times of the same length that day (08:00 to 22:00),
+ * so the student can move it in one tap instead of only being told about the clash.
+ */
+export function freeTimesFor(items: readonly TimelineItem[], d: EntryDraft, limit = 2): FreeTime[] {
+  if (overlapsFor(items, d).length === 0) return [];
+  const a = toMin(d.start);
+  const length = toMin(d.end) - a;
+  const busy = busyOn(items, d.date, (i) => !!d.id && i.id === `saved:entry:${d.id}`);
+  return freeWindows(busy, length, a, 8 * 60, 22 * 60, limit);
+}
+
+/**
+ * The other way round: keep the new event where it is and move an overlapping saved study session
+ * to the nearest free time that day. Study sessions stay inside 09:00 to 21:00, as the planner requires.
+ * Returns null when the study session cannot fit anywhere else that day.
+ */
+export function studyMoveFor(items: readonly TimelineItem[], d: EntryDraft, plan: PlanState, ctx: FixContext): { sessionId: string; title: string; from: FreeTime; to: FreeTime; fix: Extract<Fix, { type: "move_study_session" }> } | null {
+  const study = overlapsFor(items, d).find((i) => i.id.startsWith("saved:study:"));
+  if (!study || !study.end) return null;
+  const sessionId = study.id.slice("saved:study:".length);
+  const s = toMin(study.start.slice(11, 16));
+  const e = toMin(study.end.slice(11, 16));
+  const busy = busyOn(items, d.date, (i) => i.id === study.id || (!!d.id && i.id === `saved:entry:${d.id}`));
+  busy.push([toMin(d.start), toMin(d.end)]);
+  for (const to of freeWindows(busy, e - s, s, 9 * 60, 21 * 60, Infinity)) {
+    const fix = {
+      id: `resolve:${sessionId}`, type: "move_study_session" as const, sessionId,
+      start: isoOf(d.date, to.start), end: isoOf(d.date, to.end),
+      reason: `Makes room for ${d.title.trim() || "your new event"}.`, source: "Compass, to resolve the overlap",
+    };
+    if (checkFix(fix, plan, ctx).ok) {
+      return { sessionId, title: study.title, from: { start: fromMin(s), end: fromMin(e) }, to, fix };
+    }
+  }
+  return null;
 }

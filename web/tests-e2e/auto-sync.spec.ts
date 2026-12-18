@@ -8,14 +8,20 @@ test("automatic Moodle polling finds a new assignment without a scenario event o
   await expect(page.getByRole("region", { name: "Moodle" }).getByText(/Last read at/)).toBeVisible();
   // Change the mock source silently in this tab; no storage event or scenario-change event fires.
   await page.evaluate(() => localStorage.setItem("compass:scenario-events:v1", JSON.stringify(["new-moodle-assignment"])));
-  await expect(page.getByRole("status").filter({ hasText: /1 update from Moodle/ })).toHaveCount(0);
+  const banner = page.getByRole("status").filter({ hasText: "New assignment from Moodle" });
+  await expect(banner).toHaveCount(0);
   await page.clock.fastForward(195_000);
-  await expect(page.getByRole("status").filter({ hasText: /1 update from Moodle/ })).toBeVisible();
-  const banner = page.getByRole("status").filter({ hasText: /1 update from Moodle/ });
-  await expect(banner).toContainText("Dr. Ooi (demo) published a new assignment: Lab 4: Flip-Flops Worksheet");
-  await expect(banner).toContainText("CST1103 Digital Logic Design. Due: Thu 26 Nov, 23:59. Weight: 5%");
-  await expect(banner).toContainText("You have 3 other unfinished deadlines due by then.");
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText("Lab 4: Flip-Flops Worksheet");
+  await expect(banner).toContainText("CST1103");
+  await expect(banner).toContainText("Due 26 Nov, 11:59 PM");
+  await expect(banner).not.toContainText(/Dr. Ooi|Weight:|unfinished deadlines|Digital Logic Design/);
+  await expect(banner.getByRole("button", { name: "Review with Compass" })).toBeVisible();
   const suggestion = banner.getByRole("button", { name: /Suggested study time:/ });
+  await expect(suggestion).toBeHidden();
+  const options = banner.getByRole("button", { name: "Study options" });
+  await options.press("Enter");
+  await expect(options).toHaveAttribute("aria-expanded", "true");
   await expect(suggestion).toBeVisible();
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions ?? []);
   expect(await saved()).toHaveLength(0);

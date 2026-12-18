@@ -87,6 +87,8 @@ test("every registered tool in TOOL_EFFECTS executes cleanly via createDemoExecu
   const upcomingVal = upcomingRes.value as { events: { id: string }[] };
   assert.ok(upcomingVal.events.length >= 4);
 
+  assert.deepEqual(upcomingRes.card, { kind: "upcoming-events", eventIds: upcomingVal.events.map(event => event.id) });
+
   const appRes = await executor("get_event_applications", {});
   assert.equal(appRes.card?.kind, "event-status");
 
@@ -109,5 +111,26 @@ test("every registered tool in TOOL_EFFECTS executes cleanly via createDemoExecu
   if (b1Res.card?.kind === "room") {
     assert.equal(b1Res.card.place.id, "B1");
     assert.equal(b1Res.card.navigate, true);
+  }
+});
+
+test("live tool exposes a map card only for an exact campus room", async () => {
+  const run = createDemoExecutor({
+    prompt: "Where is A1-210?", context: sanitizeDemoContext({}), apiKey: "", model: "test",
+  });
+  for (const query of ["A1-210", "a1 210"]) {
+    const { card } = await run("find_demo_room", { query });
+    assert.ok(card?.kind === "room");
+    assert.equal(card.room.code, "A1-210");
+    assert.equal(card.place.id, card.room.place);
+  }
+  const building = await run("find_demo_room", { query: "A1" });
+  assert.equal(building.card?.kind, "room");
+  if (building.card?.kind === "room") {
+    assert.equal(building.card.place.id, "A1");
+    assert.equal(building.card.room.code, "A1");
+  }
+  for (const query of ["A1-21", "Z9-999", ""]) {
+    assert.equal((await run("find_demo_room", { query })).card, undefined);
   }
 });

@@ -3,7 +3,7 @@ import type { SearchResponse, SearchResult } from "./search.ts";
 
 // Questions about the university, not the student's own records. Checked before the fee, room, dorm and booking routes.
 const PERSONAL = /\b(my|mine|i owe|i booked|i paid|our)\b/i;
-const PROGRAMME = /\b(programmes?|programs?|degrees?|bachelor|foundation|master'?s?|phd|postgraduate|undergraduate|majors?|school of|faculty|entry requirements?|admissions?|eligib\w*|intakes?|study (computer|software|data|engineering|medicine|accounting|business|journalism|physics|math\w*))\b/i;
+const PROGRAMME = /\b(programmes?|programs?|degrees?|bachelor|foundation|mba|dba|diplomas?|master'?s?|phd|postgraduate|undergraduate|majors?|school of|faculty|entry requirements?|admissions?|eligib\w*|intakes?|study (computer|software|data|engineering|medicine|accounting|business|journalism|physics|math\w*))\b/i;
 const CAMPUS_LIFE = /\b(student handbook|student helpdesk|accommodation (fees?|rates?|types?|faq|services?|application)|apply (for|to) (a |the )?(hostel|accommodation|dorm\w*|room)|hostel (fees?|rates?|application|types?)|how much (is|does|are) (the )?(tuition|accommodation|hostel))\b/i;
 
 export function isCampusInfoQuestion(raw: string): boolean {

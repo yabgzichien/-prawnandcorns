@@ -9,6 +9,7 @@ import { dateLabel, isTime } from "@/lib/events/checks";
 import { isDate } from "@/lib/library/policy";
 import { eventICS, download } from "@/lib/ics";
 import { useApp } from "@/lib/state";
+import { ClashResolver } from "@/components/plans/ClashResolver";
 import { useCampus } from "@/lib/sync/CampusProvider";
 
 type Card = Extract<AgentCard, { kind: "event-fit" }>;
@@ -82,7 +83,12 @@ export function EventFitCard({ card, historical }: { card: Card; historical?: bo
         </ul>
       )}
 
-      {ready && result.day.length > 0 && (
+      {ready && result.verdict === "clash" && !historical && (
+        <div className="mx-3.5 mt-2">
+          <ClashResolver draft={{ kind: "event", title: f.title, date: f.date, start: f.start, end: f.end, place: f.place }} onUseTime={(t) => { setAssumedEnd(false); setF((cur) => ({ ...cur, start: t.start, end: t.end })); }} />
+        </div>
+      )}
+            {ready && result.day.length > 0 && (
         <details className="mx-3.5 mt-2">
           <summary className="t-caption cursor-pointer font-semibold">Your {dateLabel(f.date)} ({result.day.length} item{result.day.length === 1 ? "" : "s"})</summary>
           <ul className="mt-1 grid gap-0.5">{result.day.map((d) => <li key={`${d.kind}-${d.label}-${d.start}`} className="t-caption tnum [overflow-wrap:anywhere]">{d.start} to {d.end}: {d.label}</li>)}</ul>

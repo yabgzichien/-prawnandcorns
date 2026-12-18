@@ -1,5 +1,48 @@
 import { expect, test } from "@playwright/test";
 
+test("three-dot menu actions stay visible when the pointer leaves the message", async ({ page }) => {
+  await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
+  await page.route("**/api/agent", async route => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ json: { configured: true, model: "gemini-2.5-flash", data: "fictional_demo" } });
+      return;
+    }
+    const text = "The library opens at 9 AM.";
+    await route.fulfill({ contentType: "application/x-ndjson", body: [
+      { type: "text", text }, { type: "final", text, model: "gemini-2.5-flash", tools: [], cards: [] }, { type: "done" },
+    ].map(event => JSON.stringify(event)).join("\n") + "\n" });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await page.keyboard.press("ControlOrMeta+k");
+  const assistant = page.getByRole("complementary", { name: "Compass assistant" })
+    .or(page.getByRole("dialog", { name: "Compass assistant" }));
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("When does the library open?");
+  await assistant.getByRole("button", { name: "Send", exact: true }).click();
+  const first = assistant.locator("[data-agent-response]").first();
+  const more = first.getByRole("button", { name: "More actions for this response" });
+  await more.click();
+  const moreMenu = first.getByRole("group", { name: "More message actions" });
+  const menuReply = moreMenu.getByRole("button", { name: "Reply", exact: true });
+  await expect(moreMenu).toBeVisible();
+  // Moving from a message to its top-layer popover must not depend on row hover or focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await page.mouse.move(2, 2);
+  await expect(menuReply).toHaveCSS("opacity", "1");
+  await menuReply.hover();
+  await expect(menuReply).toHaveCSS("opacity", "1");
+  await menuReply.click();
+  await expect(moreMenu).toHaveCount(0);
+  await expect(assistant.getByText("Replying to Compass", { exact: true })).toBeVisible();
+  await assistant.getByRole("button", { name: "Cancel reply" }).click();
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(moreMenu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(moreMenu).toHaveCount(0);
+  await expect(more).toBeFocused();
+});
+
 test("reply to an older answer, react without a request, preserve the quote and reaction after reload", async ({ page }) => {
   const requests: { prompt: string; interactions?: { reply?: { messageId: number; text: string }; reactions: { messageId: number; emoji: string }[] } }[] = [];
   await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));

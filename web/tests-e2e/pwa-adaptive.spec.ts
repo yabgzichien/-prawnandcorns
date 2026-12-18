@@ -38,8 +38,7 @@ for (const [width, height] of [[320,568],[375,812],[390,844],[430,932],[744,1133
   test(`adaptive shell and assistant at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/", { waitUntil: "networkidle" });
-    // Phones and tablets use the bottom tab bar; desktop uses the header navigation. The root shows the chat on
-    // every width (full screen below 1024 px, an inline panel next to Today above it).
+    // Phones start in chat. Desktop starts on Today with an assistant launcher.
     const nav = page.locator(".compass-bottom-nav");
     const header = page.locator("header").filter({ has: page.getByRole("navigation", { name: "Primary" }) });
     if (width < 1024) {
@@ -48,6 +47,7 @@ for (const [width, height] of [[320,568],[375,812],[390,844],[430,932],[744,1133
     } else {
       await expect(nav).toBeHidden();
       await expect(header).toBeVisible();
+      await page.getByRole("button", { name: "Open assistant" }).click();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const chat = page.getByLabel("Compass assistant", { exact: true });

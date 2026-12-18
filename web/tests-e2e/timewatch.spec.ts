@@ -33,6 +33,27 @@ async function openDemo(page: Page) {
   await assistant(page).getByRole("button", { name: "Demo", exact: true }).click();
 }
 
+test("choose an upcoming campus event and check it without saving", async ({ page }) => {
+  await openDemo(page);
+  const savedEvents = () => page.evaluate(() => (JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").personalEvents ?? []) as unknown[]);
+  const before = await savedEvents();
+  await ask(page, "Upcoming club events");
+  const list = assistant(page).getByRole("region", { name: "Upcoming campus events" });
+  const fit = list.getByRole("button", { name: "Does Club Fair fit my timetable?" });
+  await expect(fit).toBeVisible();
+  await fit.click();
+  const card = list.getByLabel("Event time check");
+  await expect(card.getByRole("textbox", { name: "Event" })).toHaveValue("Club Fair");
+  await expect(card.getByLabel("Date", { exact: true })).toHaveValue("2026-11-27");
+  await expect(card.getByLabel("Place", { exact: true })).toHaveValue("Lakeside Walk");
+  await expect(card.getByRole("status")).toBeVisible();
+  expect(await savedEvents()).toEqual(before);
+  await list.getByRole("button", { name: "Close timetable check for Club Fair" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(fit).toBeFocused();
+  expect(await savedEvents()).toEqual(before);
+});
+
 test("a demo event link: Compass reads it from the demo list, checks it, and adds it only when asked, with Undo", async ({ page }) => {
   await page.goto("/hub?section=clubs", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Does Hack-day: Build in 6 hours fit my timetable?" }).click();
@@ -175,3 +196,68 @@ test.describe("small screens", () => {
     expect(wide).toEqual([]);
   });
 });
+
+test("today deadline leads with the exact time, then discloses Moodle details without using AI", async ({ page }) => {
+  let aiRequests = 0;
+  await page.route("**/api/agent", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { configured: true, model: "gemini-2.5-flash" } });
+    aiRequests++;
+    return route.fulfill({ status: 500 });
+  });
+  await page.goto("/");
+  await page.keyboard.press("ControlOrMeta+k");
+  await ask(page, "What is due today?");
+  const chat = assistant(page);
+  const answer = chat.locator("[data-agent-response]").last();
+  await expect(answer).toContainText("Lab 6: Loops & Arrays is due today at 23:59 MYT.");
+  const details = answer.locator(".compass-agent-bubble").getByRole("region", { name: "Assignments due today" });
+  await expect(answer.getByRole("region", { name: "Assignments due today" })).toHaveCount(1);
+  await expect(details).toContainText("Moodle demo data as of 23 Nov 2026.");
+  await expect(details.getByText("CST1101, 3% of the course grade")).not.toBeVisible();
+  await details.getByText("Deadline details (1)").click();
+  await expect(details.getByText("CST1101, 3% of the course grade")).toBeVisible();
+  await expect(details.getByRole("link", { name: "Open Assignments" })).toHaveAttribute("href", "/hub?section=assignments");
+  expect(aiRequests).toBe(0);
+  await ask(page, "今天有什么要交？");
+  const zhAnswer = chat.locator("[data-agent-response]").last();
+  await expect(zhAnswer).toContainText("今天 23:59 前要交");
+  await expect(zhAnswer.locator(".compass-agent-bubble").getByRole("region", { name: "今天到期的作业" })).toBeVisible();
+  expect(aiRequests).toBe(0);
+});
+
+for (const width of [390, 1280]) {
+  test(`returning from Assignments restores the same deadline, draft and scroll at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    if (width >= 1024) await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openDemo(page);
+    const chat = assistant(page);
+    const answers = chat.locator("[data-agent-response]");
+    for (let i = 0; i < 5; i++) {
+      await ask(page, "What is due today?");
+      await expect(answers).toHaveCount(i + 1);
+      await expect(answers.last().getByRole("region", { name: "Assignments due today" })).toBeVisible();
+    }
+    const input = chat.getByRole("textbox", { name: "Message Compass" });
+    await input.fill("I’ll finish the lab after class.");
+    const originalUrl = page.url();
+    const scroller = chat.locator("[data-chat-scroll]");
+    const first = answers.first().getByRole("region", { name: "Assignments due today" });
+    await first.getByText("Deadline details (1)").click();
+    await expect(first.getByText("CST1101, 3% of the course grade")).toBeVisible();
+    const link = first.getByRole("link", { name: "Open Assignments" });
+    await link.scrollIntoViewIfNeeded();
+    const before = await scroller.evaluate(el => ({ top: el.scrollTop, distance: el.scrollHeight - el.clientHeight - el.scrollTop }));
+    expect(before.distance).toBeGreaterThan(48);
+    await link.click();
+    const tool = page.locator('[data-tool-page="assignments"]');
+    await expect(tool).toBeVisible();
+    await expect(page).toHaveURL(originalUrl);
+    await tool.getByRole("button", { name: "Back to Ask Compass" }).click();
+    await expect(tool).toBeHidden();
+    await expect(answers).toHaveCount(5);
+    await expect(input).toHaveValue("I’ll finish the lab after class.");
+    await expect(first.getByText("CST1101, 3% of the course grade")).toBeVisible();
+    await expect(link).toBeFocused();
+    await expect.poll(async () => Math.abs(await scroller.evaluate(el => el.scrollTop) - before.top)).toBeLessThanOrEqual(2);
+  });
+}
