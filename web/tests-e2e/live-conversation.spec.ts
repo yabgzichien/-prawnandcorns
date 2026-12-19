@@ -560,8 +560,7 @@ test("voice call shows clarifying questions directly in the call and accepts cli
   await expect(dialog).toHaveCount(0);
 });
 
-test("voice call minimizes to corner pill on map directions and books a library room by voice", async ({ page }, testInfo) => {
-  test.setTimeout(90000);
+async function mockLiveTools(page: Page) {
   await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
   const responses: Record<string, Record<string, unknown>> = {};
   await page.addInitScript(() => {
@@ -612,6 +611,57 @@ test("voice call minimizes to corner pill on map directions and books a library 
     send({ serverContent: { inputTranscription: { text } } });
     send({ toolCall: { functionCalls: [{ id, name: "confirm_campus_action", args: { actionId, decision, reply: text } }] } });
   };
+  return { responses, ask, reply, send: (frame: object) => send(frame) };
+}
+
+test("Live shows a fitted A3 to LY3 route and guides each walking step", async ({ page }, info) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { responses, ask, send } = await mockLiveTools(page);
+  await openAssistant(page);
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  await expect.poll(() => responses.schedule?.classes).toBeTruthy();
+  const request = "How do I walk from A3 to LY3?";
+  ask("route", request);
+  await expect.poll(() => responses.route?.feedback, { timeout: 20000 }).toMatch(/A3.*LY3.*359 m/i);
+  send({ serverContent: { inputTranscription: { text: request }, outputTranscription: { text: responses.route.feedback }, turnComplete: true } });
+  const path = page.locator('[data-walk-route="2d"]');
+  const dot = page.locator("[data-walk-guide]");
+  await expect(path).toBeVisible();
+  await expect(dot).toBeHidden();
+  await expect.poll(() => path.evaluate(el => el.getBoundingClientRect().height / el.closest("svg")!.getBoundingClientRect().height)).toBeGreaterThan(0.43);
+  await expect(path).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("overview.png") });
+  const show = (id: string) => send({ toolCall: { functionCalls: [{ id, name: "control_screen", args: { action: "walking_steps" } }] } });
+  show("steps");
+  const step = page.locator('[data-live-steps] [aria-current="step"]');
+  await expect(step).toContainText("11 m");
+  await expect(dot).toBeVisible();
+  await expect(step).toContainText("222 m");
+  await page.screenshot({ path: info.outputPath("guide.png") });
+  await expect(step).toContainText("126 m", { timeout: 12000 });
+  await expect(step).toHaveCount(0);
+  await expect.poll(() => dot.evaluate(el => {
+    const route = document.querySelector<SVGPathElement>('[data-walk-route="2d"]')!;
+    const end = route.getPointAtLength(route.getTotalLength()).matrixTransform(route.getScreenCTM()!);
+    const box = el.getBoundingClientRect();
+    return Math.hypot(box.x + box.width / 2 - end.x, box.y + box.height / 2 - end.y);
+  })).toBeLessThan(1);
+  await page.screenshot({ path: info.outputPath("destination.png") });
+  show("replay");
+  await expect(step).toContainText("11 m");
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(dot).toBeHidden();
+  await page.getByRole("button", { name: "Replay route" }).click();
+  await expect(dot).toBeVisible();
+  await page.getByRole("button", { name: "Walking steps" }).click();
+  await expect(dot).toBeHidden();
+});
+
+test("voice call minimizes to corner pill on map directions and books a library room by voice", async ({ page }, testInfo) => {
+  test.setTimeout(90000);
+  const { responses, ask, reply, send } = await mockLiveTools(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await openAssistant(page);
   await page.getByRole("button", { name: "Open live conversation" }).click();
@@ -673,6 +723,7 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await control("steps", "walking_steps");
   expect(responses.steps.steps).toEqual(expect.arrayContaining([expect.stringMatching(/144 m/)]));
   await expect(page.getByRole("button", { name: "Walking steps" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("[data-walk-guide]")).toBeHidden();
   await control("again", "walking_steps");
   await expect(page.getByRole("button", { name: "Walking steps" })).toHaveAttribute("aria-expanded", "true");
   await page.screenshot({ path: testInfo.outputPath("steps.png") });

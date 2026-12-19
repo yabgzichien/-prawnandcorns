@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, ChevronDown, LocateFixed, Route, Volume2, VolumeX, X } from "lucide-react";
+import { animate, useReducedMotion, type MotionValue } from "motion/react";
+import { RotateCcw, Camera, ChevronDown, LocateFixed, Route, Volume2, VolumeX, X } from "lucide-react";
 import { useMediaQuery } from "@/lib/hooks";
 import { canViewInside } from "@/lib/data/interiors";
 import { routeCue } from "@/lib/navigation/camera-guidance";
 import {
-  approximateRouteWalk, fixIssue, isOffWalkingRoute, mapLocationFix, remainingWalkingPath, resolveWalkStop, routeWalk, walkingProgress, walkingSteps, WALK_STOPS,
+  approximateRouteWalk, fixIssue, isOffWalkingRoute, mapLocationFix, remainingWalkingPath, resolveWalkStop, routeWalk, walkingProgress, walkingLegs, WALK_STOPS,
   type Fix, type MapWalk, type WalkRoute,
 } from "@/lib/navigation/route";
 import { CameraDirections } from "./CameraDirections";
@@ -39,7 +40,10 @@ const routeMessages = {
   disconnected: "No continuous mapped path from here.",
 };
 
-export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onFit, onLocate, onOverview, onIndoor, onClose }: {
+export function NavigationPanel({ guide, show2d, in3d, from, to, startWithLocation, demo, onWalk, onFit, onLocate, onOverview, onIndoor, onClose }: {
+  guide: MotionValue<number>;
+  show2d: () => void;
+  in3d: boolean;
   from: string;
   to: string;
   startWithLocation: boolean;
@@ -61,6 +65,9 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
   const [manualStart, setManualStart] = useState(() => resolveWalkStop(from)?.stop.id ?? "");
   const mobile = useMediaQuery(cameraLayout);
   const [stepsOpen, setStepsOpen] = useState(false);
+  const reduced = useReducedMotion();
+  const [preview, setPreview] = useState<{ route: WalkRoute } | null>(null);
+  const [active, setActive] = useState(-1);
   const [camera, setCamera] = useState(false);
   const [cameraNotice, setCameraNotice] = useState("");
   const [clock, setClock] = useState(0);
@@ -161,6 +168,41 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
 
   const distance = progress?.remaining ?? (route ? Math.round(route.metres) : 0);
   const walking = route && !arrived && !route.roadPreview;
+  const legs = useMemo(() => route ? walkingLegs(route) : [], [route]);
+  const canPreview = walking && manualStart && !reduced && legs.length > 0;
+  const playing = canPreview && preview?.route === route && !in3d ? preview : null;
+  function play() {
+    if (!canPreview) return;
+    show2d();
+    onOverview(route);
+    setActive(0);
+    setPreview({ route });
+  }
+  useEffect(() => {
+    if (!playing) return;
+    const total = legs.reduce((sum, leg) => sum + leg.metres, 0);
+    if (!total) return;
+    // Give short opening turns time to read before tracing the longer stretches.
+    const pace = Math.min(0.024, 12 / total);
+    let elapsed = 0, travelled = 0, index = 0;
+    const ends = legs.map(leg => {
+      elapsed += Math.max(1.35, leg.metres * pace);
+      travelled += leg.metres;
+      return { time: elapsed, fraction: travelled / total };
+    });
+    guide.set(0);
+    const animation = animate(0, elapsed, {
+      duration: elapsed, delay: 0.55, ease: "linear",
+      onUpdate(t) {
+        while (index < ends.length - 1 && t >= ends[index].time) setActive(++index);
+        const start = ends[index - 1] ?? { time: 0, fraction: 0 };
+        const end = ends[index];
+        guide.set(start.fraction + (end.fraction - start.fraction) * (t - start.time) / (end.time - start.time));
+      },
+      onComplete() { guide.set(1); setActive(-1); },
+    });
+    return () => { animation.stop(); guide.set(-1); };
+  }, [playing, guide, legs]);
   const retry = reading && ["unavailable", "timeout", "denied"].includes(reading.kind);
   const startLabel = retry ? "Retry location" : manualStart ? "Use my location" : to && !attempt ? "Start navigation" : null;
 
@@ -223,7 +265,7 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
             <LocateFixed size={20} strokeWidth={1.75} aria-hidden />{startLabel}
           </button>}
           {route && !arrived && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-1 border-t border-sep pt-1">
-            <button type="button" data-live-control="overview" onClick={() => onOverview(route)} className={routeAction}>
+            <button type="button" data-live-control="overview" onClick={() => { setPreview(null); onOverview(route); }} className={routeAction}>
               <Route size={16} strokeWidth={1.75} aria-hidden />Overview
             </button>
             {mobile && walking && !route.approximateStart && !retry && (!manualStart || demo) &&
@@ -232,13 +274,20 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
                 <Camera size={16} strokeWidth={1.75} aria-hidden />{manualStart ? "Demo AR" : "AR"}
               </button>}
             {walking && route.points.length > 1 &&
-              <button type="button" className={routeAction} data-live-control={stepsOpen ? "hide_steps" : "walking_steps"} aria-label="Walking steps" aria-expanded={stepsOpen} onClick={() => setStepsOpen(open => !open)}>
+              <button type="button" className={routeAction} data-live-control={stepsOpen ? "hide_steps" : "walking_steps"} aria-label="Walking steps" aria-expanded={stepsOpen} onClick={() => { if (stepsOpen) setPreview(null); else play(); setStepsOpen(!stepsOpen); }}>
                 <span className="hidden sm:inline">Walking steps</span><span className="sm:hidden">Steps</span>
                 <ChevronDown size={16} strokeWidth={1.75} className={stepsOpen ? "rotate-180" : ""} aria-hidden />
               </button>}
           </div>}
           {stepsOpen && walking && route.points.length > 1 &&
-            <ol data-live-steps className="list-decimal space-y-2 pl-6 pb-2">{walkingSteps(route).map((step, index) => <li key={index}>{step}</li>)}</ol>}
+            <>
+              <ol data-live-steps className="list-decimal space-y-1 pl-6 pb-2">{legs.map((step, index) =>
+                <li key={index} aria-current={playing && active === index ? "step" : undefined}
+                  className="rounded-lg px-2 py-1 aria-[current=step]:bg-accent-soft aria-[current=step]:font-semibold aria-[current=step]:text-accent">{step.text}</li>)}</ol>
+              {canPreview && <button type="button" data-replay-walk="" className={routeAction} onClick={play}>
+                <RotateCcw size={16} strokeWidth={1.75} aria-hidden />Replay route
+              </button>}
+            </>}
         </>}
       </div>
       {mobile && camera && destination && <CameraDirections route={route} destination={destination.label} demoLocation={demo}

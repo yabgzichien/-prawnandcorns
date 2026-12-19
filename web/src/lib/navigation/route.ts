@@ -142,7 +142,7 @@ export type WalkDestination = { label: string; code: string; stop: Waypoint; roo
 
 /** Separate a spoken starting landmark from a later destination. */
 export function walkingEndpoints(prompt: string) {
-  const match = prompt.match(/\b(?:from|near|beside|outside|at)\s+(?:the\s+)?(library|canteen|cafeteria|(?:block\s+)?[a-d]\d(?:-[a-z0-9]+)?)\b[^?]{0,70}?\bto\s+(?:the\s+)?(?:block\s+)?([a-d]\d(?:-[a-z0-9]+)?|library|canteen|cafeteria)\b/i);
+  const match = prompt.match(/\b(?:from|near|beside|outside|at)\s+(?:the\s+)?(library|canteen|cafeteria|(?:block\s+)?(?:[a-d]|ly)\d(?:-[a-z0-9]+)?)\b[^?]{0,70}?\bto\s+(?:the\s+)?(?:block\s+)?((?:[a-d]|ly)\d(?:-[a-z0-9]+)?|library|canteen|cafeteria)\b/i);
   if (!match || !isDirectionsRequest(prompt)) return null;
   const origin = resolveWalkStop(match[1].replace(/^block\s+/i, ""));
   return origin ? { from: origin.code, to: match[2].toUpperCase() } : null;
@@ -353,7 +353,7 @@ export function walkingProgress(route: WalkRoute | null, fix: Fix | null, now: n
 }
 
 const compass = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
-export function walkingSteps(route: WalkRoute): string[] {
+export function walkingLegs(route: WalkRoute) {
   const steps: { text: string; metres: number }[] = [];
   let lastBearing = NaN;
   let lastWasBridge = false;
@@ -372,5 +372,9 @@ export function walkingSteps(route: WalkRoute): string[] {
     lastBearing = direction;
     lastWasBridge = onBridge;
   }
-  return steps.map((step) => `${step.text} for ${Math.max(1, Math.round(step.metres))} m.`);
+  return steps.map(step => ({ ...step, text: `${step.text} for ${Math.max(1, Math.round(step.metres))} m.` }));
+}
+
+export function walkingSteps(route: WalkRoute): string[] {
+  return walkingLegs(route).map(step => step.text);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, BookOpen, Box, Building2, Check, ChevronDown, ChevronUp, Coffee, RotateCcw, Dumbbell, Landmark, Layers, LocateFixed, Maximize2, Minimize2, Minus, Plus, PanelRight, Search, Route, SlidersHorizontal, MapPin, Navigation, X } from "lucide-react";
@@ -70,6 +70,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
     const from = initialWalk?.from || params.get("walkFrom") || "";
     return to ? { to, from, startWithLocation: !from } : null;
   });
+  const guide = useMotionValue(-1);
   const [walk, setWalk] = useState<MapWalk>({ route: null, fix: null });
   const [locateAttempt, setLocateAttempt] = useState(0);
   const [passiveFix, setPassiveFix] = useState<Fix | null>(null);
@@ -198,7 +199,9 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
     const point: EN = [(Math.min(...east) + Math.max(...east)) / 2, (Math.min(...north) + Math.max(...north)) / 2];
     const radius = Math.max(22, ...route.points.map(([e, n]) => Math.hypot(e - point[0], n - point[1])));
     setWalkFocus({ point, radius });
-    if (!live) canvas.current?.focus(point, radius, desktop ? { right: 400, top: 12, bottom: 12 } : { top: 12, bottom: 24 }, true);
+    if (!live) canvas.current?.focus(point, radius, desktop ? { right: 400, top: 12, bottom: 12 } : { top: 12, bottom: 24 }, {
+      width: Math.max(...east) - Math.min(...east), height: Math.max(...north) - Math.min(...north),
+    });
   }, [desktop]);
 
   const overviewWalk = useCallback((route: WalkRoute) => {
@@ -517,7 +520,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
         />
         </div>
       )}
-      <div data-map-layer="2d" className={`map-layer absolute inset-0 ${shownView === "2d" ? "z-[1] opacity-100" : "invisible z-[1] opacity-0 pointer-events-none"}`} inert={shownView !== "2d"} aria-hidden={shownView !== "2d"}><CampusCanvas ref={canvas} onReady={setCanvasReady} furniture inset={(panelVisible || walking) && desktop ? { right: 400, top: 12 } : { top: 12, bottom: 34 }} selected={selected} kinds={kinds} pins={pins} walk={activeWalk} follow={(!!walking || (locateAttempt > 0 && !!passiveDisplayFix)) && shownView === "2d" && followLocation} courseUp={courseUp} onExplore={exploreMap} onSelect={(id) => { if (id && walking) exploreMap(); choose(id, null); }} onSelectConstruction={focusConstruction} /></div>
+      <div data-map-layer="2d" className={`map-layer absolute inset-0 ${shownView === "2d" ? "z-[1] opacity-100" : "invisible z-[1] opacity-0 pointer-events-none"}`} inert={shownView !== "2d"} aria-hidden={shownView !== "2d"}><CampusCanvas ref={canvas} onReady={setCanvasReady} furniture inset={(panelVisible || walking) && desktop ? { right: 400, top: 12 } : { top: 12, bottom: 34 }} selected={selected} kinds={kinds} pins={pins} guide={guide} walk={activeWalk} follow={(!!walking || (locateAttempt > 0 && !!passiveDisplayFix)) && shownView === "2d" && followLocation} courseUp={courseUp} onExplore={exploreMap} onSelect={(id) => { if (id && walking) exploreMap(); choose(id, null); }} onSelectConstruction={focusConstruction} /></div>
       {!walking && !activeTrip && CONSTRUCTION_ZONES.length > 0 && (
         <button
           type="button"
@@ -723,7 +726,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
 
       {walking && <NavigationPanel key={walking.to} {...walking}
         demo={process.env.NODE_ENV !== "production" && params.get("demoLocation") === "1"}
-        onWalk={setWalk} onFit={canvasReady ? fitWalk : undefined} onLocate={focusLocation} onOverview={overviewWalk} onIndoor={openWalkInterior} onClose={() => closeWalk()} />}
+        guide={guide} show2d={() => setView("2d")} in3d={view === "3d"} onWalk={setWalk} onFit={canvasReady ? fitWalk : undefined} onLocate={focusLocation} onOverview={overviewWalk} onIndoor={openWalkInterior} onClose={() => closeWalk()} />}
       </div>
       <AnimatePresence initial={false}>
         {inside && <InteriorView key={`${inside.destination.place}-${inside.destination.room ?? ""}`} place={inside.destination.place} room={inside.destination.room} dark={false} entryDirection={inside.direction} onEntered={finishEntry} returning={returning} onClose={closeInterior} />}

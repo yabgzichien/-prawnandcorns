@@ -35,6 +35,8 @@ export function controlVoiceScreen(
   const button = buttons.find(b => b.dataset.liveControl === action);
   const currentSteps = () => page ? Array.from(page.querySelectorAll("[data-live-steps] li"), li => li.textContent) : [];
   if (action === "walking_steps" && controls.includes("hide_steps")) {
+    const replay = page?.querySelector<HTMLButtonElement>("button[data-replay-walk]");
+    if (replay && !page?.querySelector('[data-live-steps] [aria-current="step"]')) replay.click();
     return { ok: true, screen, feedback: "Walking steps are visible.", steps: currentSteps() };
   }
   if (action === "hide_steps" && controls.includes("walking_steps")) return { ok: true, screen, feedback: "Walking steps are hidden." };

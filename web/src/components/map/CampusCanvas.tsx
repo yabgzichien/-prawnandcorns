@@ -1,7 +1,7 @@
 "use client";
 
 import type { MapWalk } from "@/lib/navigation/route";
-import { animate, useMotionValue, useMotionValueEvent, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
+import { animate, useMotionValue, useMotionValueEvent, useReducedMotion, type MotionValue, type AnimationPlaybackControls } from "motion/react";
 import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOUNDS, CAMPUS_BOUNDARY, GEO, type EN } from "@/lib/data/campus-geo";
 import { CONSTRUCTION_ZONES } from "@/lib/data/construction";
@@ -11,6 +11,37 @@ import { SHADOW_PER_M, courtMarkings, courtyardRoof, heightOf, hipRoof, niceScal
 import { rubberband } from "@/lib/hooks";
 
 /* World → SVG: x = east (m), y = −north (m). All geometry is in metres; the <g> carries a scale in px/m. */
+// Progress is a fraction of the actual SVG path. Keep the marker fixed in screen pixels.
+function WalkGuide({ line, progress, scale }: { line: string; progress: MotionValue<number>; scale: MotionValue<number> }) {
+  const trail = useRef<SVGPathElement>(null);
+  const marker = useRef<SVGGElement>(null);
+  useLayoutEffect(() => {
+    const path = trail.current!, dot = marker.current!;
+    const length = path.getTotalLength();
+    const paint = () => {
+      const fraction = progress.get();
+      const distance = length * Math.max(0, fraction);
+      const point = path.getPointAtLength(distance);
+      path.setAttribute("stroke-dasharray", distance + " " + (length + 1));
+      path.setAttribute("stroke-width", String(5 / scale.get()));
+      path.style.visibility = dot.style.visibility = fraction < 0 ? "hidden" : "visible";
+      dot.setAttribute("transform", `translate(${point.x} ${point.y}) scale(${1 / scale.get()})`);
+    };
+    paint();
+    const offProgress = progress.on("change", paint);
+    const offScale = scale.on("change", paint);
+    return () => { offProgress(); offScale(); };
+  }, [line, progress, scale]);
+  return <g pointerEvents="none" aria-hidden>
+    <path ref={trail} d={line} fill="none" stroke="#00776e" strokeLinecap="round" strokeLinejoin="round" />
+    <g ref={marker} data-walk-guide="">
+      <circle r={16} fill="#00776e" fillOpacity={0.2} />
+      <circle r={9} fill="#00776e" stroke="white" strokeWidth={3} />
+      <circle r={3} fill="white" />
+    </g>
+  </g>;
+}
+
 const P = (ring: readonly EN[] | readonly (readonly number[])[]) => (ring as readonly (readonly number[])[]).map((p) => `${p[0]},${-p[1]}`).join(" ");
 const D = (line: readonly (readonly number[])[]) => "M" + (line as readonly (readonly number[])[]).map((p) => `${p[0]} ${-p[1]}`).join("L");
 
@@ -164,7 +195,7 @@ const Roof = memo(function Roof({ ring, roof }: { ring: EN[]; roof: RoofKind }) 
 });
 
 export type CanvasHandle = {
-  focus: (center: EN, radius: number, inset?: { right?: number; bottom?: number; top?: number }, fitOnResize?: boolean) => void;
+  focus: (center: EN, radius: number, inset?: { right?: number; bottom?: number; top?: number }, routeBounds?: { width: number; height: number }) => void;
   zoomBy: (f: number) => void;
   reset: () => void;
 };
@@ -172,6 +203,7 @@ export type CanvasHandle = {
 type Pin = { id: string; place: string; at: EN; label: string; tone?: "accent" | "green" | "orange" };
 
 type Props = {
+  guide?: MotionValue<number>;
   walk?: MapWalk;
   follow?: boolean;
   courseUp?: boolean;
@@ -188,7 +220,7 @@ type Props = {
   onSelectConstruction?: (zoneId: string) => void;
 };
 
-export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, walk, follow, courseUp, furniture, onReady, onExplore, onSelect, onSelectConstruction }, ref) {
+export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, guide, walk, follow, courseUp, furniture, onReady, onExplore, onSelect, onSelectConstruction }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const g = useRef<SVGGElement>(null);
@@ -316,15 +348,19 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   }, [sc, springTo, tx, ty]);
 
   useImperativeHandle(ref, () => ({
-    focus(center, radius, inset = {}, fitOnResize = false) {
+    focus(center, radius, inset = {}, routeBounds) {
       touched.current = true;
       const fit = () => {
         const { w, h } = size.current;
         const vw = Math.max(1, w - (inset.right ?? 0)), vh = Math.max(1, h - (inset.bottom ?? 0) - (inset.top ?? 0));
-        const s = Math.min(MAX_PX * 0.8, Math.max(MIN_PX, Math.min(vw, vh) / (radius * 3.4)));
-        springTo(vw / 2 - center[0] * s, (inset.top ?? 0) + vh / 2 + center[1] * s, s, 0.75);
+        // Fit the path to the unobstructed map, leaving room above it for the destination pin.
+        const fitScale = routeBounds
+          ? Math.min(vw * 0.59 / Math.max(44, routeBounds.width), vh * 0.49 / Math.max(44, routeBounds.height))
+          : Math.min(vw, vh) / (radius * 3.4);
+        const s = Math.min(MAX_PX * 0.8, Math.max(MIN_PX, fitScale));
+        springTo(vw / 2 - center[0] * s, (inset.top ?? 0) + vh * (routeBounds ? 0.55 : 0.5) + center[1] * s, s, 0.75);
       };
-      refitRoute.current = fitOnResize ? fit : null;
+      refitRoute.current = routeBounds ? fit : null;
       fit();
     },
     zoomBy(f) {
@@ -565,6 +601,8 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
               </g>
             );
           })}
+          {guide && walk?.route && !walk.fix && !walk.route.roadPreview &&
+            <WalkGuide line={D(walk.route.points)} progress={guide} scale={sc} />}
           {walk?.fix && <circle pointerEvents="none" cx={walk.fix.point[0]} cy={-walk.fix.point[1]} r={walk.fix.accuracy} fill="#449cff" fillOpacity={0.19} stroke="#146ada" strokeOpacity={0.6} vectorEffect="non-scaling-stroke" strokeDasharray={walk.fix.accuracy > 35 ? "4 4" : undefined} />}
         </g>
 
