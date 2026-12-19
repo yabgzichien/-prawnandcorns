@@ -128,6 +128,11 @@ export function liveAudioLevel(samples: Float32Array): number {
 }
 
 export function isSpokenApproval(text: string) {
-  const reply = text.normalize("NFKC").trim().replace(/[.!。！,，、]+$/u, "").trim();
-  return /^(?:yes(?:,? please)?|yeah|yep|sure|ok(?:ay)?|confirm|go ahead|do it|确定|確定|确认|確認|是的?|好[的啊呀]?|可以|没问题|对|對|可以的|行|ya|boleh)$/iu.test(reply);
+  // Live transcription may separate individual Han characters or repeat spaces.
+  // Keep the complete utterance so negatives, questions and edits still fail closed.
+  const reply = text.normalize("NFKC").trim()
+    .replace(/\s+/gu, " ")
+    .replace(/(\p{Script=Han}) (?=\p{Script=Han})/gu, "$1")
+    .replace(/[.!。！,，、]+$/u, "").trim();
+  return /^(?:yes(?:,? please)?|yeah|yep|sure|ok(?:ay)?|confirm|go ahead|do it|确定|確定|确认|確認|是的?|好[的啊呀]?|可以|没问题|沒問題|对|對|可以的|行|ya|boleh)$/iu.test(reply);
 }
