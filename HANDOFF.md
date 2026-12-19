@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Compact overdue reminder in the demo calendar
+
+- Four fictional submissions in academics.ts leave Vocabulary Quiz 4 overdue on Sunday and Group Presentation Slides due Monday. MasterCalendar.tsx opens a single item directly or expands every overdue item, including fees. Browser records are unchanged.
+- Local build, lint (10 warnings), 828 unit tests (3 skipped) and four focused Chromium tests passed. Desktop mocked Live and 390 px phone evidence is in Competition/voice-evidence/overdue-verified. No new deployment, real Gemini call or hardware device test for this change.
+
 ### 20 Dec 2026, Real Gemini Live confirmation follow-up after PR 68
 
 - Real production calls using the ten synthesized English inputs exposed incomplete speech, a clock lookup clearing the study proposal, and a misquoted booking action ID. One production call saved only the room, another saved neither. Production is not verified for both saves together on fcc7c0f.

@@ -75,12 +75,13 @@ test("Week view marks a to-do due during a lecture", async ({ page }) => {
 });
 
 test("the week grid shows the classes, a Now line, the strip, an overdue notice and the cancelled class in words", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-14T13:20:00+08:00"));
   const cal = await open(page);
   await expect(cal.getByRole("listitem", { name: "Now, 13:20" })).toHaveCount(1);
   await expect(cal.getByRole("button", { name: /^Class: MAT1101 Tutorial, 14:00 to 16:00, Cancelled$/ })).toBeVisible();
   await expect(cal.getByRole("button", { name: /^Class: CST1101 Lecture, 10:00 to 12:00$/ })).toBeVisible();
   await expect(cal.getByRole("button", { name: /^Deadline: Lab 6: Loops & Arrays, 23:59$/ })).toBeVisible();
-  await expect(cal.getByText("1 overdue:")).toBeVisible();
+  await expect(cal.getByText("1 overdue", { exact: true })).toBeVisible();
   await expect(cal.getByRole("button", { name: /^Deadline: Vocabulary Quiz 4/ })).toBeVisible();
   await expect(cal.getByRole("button", { name: /^Campus event: Hack-day/ })).toBeVisible();
 });
@@ -170,3 +171,28 @@ test("no view scrolls sideways on a 320 px phone, and the week shows three days"
   await expect(cal.getByRole("region", { name: "To-do list" })).toBeVisible();
   await fits();
 });
+
+for (const day of [20, 22]) {
+  test(`overdue reminder on Dec ${day} keeps every deadline accessible on phones`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.setFixedTime(new Date(`2026-12-${day}T09:00:00+08:00`));
+    await page.goto("/today", { waitUntil: "networkidle" });
+    const cal = calendar(page);
+    if (!(await cal.evaluate((el: HTMLDetailsElement) => el.open))) await cal.locator(":scope > summary").click();
+    await cal.getByRole("tab", { name: "Week" }).click();
+    const notice = cal.getByRole("region", { name: "Overdue items" });
+    await expect(notice).toContainText(day === 20 ? "1 overdue" : "3 overdue");
+    await notice.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.screenshot({ path: info.outputPath("phone.png") });
+    if (day === 22) {
+      await expect(notice.getByRole("button")).toHaveCount(0);
+      await notice.locator("summary").press("Enter");
+      await expect(notice.getByRole("button")).toHaveCount(3);
+      await expect(notice.getByText("Tuition instalment 2")).toBeVisible();
+      await expect(notice.getByText("Group Presentation Slides")).toBeVisible();
+      await page.screenshot({ path: info.outputPath("expanded.png") });
+    }
+    await notice.getByRole("button", { name: /Vocabulary Quiz 4/ }).press("Enter");
+    await expect(page.getByRole("dialog").filter({ hasText: "Vocabulary Quiz 4" })).toBeVisible();
+  });
+}
