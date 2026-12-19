@@ -1,5 +1,6 @@
+import type { RoomOption } from "./library/search";
 import type { LivePreferences } from "./agent-profile";
-import { appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
+import { isSpokenApproval, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
 import { micMessage } from "./mic-message";
 
 export type LiveStatus = "connecting" | "listening" | "speaking" | "ended" | "error";
@@ -7,6 +8,8 @@ export type LiveCallbacks = {
   onStatus: (status: LiveStatus, message?: string) => void;
   onTranscript: (user: string, assistant: string) => void;
   onTurn: (turn: LiveTurn) => void;
+  onOffer?: (summary: string, ready: boolean) => void;
+  onResult?: (text: string, booking?: RoomOption) => void;
   onLevel?: (level: number) => void;
   onTool?: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>;
 };
@@ -33,6 +36,14 @@ export class LiveClient {
   private assistant = "";
   private interrupted = false;
   private messages = Promise.resolve();
+  private turn = 0;
+  private activeOffer?: { id: string; turn: number; tool: string; summary: string };
+  private get offer() { return this.activeOffer; }
+  private set offer(next: typeof this.activeOffer) {
+    this.activeOffer = next;
+    this.callbacks.onOffer?.(next?.summary ?? "", false);
+  }
+  private runningTools = new Map<string, AbortController>();
   private cancelledTools = new Set<string>();
 
   constructor(private callbacks: LiveCallbacks, private preferences?: LivePreferences) {}
@@ -118,7 +129,10 @@ export class LiveClient {
     }
     if (frame.toolCallCancellation?.ids?.length) {
       for (const id of frame.toolCallCancellation.ids) {
-        if (typeof id === "string") this.cancelledTools.add(id);
+        if (typeof id !== "string") continue;
+        this.cancelledTools.add(id);
+        this.runningTools.get(id)?.abort();
+        if (this.offer?.tool === id) this.offer = undefined;
       }
     }
     if (frame.toolCall?.functionCalls?.length) {
@@ -133,6 +147,7 @@ export class LiveClient {
       this.assistant = appendLiveText(this.assistant, content.outputTranscription?.text);
       if (content.interrupted) {
         this.interrupted = true;
+        this.offer = undefined;
         this.clearPlayback();
         this.callbacks.onStatus("listening");
       } else {
@@ -156,19 +171,50 @@ export class LiveClient {
       if (this.stopped || this.cancelledTools.has(call.id)) continue;
       let response: object = { error: "Unavailable in voice. Continue in text chat." };
       if (LIVE_ALLOWED_TOOLS.has(call.name)) {
+        const controller = new AbortController();
+        this.runningTools.set(call.id, controller);
+        const signal = AbortSignal.any([controller.signal, this.abort.signal]);
+        const turn = this.turn;
+        const offer = this.offer;
+        this.offer = undefined;
         try {
-          response = (await this.callbacks.onTool?.(call.name, call.args, this.abort.signal)) ?? response;
+          if (call.name === "confirm_campus_action") {
+            // Transcription and tool frames can arrive in either order.
+            if (!this.user.trim()) await new Promise(resolve => setTimeout(resolve, 450));
+            if (signal.aborted) continue;
+            if (call.args?.cancel === true) {
+              response = { ok: false, feedback: "Cancelled. Nothing changed." };
+            } else if (!offer || offer.turn !== turn || this.turn !== turn || offer.id !== call.args?.actionId ||
+              this.interrupted || !isSpokenApproval(this.user)) {
+              response = { ok: false, error: "I couldn’t confirm that. Nothing changed. Please ask again." };
+            } else {
+              response = await this.callbacks.onTool?.(call.name, call.args, signal) ?? response;
+            }
+          } else {
+            response = await this.callbacks.onTool?.(call.name, call.args, signal) ?? response;
+            const pending = (response as { pendingAction?: { actionId: string; summary: string } }).pendingAction;
+            if (pending && !signal.aborted && turn === this.turn && !this.interrupted) {
+              this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary };
+            }
+          }
         } catch {
-          response = { error: "Campus data unavailable." };
+          response = { ok: false, error: "Campus data unavailable." };
+        } finally {
+          this.runningTools.delete(call.id);
         }
       }
       if (this.stopped || this.cancelledTools.has(call.id)) continue;
+      const result = response as { feedback?: string; error?: string; booking?: RoomOption };
+      this.callbacks.onResult?.(result.feedback || result.error || "", result.booking);
       functionResponses.push({ id: call.id, name: call.name, response });
     }
     if (functionResponses.length && !this.stopped) this.send({ toolResponse: { functionResponses } });
   }
 
   private commitTurn() {
+    this.turn++;
+    if (this.offer && (!this.assistant.trim() || this.offer.turn !== this.turn)) this.offer = undefined;
+    if (this.offer) this.callbacks.onOffer?.(this.offer.summary, true);
     if (this.user.trim() && this.assistant.trim()) this.callbacks.onTurn({ user: this.user.trim(), assistant: this.assistant.trim(), interrupted: this.interrupted });
     this.user = "";
     this.assistant = "";
@@ -203,6 +249,11 @@ export class LiveClient {
     this.nextAudio = 0;
   }
 
+  sendProposal(pendingAction: { actionId: string; summary: string }) {
+    this.offer = { id: pendingAction.actionId, turn: this.turn + 1, tool: "guided", summary: pendingAction.summary };
+    this.sendText("The campus agent returned " + JSON.stringify({ pendingAction }) + ". Ask for spoken confirmation.");
+  }
+
   sendText(text: string) {
     const trimmed = text.trim();
     if (!trimmed || !this.ready || this.stopped) return;
@@ -223,6 +274,7 @@ export class LiveClient {
 
   private finish(status: "ended" | "error", message?: string, notify = true) {
     if (this.stopped) return;
+    this.offer = undefined;
     this.commitTurn();
     this.stopped = true;
     this.ready = false;

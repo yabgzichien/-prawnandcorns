@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
+import { isSpokenApproval, appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
 
 test("Live uses only a direct Gemini credential and leaves OpenRouter independent", () => {
   assert.equal(liveKey({ OPENROUTER_API_KEY: "router" }), "");
@@ -18,7 +18,7 @@ test("token is bounded, single-use and locked to voice setup", () => {
   assert.deepEqual(request.bidiGenerateContentSetup, liveSetup("gemini-test"));
   assert.deepEqual(request.bidiGenerateContentSetup.generationConfig.responseModalities, ["AUDIO"]);
   const names = request.bidiGenerateContentSetup.tools[0].functionDeclarations.map(fn => fn.name);
-  assert.deepEqual(names, ["get_demo_timetable", "get_demo_assignments", "run_campus_agent", "book_demo_library_room"]);
+  assert.deepEqual(names, ["get_demo_timetable", "get_demo_assignments", "run_campus_agent", "confirm_campus_action"]);
 });
 
 test("token request uses server key in header and returns only short-lived credential", async () => {
@@ -71,4 +71,9 @@ test("visual amplitude remains bounded and quiet for silence", () => {
   assert.equal(liveAudioLevel(new Float32Array([NaN, Infinity])), 0);
   assert.ok(liveAudioLevel(new Float32Array(320).fill(.1)) > .4);
   assert.equal(liveAudioLevel(new Float32Array(320).fill(1)), 1);
+});
+
+test("spoken approval accepts standalone replies only", () => {
+  for (const text of ["确定。", "確認", "好的！", "Yes, please.", "go ahead"]) assert.ok(isSpokenApproval(text));
+  for (const text of ["", "yes?", "yes but change the room", "不要", "不确定", "确定吗", "no", "yes no"]) assert.equal(isSpokenApproval(text), false);
 });

@@ -1159,3 +1159,19 @@ Check that a blocked row offers at least one valid time when one exists within 7
 ## Calendar conflicts and draft times
 
 13 December 2026. Separate warning and suggestion banners split one decision across two surfaces. Group the busy item and available times in one panel. Keep the current time available, show the new draft time after selection and let the student undo before saving. Verify keyboard access, narrow and wide layouts, dark mode and the separate action that moves an existing study session.
+
+### 19 Dec 2026, Spoken approval in calls
+
+Use the last concrete proposal and the next spoken reply. Opening directions immediately or letting the model reconstruct a booking can act on the wrong choice. Read back one target, accept a short explicit confirmation, consume it once and report the browser result. Keep incomplete forms editable in chat. Check map timing, booking availability, refusal, replay, and saved cards after hangup.
+
+### 19 Dec 2026, Library booking receipt in calls
+
+Students need to check the room and time at a glance while talking. Use a compact receipt above the call controls after successful storage. A generic review button here would end the call and suggest another approval is needed. Retain the normal chat handoff on hangup. Verify the local demo disclosure, readable date and time, hidden captions, narrow phones and failure recovery.
+
+### 19 Dec 2026, Rehearsing spoken and typed campus requests
+
+Keep spoken approval before the map opens. Resolve named starts and destinations separately, and use the map path for spoken directions. Identify unavailable rooms before proposing one specific alternative. A keyword match about network setup cannot establish a password. Verify these cases against the actual handbook snapshot, room inventory and map, plus the submitted club quantities and unresolved quiz date.
+
+### 19 Dec 2026, Desktop call readability
+
+A larger avatar alone would squeeze captions on laptop screens. Keep the mascot and status beside the active transcript on desktop and reserve the lower area for one current proposal or outcome. Use a secondary exit to chat that names the hangup. Show the approval cue only when the live client accepts a reply. Verify desktop caption sizes, interruption and cancellation, controls with captions off, route handoff, booking, and compact screen recovery.

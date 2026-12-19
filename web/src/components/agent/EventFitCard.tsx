@@ -26,6 +26,13 @@ const WARN_ICON: Record<FitWarning["kind"], typeof Clock> = { near: Clock, deadl
 
 const field = "min-w-0 w-full rounded-xl bg-surface-2 px-3 py-2 text-[0.92rem] ring-1 ring-sep outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
+export function eventDetails(f: EventFields) {
+  const ready = isDate(f.date) && isTime(f.start) && isTime(f.end);
+  const id = `evt-${f.date}-${f.start.replace(":", "")}-${f.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "event"}`;
+  const ev = ready ? { id, title: f.title.trim() || "Event", start: `${f.date}T${f.start}:00+08:00`, end: `${f.date}T${f.end}:00+08:00`, place: f.place || undefined } : null;
+  return { id, ev };
+}
+
 export function EventFitCard({ card, historical }: { card: Card; historical?: boolean }) {
   const { studySessions, personalEvents, bookings, addPersonalEvent } = useApp();
   const { data } = useCampus();
@@ -43,9 +50,8 @@ export function EventFitCard({ card, historical }: { card: Card; historical?: bo
   const ready = isDate(f.date) && isTime(f.start) && isTime(f.end);
   const result = useMemo(() => checkEventFit(f, { thisWeek: data.classes, studySessions, personalEvents, bookings, assignments: data.assignments }), [f, data.classes, data.assignments, studySessions, personalEvents, bookings]);
   const v = VERDICT[result.verdict];
-  const id = `evt-${f.date}-${f.start.replace(":", "")}-${f.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "event"}`;
+  const { id, ev } = eventDetails(f);
   const saved = personalEvents.some((p) => p.id === id);
-  const ev = ready ? { id, title: f.title.trim() || "Event", start: `${f.date}T${f.start}:00+08:00`, end: `${f.date}T${f.end}:00+08:00`, place: f.place || undefined } : null;
   const canSave = !!ev && result.verdict !== "past" && result.verdict !== "incomplete";
   const SourceIcon = card.picture ? ImageIcon : card.reading.source === "demo-link" ? Link2 : null;
 

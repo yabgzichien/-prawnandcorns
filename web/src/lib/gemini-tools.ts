@@ -12,7 +12,7 @@ import { readingFromArgs } from "./plans/parse.ts";
 import { ASSIGNMENTS } from "./data/academics.ts";
 import { DEPARTMENTS } from "./data/life.ts";
 import { findRoom, PLACE_BY_ID, searchCampus, type Room } from "./data/campus.ts";
-import { isDirectionsRequest, resolveWalkStop } from "./navigation/route.ts";
+import { walkingEndpoints, isDirectionsRequest, resolveWalkStop } from "./navigation/route.ts";
 import { emailQuestions, needsOnset, needsSymptom } from "./communication.ts";
 import { makeModelGuidedRequest } from "./model-guided-questions.ts";
 import { composeEmail } from "./email.ts";
@@ -266,7 +266,8 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         };
       }
       case "find_demo_room": {
-        const query = typeof args.query === "string" ? args.query.slice(0, 80).trim() : "";
+        const endpoints = walkingEndpoints(prompt);
+        const query = endpoints?.to ?? (typeof args.query === "string" ? args.query.slice(0, 80).trim() : "");
         const rawFrom = typeof args.from === "string" ? args.from.slice(0, 80).trim() : "";
         const hits = query ? searchCampus(query, 5) : [];
         const matches = hits.map((hit) => hit.type === "room"
@@ -274,7 +275,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
           : { id: hit.place.id, place: hit.place.name, category: hit.place.kind });
         const top = hits[0];
         const wantsDirections = args.navigate === true || isDirectionsRequest(prompt);
-        const origin = rawFrom ? resolveWalkStop(rawFrom)?.code : undefined;
+        const origin = endpoints?.from ?? (rawFrom ? resolveWalkStop(rawFrom)?.code : undefined);
         let card: GeminiToolResult["card"];
         const exactRoom = query ? findRoom(query) : undefined;
         const exactPlace = !exactRoom && top?.type === "place" ? top.place : undefined;
@@ -563,17 +564,18 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "find_library_rooms": {
         const request = typeof args.request === "string" ? args.request.slice(0, 300) : "";
-        const parsed = parseRoomRequest(request, DEMO_NOW);
+        const original = parseRoomRequest(prompt, DEMO_NOW);
+        const parsed = original.roomId && original.isRoomRequest ? original : parseRoomRequest(request, DEMO_NOW);
         const world = buildWorld(context.library.events);
         const found = await findRooms(async (date) => libraryRooms(world, date)!, parsed, context.library.bookings, DEMO_NOW);
         return {
           value: {
-            understood: parsed.summary, exactMatch: !found.alternatives, saved: false,
+            understood: parsed.summary, reason: found.reason, exactMatch: !found.alternatives, saved: false,
             rooms: found.options.map((o) => ({ room: o.roomId, date: o.date, slot: `${o.slot}`, note: "free and allowed by the booking rules" })),
             note: "Nothing is booked. The student taps Book on a room in the card. Each person can book one two-hour slot a day, up to 3 days ahead.",
           },
           summary: found.options.length ? `${found.options.length} free room${found.options.length === 1 ? "" : "s"}${found.alternatives ? " (nearest match)" : ""}; not booked` : "No free room matched",
-          card: { kind: "rooms", summary: parsed.summary, options: found.options, alternatives: found.alternatives },
+          card: { kind: "rooms", summary: found.reason ?? parsed.summary, options: found.options, alternatives: found.alternatives },
         };
       }
       case "plan_goal": {
