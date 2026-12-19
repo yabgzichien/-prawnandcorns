@@ -407,6 +407,20 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Integrate Live viewing controls for release
+
+- Combined the screen controls and removal of the call-ending link with the existing time parsing and workshop draft changes. Preserved the concise voice policy and replaced the conflicting route approval instruction with immediate overview. Release checks pending.
+
+### 19 Dec 2026, Remove the call-ending review link
+
+- Removed the review link, card counter and unused styling from LiveConversation.tsx, AgentPanel.tsx and globals.css. Updated live-conversation.spec.ts to check that Chat minimizes the call and End call still returns the booking card.
+- Two local Chromium tests passed with mocked voice, along with check:copy and git diff --check. Captured ../voice-evidence/screen/call-without-review.png. No deployment or real microphone test.
+
+### 19 Dec 2026, Live screen navigation and walking overview
+
+- Updated AgentPanel, LiveConversation, voiceAction, voiceScreen, live-protocol and globals.css. A route opens with the call minimized. The active tool exposes selected tabs and explicitly tagged read-only controls. ToolView, MapView, NavigationPanel, TimetableView, AssignmentsView and the segmented control share the same buttons with voice. The mobile campus dialog contains the call bar. A walking preview suppresses the delayed destination fly-to. Booking and saving still need approval.
+- Updated the Live protocol and conversation tests, docs/LIVE_DEMO_SCRIPT.md, docs/LIVE_DEMO_REHEARSAL.md and docs/ux/DECISIONS.md. npm test passed 770 with 3 live opt-ins skipped. TypeScript passed. Targeted lint had three existing AgentPanel warnings and no errors. Full Chromium with mocked Live passed the call journey, route preview and walking steps checks. Repeated the journey after the mobile fix and recorded it under ../voice-evidence/screen. No real model, microphone, physical phone, production build or deployment in this pass.
+
 ### 19 Dec 2026, Caption measurement verified in Chromium
 
 - The production build kept an identity matrix after the call expanded, so the first CSS string wait failed. In live-conversation.spec.ts wait for the entrance animation to finish using the browser animation API. The same 2 px assertion passed twice with full Chromium. All other 19 Live and demo cases passed in the integrated run. Scoped ESLint passed. Venue testing is still pending.

@@ -103,7 +103,7 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
           <button onClick={() => { download("xmum-deadlines.ics", deadlinesICS(ASSIGNMENTS)); showToast("Deadlines exported with reminders"); }} className="press btn btn-sm btn-plain"><CalendarPlus size={16} /> Export .ics</button>
         </div>} />
 
-      <div ref={filterTabs} className="mb-4"><Segmented label="Filter" value={filter} onChange={v => changeFilter(v)} options={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} /></div>
+      <div ref={filterTabs} className="mb-4"><Segmented label="Filter" value={filter} onChange={v => changeFilter(v)} options={[{ value: "open", liveControl: "assignments_open", label: "Open" }, { value: "done", liveControl: "assignments_done", label: "Done" }, { value: "all", liveControl: "assignments_all", label: "All" }]} /></div>
 
       {focused && <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="t-caption">{ASSIGNMENTS.length} assignment{ASSIGNMENTS.length === 1 ? "" : "s"} from your conversation{ASSIGNMENTS.length === 0 ? ". These records are no longer available." : ""}</p><button type="button" onClick={() => { setFocused(false); onContextChange?.(true, filter); }} className="press btn btn-plain min-h-11">Show all assignments</button></div>}
       <Stagger key={filter} className="space-y-6">

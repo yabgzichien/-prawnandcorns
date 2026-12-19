@@ -57,7 +57,8 @@ import { dismissAction, parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sy
 import type { Notification } from "@/lib/notifications";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
-import { prepareVoiceAction, type VoiceAction } from "./voiceAction";
+import { controlVoiceScreen } from "./voiceScreen";
+import { prepareVoiceAction, voiceMapPreview, type VoiceAction } from "./voiceAction";
 import { useSentMail } from "@/components/mail/SendEmail";
 import { useAgentSources } from "./useAgentSources";
 import { SLOTS } from "@/lib/library/policy";
@@ -211,7 +212,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [toolPage, setToolPage] = useState<ToolPageState | null>(null);
   const [chatHidden, setChatHidden] = useState(false);
   const toolPageRef = useRef(toolPage);
-  useEffect(() => { toolPageRef.current = toolPage; }, [toolPage]);
+  useLayoutEffect(() => { toolPageRef.current = toolPage; }, [toolPage]);
   const openToolRef = useRef<((section: HubSection, focus?: string, from?: ToolPageState, walk?: { to: string; from?: string }) => void) | null>(null);
   // kept for the browser session like the tasks themselves, so a reload does not list them under Resume tasks
   const [toolTasks, setToolTasks] = useState<Record<string, string>>(() => {
@@ -375,8 +376,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
   const voiceArtifactsRef = useRef<{ pending: { cards: AgentCard[]; tools: ChatToolRow[] }; byTurn: { cards: AgentCard[]; tools: ChatToolRow[] }[] }>({ pending: { cards: [], tools: [] }, byTurn: [] });
   const [voiceEvent, setVoiceEvent] = useState<Extract<AgentCard, { kind: "event" }>>();
-  const [voiceCardCount, setVoiceCardCount] = useState(0);
   const [callTranscript, setCallTranscript] = useState<HTMLDivElement | null>(null);
+  const [toolCallBar, setToolCallBar] = useState<HTMLDivElement | null>(null);
   const [callBar, setCallBar] = useState<HTMLDivElement | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [callAudio, setCallAudio] = useState<AudioContext | null>(null);
@@ -1666,7 +1667,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     voiceAction.current = null;
     voiceSaved.current = new Map();
     voiceArtifactsRef.current = { pending: { cards: [], tools: [] }, byTurn: [] };
-    setVoiceCardCount(0);
     setVoiceEvent(undefined);
     setVoiceMinimized(false);
     setVoiceQuestion(null);
@@ -1764,7 +1764,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (actionCards.length || result.tools.length) {
       voiceArtifactsRef.current.pending.cards.push(...actionCards);
       voiceArtifactsRef.current.pending.tools.push(...result.tools);
-      if (actionCards.length) setVoiceCardCount(c => c + actionCards.length);
     }
     if (questionFlow) {
       return {
@@ -1786,6 +1785,16 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const actionId = crypto.randomUUID();
     const candidates = actionCards.map(card => prepareVoiceAction(card, voiceSources, actionId, request)).filter(a => a !== null);
     const action = candidates.length === 1 ? candidates[0] : null;
+    const places = actionCards.filter(card => card.kind === "room");
+    if (!candidates.length && places.length === 1) {
+      voiceAction.current = null;
+      const preview = voiceMapPreview(places[0]);
+      if (!preview) return { ok: false, error: "I need a mapped starting point and destination to show this route. Ask for the missing place." };
+      if (!openToolRef.current) return { ok: false, error: "The map could not open." };
+      openToolRef.current("map", preview.to, undefined, preview.walk);
+      setVoiceMinimized(true);
+      return { ok: true, source: "fictional_demo", savedInBrowser: false, minimizedInCorner: true, feedback: preview.feedback };
+    }
     voiceAction.current = action ? { actionId, action } : null;
     if (action) setVoiceMinimized(false);
     const search = actionCards.find(c => c.kind === "sources")?.search;
@@ -1804,6 +1813,17 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const handleVoiceTool = useCallback(async (name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<object> => {
     const pending = voiceAction.current;
     voiceAction.current = null;
+    if (signal?.aborted) return { ok: false, error: "Voice request cancelled." };
+    if (name === "control_screen") {
+      const open = openToolRef.current;
+      if (!open) return { ok: false, error: "Screen controls unavailable." };
+      const result = controlVoiceScreen(args?.action, toolPageRef.current?.section, historyRootRef.current, open, () => {
+        setChatHidden(false);
+        setToolPage(null);
+      });
+      if (result.ok && args?.action !== "inspect") setVoiceMinimized(true);
+      return result;
+    }
     if (name === "confirm_campus_action") {
       if (!pending || pending.actionId !== args?.actionId || signal?.aborted) {
         return { ok: false, error: "This proposal is no longer active. Nothing changed." };
@@ -1813,23 +1833,16 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         mail: () => latestMail.current,
         app: () => latestApp.current,
         signal,
-        directions: (to, from) => {
-          if (!openToolRef.current) return false;
-          openToolRef.current("map", to, undefined, { to, from });
-          setVoiceMinimized(true);
-          return true;
-        },
       });
       if (!result.ok) return { ok: false, error: result.error || "Could not save this change." };
-      const map = action.card.kind === "room";
       const summary = result.summary || (action.card.kind === "study-plan" ? "Study sessions confirmed and saved in this browser." : "Completed. " + action.summary);
-      if (!map && action.card.kind !== "rooms") {
+      if (action.card.kind !== "rooms") {
         voiceSaved.current.set(action.card, { status: "saved", summary, savedId: result.id, at: new Date().toISOString() });
       }
       const booking = action.card.kind === "rooms" ? action.card.options[0] : undefined;
-      return { ok: true, source: "fictional_demo", savedInBrowser: !map, minimizedInCorner: map,
+      return { ok: true, source: "fictional_demo", savedInBrowser: true, minimizedInCorner: false,
         ...(booking ? { booking } : {}),
-        feedback: map || action.card.kind === "study-plan" ? summary : "Saved in this browser only. " + summary };
+        feedback: action.card.kind === "study-plan" ? summary : "Saved in this browser only. " + summary };
     }
     if (name !== "run_campus_agent") {
       return readVoiceCampusTool(name, ctxRef.current);
@@ -2213,6 +2226,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             onCancel={(event) => { event.preventDefault(); event.stopPropagation(); backFromTool(cover); }}
             className="m-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-surface p-0 text-label outline-none"
           >
+            <div ref={setToolCallBar} data-tool-call-bar className="shrink-0 empty:hidden" />
             <ToolPage section={cover.section} focus={cover.focus} walk={cover.walk} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => backFromTool(cover)} onLeave={dismiss} />
           </motion.dialog>
         )}
@@ -2865,7 +2879,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         {content}
       </Sheet>}
       {isOpen && profileOpen && <AgentProfileDialog profile={agentProfile} onClose={() => setProfileOpen(false)}/>}
-      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} callBar={callBar} callTranscript={callTranscript} callAudio={callAudio} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} toolOverlay={Boolean(cover)} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} callBar={cover ? toolCallBar : hideSplitChat ? null : callBar} callTranscript={cover ? null : callTranscript} callAudio={callAudio} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} toolOverlay={Boolean(cover)} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
     </>
   );
 }

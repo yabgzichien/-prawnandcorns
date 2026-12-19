@@ -105,11 +105,11 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; liveControl?: string }[]; onChange: (v: T) => void; label: string }) {
   return (
     <div role="tablist" aria-label={label} className="relative inline-flex max-w-full flex-wrap rounded-full bg-surface-3 p-1">
       {options.map((o) => (
-        <button type="button" key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className="press relative z-10 min-h-[34px] rounded-full px-2 text-[0.875rem] font-semibold sm:px-4" style={{ color: value === o.value ? "var(--label)" : "var(--label-2)" }}>
+        <button type="button" key={o.value} data-live-control={o.liveControl} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className="press relative z-10 min-h-[34px] rounded-full px-2 text-[0.875rem] font-semibold sm:px-4" style={{ color: value === o.value ? "var(--label)" : "var(--label-2)" }}>
           {value === o.value && <motion.span layoutId={`seg-${label}`} transition={{ type: "spring", bounce: 0, duration: 0.35 }} className="absolute inset-0 -z-10 rounded-full bg-surface shadow-sm" />}
           {o.label}
         </button>

@@ -115,9 +115,11 @@
   - *What happens:* Compass calls `get_demo_timetable` and `get_demo_assignments` directly inside the live session and answers aloud naturally.
 - **Spoken Prompt 2 (Action tool inside the call -> auto-minimizing map handoff):**
   > `I'm lost near the library. How do I walk to Block A1?`
-  - *What happens:* Compass calls `run_campus_agent` (routing to `find_demo_room` with `navigate: true`), opens the **Campus Map** focused on **Block A1**, and **automatically minimizes the voice call** while explaining the route aloud.
-- **Final payoff:**
-  - Show the walking route to **Block A1** on the map and briefly toggle **3D** (or **View inside**) for a strong visual finish.
+  - The call minimizes and the map shows the full path from the library in A3 to Block A1. Pause for the distance. No spoken approval is needed to see a route.
+- **Follow up while the call stays connected**
+  > `Show me the walking steps.`
+  - The steps expand on the same map. If time allows, ask “What can I do on this screen?” or “Zoom out.” End with “Show the whole route again.”
+  - Keep 2D on screen if 3D loads slowly. Approving an actual booking or saving a study plan still requires a separate decision.
 
 ---
 

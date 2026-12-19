@@ -1706,6 +1706,7 @@ button:disabled,
 .agent-profile-dialog header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
 .agent-profile-dialog h2 { font-size: 1.35rem; font-weight: 650; }
 .agent-profile-dialog header p { font-size: .85rem; color: var(--label-2); }
+[data-tool-call-bar] .live-call-pill,
 [data-chat-main] .live-call-pill {
   position: static;
   width: 100%;
@@ -2225,16 +2226,6 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
 }
 .live-call-proposal strong, .live-call-notice { display: block; max-height: 16dvh; overflow: auto; }
 .live-call-proposal p { margin-top: 4px; color: var(--label-2); font-size: .9375rem; }
-.live-call-review {
-  align-self: center;
-  min-height: 40px;
-  padding: 6px 12px;
-  font-size: .9375rem;
-  font-weight: 550;
-  color: var(--label-2);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .live-call-shell:has(.live-call-proposal) { overflow-y: auto; }
 .live-call-pillBtn { width: 40px; height: 40px; }
 @media (max-width: 600px) {
@@ -2278,7 +2269,7 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
   .live-call-shell { overflow-y: auto; grid-template-rows: auto minmax(160px, 1fr) auto; padding: 20px 32px; }
   .live-call-headerTitle { font-size: 1.125rem; }
   .live-call-status p, .live-call-notice, .live-call-proposal p, .live-call-startBtn { font-size: 1.125rem; }
-  .live-call-timer, .live-call-control, .live-call-pillTitle, .live-call-review { font-size: 1rem; }
+  .live-call-timer, .live-call-control, .live-call-pillTitle { font-size: 1rem; }
   .live-call-control { min-width: 104px; font-weight: 550; color: var(--label); }
   .live-call-pill { bottom: max(152px, calc(140px + env(safe-area-inset-bottom))); }
   .live-call-pillSub { font-size: .9375rem; max-width: 22ch; }

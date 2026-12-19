@@ -28,6 +28,6 @@ Ask “Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club worksh
 
 ## 3:45 Call and navigate
 
-With Live enabled and microphone access, empty the composer and tap Phone once. Ask “Hey Compass, what classes do I have tomorrow and what assignments are due soon?” Then ask “I'm lost near the library. How do I walk to Block A1?” Wait for the proposal and say “yes” or “确定”. The call minimizes after confirmation. Show the route from the library and switch to 3D where WebGL2 works. The route preview does not prove GPS tracking.
+With Live enabled and microphone access, empty the composer and tap Phone once. Ask “Hey Compass, what classes do I have tomorrow and what assignments are due soon?” Then ask “I'm lost near the library. How do I walk to Block A1?” The call minimizes immediately. Check that both ends of the route remain visible. Ask “Show me the walking steps”, then “Back to the overview”. Switch to 3D only where WebGL2 works. The route preview does not prove GPS tracking.
 
 If Live is unavailable, type both questions into Demo chat. Dictation also needs a configured transcription service and microphone access. Do not describe typed input or a simulated call as real speech.

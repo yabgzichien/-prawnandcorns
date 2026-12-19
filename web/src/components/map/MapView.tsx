@@ -293,7 +293,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
   const qParam = params.get("q");
   useEffect(() => {
     const code = focusParam ?? qParam;
-    if (!code || trip || (onDestinationChange && manualSelection.current)) return;
+    if (!code || walking || trip || (onDestinationChange && manualSelection.current)) return;
     const timer = setTimeout(() => {
       if (onDestinationChange && manualSelection.current) return;
       const r = findRoom(code);
@@ -303,7 +303,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
       if (hit) choose(hit.place.id, hit.type === "room" ? hit.room : null, true, true);
     }, 450); // let the map finish its first fit so the fly-to reads as a deliberate move
     return () => clearTimeout(timer);
-  }, [focusParam, qParam, choose, trip, onDestinationChange]);
+  }, [focusParam, qParam, choose, walking, trip, onDestinationChange]);
 
   useEffect(() => {
     if (!activeTrip || view !== "2d") return;
@@ -463,7 +463,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
           <div className="flex min-w-0 items-center gap-1.5">
           <div role="tablist" aria-label="Map view" className="flex shrink-0 items-center rounded-full bg-surface-3">
             {(["2d", "3d"] as const).map((v) => (
-              <button key={v} role="tab" aria-selected={view === v} onClick={() => { if (v === view) return; if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } setVisit(null); setView(v); if (v === "3d") { setVisited3d(true); if (walking && walk.route) fitWalk(walk.route); else if (selected) setFlyNonce((n) => n + 1); } }} className="press relative isolate grid h-11 w-12 shrink-0 place-items-center rounded-full text-[0.8rem] font-semibold uppercase" style={{ color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{view===v && <motion.span layoutId="map-view-active" transition={disclosureTransition} className="absolute inset-0 -z-10 rounded-full bg-accent"/>}{v}</button>
+              <button key={v} data-live-control={v === "2d" ? "map_2d" : "map_3d"} role="tab" aria-selected={view === v} onClick={() => { if (v === view) return; if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } setVisit(null); setView(v); if (v === "3d") { setVisited3d(true); if (walking && walk.route) fitWalk(walk.route); else if (selected) setFlyNonce((n) => n + 1); } }} className="press relative isolate grid h-11 w-12 shrink-0 place-items-center rounded-full text-[0.8rem] font-semibold uppercase" style={{ color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{view===v && <motion.span layoutId="map-view-active" transition={disclosureTransition} className="absolute inset-0 -z-10 rounded-full bg-accent"/>}{v}</button>
             ))}
           </div>
           <CampusArEntry mode={mode} />
@@ -575,9 +575,9 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
       {shownView === "2d" && walking && walk.fix && <button type="button" aria-pressed={courseUp} aria-label="Travel direction up" title={courseUp && walk.fix.course === undefined ? "Waiting for reliable travel direction; north up" : "Toggle travel direction up"} onClick={() => { setCourseUp(v => !v); changeFollow(true); }} className="press glass absolute right-3 top-3 z-10 flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold lg:right-[416px]"><Navigation size={16} strokeWidth={1.75} style={{ transform: `rotate(${courseUp && followLocation && walk.fix.course !== undefined ? -walk.fix.course : 0}deg)` }} aria-hidden />{courseUp ? walk.fix.course !== undefined && followLocation ? "Travel up" : "Waiting for direction" : "North up"}</button>}
       {shownView === "2d" && <div className="absolute bottom-3 left-3 z-10 flex flex-col gap-2 lg:bottom-5">
         <div className="glass flex flex-col overflow-hidden rounded-2xl">
-          <button aria-label="Zoom in" onClick={() => { exploreMap(); canvas.current?.zoomBy(1.6); }} className="press-row grid h-11 w-11 place-items-center"><Plus size={20} strokeWidth={1.75} /></button>
+          <button data-live-control="zoom_in" aria-label="Zoom in" onClick={() => { exploreMap(); canvas.current?.zoomBy(1.6); }} className="press-row grid h-11 w-11 place-items-center"><Plus size={20} strokeWidth={1.75} /></button>
           <span className="mx-2 h-px bg-sep" />
-          <button aria-label="Zoom out" onClick={() => { exploreMap(); canvas.current?.zoomBy(1 / 1.6); }} className="press-row grid h-11 w-11 place-items-center"><Minus size={20} strokeWidth={1.75} /></button>
+          <button data-live-control="zoom_out" aria-label="Zoom out" onClick={() => { exploreMap(); canvas.current?.zoomBy(1 / 1.6); }} className="press-row grid h-11 w-11 place-items-center"><Minus size={20} strokeWidth={1.75} /></button>
           {!walking && <>
           <span className="mx-2 h-px bg-sep" />
           <button title="Reset view" aria-label="Reset view" onClick={() => { exploreMap(); choose(null); canvas.current?.reset(); }} className="press-row grid h-11 w-11 place-items-center"><RotateCcw size={20} strokeWidth={1.75} aria-hidden /></button>
