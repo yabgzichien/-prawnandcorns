@@ -1210,6 +1210,7 @@ for (const scenario of ["spoken consent", "interrupted room", "repeated room que
   end(slides.summary + " Shall I add that?");
   if (scenario === "spoken consent") {
     input("Yeah, that that works for me. Go ahead and save it.");
+    await call("beforeSave", "get_malaysia_clock", {});
     const result = await call("save", "confirm_campus_action", { actionId: slides.actionId, decision: "approve", reply: "Yeah, that works for me. Go ahead and save it." });
     expect(result.ok, JSON.stringify(result)).toBe(true);
     end(String(result.feedback));
@@ -1234,10 +1235,19 @@ for (const scenario of ["spoken consent", "interrupted room", "repeated room que
     end("I can book N201 for you tomorrow at 5 PM, but it would overlap your lecture which runs until 6. Do you want to book it anyway?");
   }
   input("Yes, please.");
+  await call("beforeReview", "get_malaysia_clock", {});
   const review = await call("reviewInterrupted", "confirm_campus_action", { actionId, decision: "approve", reply: "Yes, please." });
   expect(review.pendingAction).toEqual(choice.pendingAction);
   expect((await saved()).bookings ?? []).toHaveLength(0);
   end(summary + " Shall I book it?");
+  if (scenario === "repeated room question") {
+    input("Yes, please.");
+    const mismatch = await call("mismatch", "confirm_campus_action", { actionId: actionId + "-wrong", decision: "approve", reply: "Yes, please." });
+    expect(mismatch.ok).toBe(false);
+    expect((await saved()).bookings ?? []).toHaveLength(0);
+    expect(mismatch.pendingAction).toEqual(choice.pendingAction);
+    end(summary + " Shall I book it?");
+  }
   input("Yes, yes.");
   const booked = await call("book", "confirm_campus_action", { actionId, decision: "approve", reply: "Yes, yes." });
   expect(booked.ok, JSON.stringify(booked)).toBe(true);
@@ -1248,6 +1258,7 @@ for (const scenario of ["spoken consent", "interrupted room", "repeated room que
   await expect(page.getByRole("status").filter({ hasText: "Room N201 booked" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("booked.png") });
   input("Yes.");
+  await call("beforeReplay", "get_malaysia_clock", {});
   const replay = await call("replay", "confirm_campus_action", { actionId, decision: "approve", reply: "Yes." });
   expect(replay.ok).toBe(false);
   expect(replay.pendingAction).toBeUndefined();

@@ -160,3 +160,12 @@ test("spoken save and repeated yes tolerate only complete affirmative variants",
   assert.equal(roomDecision("Yes, yes?", yes), "unclear");
   assert.equal(roomDecision("Yes, yes, but later", yes), "unclear");
 });
+
+test("a complete yes okay quote can vary in pronunciation but cannot drop a condition", () => {
+  const approval = { decision: "approve", reply: "yes, okay" };
+  assert.equal(spokenDecision("Yeah. Okay.", approval), "approve");
+  for (const text of ["Yeah, okay?", "Yes okay?", "Yeah, okay if it fits", "No, yeah okay", "Yeah. Okay. Wait."]) {
+    assert.equal(spokenDecision(text, approval), "unclear");
+  }
+  assert.equal(spokenDecision("Yeah. Okay.", { ...approval, decision: "unclear" }), "unclear");
+});

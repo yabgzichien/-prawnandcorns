@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { modelJSON } from "../src/lib/security/external.ts";
 import { LiveTasks } from "../src/lib/live-tasks.ts";
 import { readVoiceCampusTool } from "../src/lib/voice-campus-tools.ts";
 import { CLASSES } from "../src/lib/data/academics.ts";
@@ -74,4 +75,17 @@ test("the complete demo day is dated and no reply length or first-room directive
   const prompt = liveSetup("test").systemInstruction.parts[0].text;
   assert.doesNotMatch(prompt, /16 words|only the first option|only the next active/i);
   assert.match(prompt, /all matching classes/);
+});
+
+test("room references survive model serialization and expire on the next search", async () => {
+  const tasks = new LiveTasks();
+  const card = { kind: "rooms" as const, summary: "Silent", alternatives: false,
+    options: [{ roomId: "N201", date: "2026-12-21", slot: 4, people: 2 }] };
+  const search = () => JSON.parse(modelJSON(tasks.rememberRooms(card))).availableRooms[0].optionId as string;
+  const first = search();
+  const next = search();
+  assert.notEqual(first, next);
+  const choose = (optionId: string) => tasks.prepare("choose_live_room", { optionId }, {}, supplied);
+  assert.equal((await choose(first))?.selected, undefined);
+  assert.deepEqual((await choose(next))?.selected, card.options[0]);
 });

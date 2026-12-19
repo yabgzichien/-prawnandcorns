@@ -202,10 +202,14 @@ export function spokenDecision(transcript: string, args?: Record<string, unknown
   // A repeated lead-in can differ between the caption and the tool quote.
   // Require the entire unconditional save instruction on both sides.
   const save = /^(?:yeah|yes)[ ,.!]+(?:(?:there|that)[ ,.!]+)?that works for me[ ,.!]+go ahead and save it[.! ]*$/i;
-  if (transcript.length < 4000 && args?.decision === "approve" && args.cancel !== true && typeof args.reply === "string" &&
-      save.test(transcript.trim()) && save.test(args.reply.trim())) return "approve";
+  const yesOkay = /^(?:yeah|yes)[ ,.!]+ok(?:ay)?[.! ]*$/i;
+  if (transcript.length >= 4000 || typeof args?.reply !== "string" || args.cancel === true) return "unclear";
+  if (args.decision === "approve") {
+    if (/[?？]/u.test(transcript) || /[?？]/u.test(args.reply)) return "unclear";
+    const reply = args.reply.trim();
+    if ([save, yesOkay].some(pattern => pattern.test(transcript.trim()) && pattern.test(reply))) return "approve";
+  }
   const heard = normalize(transcript);
-  if (!heard || transcript.length >= 4000 || typeof args?.reply !== "string" ||
-      normalize(args.reply) !== heard || args.cancel === true) return "unclear";
+  if (!heard || normalize(args.reply) !== heard) return "unclear";
   return args.decision === "approve" || args.decision === "decline" ? args.decision : "unclear";
 }

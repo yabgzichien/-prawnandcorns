@@ -1942,7 +1942,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const roomsCard = actionCards.find((c): c is Extract<AgentCard, { kind: "rooms" }> => c.kind === "rooms");
     const rooms = roomsCard && !choice ? liveTasks.current.rememberRooms(roomsCard) : undefined;
     const proposals = actionCards.flatMap(card => {
-      const actionId = crypto.randomUUID();
+      const actionId = card.kind === "rooms" || card.kind === "study-plan"
+        ? liveTasks.current.nextReference("action") : crypto.randomUUID();
       const action = prepareVoiceAction(card, voiceSources, actionId, () => currentCalendar.current, choice);
       if (!action) return [];
       if (action.card.kind === "study-plan" && studySummary) action.summary = studySummary;
@@ -2074,7 +2075,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const { option, original, answer: question } = change;
       const conflict = roomConflicts(option.date, option.slot, currentCalendar.current);
       const summary = conflict ? "Overlaps " + conflict + ". " + question : question;
-      const actionId = crypto.randomUUID();
+      const actionId = liveTasks.current.nextReference("action");
       const action: VoiceAction = {
         card: { kind: "rooms", summary, options: [option], alternatives: false }, booking: option,
         summary,
