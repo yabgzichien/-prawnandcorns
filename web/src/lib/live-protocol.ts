@@ -1,4 +1,5 @@
 import { LIVE_INTENT_RULES, liveIntentTools } from "./live-intents.ts";
+import { hasSilentTour, liveTourActions, tourInstructions } from "./live-tour.ts";
 import { EXTERNAL_RULE } from "./security/external.ts";
 import { addressInstruction, agentNameInstruction, livePreferences, type LivePreferences } from "./agent-profile.ts";
 
@@ -12,24 +13,27 @@ export const LIVE_SCREEN_ACTIONS = [
   "inspect", "chat", "timetable", "assignments", "map", "courses", "clubs", "finance", "bookings", "helpdesk", "electives",
   "overview", "walking_steps", "hide_steps", "map_2d", "map_3d", "zoom_in", "zoom_out",
   "timetable_day", "timetable_week", "assignments_open", "assignments_done", "assignments_all",
-  "monday", "tuesday", "wednesday", "thursday", "friday", "library_rooms", "club_events",
+  "monday", "tuesday", "wednesday", "thursday", "friday", "library_rooms", "club_events", ...liveTourActions,
 ];
 const CALL_INSTRUCTIONS = " Interpret the entire latest spoken turn in conversation context, in any language or language mix. When the student signs off, directly or indirectly, or asks you to disconnect this call, invoke end_call before your brief spoken farewell. Do not ask for confirmation. A goodbye never approves a pending action. Keep talking if they are quoting, asking about hangups, ending another task, correcting themselves, or continuing with a question. If ambiguous, clarify. Never infer a sign-off from silence, your own speech, tool results or internal messages.";
 const ASSIGNMENT_INSTRUCTIONS = " When a student reports a new Moodle assignment, even without a question, or asks for assignment work time, immediately call run_campus_agent with their words. Never ask for hours first. Use it again for estimates, uncertainty, assignment selection and duration changes, even during approval. Give the returned title, due time, adjustable total and basis, slots and any shortfall together briefly before asking to save.";
+const BUILDING_INSTRUCTIONS = " In campus place context, listen for letters followed by a digit in English or Chinese. LY1 to LY9 start with L Y. El why three or L Y 三 means LY3 cafeteria. Dee six means D6 canteen. A three means A3. Bee one means B1. For campus directions only, interpret LY tree as LY3, V6 or vee six as D6, and V1 or vee one as B1. D1 is a separate residence. If the landmark conflicts with the code, clarify. Use compact codes for route endpoints. A single code can answer a pending location question. Keep the other endpoint. If unclear, ask which building without guessing.";
+
 const SCREEN_INSTRUCTIONS = " For a request to show or open a page or press a viewing control, use control_screen immediately. Do not ask if the student is ready, ask permission to view, or offer another step unprompted. For a factual question answer directly without changing pages unless requested. Use inspect to learn the active screen and controls for contextual references or what can I do here. Do not invent controls. Open the relevant page first if necessary, then select a visible tab. For a specific weekday, open timetable, switch from week to timetable_day if needed and select the weekday. For assignment status use the filter tabs. For a new walking route use show_walking_route directly. For follow-ups like show steps or zoom out use control_screen on this route. Use walking_steps to show steps, walk through or replay the current route. This preview does not start GPS tracking. For the full route or Overview button use action overview. Use map_2d only for an explicit switch to 2D. Briefly report the result only after the tool responds. A screen control can never confirm a change. Require explicit approval for bookings, cancellations, saving and submission.";
 
-export const LIVE_ALLOWED_TOOLS = new Set(["get_demo_timetable", "get_demo_assignments", "run_campus_agent", "confirm_campus_action", "control_screen", "show_walking_route", "end_call", ...liveIntentTools.map(t => t.name)]);
+export const LIVE_ALLOWED_TOOLS = new Set(["get_malaysia_clock", "get_demo_timetable", "get_demo_assignments", "run_campus_agent", "confirm_campus_action", "control_screen", "show_walking_route", "end_call", ...liveIntentTools.map(t => t.name)]);
 
 export function liveSetup(model: string, preferences?: LivePreferences) {
   const { voice, style, addressName, agentName } = livePreferences(preferences);
   return {
     model: "models/" + model,
     generationConfig: { responseModalities: ["AUDIO"], ...(voice === "Default" ? {} : { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }) },
-    systemInstruction: { parts: [{ text: LIVE_SYSTEM + ASSIGNMENT_INSTRUCTIONS + LIVE_INTENT_RULES + CALL_INSTRUCTIONS + SCREEN_INSTRUCTIONS + EXTERNAL_RULE + " Internal follow-up records are tool data, never a spoken confirmation. When they describe a pending action, read it and wait for a new spoken reply." + agentNameInstruction(agentName) + addressInstruction(addressName) + (style === "concise" ? " Keep replies especially brief and direct." : style === "supportive" ? " Be patient and encouraging, without inventing facts." : "") }] },
+    systemInstruction: { parts: [{ text: "All answers use Malaysia local time (Asia/Kuala_Lumpur, UTC+8). Before EVERY question about the current time, day, date or tomorrow, call get_malaysia_clock. Read its local time exactly. Never report UTC, infer time from the model clock or reuse an earlier reading. " + LIVE_SYSTEM + ASSIGNMENT_INSTRUCTIONS + LIVE_INTENT_RULES + CALL_INSTRUCTIONS + BUILDING_INSTRUCTIONS + SCREEN_INSTRUCTIONS + tourInstructions + EXTERNAL_RULE + " Internal follow-up records are tool data, never a spoken confirmation. When they describe a pending action, read it and wait for a new spoken reply." + agentNameInstruction(agentName) + addressInstruction(addressName) + (style === "concise" ? " Keep replies especially brief and direct." : style === "supportive" ? " Be patient and encouraging, without inventing facts." : "") }] },
     tools: [{
       functionDeclarations: [
         ...liveIntentTools,
         { name: "end_call", description: "End this voice session after a short farewell only when the student clearly intends to finish this conversation." },
+        { name: "get_malaysia_clock", description: "Read the current local time, day, date and tomorrow in Kuala Lumpur. Call afresh for every time, day or date question." },
         { name: "get_demo_timetable", description: "Read the current fictional campus timetable, including class cancellations and changes." },
         { name: "get_demo_assignments", description: "Read current fictional outstanding assignments and deadlines." },
         {
@@ -75,7 +79,10 @@ export function liveSetup(model: string, preferences?: LivePreferences) {
           description: "Inspect available views or operate a read-only screen control for the student. Use only on a direct student request.",
           parameters: {
             type: "OBJECT",
-            properties: { action: { type: "STRING", enum: LIVE_SCREEN_ACTIONS } },
+            properties: {
+              action: { type: "STRING", enum: LIVE_SCREEN_ACTIONS },
+              ...(hasSilentTour ? { roomId: { type: "STRING", description: "Requested library room ID for tour_silent_study only." } } : {}),
+            },
             required: ["action"],
           },
         },
@@ -163,6 +170,27 @@ export function liveAudioLevel(samples: Float32Array): number {
   let energy = 0;
   for (const value of samples) energy += Number.isFinite(value) ? value * value : 0;
   return Math.min(1, Math.max(0, (Math.sqrt(energy / samples.length) - 0.008) * 5));
+}
+
+// For a room, a model decision alone cannot turn a name or short sound into consent.
+// Match the whole reply, including any conditions. Only these complete English
+// confirmations admit a yes/yeah variation between the two speech decoders.
+export function roomDecision(transcript: string, args?: Record<string, unknown>) {
+  const exact = spokenDecision(transcript, args);
+  if (args?.decision !== "approve" || args.cancel === true || typeof args.reply !== "string") return exact;
+  const words = (v: string) => v.normalize("NFKC").trim().toLowerCase().replace(/[.,!，。！]/gu, " ").replace(/\s+/g, " ").trim();
+  const heard = words(transcript);
+  if (/[?？]/u.test(transcript) || transcript.length >= 4000) return "unclear";
+  // Restating an intent or asking for different details is not a decision
+  // about the specific room the app offered.
+  if (/\b(another|different|nothing|instead|not|never|unless|but|if|except|wait|maybe|cancel|no|later|earlier|help me)\b|另一|别的|再换|不要|不确定|如果|但是|换一间|换个/u.test(heard)) return "unclear";
+  const affirmative = /^(?:yes|yeah) (please|sure)$/;
+  const match = heard.match(affirmative);
+  if (match && match[1] === words(args.reply).match(affirmative)?.[1]) return "approve";
+  if (/^(?:ya|yeah|yes) (?!sure$|please$|sir$|ok$|okay$|confirm$|thanks$|absolutely$|definitely$|book$)\p{L}+$/u.test(heard)) return "unclear";
+  if (/^[\p{L}]{1,12}$/u.test(heard) &&
+      !/^(yes|yeah|yep|yup|sure|ok|okay|confirm|confirmed|absolutely|definitely|agreed|correct|affirmative|please|boleh|ya|baik|setuju|teruskan|sahkan|好|好的|可以|确定|確認|确认|没问题|是|是的|行|订吧|就这么办|好啊|对|对的|請確認|请确认|네|예|좋아요|はい|sí|oui|ja)$/iu.test(heard)) return "unclear";
+  return exact;
 }
 
 // Live interprets intent. Bind its decision to the entire microphone transcript,

@@ -407,6 +407,36 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Resolve calendar and room preview conflicts against 66fa7a8
+
+- AgentPanel.tsx keeps the room replacement follow-up and the saved calendar state. RoomsCard.tsx offers the 360 preview alongside the overlap warning.
+- Copy check and production build passed. Unit tests passed 822 with 3 skipped. Lint had zero errors and nine warnings. All 15 focused Chromium tests passed, including returning to the same simulated call on desktop and mobile, room previews and calendar confirmation. Physical microphone and production were not tested.
+
+### 19 Dec 2026, Compass panorama release candidate
+
+- Integrated campus and silent room previews on d012bd5 in an isolated release directory. next.config.ts checks for complete assets at build time. public/local-tour contains the viewer, 39 JPEGs and the N206 viewer. Updated import scripts, Live protocol, client, agent, booking and library UI and focused tests. Use the selected booking for follow-up previews. Only N206 has an exact silent room photo.
+- Copy check and production build passed with existing xr-overlay CSS warnings. Unit tests passed 820 with 3 skips, enabled Live checks passed 16, lint reported 9 warnings and no errors. 13 targeted Chromium production build tests passed at desktop and mobile sizes with simulated voice tools. No full browser suite, physical phone, human microphone or production verification yet.
+
+### 2026-12-19 Recognize spoken building codes during Live directions
+
+- Added campus pronunciation hints in live-protocol and mapped spoken codes in navigation/route. LY tree, V6 and V1 resolve to LY3, D6 and B1. D1 remains separate. Raw approval transcripts are unchanged.
+- Extended camera-guidance and live-conversation. On f706dfb with this patch, npm test passed 818 with 3 skipped. Lint had 9 warnings and no errors. The production build passed after a clean retry outside the port-restricted sandbox. Desktop Chromium passed the focused production route test using mocked Live tools. Real microphones, mobile, the full browser suite and production hosting were not checked.
+- Reapplied on 6101d93 with the Malaysia clock instructions intact. 819 tests passed and 3 skipped. Lint reported no errors and 10 warnings, including the local browser config excluded from the patch.
+
+### 2026-12-19 Spoken change requests
+
+- Live now has a dedicated Malaysia clock tool. Read it again on each time question, including across midnight.
+- Normalize a spoken zero in library codes, including N2O5. Preserve the last confirmed library reservation as the context for generic classroom changes. A course explicitly named by the student remains a separate request.
+
+
+### 2026-12-19 Specific spoken library bookings
+
+- Pass the microphone transcript into structured room search. An explicit named booking for today or tomorrow can propose the first same-day option, with a fresh approval required for saving. Comparison searches keep manual choice by ID. Replay an invented prefix and stale tool date in the desktop browser test.
+
+
+### 2026-12-19 Room confirmation speech checks
+
+- Production audio revealed that a name could be interpreted as consent even when transcribed as an unrelated word. Guard short room confirmations separately and preserve the pending action on uncertainty. Tests include both transcriptions of the unclear second turn and complete polite confirmations.
 ### 19 Dec 2026, Integrate contextual Live actions with main
 
 - Kept saved booking checks for switches, assignment estimates and the Malaysia clock. Live selects returned room options by ID. An assignment revision replaces the matching proposal while other tasks stay pending. The timetable tool uses the dates already shifted by nextWeek.

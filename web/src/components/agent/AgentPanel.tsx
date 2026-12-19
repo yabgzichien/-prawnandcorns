@@ -1959,6 +1959,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       answer: pendingAction?.summary ?? result.text.slice(0, 2000),
       cardsPrepared: actionCards.map(c => c.kind),
       ...rooms,
+      ...(pendingAction && { bookingRoomId: voiceActions.current.get(pendingAction.actionId)?.booking?.roomId }),
       ...(pendingAction ? { pendingAction } : {}),
       pendingActions: pendingActions(),
       requiresConfirmationInChat: !proposals.length && actionCards.some(c => ["plan-entry", "updates", "study-plan", "goal-plan", "preference", "event-fit", "what-if", "day-off", "leave", "email", "aska", "event"].includes(c.kind)),
@@ -1989,7 +1990,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
     if (name === "review_action") {
       if (!action) return { ok: false, error: "Proposal no longer active.", pendingActions: pendingActions() };
-      return { pendingAction: { actionId, summary: action.summary }, pendingActions: pendingActions() };
+      return { bookingRoomId: action.booking?.roomId, pendingAction: { actionId, summary: action.summary }, pendingActions: pendingActions() };
     }
     if (name === "confirm_campus_action") {
       if (!action || signal?.aborted) {
@@ -2009,7 +2010,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const booking = result.booking;
       if (booking) lastVoiceBooking.current = booking;
       return { ok: true, source: "fictional_demo", savedInBrowser: true, minimizedInCorner: ["rooms", "bookings", "study-plan", "goal-plan", "plan-entry", "event-fit", "updates", "what-if"].includes(action.card.kind),
-        ...(booking ? { booking } : {}), pendingActions: pendingActions(),
+        ...(booking ? { booking, followUp: "Use run_campus_agent with libraryIntent replace_room for another classroom or another room. Keep this reservation time." } : {}), pendingActions: pendingActions(),
         feedback: action.card.kind === "study-plan" ? summary : "Saved in this browser only. " + summary };
     }
     const current = activeConvRef.current;
@@ -2086,7 +2087,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       queue.set(actionId, action);
       if (replace) queue.delete(replace);
       setVoiceMinimized(false);
-      return { source: "fictional_demo", answer: summary, ...(queue.size === 1 ? { pendingAction: { actionId, summary } } : {}), pendingActions: pendingActions(), saved: false };
+      return { source: "fictional_demo", answer: summary, bookingRoomId: option.roomId, ...(queue.size === 1 ? { pendingAction: { actionId, summary } } : {}), pendingActions: pendingActions(), saved: false };
     }
     const result = await runVoiceAgentRequest(request, request, signal);
     if (!result || signal?.aborted) return { error: "Voice request cancelled." };

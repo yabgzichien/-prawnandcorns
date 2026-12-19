@@ -1,5 +1,6 @@
 "use client";
 
+import { CampusTour } from "@/components/map/CampusTour";
 import { useBookingClock } from "@/lib/library/useBookingClock";
 
 import { AnimatePresence, motion } from "motion/react";
@@ -236,6 +237,7 @@ function BookingSheet({ pick, onClose, day, bookings, busy, hydrated, onConfirm 
             {error && <p className="rounded-xl bg-red-soft px-3 py-2.5 text-[0.85rem] text-red" role="alert">{error}</p>}
 
             <RoomLocator roomId={room.id} />
+            <CampusTour from="booking" room={room.id} />
           </div>
           <div className="shrink-0 border-t border-sep p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {slot !== null ? (

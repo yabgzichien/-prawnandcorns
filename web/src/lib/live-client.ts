@@ -1,8 +1,9 @@
 import { repeatsRoomSwap } from "./library/live";
+import { hasSilentTour, silentRoomPreview } from "./live-tour";
 import { modelJSON } from "./security/external.ts";
 import type { RoomOption } from "./library/search";
 import type { LivePreferences } from "./agent-profile";
-import { spokenDecision, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
+import { roomDecision, spokenDecision, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
 import { micMessage } from "./mic-message";
 
 export type LiveStatus = "connecting" | "listening" | "speaking" | "ended" | "error";
@@ -41,7 +42,7 @@ export class LiveClient {
   private interrupted = false;
   private messages = Promise.resolve();
   private turn = 0;
-  private activeOffer?: { id: string; turn: number; tool: string; summary: string; repeated?: boolean };
+  private activeOffer?: { roomId?: string; previewing?: boolean; id: string; turn: number; tool: string; summary: string; repeated?: boolean };
   private get offer() { return this.activeOffer; }
   private set offer(next: typeof this.activeOffer) {
     this.activeOffer = next;
@@ -204,7 +205,8 @@ export class LiveClient {
             // Allow late transcription fragments, including corrections, to arrive.
             await new Promise(resolve => setTimeout(resolve, 450));
             if (signal.aborted) continue;
-            const decision = spokenDecision(this.user, call.args);
+            const decide = /demo (?:library room|booking from)/i.test(offer?.summary ?? "") ? roomDecision : spokenDecision;
+            const decision = decide(this.user, call.args);
             if (!offer || offer.turn !== turn || this.turn !== turn || offer.id !== call.args?.actionId ||
               this.interrupted || this.offer || this.cancelledTools.has(offer.tool)) {
               response = { ok: false, error: "This proposal is no longer active. Nothing changed." };
@@ -221,11 +223,25 @@ export class LiveClient {
               response = await this.callbacks.onTool?.(call.name, call.args, signal) ?? response;
             }
           } else {
-            const args = call.name === "run_campus_agent" ? { ...call.args, transcript: this.user.trim() } : call.args;
+            const screen = call.name === "control_screen" ? call.args?.action : undefined;
+            const preview = hasSilentTour && screen === "tour_silent_study";
+            const roomId = call.args?.roomId ?? offer?.roomId;
+            const args = call.name === "run_campus_agent" || call.name === "find_live_rooms" ? { ...call.args, transcript: this.user.trim() }
+              : preview ? { ...call.args, roomId } : call.args;
             response = await this.callbacks.onTool?.(call.name, args, signal) ?? response;
             const pending = (response as { pendingAction?: { actionId: string; summary: string } }).pendingAction;
             if (pending && !signal.aborted && turn === this.turn && !this.interrupted) {
-              this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary };
+              const bookingRoomId = (response as { bookingRoomId?: string }).bookingRoomId;
+              this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary,
+                roomId: bookingRoomId };
+            } else if (hasSilentTour && offer?.roomId && offer.turn === turn && this.turn === turn &&
+                !signal.aborted && !this.interrupted && !this.cancelledTools.has(offer.tool) &&
+                (response as {ok?: boolean}).ok &&
+                ((preview && silentRoomPreview(roomId)?.id === offer.roomId) ||
+                  (offer.previewing && ["tour_pause", "tour_resume", "tour_close"].includes(String(screen))))) {
+              // Only carry the same room proposal into a new confirmation turn. No booking is made here.
+              this.offer = { ...offer, turn: turn + 1, previewing: screen !== "tour_close", tool: call.id };
+              response = { ...response, pendingAction: { actionId: offer.id, summary: offer.summary } };
             }
           }
         } catch {

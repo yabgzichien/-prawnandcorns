@@ -90,7 +90,10 @@ for (const { width, normal } of [
     const action = proposal && responses[proposal].pendingAction as {actionId: string};
     const name = action ? "confirm_campus_action" : "run_campus_agent";
     const args = action ? { actionId: action.actionId, decision, reply: text } : { libraryIntent: intent, request: id === "first" ? "Book N205 on Wednesday November 25" : text };
-    if (id === "first" || id === "reserve") {
+    if (id === "first" && width === 1280) {
+      send({ toolCall: { functionCalls: [{ id, name: "find_live_rooms",
+        args: { roomId: "A205", date: "2026-11-25", people: 1 } }] } });
+    } else if (id === "first" || id === "reserve") {
       send({ toolCall: { functionCalls: [{ id: "search", name, args }] } });
       await expect.poll(() => responses.search?.availableRooms, { timeout: 15000 }).toBeTruthy();
       expect(responses.search.pendingAction).toBeUndefined();
@@ -175,13 +178,29 @@ for (const { width, normal } of [
   }
   expect(await turn("first", "Hello, can you help me to book a 205 for tomorrow?")).toMatch(/N205.*maintenance.*N202.*Sun.*20 Dec.*09:00.*11:00/i);
   await page.screenshot({path:testInfo.outputPath("proposal.png")});
-  await turn("unclear", "Yashu", "first", "unclear");
+  if (process.env.TEST_LOCAL_TOUR === "1") {
+    send({ serverContent: { inputTranscription: { text: "Can I see the room before I book it?" } } });
+    send({ toolCall: { functionCalls: [{ id: "preview", name: "control_screen", args: { action: "tour_silent_study" } }] } });
+    await expect.poll(() => responses.preview?.pendingAction).toEqual(responses.first.pendingAction);
+    await expect(dialog.getByText(/N202 preview.*photo of N206/)).toBeVisible();
+    const frame = dialog.frameLocator("iframe");
+    await expect(frame.locator("h1")).toHaveText("N206");
+    await expect(frame.locator("#spin")).toBeHidden();
+    await dialog.getByRole("button", {name:"Resume rotation"}).click();
+    await expect.poll(() => frame.locator("canvas").evaluate("yaw")).not.toBe(90);
+    expect(await bookings()).toHaveLength(0);
+    await page.screenshot({path:testInfo.outputPath("same-type.png")});
+    send({ serverContent: { outputTranscription: { text: "This photo shows N206, the same room type. Book N202 for Sunday from 9 to 11?" }, turnComplete: true } });
+    await dialog.getByRole("button", {name:"Back to call"}).click();
+    await expect(dialog.locator(".live-call-proposal")).toContainText("N202");
+  }
+  await turn("unclear", width === 1280 ? "Yashu" : "야수", "first", "approve");
   expect(responses.unclear.pendingAction).toEqual(responses.first.pendingAction);
   expect(await bookings()).toHaveLength(0);
   await turn("yes", "Yes. Please.", "unclear");
   const original = [{ roomId: "N202", date: "2026-12-20", slot: 0 }];
   expect(await bookings()).toMatchObject(original);
-  expect(await turn("blocked", "I change my I change my mic. Can you help me to make it to N205?")).toMatch(/N205.*unavailable.*N202/);
+  expect(await turn("blocked", "I change my I change my mic. Can you help me to make it to " + (width === 1280 ? "N2O5?" : "N205?"))).toMatch(/N205.*unavailable.*N202/);
   expect(await bookings()).toMatchObject(original);
   expect(await turn("another", "Can you help me to change that classroom to another classroom?")).toMatch(/N202.*N203/);
   const repeat = "Nothing. Just help me to change the classroom they are from just now to another classroom.";
@@ -191,7 +210,8 @@ for (const { width, normal } of [
       text: "Right, should I switch from room N202 to N203 tomorrow at 9 AM?"
     }, turnComplete: true } });
   } else {
-    expect(await turn("again", repeat)).toMatch(/N202.*N203/);
+    await turn("again", repeat, "another", "approve");
+    expect(responses.again.pendingAction).toEqual(responses.another.pendingAction);
   }
   expect(await bookings()).toMatchObject(original);
   await turn("change", "Yeah, sure.", width === 1280 ? "another" : "again");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spokenDecision, appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
+import { roomDecision, spokenDecision, appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
 
 test("Live uses only a direct Gemini credential and leaves OpenRouter independent", () => {
   assert.equal(liveKey({ OPENROUTER_API_KEY: "router" }), "");
@@ -18,7 +18,7 @@ test("token is bounded, single-use and locked to voice setup", () => {
   assert.deepEqual(request.bidiGenerateContentSetup, liveSetup("gemini-test"));
   assert.deepEqual(request.bidiGenerateContentSetup.generationConfig.responseModalities, ["AUDIO"]);
   const names = request.bidiGenerateContentSetup.tools[0].functionDeclarations.map(fn => fn.name);
-  assert.deepEqual(names, ["conversation_context", "draft_event", "draft_email", "find_live_rooms", "choose_live_room", "get_live_bookings", "propose_cancellation", "review_action", "end_call", "get_demo_timetable", "get_demo_assignments", "show_walking_route", "run_campus_agent", "confirm_campus_action", "control_screen"]);
+  assert.deepEqual(names, ["conversation_context", "draft_event", "draft_email", "find_live_rooms", "choose_live_room", "get_live_bookings", "propose_cancellation", "review_action", "end_call", "get_malaysia_clock", "get_demo_timetable", "get_demo_assignments", "show_walking_route", "run_campus_agent", "confirm_campus_action", "control_screen"]);
 });
 
 test("token request uses server key in header and returns only short-lived credential", async () => {
@@ -107,4 +107,35 @@ test("Live can inspect and navigate the screen without permission to click arbit
   const actions = properties.action?.enum ?? [];
   for (const action of ["inspect", "overview", "walking_steps", "timetable", "assignments", "map_3d"]) assert.ok(actions.includes(action));
   for (const action of ["click", "submit", "cancel_booking", "save", "location", "camera"]) assert.ok(!actions.includes(action));
+});
+
+test("room consent rejects short names even when the model approves them", () => {
+  for (const reply of ["야수", "Yashu", "Ya shu", "Alex", "Yes?", "Just help me to change to another classroom", "Yes but tomorrow", "换一间吧"]) {
+    assert.equal(roomDecision(reply, { decision: "approve", reply }), "unclear");
+  }
+  const approve = { decision: "approve", reply: "Yes, please." };
+  assert.equal(roomDecision("Yeah. Please.", approve), "approve");
+  assert.equal(roomDecision("Yeah. Please, but later.", approve), "unclear");
+  assert.equal(roomDecision("Yeah. Please.", { ...approve, cancel: true }), "unclear");
+  assert.equal(roomDecision("Yeah. Please.", { ...approve, decision: "unclear" }), "unclear");
+  assert.equal(roomDecision("好的", { decision: "approve", reply: "好的" }), "approve");
+});
+
+test("the N206 photo is an exact match only for N206 and stays inside the silent room category", async () => {
+  const { silentRoomPreview, hasSilentTour } = await import("../src/lib/live-tour.ts");
+  const setup = liveSetup("test");
+  const screen = setup.tools[0].functionDeclarations.find(fn => fn.name === "control_screen");
+  const properties = screen?.parameters?.properties;
+  assert.ok(properties && "action" in properties);
+  assert.equal(properties.action?.enum.includes("tour_silent_study"), hasSilentTour);
+  for (const room of ["S221", "N215", "N200", "W241", "SSR1", "A3-601", "N2050"]) assert.equal(silentRoomPreview(room), undefined);
+  for (let i = 201; i <= 214; i++) {
+    const preview = silentRoomPreview("N " + i);
+    if (!hasSilentTour) assert.equal(preview, undefined);
+    else {
+      assert.equal(preview?.id, "N" + i);
+      assert.equal(preview?.exact, i === 206);
+      if (i !== 206) assert.match(preview!.label, /Same room type, photo of N206/);
+    }
+  }
 });

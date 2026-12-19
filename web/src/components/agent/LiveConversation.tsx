@@ -5,6 +5,7 @@ import { useEffectEvent, useEffect, useRef, useState } from "react";
 import { VoiceRing } from "voice-ring";
 import { useReducedMotion } from "motion/react";
 import { CircleCheck, Captions, CaptionsOff, Maximize2, Mic, MicOff, Minimize2, Phone, PhoneOff, Settings2, X } from "lucide-react";
+import { LiveTour, useLiveTour } from "./LiveTour";
 import { LiveClient, type LiveStatus } from "@/lib/live-client";
 import { playCallTone } from "@/lib/call-tones";
 import type { RoomOption } from "@/lib/library/search";
@@ -41,6 +42,7 @@ function BookingReceipt({ booking }: { booking: RoomOption }) {
 }
 
 export function LiveConversation({ callTranscript, callBar, callAudio, temporary, initialProfile, studentFirst, activeQuestion = null, toolOverlay = false, minimized = false, onMinimizedChange, onClose, onCampusTool, onDiscard, onTurnComplete, onAnswerQuestion }: { callTranscript: HTMLDivElement | null; callBar: HTMLDivElement | null; callAudio: AudioContext | null; temporary: boolean; initialProfile: AgentProfile; studentFirst: string; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; toolOverlay?: boolean; minimized?: boolean; onMinimizedChange?: (minimized: boolean) => void; onClose: (turns: LiveTurn[]) => void; onDiscard: (id: string) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal, heard?: string[]) => object | Promise<object>; onTurnComplete?: (turn: LiveTurn) => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | { pendingAction: { actionId: string; summary: string } } | null> }) {
+  const { tour, control, dismiss } = useLiveTour(onMinimizedChange);
   const dialog = useRef<HTMLDialogElement>(null);
   const visual = useRef<HTMLDivElement>(null);
   const levelRef = useRef(0);
@@ -128,6 +130,7 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
           hangupTonePlayed.current = true;
           playCallTone("end");
         }
+        if (next === "ended" || next === "error") dismiss();
         if (next === "ended" && !message) { onClose(turns.current.slice()); return; }
         setStatus(next);
         if (message) setNotice(message);
@@ -138,6 +141,12 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
         setTranscript({ user, assistant });
       },
       onTool: async (name, args, signal) => {
+        if (signal?.aborted) return { ok: false, error: "Voice request cancelled." };
+        if (name === "control_screen") {
+          const result = control(args?.action, args?.roomId);
+          if (result) return result;
+          if (args?.action !== "inspect") dismiss();
+        } else if (name === "run_campus_agent" || name === "confirm_campus_action") dismiss();
         pendingTools.current += 1;
         setToolBusy(true);
         try {
@@ -233,8 +242,9 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
   const showLevel = phase === "listening" || phase === "speaking";
   const hasCaption = captions && Boolean(visibleTurn?.user || visibleTurn?.assistant);
 
-  const surface = <dialog ref={dialog} aria-label="Compass Live" data-minimized={minimized ? "true" : undefined} onCancel={event => { event.preventDefault(); event.stopPropagation(); if (busy && onMinimizedChange) onMinimizedChange(true); else close(); }} className={minimized ? "live-call-pill" : "live-call-dialog"}>
-    {minimized ? (
+  const surface = <dialog ref={dialog} aria-label="Compass Live" data-minimized={minimized ? "true" : undefined} onCancel={event => { event.preventDefault(); event.stopPropagation(); if (tour) dismiss(); else if (busy && onMinimizedChange) onMinimizedChange(true); else close(); }} style={tour ? { width: "100%", height: "100dvh", borderRadius: 0 } : undefined} className={minimized ? "live-call-pill" : "live-call-dialog"}>
+    {tour ? <LiveTour key={tour.scene} tour={tour} control={control} muted={muted} toggleMute={toggleMute} close={close}
+      caption={captions ? visibleTurn?.assistant || visibleTurn?.user : undefined} /> : minimized ? (
       <div ref={visual} data-phase={phase} className="live-call-pillInner">
         <span className={`live-call-dot ${connected ? "is-live" : status === "connecting" ? "is-connecting" : ""}`} aria-hidden="true" />
         <Image className="live-call-pillAvatar" src={avatarSource(profile)} unoptimized={profile.avatar === "custom"} alt="" width={34} height={34} />

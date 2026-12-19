@@ -1,5 +1,6 @@
 "use client";
 
+import { silentRoomPreview } from "@/lib/live-tour";
 import { photoOnly } from "@/lib/reply-places";
 import { ArrowLeft, ScanEye } from "lucide-react";
 import { useRef, useState } from "react";
@@ -14,17 +15,20 @@ const previews = new Map<string,string>([
 // never supplies a photo for one of its classrooms.
 const roomPreviews = new Map([["A3-LIB", "A3"], ["CANTEEN", "CANTEEN"], ["LY3", "LY3"]]);
 
-export function CampusTour({ place, room, from }: { place?: string; room?: string; from?: "chat" | "timetable" }) {
+export function CampusTour({ place, room, from }: { place?: string; room?: string; from?: "chat" | "timetable" | "booking" }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [scene, setScene] = useState<string | null>(null);
-  if (room && (!place || roomPreviews.get(room) !== place)) return null;
+  const silent = from === "booking" ? silentRoomPreview(room) : undefined;
+  if (from === "booking" && !silent) return null;
+  if (!silent && room && (!place || roomPreviews.get(room) !== place)) return null;
   if (place && !previews.has(place)) return null;
-  if (!place && from) return null;
-  const id = place ?? "campus";
-  const label = previews.get(id) ?? "campus overview";
+  if (!place && from && !silent) return null;
+  const id = silent?.id ?? place ?? "campus";
+  const label = silent?.label ?? previews.get(id) ?? "campus overview";
   if (process.env.NEXT_PUBLIC_LOCAL_TOUR !== "yes") return null;
 
   return <>
+    {silent && <p className="t-caption">{silent.exact ? "Actual room photo" : "Same room type, photographed in N206"}</p>}
     <button type="button" aria-haspopup="dialog" title={`Preview ${label} in 360°`}
       aria-label={from ? "Preview in 360°" : `Preview ${label} in 360°`}
       className={from ? "press btn btn-sm btn-tint min-h-11" : "press glass h-11 shrink-0 rounded-full px-2.5 max-[370px]:min-w-11 max-[370px]:px-1 text-sm font-semibold text-accent"}
@@ -40,7 +44,7 @@ export function CampusTour({ place, room, from }: { place?: string; room?: strin
           className="press flex min-h-11 items-center gap-2 text-sm font-semibold text-accent">
           <ArrowLeft size={18} aria-hidden /> Back to {from ?? "map"}
         </button>
-        <span className="text-xs text-label-2">360° campus photos</span>
+        <span className="text-xs text-label-2">{silent?.label ?? "360° campus photos"}</span>
       </div>
       {scene && <iframe title="XMUM panoramic tour" className="min-h-0 w-full flex-1 border-0"
         onLoad={event => {
@@ -53,7 +57,7 @@ export function CampusTour({ place, room, from }: { place?: string; room?: strin
             }
           });
         }}
-        src={`/local-tour/viewer.html#${scene}`} allowFullScreen />}
+        src={silent ? "/local-tour/silent-room.html" : `/local-tour/viewer.html#${scene}`} allowFullScreen />}
     </dialog>
   </>;
 }

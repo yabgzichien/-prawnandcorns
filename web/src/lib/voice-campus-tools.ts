@@ -8,6 +8,10 @@ export function readVoiceCampusTool(name: string, ctx: Pick<AgentContext, "campu
   const now = new Date();
   const [today, tomorrow] = bookableDates(now);
   const meta = { source: "fictional_demo", today, tomorrow, weekday: dayLong(now), time: timeOf(now), timeZone: "Asia/Kuala_Lumpur" };
+  if (name === "get_malaysia_clock") {
+    return { ...meta, source: "Asia/Kuala_Lumpur", tomorrowWeekday: dayLong(new Date(now.getTime() + 86400000)),
+      localTime: timeOf(now) + " Malaysia time" };
+  }
   if (name === "get_demo_timetable") {
     const classes = ctx.campus?.data.classes ?? ctx.timetable?.classes;
     if (!classes) return { ...meta, error: "Timetable unavailable." };

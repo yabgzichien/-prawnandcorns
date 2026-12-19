@@ -59,3 +59,27 @@ for (const [place, name, scene, width] of [
     });
   });
 }
+
+for (const [room, width] of [["N205",1280],["N206",390],["S221",390]] as const) {
+  test("library panorama availability for " + room, async ({page},info) => {
+    test.skip(!existsSync("public/local-tour/silent-room.html"));
+    await page.setViewportSize({width,height:840});
+    await page.goto("/hub?section=library&room="+room+"&slot=0");
+    const sheet = page.getByRole("dialog",{name:"Book "+room});
+    await expect(sheet).toBeVisible({timeout:15000});
+    const preview = sheet.getByRole("button",{name:"Preview in 360°"});
+    if (room === "S221") {
+      await expect(preview).toHaveCount(0);
+      return;
+    }
+    await expect(sheet).toContainText(room === "N206" ? "Actual room photo" : "Same room type, photographed in N206");
+    await preview.click();
+    const tour = page.getByRole("dialog",{name:"360° campus preview"});
+    await expect(tour.frameLocator("iframe").locator("h1")).toHaveText("N206");
+    await expect(tour).toContainText(room === "N206" ? "N206 actual room" : "N205 preview. Same room type, photo of N206.");
+    await page.screenshot({path:info.outputPath("room.png")});
+    await tour.getByRole("button",{name:"Back to booking"}).click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("heading",{name:"Book "+room})).toBeVisible();
+  });
+}
