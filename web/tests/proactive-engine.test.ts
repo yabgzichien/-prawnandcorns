@@ -10,9 +10,9 @@ async function fixture() {
   const base = await sync([], null);
   const next = await sync(["shorten-problem-set-deadline", "cancel-lecture-makeup", "new-moodle-assignment"], base.snapshot);
   const data = campusDataFrom(next.snapshot.items, next.snapshot.account, ALL);
-  const ctx = { live: ALL, failed: [], plan: { thisWeek: data.classes, assignments: data.assignments, studySessions: [{ id: "saved-math", taskId: "a3", title: "Problem Set 5", start: "2026-11-25T13:00:00+08:00", end: "2026-11-25T14:00:00+08:00" }], personalEvents: [], bookings: [], preferences: DEFAULT_PREFERENCES, submitted: [] } };
+  const ctx = { live: ALL, failed: [], plan: { thisWeek: data.classes, assignments: data.assignments, studySessions: [{ id: "saved-math", taskId: "a3", title: "Problem Set 5", start: "2026-12-16T13:00:00+08:00", end: "2026-12-16T14:00:00+08:00" }], personalEvents: [], bookings: [], preferences: DEFAULT_PREFERENCES, submitted: [] } };
   const added = next.changes.find(c => c.itemId === "moodle:deadline:a7")!;
-  const follow: Notification = { key: `followup:assignment:${added.id}`, assignmentChangeId: added.id, icon: "deadline", source: "Compass follow-up", text: "Review your study time", href: "/assignments", at: "2026-12-03T09:00:00Z", action: true, review: false };
+  const follow: Notification = { key: `followup:assignment:${added.id}`, assignmentChangeId: added.id, icon: "deadline", source: "Compass follow-up", text: "Review your study time", href: "/assignments", at: "2026-12-24T09:00:00Z", action: true, review: false };
   return { changes: next.changes, ctx, follow };
 }
 

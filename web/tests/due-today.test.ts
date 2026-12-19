@@ -15,14 +15,14 @@ test("Moodle demo date, deadline and status use Malaysia time", () => {
   assert.equal(lab.passed, false);
   assert.deepEqual(other, []);
   assert.equal(todayDeadlines(ASSIGNMENTS, ["a1"])[0].markedHere, true);
-  assert.equal(todayDeadlines(ASSIGNMENTS, [], new Date("2026-11-23T15:59:30Z"))[0].passed, true);
-  assert.equal(todayDeadlines(ASSIGNMENTS, [], new Date("2026-11-23T16:00:00Z")).some(a => a.id === "a1"), false);
+  assert.equal(todayDeadlines(ASSIGNMENTS, [], new Date("2026-12-14T15:59:30Z"))[0].passed, true);
+  assert.equal(todayDeadlines(ASSIGNMENTS, [], new Date("2026-12-14T16:00:00Z")).some(a => a.id === "a1"), false);
   assert.deepEqual(todayDeadlines([{ ...ASSIGNMENTS[1], status: "submitted" }], []), []);
 });
 
 test("unmarked submissions lead; exact Moodle deadline, then grade weight break ties", () => {
   const a = ASSIGNMENTS[1];
-  const items = [a, { ...a, id: "earliest", due: "2026-11-23T16:30:00+08:00" }, { ...a, id: "weighted", weight: 10 }];
+  const items = [a, { ...a, id: "earliest", due: "2026-12-14T16:30:00+08:00" }, { ...a, id: "weighted", weight: 10 }];
   assert.deepEqual(todayDeadlines(items, []).map(a => a.id), ["earliest", "weighted", "a1"]);
   assert.deepEqual(todayDeadlines(items, ["earliest"]).map(a => a.id), ["weighted", "a1", "earliest"]);
 });

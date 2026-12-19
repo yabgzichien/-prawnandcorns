@@ -40,7 +40,7 @@ test("applyEvent returns a new world and never edits the old one", () => {
 
 test("every scenario event produces its documented change", () => {
   const w = (id: string) => buildWorld([id]);
-  assert.equal(w("extend-lab6-deadline").assignments.find((a) => a.id === "a1")?.due, "2026-11-27T23:59:00+08:00");
+  assert.equal(w("extend-lab6-deadline").assignments.find((a) => a.id === "a1")?.due, "2026-12-18T23:59:00+08:00");
   assert.ok(w("extend-lab6-deadline").inbox.some((m) => m.id === "mail-lab6-extended"));
   const cancelled = w("cancel-lecture-makeup");
   assert.equal(cancelled.classes.find((c) => c.id === "c10")?.status, "cancelled");

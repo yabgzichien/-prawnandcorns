@@ -84,7 +84,7 @@ export type Effect =
   | { op: "addAnnouncement"; notice: WorldNotice }
   | { op: "addEmail"; message: InboxMessage }
   | { op: "outage"; system: SystemId }
-  | { op: "libraryBlock"; block: LibraryBlock };
+  | { op: "libraryBlock"; block: Omit<LibraryBlock, "dates"> & { dayOffsets: (0 | 1 | 2)[] } };
 
 export type EventGroup = "Lecturer" | "Academic Centre" | "Finance Office" | "Clubs" | "Library" | "Inbox and systems";
 

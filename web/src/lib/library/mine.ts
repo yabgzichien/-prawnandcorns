@@ -1,4 +1,4 @@
-import { DEMO_NOW, dateShort, dayShort } from "../time.ts";
+import { dateShort, dayShort } from "../time.ts";
 import { checkCancel, hasStarted, slotWindow, SLOTS, type LibraryBooking } from "./policy.ts";
 import { LIBRARY_ROOM_BY_ID, whereIs } from "./rooms.ts";
 
@@ -16,7 +16,7 @@ export type BookingView = {
   /** For example "Floor 2, North wing". */
   where: string;
   date: string;
-  /** For example "Mon 23 Nov". */
+  /** For example "Mon 14 Dec". */
   dateLabel: string;
   slot: number;
   start: string;
@@ -38,7 +38,7 @@ function cancelUntilOf(slot: number): string {
 }
 
 /** Every saved booking, earliest first, with what the rules say about each one right now. */
-export function describeBookings(bookings: readonly LibraryBooking[], now: Date = DEMO_NOW): BookingView[] {
+export function describeBookings(bookings: readonly LibraryBooking[], now: Date = new Date()): BookingView[] {
   return [...bookings]
     .filter((b) => LIBRARY_ROOM_BY_ID[b.roomId] && SLOTS[b.slot])
     .sort((a, b) => a.date.localeCompare(b.date) || a.slot - b.slot)

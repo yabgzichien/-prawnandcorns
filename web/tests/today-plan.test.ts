@@ -29,15 +29,15 @@ test("Today respects protected routines, personal plans, study windows and deadl
   const p = propose(context, prefs)!;
   assert.ok(p);
   assert.equal(p.session.start.slice(11,16), "14:00");
-  const c = { ...context, personalEvents: [{ id: "busy", title: "Meeting", start: "2026-11-23T14:00:00+08:00", end: "2026-11-23T15:55:00+08:00" }] };
+  const c = { ...context, personalEvents: [{ id: "busy", title: "Meeting", start: "2026-12-14T14:00:00+08:00", end: "2026-12-14T15:55:00+08:00" }] };
   assert.equal(propose(c, prefs), null);
   assert.equal(propose(context, { ...DEFAULT_PREFERENCES, studyWindow: { start: "09:00", end: "13:40" } }), null);
-  const soon = { ...context, assignments: ASSIGNMENTS.map(a => a.id === "a1" ? { ...a, due: "2026-11-23T15:00:00+08:00" } : a) };
+  const soon = { ...context, assignments: ASSIGNMENTS.map(a => a.id === "a1" ? { ...a, due: "2026-12-14T15:00:00+08:00" } : a) };
   assert.equal(propose(soon), null);
 });
 
 test("Today refuses a conflicting day and does not propose completed work", () => {
-  const c = { ...context, personalEvents: [{ id: "conflict", title: "Meeting", start: "2026-11-23T16:00:00+08:00", end: "2026-11-23T17:00:00+08:00" }] };
+  const c = { ...context, personalEvents: [{ id: "conflict", title: "Meeting", start: "2026-12-14T16:00:00+08:00", end: "2026-12-14T17:00:00+08:00" }] };
   assert.equal(propose(c), null);
   assert.equal(propose({ ...context, submitted: ASSIGNMENTS.map(a => a.id) }), null);
 });

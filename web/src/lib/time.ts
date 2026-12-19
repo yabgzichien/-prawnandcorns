@@ -1,6 +1,6 @@
-// A fixed "now" keeps the demo deterministic and hydration-safe.
-export const DEMO_NOW = new Date("2026-11-23T13:20:00+08:00");
-export const WEEK_START = new Date("2026-11-23T00:00:00+08:00"); // Monday
+// Academic fixture week. The current instant comes from the local runtime.
+export const DEMO_NOW = new Date();
+export const WEEK_START = new Date("2026-12-14T00:00:00+08:00"); // Monday
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAYS_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

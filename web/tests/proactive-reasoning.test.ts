@@ -42,7 +42,7 @@ test("reasoning counts an item flagged by both checks once and leaves out down s
     ],
     ripple: [{ kind: "study", targetId: "s1", changeId: "chg", title: "Lab", detail: "", attention: true }],
     proposal: { fixes: [
-      { id: "f1", type: "move_study_session", sessionId: "s1", start: "2026-11-25T19:00:00+08:00", end: "2026-11-25T20:00:00+08:00", reason: "", source: "" },
+      { id: "f1", type: "move_study_session", sessionId: "s1", start: "2026-12-16T19:00:00+08:00", end: "2026-12-16T20:00:00+08:00", reason: "", source: "" },
       { id: "f2", type: "ask_question", question: "Is the quiz moved?", source: "" },
     ], rejected: [], notes: [] } as never,
     ownIds: new Set(["s1"]),

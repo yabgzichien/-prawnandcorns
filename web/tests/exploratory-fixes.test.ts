@@ -79,25 +79,25 @@ test("findClubs and find_clubs match recruiting demo clubs by interests", async 
 });
 
 test("P0.2 consistent demo clock anchors relative dates to DEMO_NOW without inventing times", async () => {
-  assert.equal(parseRelativeDate("I need to go to swimming later", DEMO_NOW)?.date, "2026-11-23");
+  assert.equal(parseRelativeDate("I need to go to swimming later", DEMO_NOW)?.date, "2026-12-14");
   assert.equal(hasExplicitClockTime("I need to go to swimming later"), false);
   assert.equal(hasExplicitClockTime("I need to go to swimming later at 5pm"), true);
 
   const plan = parsePlanRequest("I need to go to swimming later", DEMO_NOW);
   assert.equal(plan.isRequest, true);
   assert.equal(plan.kind, "event");
-  assert.equal(plan.draft.date, "2026-11-23");
+  assert.equal(plan.draft.date, "2026-12-14");
   assert.equal(plan.draft.start, "");
   assert.equal(plan.draft.end, "");
   assert.deepEqual(plan.missing, ["start"]);
 
-  // Rejects drifted OS date (e.g. 2026-11-30) and invented clock times from model args
+  // Rejects drifted OS date (e.g. 2026-12-21) and invented clock times from model args
   const checked = readingFromArgs(
-    { kind: "event", title: "Swimming", date: "2026-11-30", start: "17:00", end: "18:00" },
+    { kind: "event", title: "Swimming", date: "2026-12-21", start: "17:00", end: "18:00" },
     "I need to go to swimming later",
     DEMO_NOW,
   );
-  assert.equal(checked.draft.date, "2026-11-23");
+  assert.equal(checked.draft.date, "2026-12-14");
   assert.equal(checked.draft.start, "");
   assert.equal(checked.draft.end, "");
   assert.deepEqual(checked.missing, ["start"]);
@@ -112,21 +112,21 @@ test("P0.2 consistent demo clock anchors relative dates to DEMO_NOW without inve
     request: "Go to swimming",
     kind: "event",
     title: "Swimming",
-    date: "2026-11-30",
+    date: "2026-12-21",
     start: "18:00",
     end: "19:00",
   });
   const val = toolRes.value as { entry: { date: string; start: string; end: string }; missing: string[]; saved: boolean };
   assert.equal(val.saved, false);
-  assert.equal(val.entry.date, "2026-11-23");
+  assert.equal(val.entry.date, "2026-12-14");
   assert.equal(val.entry.start, "");
   assert.deepEqual(val.missing, ["start"]);
 
   // Other date consumers remain anchored to DEMO_NOW
-  assert.equal(detectBookingDate("What did I book yesterday?", DEMO_NOW), "2026-11-22");
-  assert.equal(detectBookingDate("What did I book next Monday?", DEMO_NOW), "2026-11-30");
-  assert.equal(parseRoomRequest("book a study room for 2 tomorrow at 3pm", DEMO_NOW).date, "2026-11-24");
-  assert.equal(parseDate("tomorrow", DEMO_NOW), "2026-11-24");
+  assert.equal(detectBookingDate("What did I book yesterday?", DEMO_NOW), "2026-12-13");
+  assert.equal(detectBookingDate("What did I book next Monday?", DEMO_NOW), "2026-12-21");
+  assert.equal(parseRoomRequest("book a study room for 2 tomorrow at 3pm", DEMO_NOW).date, "2026-12-15");
+  assert.equal(parseDate("tomorrow", DEMO_NOW), "2026-12-15");
   const sim = parseWhatIfRequest("What if I spend one hour at D6 today?", {
     classes: CLASSES,
     assignments: ASSIGNMENTS,
@@ -136,7 +136,7 @@ test("P0.2 consistent demo clock anchors relative dates to DEMO_NOW without inve
     submitted: [],
     now: DEMO_NOW,
   });
-  assert.equal(sim.date, "2026-11-23");
+  assert.equal(sim.date, "2026-12-14");
 });
 
 test("P0.3 user-reported lecturer absence separates official notices, clarifies course, and simulates safely", async () => {
@@ -256,8 +256,8 @@ test("P1 daily briefing distinguishes next study session, next class, next deadl
         id: "s1",
         taskId: "a1",
         title: "Lab 6: Loops & Arrays",
-        start: "2026-11-23T13:30:00+08:00",
-        end: "2026-11-23T14:30:00+08:00",
+        start: "2026-12-14T13:30:00+08:00",
+        end: "2026-12-14T14:30:00+08:00",
       },
     ],
     personalEvents: [],

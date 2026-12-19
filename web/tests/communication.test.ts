@@ -7,14 +7,14 @@ import { addGuidedAnswers, emailQuestions, reviewMessage, resolveTicketLocation,
 
 test("fee extension does not invent other requests or dates", () => {
   const finance = DEPARTMENTS.find(d => d.id === "finance")!;
-  const draft = composeEmail(finance, "I would like to request a tuition payment extension until 31 December 2026");
-  assert.match(draft.body, /31 December 2026/);
+  const draft = composeEmail(finance, "I would like to request a tuition payment extension until 21 January 2026");
+  assert.match(draft.body, /21 January 2026/);
   assert.doesNotMatch(draft.body, /accepted payment methods|outstanding amount|different instalment plan/);
 });
 test("guidance adapts to missing intent and skips known details", () => {
   assert.ok(emailQuestions("my fees").some(q => q.id === "request"));
   assert.ok(emailQuestions("request a tuition payment extension").some(q => q.id === "deadline"));
-  assert.equal(emailQuestions("request a tuition payment extension until 31 December 2026").length, 0);
+  assert.equal(emailQuestions("request a tuition payment extension until 21 January 2026").length, 0);
   assert.equal(emailQuestions("I can't log in to Moodle").length, 0);
 });
 test("review rejects blanks, template placeholders and unresolvable recipient", () => {

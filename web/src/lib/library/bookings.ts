@@ -1,4 +1,4 @@
-import { DEMO_NOW, dateShort, dayShort } from "../time.ts";
+import { dateShort, dayShort } from "../time.ts";
 import { parseRelativeDate } from "../relative-date.ts";
 import { buildWorld } from "../world/world.ts";
 import { libraryRooms } from "../world/payloads.ts";
@@ -53,7 +53,7 @@ const DAY_MS = 86_400_000;
  * Parse historical, current, and future date references for booking lookups without restricting
  * to the 3-day new-reservation creation window. Uses Malaysian wall-clock calendar arithmetic (UTC+8).
  */
-export function detectBookingDate(text: string, now: Date = DEMO_NOW): string | undefined {
+export function detectBookingDate(text: string, now: Date = new Date()): string | undefined {
   return parseRelativeDate(text, now, {
     includeLaterAsToday: true,
     bareSameWeekdayNextWeek: false,
@@ -137,7 +137,7 @@ export function getMyLibraryBookings(input: {
   query?: string;
   now?: Date;
 }): MyLibraryBookingsResult {
-  const now = input.now ?? DEMO_NOW;
+  const now = input.now ?? new Date();
   const nowMs = now.getTime();
   const filter = input.filter ?? "all";
   const dateFilter = input.date && isDate(input.date) ? input.date : undefined;
@@ -145,7 +145,7 @@ export function getMyLibraryBookings(input: {
   const activeRaw = sanitizeBookings(input.bookings);
   const activeIds = new Set(activeRaw.map((b) => b.id));
   const cancelledRaw = sanitizeCancelledBookings(input.cancelledBookings ?? []).filter((b) => !activeIds.has(b.id));
-  const world = input.events?.length ? buildWorld(input.events) : null;
+  const world = input.events?.length ? buildWorld(input.events, now) : null;
 
   const nonCancelledWithIdx = activeRaw.map((b, idx) => {
     const room = LIBRARY_ROOM_BY_ID[b.roomId];

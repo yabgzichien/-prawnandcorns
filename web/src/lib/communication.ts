@@ -8,7 +8,7 @@ export function emailQuestions(need: string): GuidedQuestion[] {
   const action = /\b(ask|request|confirm|check|clarify|explain|enquire|inquire|resolve|fix|receipt|refund|appeal|extension|extend|change|apply|report|book|cancel|cannot|can't|unable|not working|failed|clash)\b/i;
   if (!action.test(text)) questions.push({ id: "request", label: "What would you like the office to do?", example: "Confirm the amount due, or explain the payment process" });
   if (/\b(extension|extend|more time|postpone)\b/i.test(text) && !/\b(until|by|to)\s+(?:\d{1,2}[ /.-]|\d{4}-\d{2}-\d{2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d)|\b(?:available|possible|proposed)\s+(?:extension\s+)?dates\b/i.test(text)) {
-    questions.push({ id: "deadline", label: "When would you like the new deadline to be?", example: "31 December 2026, or ask what dates are possible" });
+    questions.push({ id: "deadline", label: "When would you like the new deadline to be?", example: "21 January 2027, or ask what dates are possible" });
   }
   if (/\b(assignment|coursework|class clash|two classes)\b/i.test(text) && !/\b[A-Z]{2,5}\s?\d{3,4}\b/i.test(text)) questions.push({ id: "course", label: "Which module or assignment is affected?", example: "SWE204 Assignment 1", optional: true });
   return questions;

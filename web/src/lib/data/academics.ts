@@ -1,4 +1,4 @@
-import { atDay } from "../time.ts";
+import { atDay, DEMO_NOW } from "../time.ts";
 import { readStudentName } from "../onboarding.ts";
 
 // ──────────────────────────────────────────────────────────
@@ -98,21 +98,21 @@ export type Notice = {
 export const NOTICES: Notice[] = [
   {
     id: "n1", kind: "cancellation", courseId: "mat1101",
-    title: "MAT1101 tutorial today is cancelled",
-    body: "Mon 14:00 tutorial is cancelled. A make-up session is on Thu 26 Nov, 10:00 in A2-104.",
-    posted: "2026-11-23T13:05:00+08:00", source: "Course announcement (demo)",
+    title: "MAT1101 tutorial on Monday 14 Dec is cancelled",
+    body: "Mon 14:00 tutorial is cancelled. A make-up session is on Thu 17 Dec, 10:00 in A2-104.",
+    posted: "2026-12-14T13:05:00+08:00", source: "Course announcement (demo)",
   },
   {
     id: "n2", kind: "room", courseId: "cst1101",
     title: "CST1101 lab moved to A5-108",
     body: "Wednesday's lab moves from A5-107 to A5-108 because of equipment servicing. Time is unchanged.",
-    posted: "2026-11-22T18:30:00+08:00", source: "Course announcement (demo)",
+    posted: "2026-12-13T18:30:00+08:00", source: "Course announcement (demo)",
   },
   {
     id: "n3", kind: "admin",
     title: "Add/drop window closes Friday",
-    body: "Course add/drop for this semester closes on Fri 27 Nov, 17:00. Changes after that need a form.",
-    posted: "2026-11-20T09:00:00+08:00", source: "Academic Affairs (demo)",
+    body: "Course add/drop for this semester closes on Fri 18 Dec, 17:00. Changes after that need a form.",
+    posted: "2026-12-11T09:00:00+08:00", source: "Academic Affairs (demo)",
   },
 ];
 
@@ -129,14 +129,16 @@ export type Assignment = {
   publishedBy?: string;
 };
 
-export const ASSIGNMENTS: Assignment[] = [
-  { id: "a0", courseId: "eng1101", title: "Vocabulary Quiz 4", due: "2026-11-22T23:59:00+08:00", weight: 2, type: "Quiz", status: "overdue", note: "Late attempts open until Wed 25 Nov" },
-  { id: "a1", courseId: "cst1101", title: "Lab 6: Loops & Arrays", due: "2026-11-23T23:59:00+08:00", weight: 3, type: "Submission", status: "todo" },
-  { id: "a2", courseId: "cst1103", title: "Quiz 3: Boolean Algebra", due: "2026-11-24T20:00:00+08:00", weight: 4, type: "Quiz", status: "todo" },
-  { id: "a3", courseId: "mat1101", title: "Problem Set 5", due: "2026-11-25T17:00:00+08:00", weight: 4, type: "Submission", status: "progress" },
-  { id: "a4", courseId: "eng1101", title: "Reflective Essay: Draft", due: "2026-11-27T12:00:00+08:00", weight: 10, type: "Essay", status: "progress" },
-  { id: "a5", courseId: "gen1201", title: "Group Presentation Slides", due: "2026-11-30T23:59:00+08:00", weight: 15, type: "Presentation", status: "todo" },
-  { id: "a6", courseId: "cst1101", title: "Mini Project Proposal", due: "2026-11-20T18:00:00+08:00", weight: 5, type: "Submission", status: "submitted" },
+const seededAssignments: Assignment[] = [
+  { id: "a0", courseId: "eng1101", title: "Vocabulary Quiz 4", due: "2026-12-13T23:59:00+08:00", weight: 2, type: "Quiz", status: "overdue", note: "Late attempts open until Wed 16 Dec" },
+  { id: "a1", courseId: "cst1101", title: "Lab 6: Loops & Arrays", due: "2026-12-14T23:59:00+08:00", weight: 3, type: "Submission", status: "todo" },
+  { id: "a2", courseId: "cst1103", title: "Quiz 3: Boolean Algebra", due: "2026-12-15T20:00:00+08:00", weight: 4, type: "Quiz", status: "todo" },
+  { id: "a3", courseId: "mat1101", title: "Problem Set 5", due: "2026-12-16T17:00:00+08:00", weight: 4, type: "Submission", status: "progress" },
+  { id: "a4", courseId: "eng1101", title: "Reflective Essay: Draft", due: "2026-12-18T12:00:00+08:00", weight: 10, type: "Essay", status: "progress" },
+  { id: "a5", courseId: "gen1201", title: "Group Presentation Slides", due: "2026-12-21T23:59:00+08:00", weight: 15, type: "Presentation", status: "todo" },
+  { id: "a6", courseId: "cst1101", title: "Mini Project Proposal", due: "2026-12-11T18:00:00+08:00", weight: 5, type: "Submission", status: "submitted" },
 ];
+
+export const ASSIGNMENTS: Assignment[] = seededAssignments.map(a => a.status !== "submitted" && Date.parse(a.due) < DEMO_NOW.getTime() ? { ...a, status: "overdue" } : a);
 
 export const sessionDate = (c: ClassSession) => ({ start: atDay(c.day, c.start), end: atDay(c.day, c.end) });

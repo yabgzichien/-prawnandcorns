@@ -6,7 +6,7 @@ import type { AgentCard } from "../src/lib/agent.ts";
 const planCard: AgentCard = {
   kind: "study-plan",
   proposal: {
-    sessions: [{ id: "1", taskId: "a1", title: "Lab", start: "2026-11-23T13:30:00+08:00", end: "2026-11-23T14:30:00+08:00" }],
+    sessions: [{ id: "1", taskId: "a1", title: "Lab", start: "2026-12-14T13:30:00+08:00", end: "2026-12-14T14:30:00+08:00" }],
     blocked: [], assumptions: ["Check Wednesday evening meeting"], skipped: ["Quiz: review separately"],
   },
 };
@@ -55,8 +55,8 @@ test("generated prose removes long dashes while preserving time ranges and lists
 });
 
 test("a closest-match rooms card replaces model prose that repeats the requested day", () => {
-  const closest = { kind: "rooms", summary: "Tue 24 Nov, at 15:00, for 2", options: [], alternatives: true } as never;
-  const exact = { kind: "rooms", summary: "Tue 24 Nov, at 15:00, for 2", options: [], alternatives: false } as never;
+  const closest = { kind: "rooms", summary: "Tue 15 Dec, at 15:00, for 2", options: [], alternatives: true } as never;
+  const exact = { kind: "rooms", summary: "Tue 15 Dec, at 15:00, for 2", options: [], alternatives: false } as never;
   assert.match(presentGeminiAnswer("Rooms free tomorrow at 3 PM.", [closest], "m"), /closest free rooms/);
   assert.equal(presentGeminiAnswer("Rooms free tomorrow at 3 PM.", [exact], "m"), "Rooms free tomorrow at 3 PM.");
 });
@@ -69,7 +69,7 @@ test("generated copy drops lines that only announce a card", () => {
 
 test("a pending reminder overrides premature model confirmation only before approval", () => {
   const card: AgentCard = { kind: "updates", proposal: { notes: [], rejected: [], fixes: [
-    { id: "r", type: "add_reminder", title: "Lab 6", at: "2026-11-26T18:00:00+08:00", reason: "Deadline moved.", source: "Moodle" },
+    { id: "r", type: "add_reminder", title: "Lab 6", at: "2026-12-17T18:00:00+08:00", reason: "Deadline moved.", source: "Moodle" },
   ] } };
   const claim = "I've added a reminder for Lab 6.";
   const text = presentGeminiAnswer(claim, [card], "Gemini");

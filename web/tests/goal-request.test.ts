@@ -10,7 +10,7 @@ const read = (t: string) => parseGoalRequest(t, DEMO_NOW, ASSIGNMENTS);
 test("the feedback sentence is a goal with a Thursday deadline and no effort yet", () => {
   const r = read("I need to finish my part of the group presentation slides by Thursday. When should I work on it? I want time for badminton.");
   assert.equal(r.isGoal, true);
-  assert.equal(r.deadline, "2026-11-26T18:00:00+08:00");
+  assert.equal(r.deadline, "2026-12-17T18:00:00+08:00");
   assert.equal(r.effortMinutes, 0);
   assert.deepEqual(r.missing, ["effort"]);
   assert.equal(r.assignmentId, "a5");
@@ -22,9 +22,9 @@ test("effort and a clock time are read from the words", () => {
   const r = read("I need 3 hours to finish my essay by Friday 5pm");
   assert.equal(r.isGoal, true);
   assert.equal(r.effortMinutes, 180);
-  assert.equal(r.deadline, "2026-11-27T12:00:00+08:00", "the essay is due at noon on Moodle, which is earlier than 5pm");
+  assert.equal(r.deadline, "2026-12-18T12:00:00+08:00", "the essay is due at noon on Moodle, which is earlier than 5pm");
   assert.equal(r.assignmentId, "a4");
-  assert.equal(read("write my cover letter by Thursday 5pm, 2 hours").deadline, "2026-11-26T17:00:00+08:00");
+  assert.equal(read("write my cover letter by Thursday 5pm, 2 hours").deadline, "2026-12-17T17:00:00+08:00");
   assert.equal(read("write the report by Thursday, about 90 minutes").effortMinutes, 90);
   assert.equal(read("finish the lab report by Thursday, half an hour").effortMinutes, 30);
 });
@@ -61,9 +61,9 @@ test("model arguments that are malformed fall back to the student's words", () =
   const words = "finish my part of the group slides by Thursday, 3 hours";
   const r = readingFromGoalArgs({ title: "<script>", deadline: "not a date", effortMinutes: 999999 }, words, DEMO_NOW, ASSIGNMENTS);
   assert.equal(r.effortMinutes, 180);
-  assert.equal(r.deadline, "2026-11-26T18:00:00+08:00");
+  assert.equal(r.deadline, "2026-12-17T18:00:00+08:00");
   assert.doesNotMatch(r.title, /script/);
-  const good = readingFromGoalArgs({ effortMinutes: 120, deadline: "2026-11-25T12:00:00+08:00" }, "finish my slides", DEMO_NOW, ASSIGNMENTS);
+  const good = readingFromGoalArgs({ effortMinutes: 120, deadline: "2026-12-16T12:00:00+08:00" }, "finish my slides", DEMO_NOW, ASSIGNMENTS);
   assert.equal(good.effortMinutes, 120);
-  assert.equal(good.deadline, "2026-11-25T12:00:00+08:00");
+  assert.equal(good.deadline, "2026-12-16T12:00:00+08:00");
 });

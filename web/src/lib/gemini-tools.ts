@@ -1,4 +1,5 @@
 import { academicAnswer, assignmentFacts, SUBMISSION_NOTE } from "./academic-answer.ts";
+import { nextWeek } from "./schedule.ts";
 import { courseLocation, timetableCard, openWeek, rankDeadlines, feeCard } from "./campus-cards.ts";
 import { normalizePlaceLabel, placeId, smartGap, recoverDay, type GapOverrides } from "./intelligence.ts";
 import { parseWhatIfRequest, simulateScenario, type SimulationParams } from "./simulation.ts";
@@ -254,7 +255,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         }));
         const showTimetable = courseLocation(prompt) || /\b(timetable|classes|lectures?|next class|class schedule)\b|课表/i.test(prompt);
         return {
-          value: { source: ctx.data.live.includes("ac") ? "connected_academic_centre_demo" : "fictional_demo", weekStart: "2026-11-23", timeZone: "Asia/Kuala_Lumpur", classes },
+          value: { source: ctx.data.live.includes("ac") ? "connected_academic_centre_demo" : "fictional_demo", weekStart: "2026-12-14", regularNextWeek: nextWeek(ctx.data.classes).map(c => ({ date: "2026-12-" + (14 + c.day), course: c.courseId.toUpperCase(), start: c.start, end: c.end, room: c.room })), timeZone: "Asia/Kuala_Lumpur", classes },
           card: showTimetable ? timetableCard(prompt, ctx.data.classes) : undefined,
           summary: `Read ${classes.length} fictional class slot${classes.length === 1 ? "" : "s"}`,
         };
@@ -368,7 +369,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
           rawFilter === "upcoming" || rawFilter === "recent" || rawFilter === "completed" || rawFilter === "cancelled" || rawFilter === "all"
             ? rawFilter
             : detectBookingFilter(prompt);
-        const promptDate = detectBookingDate(prompt, DEMO_NOW);
+        const promptDate = detectBookingDate(prompt);
         const date = promptDate ?? (typeof args.date === "string" && isDate(args.date) ? args.date : undefined);
         const result = getMyLibraryBookings({
           bookings: context.library.bookings,
@@ -377,7 +378,6 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
           filter,
           date,
           query: prompt,
-          now: DEMO_NOW,
         });
         return {
           value: {
@@ -467,7 +467,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const events = upcomingCampusEvents(DEMO_NOW);
         return {
           value: {
-            asOf: "2026-11-23",
+            asOf: new Date(Date.now() + 28800000).toISOString().slice(0, 10),
             events: events.map((e) => ({
               id: e.id,
               title: e.title,
@@ -479,7 +479,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
               ...(e.clubId ? { clubId: e.clubId } : {}),
               ...(e.room ? { room: e.room } : {}),
             })),
-            note: "Fictional demo campus events as of Monday 23 November 2026.",
+            note: "Fictional demo campus events.",
           },
           summary: `${events.length} upcoming fictional campus event${events.length === 1 ? "" : "s"}`,
           ...(events.length ? { card: { kind: "upcoming-events" as const, eventIds: events.map(event => event.id) } } : {}),
@@ -573,20 +573,20 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       case "find_library_rooms": {
         const request = typeof args.request === "string" ? args.request.slice(0, 300) : "";
         const count = explicitParty(prompt);
-        const original = parseRoomRequest(prompt, DEMO_NOW);
-        const parsed = parseRoomRequest(original.roomId && original.isRoomRequest ? prompt : request, DEMO_NOW, count ?? (args.people !== undefined ? String(args.people) : undefined));
+        const original = parseRoomRequest(prompt);
+        const parsed = parseRoomRequest(original.isRoomRequest ? prompt : request, new Date(), count ?? (args.people !== undefined ? String(args.people) : undefined));
         const requested = explicitParty(request);
         if (parsed.invalidParty || (requested !== undefined && !validParty(requested)) ||
             (args.people !== undefined && !validParty(String(args.people)))) {
           return { value: { error: PARTY_ERROR, rooms: [], saved: false }, summary: PARTY_ERROR };
         }
         const world = buildWorld(context.library.events);
-        const found = await findRooms(async (date) => libraryRooms(world, date)!, parsed, context.library.bookings, DEMO_NOW);
+        const found = await findRooms(async (date) => libraryRooms(world, date)!, parsed, context.library.bookings);
         return {
           value: {
             understood: parsed.summary, reason: found.reason, exactMatch: !found.alternatives, saved: false,
             rooms: found.options.map((o) => ({ room: o.roomId, date: o.date, slot: `${o.slot}`, note: "free and allowed by the booking rules" })),
-            note: "Nothing is booked. The student taps Book on a room in the card. Each person can book one two-hour slot a day, up to 3 days ahead.",
+            note: "No new booking was made. The student taps Book on a room in the card. Each person can book one two-hour slot a day, up to 3 days ahead.",
           },
           summary: found.options.length ? `${found.options.length} free room${found.options.length === 1 ? "" : "s"}${found.alternatives ? " (nearest match)" : ""}; not booked` : "No free room matched",
           card: { kind: "rooms", summary: found.reason ?? parsed.summary, options: found.options, alternatives: found.alternatives },
@@ -630,7 +630,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const reading = readingFromArgs(args, request, DEMO_NOW);
         const assessment = reading.kind === "event" && !reading.missing.length ? assessEntry(reading.draft, fitSources(), context.preferences, DEMO_NOW) : null;
         return {
-          value: { kind: reading.kind, entry: reading.draft, missing: reading.missing, notes: reading.notes, ...(assessment ? { assessment: { verdict: assessment.verdict, headline: assessment.headline, clashes: assessment.clashes.map((c) => `${c.label.split(",")[0]} ${c.start} to ${c.end}`), displacesStudySessions: assessment.displaces.length, alternatives: assessment.alternatives.map((a) => `${a.date} ${a.start} to ${a.end}`) } } : {}), saved: false, currentDemoDate: "2026-11-23" },
+          value: { kind: reading.kind, entry: reading.draft, missing: reading.missing, notes: reading.notes, ...(assessment ? { assessment: { verdict: assessment.verdict, headline: assessment.headline, clashes: assessment.clashes.map((c) => `${c.label.split(",")[0]} ${c.start} to ${c.end}`), displacesStudySessions: assessment.displaces.length, alternatives: assessment.alternatives.map((a) => `${a.date} ${a.start} to ${a.end}`) } } : {}), saved: false, currentDemoDate: new Date(Date.now() + 28800000).toISOString().slice(0, 10) },
           summary: `Prepared a ${reading.kind === "todo" ? "to-do" : "calendar event"}, not saved`,
           card: { kind: "plan-entry", reading },
         };

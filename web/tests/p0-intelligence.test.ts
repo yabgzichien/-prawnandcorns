@@ -110,7 +110,7 @@ test("P0.1 handles ambiguity, topic switch, schedule changes, bounding, and cros
   // Schedule change triggers recalculation notice
   const changedSources = {
     ...baseSources,
-    personalEvents: [{ id: "pe-new", title: "Advisor chat", start: "2026-11-23T14:00:00+08:00", end: "2026-11-23T15:00:00+08:00" }],
+    personalEvents: [{ id: "pe-new", title: "Advisor chat", start: "2026-12-14T14:00:00+08:00", end: "2026-12-14T15:00:00+08:00" }],
   };
   const stamp2 = computeScheduleStamp(changedSources);
   const rec = resolveContextualTurn("What if I only have 45 minutes?", mem, { ...changedSources, scheduleStamp: stamp2 });
@@ -148,7 +148,7 @@ test("P0.2 daily briefing prioritises urgent tasks, departure estimates, cancell
   // Conflict surfaces Resolve conflict action
   const conflicted = buildDailyBriefing({
     ...baseSources,
-    studySessions: [{ id: "s1", taskId: "a1", title: "Lab 6", start: "2026-11-23T16:00:00+08:00", end: "2026-11-23T17:00:00+08:00" }],
+    studySessions: [{ id: "s1", taskId: "a1", title: "Lab 6", start: "2026-12-14T16:00:00+08:00", end: "2026-12-14T17:00:00+08:00" }],
   });
   assert.equal(conflicted.metrics.conflictsCount, 1);
   assert.ok(conflicted.actions.some((a) => a.id === "resolve-conflict"));
@@ -181,7 +181,7 @@ test("P0.2 daily briefing prioritises urgent tasks, departure estimates, cancell
   // Semester break / holiday
   const holiday = buildDailyBriefing({
     ...baseSources,
-    now: new Date("2027-02-01T10:00:00+08:00"),
+    now: new Date("2027-02-22T10:00:00+08:00"),
   });
   assert.equal(holiday.stateKind, "holiday-break");
   assert.equal(holiday.metrics.classesToday, 0);
@@ -219,7 +219,7 @@ test("P0.3 what-if simulation isolates state, handles event + leave-earlier + po
   assert.ok(simEarly.simulated.availableStudyMinutesToday > simFull.simulated.availableStudyMinutesToday);
 
   // 3. Postpone Lab 6 study session past tonight's deadline -> blocked
-  const session = { id: "s-lab6", taskId: "a1", title: "Lab 6: Loops & Arrays", start: "2026-11-23T14:00:00+08:00", end: "2026-11-23T15:00:00+08:00" };
+  const session = { id: "s-lab6", taskId: "a1", title: "Lab 6: Loops & Arrays", start: "2026-12-14T14:00:00+08:00", end: "2026-12-14T15:00:00+08:00" };
   const postponeParams = parseWhatIfRequest("What if I postpone my study session until tomorrow?", { ...baseSources, studySessions: [session] });
   const simPostpone = simulateScenario(postponeParams, { ...baseSources, studySessions: [session] });
   assert.equal(simPostpone.canApply, false);

@@ -8,7 +8,7 @@ export const FEE_CURRENCY = "RM";
 export const FEE_TOTAL = 8700;
 
 export const BASE_FEES: FeeRecord[] = [
-  { id: "f1", description: "Tuition instalment 1", amount: 4350, due: "2026-09-15T00:00:00+08:00", status: "paid", paidOn: "2026-09-12T00:00:00+08:00", posted: true },
-  { id: "f2", description: "Tuition instalment 2", amount: 4350, due: "2026-11-30T00:00:00+08:00", status: "due", posted: false },
-  { id: "f3", description: "Hostel for Semester 1", amount: 1200, due: "2026-12-15T00:00:00+08:00", status: "due", posted: false },
+  { id: "f1", description: "Tuition instalment 1", amount: 4350, due: "2026-10-06T00:00:00+08:00", status: "paid", paidOn: "2026-10-03T00:00:00+08:00", posted: true },
+  { id: "f2", description: "Tuition instalment 2", amount: 4350, due: "2026-12-21T00:00:00+08:00", status: "due", posted: false },
+  { id: "f3", description: "Hostel for Semester 1", amount: 1200, due: "2027-01-05T00:00:00+08:00", status: "due", posted: false },
 ];

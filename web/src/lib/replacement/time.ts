@@ -11,9 +11,9 @@ export const toHhmm = (min: number): string => `${String(Math.floor(min / 60)).p
 export const overlaps = (a: { day: number; start: string; end: string }, b: { day: number; start: string; end: string }) =>
   a.day === b.day && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
 
-/** "Thu 26 Nov" */
+/** "Thu 17 Dec" */
 export const dayLabel = (day: number) => { const d = atDay(day, "00:00"); return `${dayShort(d)} ${dateShort(d)}`; };
-/** "Thursday 26 Nov" */
+/** "Thursday 17 Dec" */
 export const dayLabelLong = (day: number) => { const d = atDay(day, "00:00"); return `${dayLong(d)} ${dateShort(d)}`; };
-/** "Thu 26 Nov, 16:00 to 17:00" */
+/** "Thu 17 Dec, 16:00 to 17:00" */
 export const slotLabel = (s: { day: number; start: string; end: string }) => `${dayLabel(s.day)}, ${s.start} to ${s.end}`;

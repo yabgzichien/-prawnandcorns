@@ -20,7 +20,7 @@ const api: typeof fetch = async (input, init) => {
 
 test("the list merges the mail system and typed emails, newest first, and keeps typed ones marked", async () => {
   const messages = await fetchMailList(["extend-lab6-deadline", "noise-emails"], undefined, api);
-  const items = toItems(messages, [{ id: "custom-1-a", from: "Dr. Lim (demo)", subject: "Hello", body: "The  tutorial\nmoves.", date: "2026-11-23T13:45:00+08:00" }]);
+  const items = toItems(messages, [{ id: "custom-1-a", from: "Dr. Lim (demo)", subject: "Hello", body: "The  tutorial\nmoves.", date: "2026-12-14T13:45:00+08:00" }]);
   assert.equal(items.length, messages.length + 1);
   assert.deepEqual(items.map((m) => Date.parse(m.date)), [...items.map((m) => Date.parse(m.date))].sort((a, b) => b - a));
   const typed = items.find((m) => m.custom)!;
@@ -30,7 +30,7 @@ test("the list merges the mail system and typed emails, newest first, and keeps 
 });
 
 test("an opened email's text comes from the mail system, and a missing one is a clear error", async () => {
-  assert.match(await fetchMailBody("mail-lab6-extended", ["extend-lab6-deadline"], undefined, api), /deadline is now Fri 27 Nov/);
+  assert.match(await fetchMailBody("mail-lab6-extended", ["extend-lab6-deadline"], undefined, api), /deadline is now Fri 18 Dec/);
   await assert.rejects(() => fetchMailBody("mail-nope", [], undefined, api), /no longer in the inbox/);
   const junk: typeof fetch = async () => Response.json({ messages: "no" });
   await assert.rejects(() => fetchMailList([], undefined, junk), /unreadable/);
@@ -83,8 +83,8 @@ test("avatars and dates are stable and readable", () => {
   assert.equal(initials("  "), "?");
   assert.equal(avatarTone("Dr. Lim (demo)"), avatarTone("Dr. Lim (demo)"));
   assert.ok([0, 1, 2, 3, 4, 5].includes(avatarTone("Anyone")));
-  assert.equal(whenLabel("2026-11-23T13:25:00+08:00"), "13:25");
-  assert.equal(whenLabel("2026-11-20T09:05:00+08:00"), "Fri 20 Nov");
+  assert.equal(whenLabel("2026-12-14T13:25:00+08:00"), "13:25");
+  assert.equal(whenLabel("2026-12-11T09:05:00+08:00"), "Fri 11 Dec");
   assert.equal(whenLabel("nonsense"), "");
-  assert.equal(fullWhen("2026-11-23T13:25:00+08:00"), "Mon 23 Nov, 13:25");
+  assert.equal(fullWhen("2026-12-14T13:25:00+08:00"), "Mon 14 Dec, 13:25");
 });

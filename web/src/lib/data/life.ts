@@ -37,10 +37,10 @@ export type EventItem = {
 };
 export const DEMO_EVENT_HOST = "events.compass.demo";
 export const EVENTS: EventItem[] = [
-  { id: "e1", title: "Club Fair", when: "Fri 27 Nov, 15:00", where: "Lakeside Walk", room: "Lakefront Café", date: "2026-11-27", start: "15:00", end: "18:00", link: `https://${DEMO_EVENT_HOST}/club-fair`, poster: "/posters/club-fair.svg", posterAlt: "Illustrative demo poster for Club Fair at Lakeside Walk" },
-  { id: "e2", title: "Hack-day: Build in 6 hours", when: "Sat 28 Nov, 09:00", where: "A4-301", clubId: "code", room: "A4-301", date: "2026-11-28", start: "09:00", end: "15:00", link: `https://${DEMO_EVENT_HOST}/hack-day`, poster: "/posters/hack-day.svg", posterAlt: "Illustrative demo poster for Hack-day by Coding Guild" },
-  { id: "e4", title: "Sunrise Lake Run", when: "Sat 28 Nov, 07:00", where: "Lakeside Walk", clubId: "run", room: "Lakefront Café", date: "2026-11-28", start: "07:00", end: "09:00", link: `https://${DEMO_EVENT_HOST}/sunrise-lake-run`, poster: "/posters/sunrise-lake-run.svg", posterAlt: "Illustrative demo poster for Sunrise Lake Run by Running Club" },
-  { id: "e3", title: "Open-mic night", when: "Fri 4 Dec, 19:30", where: "B1 Hall", clubId: "band", room: "B1 Hall", date: "2026-12-04", start: "19:30", end: "22:00", link: `https://${DEMO_EVENT_HOST}/open-mic-night`, poster: "/posters/open-mic-night.svg", posterAlt: "Illustrative demo poster for Open-mic night at B1 Hall" },
+  { id: "e1", title: "Club Fair", when: "Fri 18 Dec, 15:00", where: "Lakeside Walk", room: "Lakefront Café", date: "2026-12-18", start: "15:00", end: "18:00", link: `https://${DEMO_EVENT_HOST}/club-fair`, poster: "/posters/club-fair.svg", posterAlt: "Illustrative demo poster for Club Fair at Lakeside Walk" },
+  { id: "e2", title: "Hack-day: Build in 6 hours", when: "Sat 19 Dec, 09:00", where: "A4-301", clubId: "code", room: "A4-301", date: "2026-12-19", start: "09:00", end: "15:00", link: `https://${DEMO_EVENT_HOST}/hack-day`, poster: "/posters/hack-day.svg", posterAlt: "Illustrative demo poster for Hack-day by Coding Guild" },
+  { id: "e4", title: "Sunrise Lake Run", when: "Sat 19 Dec, 07:00", where: "Lakeside Walk", clubId: "run", room: "Lakefront Café", date: "2026-12-19", start: "07:00", end: "09:00", link: `https://${DEMO_EVENT_HOST}/sunrise-lake-run`, poster: "/posters/sunrise-lake-run.svg", posterAlt: "Illustrative demo poster for Sunrise Lake Run by Running Club" },
+  { id: "e3", title: "Open-mic night", when: "Fri 25 Dec, 19:30", where: "B1 Hall", clubId: "band", room: "B1 Hall", date: "2026-12-25", start: "19:30", end: "22:00", link: `https://${DEMO_EVENT_HOST}/open-mic-night`, poster: "/posters/open-mic-night.svg", posterAlt: "Illustrative demo poster for Open-mic night at B1 Hall" },
 ];
 
 export type Dues = { id: string; label: string; amount: number; due: string; status: "paid" | "upcoming" | "later"; paidOn?: string };
@@ -50,13 +50,13 @@ export const FINANCE = {
   tuitionTotal: 8700,
   paid: 4350,
   dues: [
-    { id: "f1", label: "Tuition instalment 1", amount: 4350, due: "2026-09-15T00:00:00+08:00", status: "paid", paidOn: "2026-09-12T00:00:00+08:00" },
-    { id: "f2", label: "Tuition instalment 2", amount: 4350, due: "2026-11-30T00:00:00+08:00", status: "upcoming" },
-    { id: "f3", label: "Hostel for Semester 1", amount: 1200, due: "2026-12-15T00:00:00+08:00", status: "later" },
+    { id: "f1", label: "Tuition instalment 1", amount: 4350, due: "2026-10-06T00:00:00+08:00", status: "paid", paidOn: "2026-10-03T00:00:00+08:00" },
+    { id: "f2", label: "Tuition instalment 2", amount: 4350, due: "2026-12-21T00:00:00+08:00", status: "upcoming" },
+    { id: "f3", label: "Hostel for Semester 1", amount: 1200, due: "2027-01-05T00:00:00+08:00", status: "later" },
   ] as Dues[],
   history: [
-    { id: "p1", label: "Tuition instalment 1", amount: 4350, date: "12 Sep 2026", method: "Online banking" },
-    { id: "p2", label: "Registration fee", amount: 300, date: "28 Aug 2026", method: "Card" },
+    { id: "p1", label: "Tuition instalment 1", amount: 4350, date: "3 Oct 2026", method: "Online banking" },
+    { id: "p2", label: "Registration fee", amount: 300, date: "18 Sep 2026", method: "Card" },
   ],
 };
 
@@ -72,9 +72,9 @@ export type CampusExpense = {
 };
 
 export const CAMPUS_EXPENSES: CampusExpense[] = [
-  { id: "exp-rental", category: "rental", title: "Dormitory rental", detail: "Semester 1 hostel, Block D", amount: 1200, due: "2026-12-15T00:00:00+08:00", status: "upcoming" },
-  { id: "exp-elec-nov", category: "electricity", title: "Electricity", detail: "Nov 2026 meter reading, Smart One-Card", amount: 11.7, due: "2027-01-07T00:00:00+08:00", status: "upcoming" },
-  { id: "exp-elec-oct", category: "electricity", title: "Electricity", detail: "Oct 2026 meter reading, Smart One-Card", amount: 14.2, due: "2026-12-07T00:00:00+08:00", status: "paid", paidOn: "2026-12-01T00:00:00+08:00" },
+  { id: "exp-rental", category: "rental", title: "Dormitory rental", detail: "Semester 1 hostel, Block D", amount: 1200, due: "2027-01-05T00:00:00+08:00", status: "upcoming" },
+  { id: "exp-elec-nov", category: "electricity", title: "Electricity", detail: "Nov 2026 meter reading, Smart One-Card", amount: 11.7, due: "2027-01-28T00:00:00+08:00", status: "upcoming" },
+  { id: "exp-elec-oct", category: "electricity", title: "Electricity", detail: "Oct 2026 meter reading, Smart One-Card", amount: 14.2, due: "2026-12-28T00:00:00+08:00", status: "paid", paidOn: "2026-12-22T00:00:00+08:00" },
 ];
 
 export type Department = {

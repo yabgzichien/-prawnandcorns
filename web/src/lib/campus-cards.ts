@@ -33,12 +33,12 @@ export function timetableCard(prompt: string, classes: readonly ClassSession[]):
   if (day < 0 && /\b(week|weekend)\b/i.test(prompt)) return;
   const index = day < 0 ? TODAY_IDX : day;
   const date = atDay(index, "00:00");
-  return { kind: "schedule", label: days[index] + " " + dateShort(date), items: classesOn(index, classes) };
+  return { kind: "schedule", label: dayLong(date) + " " + dateShort(date) + (index >= 7 ? " (regular weekly schedule)" : ""), items: classesOn(index, classes) };
 }
 
 export function openWeek(assignments: readonly Assignment[], submitted: readonly string[]) {
-  const until = atDay(7, "00:00");
-  return assignments.filter(a => !submitted.includes(a.id) && a.status !== "submitted" && new Date(a.due) < until);
+  const until = atDay(TODAY_IDX + 7, "00:00");
+  return assignments.filter(a => !submitted.includes(a.id) && a.status !== "submitted" && new Date(a.due) < until).map(a => Date.parse(a.due) < DEMO_NOW.getTime() ? { ...a, status: "overdue" as const } : a);
 }
 
 export function rankDeadlines(items: readonly Assignment[]) {

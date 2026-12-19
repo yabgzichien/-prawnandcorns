@@ -12,9 +12,9 @@ import { useStored } from "./useScenario";
 const TONE: Record<AskaStatus, PTone> = { Submitted: "blue", "In progress": "orange", "Technician scheduled": "purple", Resolved: "green" };
 /** Visit times the presenter can offer, all in the demo week. */
 const VISITS = [
-  { label: "Tue 24 Nov, 10:00", start: "2026-11-24T10:00:00+08:00", end: "2026-11-24T11:00:00+08:00" },
-  { label: "Wed 25 Nov, 15:00", start: "2026-11-25T15:00:00+08:00", end: "2026-11-25T16:00:00+08:00" },
-  { label: "Thu 26 Nov, 09:00", start: "2026-11-26T09:00:00+08:00", end: "2026-11-26T10:00:00+08:00" },
+  { label: "Tue 15 Dec, 10:00", start: "2026-12-15T10:00:00+08:00", end: "2026-12-15T11:00:00+08:00" },
+  { label: "Wed 16 Dec, 15:00", start: "2026-12-16T15:00:00+08:00", end: "2026-12-16T16:00:00+08:00" },
+  { label: "Thu 17 Dec, 09:00", start: "2026-12-17T09:00:00+08:00", end: "2026-12-17T10:00:00+08:00" },
 ];
 const when = (iso: string) => { const d = new Date(iso); return `${dayShort(d)} ${dateShort(d)}, ${timeOf(d)}`; };
 

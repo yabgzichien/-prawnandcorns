@@ -4,7 +4,7 @@ import { createDemoExecutor, sanitizeDemoContext } from "../src/lib/gemini-tools
 import { runGeminiToolLoop } from "../src/lib/gemini-agent.ts";
 import { createSessionMemory } from "../src/lib/agent-memory.ts";
 
-const original = "On Monday 23 Nov at 14:00, which class should I attend, and are any classes at that time cancelled?";
+const original = "On Monday 14 Dec at 14:00, which class should I attend, and are any classes at that time cancelled?";
 function fixture(prompt: string, events = ["recovery-monday-makeup"], previous = "", submitted: string[] = []) {
   const context = sanitizeDemoContext({ campus: { asOf: { ac: events, moodle: [] } }, submitted });
   if (previous) context.memory = { ...createSessionMemory(), recentTurns: [
@@ -24,7 +24,7 @@ test("original and challenged attendance answers use the same current snapshot a
     assert.deepEqual(emitted, [result.text]);
     assert.match(result.text, /Attend ENG1101 Academic English make-up Lecture, 14:00 to 15:00 in A1-210/);
     assert.match(result.text, /Cancelled: MAT1101 .*14:00 to 16:00 in A4-105/);
-    assert.match(result.text, /Thursday 26 Nov: MAT1101 .*10:00 to 12:00 in A2-104/);
+    assert.match(result.text, /Thursday 17 Dec: MAT1101 .*10:00 to 12:00 in A2-104/);
     const card = result.cards[0];
     assert.ok(card.kind === "schedule");
     assert.equal(card.items.find(i => i.room === "A1-210")?.courseId, "eng1101");

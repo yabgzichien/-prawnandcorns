@@ -19,16 +19,16 @@ test("cancellation suggests only inside freed time and respects deadline buffer"
   assert.ok(result);
   assert.equal(result.courseCode, "ENG1101");
   assert.equal(result.session.taskId, "a5");
-  assert.ok(Date.parse(result.session.start) >= Date.parse("2026-11-27T09:00:00+08:00"));
-  assert.ok(Date.parse(result.session.end) <= Date.parse("2026-11-27T11:00:00+08:00"));
+  assert.ok(Date.parse(result.session.start) >= Date.parse("2026-12-18T09:00:00+08:00"));
+  assert.ok(Date.parse(result.session.end) <= Date.parse("2026-12-18T11:00:00+08:00"));
   assert.equal(studyOpportunity(change, { ...input, studySessions: [result.session] }), null);
-  assert.equal(studyOpportunity(change, input, new Date("2026-11-27T11:00:00+08:00")), null);
+  assert.equal(studyOpportunity(change, input, new Date("2026-12-18T11:00:00+08:00")), null);
   assert.equal(studyOpportunity(change, { ...input, thisWeek: input.thisWeek.map(c => c.id === "c10" ? { ...c, status: "normal" } : c) }), null);
 });
 
 test("protected time, other commitments, and completed work prevent unwanted suggestions", async () => {
   const { change, input } = await fixture();
-  const blocked = { id: "busy", title: "Personal commitment", start: "2026-11-27T09:00:00+08:00", end: "2026-11-27T11:00:00+08:00" };
+  const blocked = { id: "busy", title: "Personal commitment", start: "2026-12-18T09:00:00+08:00", end: "2026-12-18T11:00:00+08:00" };
   assert.equal(studyOpportunity(change, { ...input, personalEvents: [blocked] }), null);
   assert.equal(studyOpportunity(change, { ...input, preferences: { ...DEFAULT_PREFERENCES, protectedBlocks: [{ id: "rest", label: "Rest", days: [4], start: "09:00", end: "11:00" }] } }), null);
   assert.equal(studyOpportunity(change, { ...input, submitted: input.assignments.map(a => a.id) }), null);

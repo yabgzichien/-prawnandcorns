@@ -1,5 +1,7 @@
 "use client";
 
+import { useBookingClock } from "@/lib/library/useBookingClock";
+
 import { useEffect, useRef, useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import { useApp } from "@/lib/state";
@@ -10,13 +12,13 @@ import { LIBRARY_ROOM_BY_ID, whereIs } from "@/lib/library/rooms";
 import { overlapWith } from "@/lib/library/overlap";
 import { classBlocksFrom } from "@/lib/planning-demo";
 import { getTriggeredEvents } from "@/lib/world/storage";
-import { DEMO_NOW } from "@/lib/time";
 import { updateWorkspaceContext, type LibraryTask } from "@/lib/workspace-task";
 import { LibraryView } from "@/components/library/LibraryView";
 import { RoomLocator } from "@/components/library/RoomLocator";
 import { PageHeader } from "@/components/ui/kit";
 
 export function LibraryWorkspace({ task }: { task: LibraryTask }) {
+  const now = useBookingClock();
   const { bookings, hydrated, bookLibraryRoom, studySessions, personalEvents } = useApp();
   const { data } = useCampus();
   const [busy, setBusy] = useState(false);
@@ -32,7 +34,7 @@ export function LibraryWorkspace({ task }: { task: LibraryTask }) {
     onReviewSlot={slot => { setError(""); updateWorkspaceContext(task.id, { kind: "library", selection: slot, mine: false, browseDate: slot.date }); }} />;
   const room = LIBRARY_ROOM_BY_ID[selection.roomId];
   const booked = bookings.some(b => b.roomId === selection.roomId && b.date === selection.date && b.slot === selection.slot);
-  const rules = checkBooking(selection, bookings, DEMO_NOW);
+  const rules = checkBooking(selection, bookings, now);
   const clash = overlapWith(selection.date, selection.slot, [
     ...classBlocksFrom(data.classes),
     ...studySessions.map(s => ({ label: s.title, start: s.start, end: s.end })),

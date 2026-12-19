@@ -54,7 +54,7 @@ test("Gemini's tool loop is bounded and upstream errors don't reveal API credent
 
 test("Gemini includes a reviewable plan card returned by the deterministic tool", async () => {
   let turn = 0;
-  const session = { id: "s1", taskId: "a1", title: "Lab", start: "2026-11-23T13:30:00+08:00", end: "2026-11-23T14:30:00+08:00" };
+  const session = { id: "s1", taskId: "a1", title: "Lab", start: "2026-12-14T13:30:00+08:00", end: "2026-12-14T14:30:00+08:00" };
   const proposal = { sessions: [session], assumptions: [], blocked: [], skipped: [] };
   const fetcher: typeof fetch = async () => ok(turn++ === 0
     ? { candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "propose_study_plan", args: {} } }] } }] }

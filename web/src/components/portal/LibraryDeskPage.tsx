@@ -1,12 +1,14 @@
 "use client";
 
+import { useBookingClock } from "@/lib/library/useBookingClock";
+
 import { studentStateKey } from "@/lib/room/mirror";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Wrench } from "lucide-react";
 import { fetchLibraryDay, type LibraryDay } from "@/lib/library/client";
 import { bookableDates, BOOKING_RULES, hasStarted, SLOTS, sanitizeBookings } from "@/lib/library/policy";
 import { CATEGORIES, LIBRARY_ROOM_BY_ID, type RoomCategory } from "@/lib/library/rooms";
-import { DEMO_NOW, dateShort, dayShort } from "@/lib/time";
+import { dateShort, dayShort } from "@/lib/time";
 import { SCENARIO_EVENTS } from "@/lib/world/events";
 import { triggerEvent } from "@/lib/world/storage";
 import { Badge, PButton, PCard, PModal, PageTitle } from "./ui";
@@ -21,13 +23,15 @@ const fmt = (date: string) => { const d = new Date(`${date}T12:00:00+08:00`); re
  * plus the buttons that fill or close rooms. The student's own bookings are read from the Compass window.
  */
 export function LibraryDeskPage() {
-  const dates = useMemo(() => bookableDates(DEMO_NOW), []);
+  const now = useBookingClock();
+  const dates = bookableDates(now);
   const triggered = useTriggered();
   const saved = useStored(studentStateKey());
   const bookings = useMemo(() => {
     try { const parsed: unknown = JSON.parse(saved); return sanitizeBookings(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as { bookings?: unknown }).bookings : []); } catch { return []; }
   }, [saved]);
-  const [date, setDate] = useState(dates[0]);
+  const [selectedDate, setDate] = useState(dates[0]);
+  const date = dates.includes(selectedDate) ? selectedDate : dates[0];
   const [tab, setTab] = useState<RoomCategory>("silent");
   const [modal, setModal] = useState<"policy" | "mine" | null>(null);
   const [days, setDays] = useState<Record<string, LibraryDay>>({});
@@ -95,7 +99,7 @@ export function LibraryDeskPage() {
                         {SLOTS.map((s) => {
                           const slot = room.slots[s.index];
                           const yours = mineAt(room.id, s.index);
-                          const past = hasStarted(date, s.index, DEMO_NOW);
+                          const past = hasStarted(date, s.index);
                           const look = yours ? "bg-[var(--p-success)] text-white" : slot.status === "closed" ? "bg-[var(--p-danger-soft)] text-[var(--p-danger)]" : slot.status === "reserved" || past ? "bg-[#e4e7ee] text-[#8a8fa6]" : "bg-[var(--p-primary)] text-white";
                           const word = yours ? "booked by your student" : slot.status === "closed" ? "closed" : past ? "already started" : slot.status;
                           return <span key={s.index} title={`${s.start} to ${s.end}, ${word}`} aria-label={`${room.id} ${s.start} to ${s.end}, ${word}`} className={`inline-flex min-h-[30px] items-center rounded-md px-2 text-[0.74rem] font-semibold ${look}`}>{s.start} - {s.end}{yours && <Check size={12} strokeWidth={3} className="ml-1" />}</span>;

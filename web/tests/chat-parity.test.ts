@@ -31,7 +31,7 @@ test("timetable reads before and after the move keep the correct room and origin
     const { run } = fixture("Show my timetable for tomorrow", events);
     const { card, value } = await run("get_demo_timetable", {});
     assert.ok(card?.kind === "schedule");
-    assert.equal(card.label, "Tuesday 24 Nov");
+    assert.equal(card.label, "Tuesday 15 Dec");
     assert.ok(card.items.every(c => c.day === 1));
     const lecture = card.items.find(c => c.courseId === "cst1103");
     assert.equal(lecture?.room, events.length ? "A1-210" : "A4-301");

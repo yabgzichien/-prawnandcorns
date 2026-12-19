@@ -4,7 +4,7 @@ import { buildInteractionContext, sanitizeInteractionContext, toggleMessageReact
 import type { PersistedChatMessage } from "../src/lib/chat-history/types.ts";
 import { createConversation, sanitizeConversationRecord } from "../src/lib/chat-history/helpers.ts";
 
-const createdAt = "2026-12-03T10:00:00Z";
+const createdAt = "2026-12-24T10:00:00Z";
 const old: PersistedChatMessage = { id: 1, role: "agent", text: "SWE204 assignment", createdAt, plan: [], step: 0, tools: [], cards: [], done: true };
 const newer: PersistedChatMessage = { ...old, id: 2, text: "Library reservation" };
 
@@ -68,7 +68,7 @@ test("missing or mismatched reference cannot introduce a quote into a new conver
 
 test("a new reaction on an old message takes priority over earlier reactions on newer messages", () => {
   const messages = Array.from({ length: 8 }, (_, i) => ({ ...old, id: i + 1, reaction: "👍" as const, reactionAt: createdAt }));
-  const updated = toggleMessageReaction(messages, 1, "🤔", "2026-12-03T11:00:00Z");
+  const updated = toggleMessageReaction(messages, 1, "🤔", "2026-12-24T11:00:00Z");
   assert.equal(buildInteractionContext(updated)?.reactions.at(-1)?.messageId, 1);
   assert.equal(buildInteractionContext(updated)?.reactions.at(-1)?.emoji, "🤔");
   const removed = toggleMessageReaction(updated, 1, "🤔");

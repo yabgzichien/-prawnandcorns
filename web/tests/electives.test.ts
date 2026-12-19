@@ -124,10 +124,10 @@ test("saving is checked again: clashes, full courses, unreadable times, the stre
 });
 
 test("a saved shortlist is sanitised on load", () => {
-  assert.deepEqual(sanitizeShortlist({ codes: ["GEA1305", "FAKE", "GEA1305"], target: 4, savedAt: "2026-11-23T13:20:00+08:00" }), { codes: ["GEA1305"], target: 4, savedAt: "2026-11-23T13:20:00+08:00" });
-  assert.equal(sanitizeShortlist({ codes: [], target: 4, savedAt: "2026-11-23T13:20:00+08:00" }), null);
+  assert.deepEqual(sanitizeShortlist({ codes: ["GEA1305", "FAKE", "GEA1305"], target: 4, savedAt: "2026-12-14T13:20:00+08:00" }), { codes: ["GEA1305"], target: 4, savedAt: "2026-12-14T13:20:00+08:00" });
+  assert.equal(sanitizeShortlist({ codes: [], target: 4, savedAt: "2026-12-14T13:20:00+08:00" }), null);
   assert.equal(sanitizeShortlist("junk"), null);
-  assert.equal(sanitizeShortlist({ codes: ["GEA1305"], target: 99, savedAt: "2026-11-23T13:20:00+08:00" })?.target, 4);
+  assert.equal(sanitizeShortlist({ codes: ["GEA1305"], target: 99, savedAt: "2026-12-14T13:20:00+08:00" })?.target, 4);
 });
 
 test("elective questions in plain words, and phrases that must keep their old routes", () => {

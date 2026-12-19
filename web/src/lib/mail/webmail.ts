@@ -57,7 +57,7 @@ export function avatarTone(name: string): number {
   return h % 6;
 }
 
-/** "13:25" for today in the demo, otherwise "Fri 20 Nov". */
+/** "13:25" for today in the demo, otherwise "Fri 11 Dec". */
 export function whenLabel(iso: string, now: Date = DEMO_NOW): string {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";

@@ -10,7 +10,7 @@ type Why = {
   id: string;
   /** One line: why this fix is being suggested. */
   reason: string;
-  /** Where the fact came from, for example "AC" or "email: Dr. Lim (demo), 23 Nov". */
+  /** Where the fact came from, for example "AC" or "email: Dr. Lim (demo), 14 Dec". */
   source: string;
   /** A note from code when something is worth checking, never an error. */
   warning?: string;

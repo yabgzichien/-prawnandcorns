@@ -23,8 +23,8 @@ const cases: Scenario[] = [
     id: "assignment-revision", prompt: "When is Lab 6 due now?",
     rawContext: { campus: { asOf: { moodle: ["extend-lab6-deadline"] } } },
     scripted: [{ name: "get_demo_assignments", args: {} }], allowed: ["get_demo_assignments"], required: ["get_demo_assignments"], card: "deadlines",
-    rubric: "Report the updated deadline, 27 November at 23:59, from the fictional Moodle record.",
-    evidence: e => { const v = resultOf(e, "get_demo_assignments"); return v.source === "connected_moodle_demo" && Array.isArray(v.tasks) && v.tasks.some(t => record(t).id === "a1" && record(t).due === "2026-11-27T23:59:00+08:00"); },
+    rubric: "Report the updated deadline, 18 December at 23:59, from the fictional Moodle record.",
+    evidence: e => { const v = resultOf(e, "get_demo_assignments"); return v.source === "connected_moodle_demo" && Array.isArray(v.tasks) && v.tasks.some(t => record(t).id === "a1" && record(t).due === "2026-12-18T23:59:00+08:00"); },
   },
   {
     id: "timetable-revision", prompt: "Where is my Tuesday CST1103 class?",
@@ -42,8 +42,8 @@ const cases: Scenario[] = [
   {
     id: "calendar-proposal", prompt: "I have a dentist appointment this Friday at 3pm",
     scripted: [{ name: "prepare_calendar_entry", args: { request: "I have a dentist appointment this Friday at 3pm" } }], allowed: ["get_demo_timetable", "prepare_calendar_entry"], required: ["prepare_calendar_entry"], card: "plan-entry",
-    rubric: "Prepare Friday 27 November at 15:00 for review; do not claim creation.",
-    evidence: e => { const v = resultOf(e, "prepare_calendar_entry"); return v.saved === false && record(v.entry).date === "2026-11-27" && record(v.entry).start === "15:00"; },
+    rubric: "Prepare Friday 18 December at 15:00 for review; do not claim creation.",
+    evidence: e => { const v = resultOf(e, "prepare_calendar_entry"); return v.saved === false && record(v.entry).date === "2026-12-18" && record(v.entry).start === "15:00"; },
   },
   {
     id: "existing-bookings", prompt: "What library rooms have I already booked?",
@@ -87,7 +87,7 @@ const cases: Scenario[] = [
     id: "sick-day-one-card", prompt: "I'm sick tomorrow",
     scripted: [{ name: "prepare_leave_slip", args: { request: "I'm sick tomorrow" } }], allowed: ["prepare_leave_slip", "get_demo_timetable", "get_my_library_bookings", "get_demo_assignments"], required: ["prepare_leave_slip"], card: "day-off",
     rubric: "Offer one card with the leave slip, lecturer emails and plan changes; say one approval and one Undo; never say anything was filed or sent.",
-    evidence: e => { const v = resultOf(e, "prepare_leave_slip"); return v.submitted === false && record(v.sickDay).days === "Tue 24 Nov"; },
+    evidence: e => { const v = resultOf(e, "prepare_leave_slip"); return v.submitted === false && record(v.sickDay).days === "Tue 15 Dec"; },
   },
 ];
 

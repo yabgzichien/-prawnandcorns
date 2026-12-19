@@ -12,7 +12,7 @@ async function fixture(events: string[], sessions: StudySession[]) {
   const data = campusDataFrom(next.snapshot.items, next.snapshot.account, ALL);
   return { changes: next.changes, input: { thisWeek: data.classes, assignments: data.assignments, studySessions: sessions, personalEvents: [], bookings: [], preferences: DEFAULT_PREFERENCES, submitted: [] } };
 }
-const session = { id: "saved-math", taskId: "a3", title: "Problem Set 5", start: "2026-11-25T13:00:00+08:00", end: "2026-11-25T14:00:00+08:00" };
+const session = { id: "saved-math", taskId: "a3", title: "Problem Set 5", start: "2026-12-16T13:00:00+08:00", end: "2026-12-16T14:00:00+08:00" };
 
 test("a shortened deadline produces a duration-preserving move, not a deletion", async () => {
   const { changes, input } = await fixture(["shorten-problem-set-deadline"], [session]);
@@ -21,7 +21,7 @@ test("a shortened deadline produces a duration-preserving move, not a deletion",
   assert.ok(repair.fix);
   assert.equal(repair.fix.type, "move_study_session");
   assert.equal(Date.parse(repair.fix.end) - Date.parse(repair.fix.start), 3600_000);
-  assert.ok(Date.parse(repair.fix.end) <= Date.parse("2026-11-24T17:00:00+08:00"));
+  assert.ok(Date.parse(repair.fix.end) <= Date.parse("2026-12-15T17:00:00+08:00"));
   assert.equal(input.studySessions[0].start, session.start);
   assert.deepEqual(planRepairs(changes, { ...input, studySessions: [{ ...session, start: repair.fix.start, end: repair.fix.end }] }), []);
   const unavailable = { ...input, preferences: { ...DEFAULT_PREFERENCES, protectedBlocks: [{ id: "busy", label: "Unavailable", days: [0,1,2,3,4,5,6], start: "09:00", end: "21:00" }] } };
@@ -29,7 +29,7 @@ test("a shortened deadline produces a duration-preserving move, not a deletion",
 });
 
 test("a make-up class triggers repair, but a room-only change or extension does not", async () => {
-  const monday = { ...session, id: "monday", taskId: "a1", title: "Lab 6", start: "2026-11-23T14:00:00+08:00", end: "2026-11-23T15:00:00+08:00" };
+  const monday = { ...session, id: "monday", taskId: "a1", title: "Lab 6", start: "2026-12-14T14:00:00+08:00", end: "2026-12-14T15:00:00+08:00" };
   const { changes, input } = await fixture(["recovery-monday-makeup"], [monday]);
   const [repair] = planRepairs(changes, input);
   assert.match(repair.reason, /changed class/);

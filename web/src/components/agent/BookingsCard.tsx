@@ -1,5 +1,7 @@
 "use client";
 
+import { useBookingClock } from "@/lib/library/useBookingClock";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createWorkspaceTask } from "@/lib/workspace-task";
@@ -7,7 +9,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, CalendarClock, MapPin } from "lucide-react";
 import { getMyLibraryBookings, type BookingFilter, type BookingViewStatus, type MyLibraryBookingsResult } from "@/lib/library/bookings";
 import { useApp } from "@/lib/state";
-import { DEMO_NOW, timeOf } from "@/lib/time";
+import { timeOf } from "@/lib/time";
 import { cancelDeadline } from "@/lib/library/policy";
 import { getTriggeredEvents } from "@/lib/world/storage";
 import { Pill } from "@/components/ui/kit";
@@ -36,6 +38,7 @@ const BASE_FILTERS: { id: BookingFilter; label: string }[] = [
 
 /** Compact interactive view of the student's saved and cancelled library bookings. Read-only unless the student explicitly confirms cancelling a row. */
 export function BookingsCard({ result, onNavigate, historical, conversationId }: { result: MyLibraryBookingsResult; onNavigate: () => void; historical?: boolean; conversationId?: string }) {
+  const now = useBookingClock();
   const router = useRouter();
   const { hydrated, bookings, cancelledBookings, cancelLibraryBooking } = useApp();
   const [filter, setFilter] = useState<BookingFilter>(result.filter);
@@ -53,9 +56,9 @@ export function BookingsCard({ result, onNavigate, historical, conversationId }:
       events: getTriggeredEvents(),
       filter,
       date: dateFilter,
-      now: DEMO_NOW,
+      now,
     });
-  }, [hydrated, bookings, cancelledBookings, filter, dateFilter, result]);
+  }, [hydrated, bookings, cancelledBookings, filter, dateFilter, result, now]);
 
   const hasAny = live.activeCount > 0 || live.completedCount > 0 || live.cancelledCount > 0;
   const visibleFilters = BASE_FILTERS.filter((f) => f.id !== "completed" || live.completedCount > 0 || filter === "completed");

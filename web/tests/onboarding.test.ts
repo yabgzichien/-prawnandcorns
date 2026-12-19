@@ -46,18 +46,18 @@ test("blocked storage keeps the answer for this page session and says it was not
 
 test("connectSystems writes every chosen system once and keeps earlier tokens", () => {
   const s = memoryStorage();
-  const first = connectSystems(["moodle", "ac"], "2026-11-27T09:00:00.000Z", s)!;
+  const first = connectSystems(["moodle", "ac"], "2026-12-18T09:00:00.000Z", s)!;
   assert.deepEqual(Object.keys(first).sort(), ["ac", "moodle"]);
-  const again = connectSystems(["moodle", "finance", "mail"], "2026-11-27T09:05:00.000Z", s)!;
+  const again = connectSystems(["moodle", "finance", "mail"], "2026-12-18T09:05:00.000Z", s)!;
   assert.deepEqual(Object.keys(again).sort(), ["ac", "finance", "mail", "moodle"]);
   assert.equal(again.moodle?.token, first.moodle?.token);
   assert.equal(Object.keys(getConnections(s)).length, 4);
 });
 
 test("connectSystems reports failure instead of success when storage is blocked or nothing is chosen", () => {
-  assert.equal(connectSystems(["moodle"], "2026-11-27T09:00:00.000Z", blocked()), null);
-  assert.equal(connectSystems([], "2026-11-27T09:00:00.000Z", memoryStorage()), null);
-  assert.equal(connectSystems(["moodle"], "2026-11-27T09:00:00.000Z", null), null);
+  assert.equal(connectSystems(["moodle"], "2026-12-18T09:00:00.000Z", blocked()), null);
+  assert.equal(connectSystems([], "2026-12-18T09:00:00.000Z", memoryStorage()), null);
+  assert.equal(connectSystems(["moodle"], "2026-12-18T09:00:00.000Z", null), null);
 });
 
 test("the demo name is cleaned, saved, cleared by an empty name and by Reset demo", () => {

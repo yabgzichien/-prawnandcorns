@@ -12,7 +12,7 @@ const current = buildCampusContext(snapshot(recovery)).data;
 const history = (...turns: string[]) => turns.map(text => ({role:"user", text}));
 
 test("equivalent English and Chinese questions use the same rows before and after a change", async () => {
-  for (const prompt of ["Which class is on Mon at 2 pm?", "What class is on 23 Nov at 14:00?", "Monday Nov 23 2pm class?", "Which lecture should I attend at 2:30 PM today?", "周一下午两点我上哪节课？", "星期一下午2点半有课吗？","11月23日14：00哪节课取消了？", "2026-11-23 14:05课表"]) {
+  for (const prompt of ["Which class is on Mon at 2 pm?", "What class is on 14 Dec at 14:00?", "Monday Dec 14 2pm class?", "Which lecture should I attend at 2:30 PM today?", "周一下午两点我上哪节课？", "星期一下午2点半有课吗？","12月14日14：00哪节课取消了？", "2026-12-14 14:05课表"]) {
     for (const ac of [[], recovery]) {
       const executeTool = createDemoExecutor({prompt,context:snapshot(ac),apiKey:"",model:"test"});
       const result = await runGeminiToolLoop({prompt, executeTool, apiKey:"offline", fetcher:async () => { throw Error(prompt); }});
@@ -46,7 +46,7 @@ test("multi-turn corrections update time and day, use fresh rooms and stop at a 
   assert.match(academicAnswer("那上午九点呢？",current,[],turns)!.text,/MAT1101.*A3-601/);
   assert.equal(academicAnswer("Are you sure?",current,[],[...turns,...history("How much tuition do I owe?")]),undefined);
   assert.match(academicAnswer("Which class at 14:00?",current,[])!.text,/Which day/);
-  for (const prompt of ["What class on Monday 23 Dec at 14:00?", "周二11月23日下午两点上什么课", "课表 2027-11-23 14:00"]) {
+  for (const prompt of ["What class on Monday 13 Jan at 14:00?", "周二12月14日下午两点上什么课", "课表 2027-11-23 14:00"]) {
     const response = academicAnswer(prompt,current,[])!;
     assert.equal(response.card,undefined);
     assert.doesNotMatch(response.text,/A1-210|ENG1101/);

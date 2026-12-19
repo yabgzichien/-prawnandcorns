@@ -192,7 +192,7 @@ type Ctx = State & {
   /** Removes one saved study session, saves in this browser first, and offers an Undo. Like deleteEntry, it says so in a toast if the save fails. */
   removeStudySession: (id: string) => void;
   /** Books a library room for the student, if the rules allow. Saved in this browser only, with an Undo. */
-  bookLibraryRoom: (roomId: string, date: string, slot: number, people?: number) => { ok: true; booking: LibraryBooking } | { ok: false; error: string };
+  bookLibraryRoom: (roomId: string, date: string, slot: number, people?: number, replaceId?: string) => { ok: true; booking: LibraryBooking } | { ok: false; error: string };
   /** Cancels a booking, if it is not more than 15 minutes into its slot. */
   cancelLibraryBooking: (id: string) => { ok: true } | { ok: false; error: string };
   /** Saves a help desk ticket the student has reviewed and submitted. Nothing is sent to a real help desk. */
@@ -370,18 +370,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "plan", plan, lastApply: { id: applyId, before, ackIds: [], summary } });
       showToast(summary, () => { undoApply(applyId); });
     },
-    bookLibraryRoom: (roomId, date, slot, people) => {
+    bookLibraryRoom: (roomId, date, slot, people, replaceId) => {
       if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
-      const check = checkBooking({ roomId, date, slot, people }, state.bookings, DEMO_NOW);
+      const now = new Date();
+      const previous = state.bookings.find(b => b.id === replaceId);
+      if (replaceId && (!previous || previous.date !== date || previous.slot !== slot || previous.roomId === roomId || !checkCancel(previous, now).ok)) {
+        return { ok: false, error: "The original booking cannot be changed. No changes saved." };
+      }
+      const others = state.bookings.filter(b => b.id !== replaceId);
+      const check = checkBooking({ roomId, date, slot, people }, others, now);
       if (!check.ok) return check;
-      const booking: LibraryBooking = { id: bookingId(roomId, date, slot), roomId, date, slot };
-      const next = [...state.bookings, booking];
+      const booking: LibraryBooking = { id: bookingId(roomId, date, slot), roomId, date, slot, bookedAt: now.toISOString() };
+      const next = [...others, booking];
       const nextCancelled = state.cancelledBookings.filter((b) => b.id !== booking.id);
       if (!persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, { bookings: next, cancelledBookings: nextCancelled }))) {
         return { ok: false, error: "Unable to save in this browser. Check that site storage is enabled and space is available, then try again." };
       }
       dispatch({ type: "bookings", bookings: next, cancelledBookings: nextCancelled });
       const room = LIBRARY_ROOM_BY_ID[roomId];
+      if (previous) {
+        showToast("Changed " + previous.roomId + " to " + roomId + ". Saved in this browser.");
+        return { ok: true, booking };
+      }
       showToast(`Booked ${room.name}, ${SLOTS[slot].start} to ${SLOTS[slot].end}. Saved in this browser.`, () => {
         const undone = tryUndoLibraryBooking({
           booking,
@@ -403,7 +413,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     cancelLibraryBooking: (id) => {
       const booking = state.bookings.find((b) => b.id === id);
       if (!booking) return { ok: false, error: "That booking is no longer saved." };
-      const check = checkCancel(booking, DEMO_NOW);
+      const check = checkCancel(booking);
       if (!check.ok) return check;
       const next = state.bookings.filter((b) => b.id !== id);
       const nextCancelled = [{ ...booking, cancelledAt: new Date().toISOString() }, ...state.cancelledBookings.filter((b) => b.id !== id)].slice(0, 6);
@@ -627,7 +637,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       for (const id of input.cancelBookingIds) {
         const booking = bookings.find((b) => b.id === id);
         if (!booking) return { ok: false, error: "A library booking on the card is no longer saved. Ask again for a fresh plan." };
-        const check = checkCancel(booking, DEMO_NOW);
+        const check = checkCancel(booking);
         if (!check.ok) return check;
         bookings = bookings.filter((b) => b.id !== id);
         cancelledBookings = [{ ...booking, cancelledAt: new Date().toISOString() }, ...cancelledBookings.filter((b) => b.id !== id)].slice(0, 6);

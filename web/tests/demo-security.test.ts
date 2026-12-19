@@ -6,10 +6,10 @@ import { sanitizeFields } from "../src/lib/eventfit/read.ts";
 import { campusRequest } from "../src/lib/agent-tools/request.ts";
 
 test("ordinary campus requests omit all custom mail and personal labels but retain availability", async () => {
-  const custom = [{ id: "custom-1-abc", from: "Demo sender", subject: "Private subject", body: "Private text", date: "2026-11-23T13:45:00+08:00" }];
+  const custom = [{ id: "custom-1-abc", from: "Demo sender", subject: "Private subject", body: "Private text", date: "2026-12-14T13:45:00+08:00" }];
   const { body } = await clientRequest([], EMPTY_PLAN, { custom });
   assert.doesNotMatch(JSON.stringify(body), /Private|Demo sender|custom-1-abc/);
-  const event = { id: "demo", title: "Private appointment", start: "2026-11-23T13:45:00+08:00", end: "2026-11-23T14:45:00+08:00" };
+  const event = { id: "demo", title: "Private appointment", start: "2026-12-14T13:45:00+08:00", end: "2026-12-14T14:45:00+08:00" };
   const data = campusRequest({ submitted: [], studySessions: [], personalEvents: [event] });
   assert.equal(data.personalEvents[0].start, event.start);
   assert.doesNotMatch(JSON.stringify(data), /Private appointment/);
@@ -58,11 +58,11 @@ test("one-mail consent is mandatory and extraction has no tools, links, or campu
   assert.doesNotMatch(String(sent[0].body), /Private sample|CST1101|student's assignments|"tools"/);
 });
 test("poster extraction only uses configured model and validates model fields", async () => {
-  const out = await readPictureWithGemini({picture:{mime:"image/png",data:"AAAA"}, model:"gemini-2.5-flash", apiKey:"fixture", now:"2026-11-23", fetcher: async (url, init) => {
+  const out = await readPictureWithGemini({picture:{mime:"image/png",data:"AAAA"}, model:"gemini-2.5-flash", apiKey:"fixture", now:"2026-12-14", fetcher: async (url, init) => {
     assert.equal(new URL(String(url)).hostname, "generativelanguage.googleapis.com");
     assert.equal(init?.redirect, "error");
     assert.doesNotMatch(String(init?.body), /"tools"|personalEvents|studySessions/);
-    return mockAnswer({title:"Club meeting", start:"15:00", end:"16:00", date:"2026-11-27", place:"A1", unused:"extra data"});
+    return mockAnswer({title:"Club meeting", start:"15:00", end:"16:00", date:"2026-12-18", place:"A1", unused:"extra data"});
   }});
   assert.match(JSON.stringify(out), /Club meeting/);
   assert.doesNotMatch(JSON.stringify(out), /extra data/);

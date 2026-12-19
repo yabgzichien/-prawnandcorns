@@ -86,7 +86,7 @@ export function needsTimeDivider(messages: readonly { createdAt?: string }[], in
   return !Number.isFinite(before) || at - before >= gapMs;
 }
 
-/** "Today 14:05", "Yesterday 09:30" or "Mon 23 Nov 14:05", read in the given time zone (the device's by default). */
+/** "Today 14:05", "Yesterday 09:30" or "Mon 14 Dec 14:05", read in the given time zone (the device's by default). */
 export function timeDividerLabel(iso: string, now: Date, timeZone?: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";

@@ -11,7 +11,7 @@ import { markSeen, nextRequestId, parseSeen, readRequests, sanitizeAnswers, sani
 import { REPLACEMENTS_KEY, REPLACEMENT_ANSWERS_KEY, REPLACEMENT_SEEN_KEY, type ReplacementRequest } from "../src/lib/replacement/types.ts";
 import { resetScenario } from "../src/lib/world/storage.ts";
 
-const NOW = new Date("2026-11-23T13:20:00+08:00"); // the demo clock
+const NOW = new Date("2026-12-14T13:20:00+08:00"); // the demo clock
 
 function memory() {
   const data = new Map<string, string>();
@@ -20,7 +20,7 @@ function memory() {
 
 const scheduled = (over: Partial<ReplacementRequest> = {}): ReplacementRequest => ({
   id: "DEMO-RPL-0001", stamp: "a1", courseId: "cst1101", sessionId: "c11", reason: "Lecturer on leave", note: "", status: "scheduled", options: [],
-  chosen: { id: "3-09:00-A4-105", day: 3, start: "09:00", end: "10:00", room: "A4-105" }, updatedAt: "2026-11-23T13:20:00+08:00", ...over,
+  chosen: { id: "3-09:00-A4-105", day: 3, start: "09:00", end: "10:00", room: "A4-105" }, updatedAt: "2026-12-14T13:20:00+08:00", ...over,
 });
 
 test("the cohort is 36 students, the same every time, and the demo student keeps their own timetable", () => {
@@ -110,11 +110,11 @@ test("a set replacement cancels the lost class and adds the new one everywhere t
   assert.equal(statusText(added), "Replacement class");
   assert.equal(statusText(CLASSES.find((c) => c.id === "c8")!), "Make-up class");
   assert.equal(out.notices[0].id, "rpl-DEMO-RPL-0001");
-  assert.match(out.notices[0].body, /Thu 26 Nov, 09:00 to 10:00 in A4-105/);
+  assert.match(out.notices[0].body, /Thu 17 Dec, 09:00 to 10:00 in A4-105/);
   // the study planner treats it as busy and the lost class as free
   const blocks = classBlocksFrom(out.classes);
-  assert.ok(blocks.some((b) => b.start === "2026-11-26T09:00:00+08:00"));
-  assert.ok(!blocks.some((b) => b.start === "2026-11-27T14:00:00+08:00"));
+  assert.ok(blocks.some((b) => b.start === "2026-12-17T09:00:00+08:00"));
+  assert.ok(!blocks.some((b) => b.start === "2026-12-18T14:00:00+08:00"));
   assert.equal(CLASSES.find((c) => c.id === "c11")!.status, "normal", "the base data is not changed");
 });
 
@@ -132,8 +132,8 @@ test("while asking, the class is cancelled but nothing is added; unknown classes
 test("the student privately sees overlaps with their classes, study sessions and library bookings", () => {
   const clashes = personalClashes({ day: 3, start: "14:30", end: "15:30" }, {
     classes: CLASSES,
-    studySessions: [{ id: "s1", taskId: "a4", title: "Reflective Essay: Draft", start: "2026-11-26T15:00:00+08:00", end: "2026-11-26T16:00:00+08:00" }],
-    bookings: [{ id: "b1", roomId: "N205", date: "2026-11-26", slot: 3 }],
+    studySessions: [{ id: "s1", taskId: "a4", title: "Reflective Essay: Draft", start: "2026-12-17T15:00:00+08:00", end: "2026-12-17T16:00:00+08:00" }],
+    bookings: [{ id: "b1", roomId: "N205", date: "2026-12-17", slot: 3 }],
   });
   assert.equal(clashes.length, 3);
   assert.match(clashes[0], /CST1103 lab/);

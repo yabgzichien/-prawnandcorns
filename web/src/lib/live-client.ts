@@ -199,7 +199,8 @@ export class LiveClient {
               response = await this.callbacks.onTool?.(call.name, call.args, signal) ?? response;
             }
           } else {
-            response = await this.callbacks.onTool?.(call.name, call.args, signal) ?? response;
+            const args = call.name === "run_campus_agent" ? { ...call.args, transcript: this.user.trim() } : call.args;
+            response = await this.callbacks.onTool?.(call.name, args, signal) ?? response;
             const pending = (response as { pendingAction?: { actionId: string; summary: string } }).pendingAction;
             if (pending && !signal.aborted && turn === this.turn && !this.interrupted) {
               this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary };

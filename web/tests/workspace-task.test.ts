@@ -66,7 +66,7 @@ test("map followups use the verified destination only in the owning conversation
 
 test("library context carries a verified slot but never authorizes a booking", async () => {
   const { workspaceContextReply, validLibrarySelection } = await import("../src/lib/workspace-task.ts");
-  const selection = { roomId: "N205", date: "2026-11-24", slot: 3 };
+  const selection = { roomId: "N205", date: "2026-12-15", slot: 3 };
   const t = createWorkspaceTask("a", { kind: "library", selection });
   assert.equal(t.kind, "library");
   assert.deepEqual(t.selection, selection);
@@ -102,16 +102,16 @@ test("live context updates preserve task ownership and reject invalid selections
 
 test("assignment filters and cleared library selections reflect current context", async () => {
   const { updateWorkspaceContext, workspaceContextReply } = await import("../src/lib/workspace-task.ts");
-  const assignments = [{id:"a1", courseId:"x", title:"First", due:"2026-11-24", weight:10, type:"Submission" as const, status:"todo" as const},{id:"a2", courseId:"x", title:"Second", due:"2026-11-25", weight:10, type:"Submission" as const, status:"submitted" as const}];
+  const assignments = [{id:"a1", courseId:"x", title:"First", due:"2026-12-15", weight:10, type:"Submission" as const, status:"todo" as const},{id:"a2", courseId:"x", title:"Second", due:"2026-12-16", weight:10, type:"Submission" as const, status:"submitted" as const}];
   const t = createWorkspaceTask("a", {kind:"assignments",assignmentIds:["a1"]});
   updateWorkspaceContext(t.id,{kind:"assignments",showAll:true,filter:"done"});
   const reply = workspaceContextReply(getWorkspaceTask(t.id),"a","Which assignments are these?",{assignments,classes:[]}) ?? "";
   assert.match(reply,/Second/);
   assert.doesNotMatch(reply,/First/);
-  const lib = createWorkspaceTask("a",{kind:"library",selection:{roomId:"N205",date:"2026-11-24",slot:3}});
-  updateWorkspaceContext(lib.id,{kind:"library",selection:null,mine:false,browseDate:"2026-11-25"});
+  const lib = createWorkspaceTask("a",{kind:"library",selection:{roomId:"N205",date:"2026-12-15",slot:3}});
+  updateWorkspaceContext(lib.id,{kind:"library",selection:null,mine:false,browseDate:"2026-12-16"});
   const cleared = workspaceContextReply(getWorkspaceTask(lib.id),"a","Where is this room?",{assignments:[],classes:[]}) ?? "";
-  assert.match(cleared,/No room and time slot.*2026-11-25/);
+  assert.match(cleared,/No room and time slot.*2026-12-16/);
   assert.doesNotMatch(cleared,/N205/);
   assert.equal(updateWorkspaceContext(lib.id,{kind:"library",selection:{roomId:"N205",date:"bad",slot:3},mine:false}),false);
 });

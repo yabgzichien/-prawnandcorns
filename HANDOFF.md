@@ -164,7 +164,7 @@ The demo must never depend on the internet. Everything except the second Gemini 
 ### 6.1 Library rooms (`web/src/lib/library/`, `components/library/`)
 
 - `rooms.ts`: 43 rooms in block A3: silent study rooms N201-N214 (North wing, Level 2, 2 people), study rooms S221-S234 (South wing, no door, 2), group discussion rooms E231-E236 (East) and W241-W246 (West, 4), student success rooms SSR1, SSR2 (4) and SSR3 (5 to 10) on Level 3 West. Also registered in `lib/data/campus.ts` `ROOMS` so the map and search find them.
-- `policy.ts` (plain code, tested): six 2-hour slots 09:00-21:00; book up to 3 days ahead counting today; **one slot per person per day**; cancel until 15 minutes after the start; a started slot cannot be booked; uses the demo clock `DEMO_NOW` (Mon 23 Nov 2026 13:20 MYT), so today's bookable slots are 15:00, 17:00, 19:00.
+- `policy.ts` (plain code, tested): six 2-hour slots 09:00-21:00; book up to 3 days ahead counting today; **one slot per person per day**; cancel until 15 minutes after the start; a started slot cannot be booked; uses the current Malaysia time for availability, confirmation and cancellation.
 - `availability.ts`: deterministic invented "reserved by others" pattern (hash of room, date, slot; busier in the afternoon and for group rooms), plus `LibraryBlock`s added by scenario events. Three library events: group rooms full tomorrow afternoon, N205 under maintenance, evening rush (everything reserved from 17:00 tomorrow).
 - `search.ts`: `parseRoomRequest` (reads day, time, group size, room kind from plain words) and `findRooms` / `searchRooms` (smallest room that fits, nearest the time asked, never more than one slot away, widens only when needed and says it is not an exact match).
 - `plan.ts`: schematic floor plan geometry, **not to scale**, labelled so in the UI. `client.ts`: the adapter to the mock API.
@@ -406,6 +406,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 2026-12-19 Malaysia clock and December 20 rehearsal
+
+- The fictional academic week starts Monday 14 December 2026. Calendar dates and related records moved forward three weeks together. For 21 to 27 December only ordinary weekly classes recur. The browser clock and Live tools use Malaysia time.
+- Enable N205 maintenance in the local demo library to rehearse unavailable rooms. Room changes retain the date and slot, recheck availability on approval and keep the original on failure. The alternative depends on availability.
+- Unit scenarios replay Monday afternoon using tests/fixture-clock.mjs. The clock tests run independently. Browser scenarios cover the eleven-turn call and Sunday rehearsal. Live audio requires an enabled deployment and an isolated browser profile.
 
 ### 19 Dec 2026, Keep the workshop name in the Live draft
 

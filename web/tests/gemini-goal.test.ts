@@ -24,7 +24,7 @@ test("plan_goal plans from the student's words and returns a card, never a saved
   assert.equal(v.saved, false);
   assert.equal(v.feasible, true);
   assert.ok(v.sessions.length >= 1);
-  for (const s of v.sessions) assert.ok(Date.parse(s.end) <= Date.parse("2026-11-26T15:00:00+08:00"));
+  for (const s of v.sessions) assert.ok(Date.parse(s.end) <= Date.parse("2026-12-17T15:00:00+08:00"));
   assert.equal(v.reasons.length, v.sessions.length);
   assert.equal(r.card?.kind, "goal-plan");
 });
@@ -42,7 +42,7 @@ test("plan_goal ignores tampered arguments and uses the student's words", async 
   const r = await (await executor(WORDS))("plan_goal", { request: WORDS, deadline: "2099-01-01T00:00:00+08:00x", effortMinutes: 1e9, title: "<b>x</b>" });
   const v = r.value as { goal: { effortMinutes: number; deadline: string; title: string } };
   assert.equal(v.goal.effortMinutes, 180);
-  assert.equal(v.goal.deadline, "2026-11-26T18:00:00+08:00");
+  assert.equal(v.goal.deadline, "2026-12-17T18:00:00+08:00");
   assert.doesNotMatch(v.goal.title, /<b>/);
 });
 
@@ -57,7 +57,7 @@ test("a saved routine from the browser is used and cannot be forged into somethi
 });
 
 test("assess_commitment returns a verdict decided by code, and a model sentence cannot change it", async () => {
-  const q = "Is it a good idea to become a committee member for Robotics Night on 3 December 6pm to 9pm?";
+  const q = "Is it a good idea to become a committee member for Robotics Night on 24 December 6pm to 9pm?";
   const r = await (await executor(q))("assess_commitment", { request: q });
   const v = r.value as { verdict: string; reasons: string[]; weeks: unknown[]; policyNote: string };
   assert.equal(v.verdict, "trade-offs");

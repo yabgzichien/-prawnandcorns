@@ -1,5 +1,7 @@
 "use client";
 
+import { useBookingClock } from "@/lib/library/useBookingClock";
+
 import { AnimatePresence, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -9,7 +11,7 @@ import { overlapWith } from "@/lib/library/overlap";
 import { bookableDates, BOOKING_RULES, cancelDeadline, checkBooking, checkCancel, hasStarted, isDate, SLOTS, type LibraryBooking } from "@/lib/library/policy";
 import { CATEGORIES, CATEGORY_INFO, LIBRARY_ROOM_BY_ID, whereIs, type LibraryRoom, type RoomCategory } from "@/lib/library/rooms";
 import { classBlocksFrom } from "@/lib/planning-demo";
-import { DEMO_NOW, dateShort, dayShort } from "@/lib/time";
+import { dateShort, dayShort } from "@/lib/time";
 import { SPRING } from "@/lib/hooks";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
@@ -27,16 +29,18 @@ const fmtSlot = (slot: number) => `${SLOTS[slot].start} to ${SLOTS[slot].end}`;
 const niceLabel = (label: string) => label.replace(/^([a-z]{3}\d{4})/, (m) => m.toUpperCase());
 
 export function LibraryView({ initialMine = false, initialDate, onBrowseChange, onReviewSlot }: { initialMine?: boolean; initialDate?: string; onBrowseChange?: (date: string, mine: boolean) => void; onReviewSlot?: (selection: { roomId: string; date: string; slot: number }) => void } = {}) {
+  const now = useBookingClock();
   const params = useSearchParams();
   const { bookings, bookLibraryRoom, cancelLibraryBooking, studySessions, personalEvents, hydrated } = useApp();
   const { data } = useCampus();
-  const dates = useMemo(() => bookableDates(DEMO_NOW), []);
+  const dates = bookableDates(now);
 
-  // A link such as /hub?section=library&room=N205&date=2026-11-24&slot=3 opens straight onto that room.
+  // A link such as /hub?section=library&room=N205&date=2026-12-15&slot=3 opens straight onto that room.
   const linkRoom = LIBRARY_ROOM_BY_ID[params.get("room") ?? ""];
   const linkDate = initialDate ?? params.get("date") ?? "";
   const linkSlot = Number(params.get("slot"));
-  const [date, setDate] = useState(isDate(linkDate) && dates.includes(linkDate) ? linkDate : dates[0]);
+  const [selectedDate, setDate] = useState(isDate(linkDate) && dates.includes(linkDate) ? linkDate : dates[0]);
+  const date = dates.includes(selectedDate) ? selectedDate : dates[0];
   const [tab, setTab] = useState<Tab>(initialMine ? "mine" : linkRoom?.category ?? "silent");
   const [pick, setPick] = useState<Pick | null>(() => linkRoom ? { roomId: linkRoom.id, date: isDate(linkDate) && dates.includes(linkDate) ? linkDate : dates[0], slot: Number.isInteger(linkSlot) && linkSlot >= 0 && linkSlot < SLOTS.length && params.get("slot") !== null ? linkSlot : null } : null);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -68,7 +72,7 @@ export function LibraryView({ initialMine = false, initialDate, onBrowseChange, 
   const day = days[date];
   const stateOf = (room: { id: string; slots: { index: number; status: string }[] }, d: string, slot: number): SlotState => {
     if (bookings.some((b) => b.roomId === room.id && b.date === d && b.slot === slot)) return "yours";
-    if (hasStarted(d, slot, DEMO_NOW)) return "started";
+    if (hasStarted(d, slot)) return "started";
     const status = days[d]?.rooms.find((r) => r.id === room.id)?.slots[slot]?.status;
     return status === "closed" ? "closed" : status === "reserved" ? "reserved" : "available";
   };
@@ -180,7 +184,7 @@ function MyBookings({ bookings, days, onFind, onLocate, onCancel }: { bookings: 
         const room = LIBRARY_ROOM_BY_ID[b.roomId];
         const live = days[b.date]?.rooms.find((r) => r.id === b.roomId);
         const closed = live?.slots[b.slot]?.status === "closed";
-        const cancel = checkCancel(b, DEMO_NOW);
+        const cancel = checkCancel(b);
         return (
           <li key={b.id} className="card p-4">
             <div className="flex flex-wrap items-start gap-3">
@@ -209,7 +213,7 @@ function BookingSheet({ pick, onClose, day, bookings, busy, hydrated, onConfirm 
   const [error, setError] = useState("");
   const room: LibraryRoom | undefined = pick ? LIBRARY_ROOM_BY_ID[pick.roomId] : undefined;
   const slot = pick?.slot ?? null;
-  const rules = pick && slot !== null ? checkBooking({ roomId: pick.roomId, date: pick.date, slot }, bookings, DEMO_NOW) : null;
+  const rules = pick && slot !== null ? checkBooking({ roomId: pick.roomId, date: pick.date, slot }, bookings) : null;
   const live = pick && slot !== null ? day?.rooms.find((r) => r.id === pick.roomId)?.slots[slot]?.status : undefined;
   const gone = live === "closed" || live === "reserved";
   const clash = pick && slot !== null ? overlapWith(pick.date, slot, busy) : null;

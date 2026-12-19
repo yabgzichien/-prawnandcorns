@@ -23,7 +23,7 @@ test("when Finance posts an instalment a new unpaid invoice appears and the bala
   const l = ledger(["finance-instalment-2"]);
   const inv = l.find((e) => e.id === "DEMO-IV-200188")!;
   assert.equal(inv.kind, "invoice"); assert.equal(inv.status, "Unpaid"); assert.equal(inv.debit, 4350);
-  assert.equal(inv.dueDate, "2026-11-30T00:00:00+08:00");
+  assert.equal(inv.dueDate, "2026-12-21T00:00:00+08:00");
   assert.equal(outstanding(l), 4350);
   assert.equal(l.find((e) => e.id === "DEMO-IV-200102")?.status, "Paid");
   assert.equal(l.find((e) => e.id === "DEMO-IV-200102")?.relatedDoc, "DEMO-OR-100307");
@@ -93,7 +93,7 @@ test("matching picks the right documents, newest first, and says when it is only
   assert.deepEqual(first.items.map((m) => [m.doc.id, m.other?.id]), [["DEMO-IV-200102", "DEMO-OR-100307"]], "an invoice comes with the receipt that paid it");
   const rec = ask("receipt for my tuition payment");
   assert.deepEqual(rec.items.map((m) => [m.doc.id, m.other?.id]), [["DEMO-OR-100307", "DEMO-IV-200102"]]);
-  assert.deepEqual(ask("receipt for my September payment").items.map((m) => m.doc.id), ["DEMO-OR-100307"]);
+  assert.deepEqual(ask("receipt for my October payment").items.map((m) => m.doc.id), ["DEMO-OR-100307"]);
   assert.deepEqual(ask("my unpaid invoice").items.map((m) => m.doc.id), ["DEMO-IV-200188"]);
   assert.deepEqual(ask("latest invoice").items.map((m) => m.doc.id), ["DEMO-IV-200188"]);
   assert.equal(ask("registration fee invoice").items[0].doc.id, "DEMO-IV-200101");

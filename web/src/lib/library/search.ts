@@ -1,10 +1,10 @@
 import { explicitParty, validParty } from "./party-size.ts";
-import { DEMO_NOW, normalizeSpokenClock } from "../time.ts";
+import { normalizeSpokenClock } from "../time.ts";
 import { parseRelativeDate } from "../relative-date.ts";
 import { isMyBookingsQuery } from "./bookings.ts";
 import type { LibraryDay } from "./client.ts";
 import { bookableDates, checkBooking, SLOTS, type LibraryBooking } from "./policy.ts";
-import { type RoomCategory } from "./rooms.ts";
+import { LIBRARY_ROOM_BY_ID, type RoomCategory } from "./rooms.ts";
 
 /**
  * Understanding "book me a study room for two tomorrow at 3pm", and finding rooms that fit. Plain code, so the
@@ -27,10 +27,12 @@ export type RoomRequest = {
 
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
-export function parseRoomRequest(text: string, now: Date = DEMO_NOW, confirmedParty?: string): RoomRequest {
+export function parseRoomRequest(text: string, now: Date = new Date(), confirmedParty?: string): RoomRequest {
   const t = normalizeSpokenClock(text.toLowerCase());
-  const roomId = text.match(/\b[NSEW]\d{3}\b/i)?.[0].toUpperCase();
-  const isRoomRequest = !isMyBookingsQuery(text) && /\b(study|library|silent|quiet|discussion|group|success|meeting)\s+rooms?\b/.test(t) && /\b(book|reserve|find|need|get|any|available|free|want|looking|show|can i|could i)\b/.test(t);
+  const number = t.match(/\b(?:book|reserve|get|room)\s+(?:a\s+)?(\d{3})\b/)?.[1];
+  const matches = number ? Object.keys(LIBRARY_ROOM_BY_ID).filter(id => id.endsWith(number)) : [];
+  const roomId = text.match(/\b[NSEW]\s*\d{3}\b/i)?.[0].replace(/\s/g, "").toUpperCase() ?? (matches.length === 1 ? matches[0] : undefined);
+  const isRoomRequest = !isMyBookingsQuery(text) && ((roomId && /\b(book|reserve|available|free)\b/.test(t)) || /\b(study|library|silent|quiet|discussion|group|success|meeting)\s+rooms?\b/.test(t)) && /\b(book|reserve|find|need|get|any|available|free|want|looking|show|can i|could i)\b/.test(t);
 
   // which day (restricted to the 3-day new-reservation creation window)
   const dates = bookableDates(now);
@@ -39,7 +41,7 @@ export function parseRoomRequest(text: string, now: Date = DEMO_NOW, confirmedPa
     bareSameWeekdayNextWeek: false,
     nextWeekdayAlwaysNextWeek: false,
   })?.date;
-  const date = parsedDate && dates.includes(parsedDate) ? parsedDate : dates[0];
+  const date = parsedDate ?? dates[0];
 
   // which time
   let slots: number[] = [];
@@ -78,7 +80,7 @@ export function parseRoomRequest(text: string, now: Date = DEMO_NOW, confirmedPa
 export type RoomOption = { roomId: string; date: string; slot: number; people?: number };
 
 /** Free rooms that fit, best first: the smallest room that holds everyone, nearest the time asked for. */
-export function searchRooms(day: LibraryDay, query: { slots: number[]; people: number | null; category: RoomCategory | null }, bookings: readonly LibraryBooking[], now: Date = DEMO_NOW, limit = 4): RoomOption[] {
+export function searchRooms(day: LibraryDay, query: { slots: number[]; people: number | null; category: RoomCategory | null }, bookings: readonly LibraryBooking[], now: Date = new Date(), limit = 4): RoomOption[] {
   const wanted = query.slots.length ? query.slots : SLOTS.map((s) => s.index);
   const options: (RoomOption & { score: number })[] = [];
   for (const room of day.rooms) {
@@ -108,9 +110,12 @@ export async function findRooms(
   getDay: (date: string) => Promise<LibraryDay>,
   request: Pick<RoomRequest, "roomId" | "date" | "slots" | "people" | "category" | "invalidParty">,
   bookings: readonly LibraryBooking[],
-  now: Date = DEMO_NOW,
+  now: Date = new Date(),
 ): Promise<{ options: RoomOption[]; alternatives: boolean; reason?: string }> {
   if (request.invalidParty || (request.people !== null && !validParty(request.people))) return { options: [], alternatives: false };
+  if (!bookableDates(now).includes(request.date)) return { options: [], alternatives: false, reason: "Choose today or either of the next two days in Malaysia" };
+  const existing = bookings.find(b => b.date === request.date);
+  if (existing) return { options: [], alternatives: false, reason: "You already have " + existing.roomId + " on " + existing.date + ". Your booking is unchanged" };
   const first = await getDay(request.date);
   if (request.roomId) {
     const room = first.rooms.find(r => r.id === request.roomId);

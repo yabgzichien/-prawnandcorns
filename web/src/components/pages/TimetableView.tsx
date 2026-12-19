@@ -20,8 +20,8 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const HOURS = Array.from({ length: 11 }, (_, i) => 8 + i);
 
 export function TimetableView({ initialDay, onDayChange }: { initialDay?: number | null; onDayChange?: (day: number | null) => void } = {}) {
-  const [view, setView] = useState<"day" | "week">(initialDay === null ? "week" : "day");
-  const [day, setDay] = useState(initialDay ?? TODAY_IDX);
+  const [view, setView] = useState<"day" | "week">(initialDay === null || (initialDay === undefined && TODAY_IDX >= 5) ? "week" : "day");
+  const [day, setDay] = useState(initialDay ?? (TODAY_IDX < 5 ? TODAY_IDX : 0));
   const { data } = useCampus();
   const list = classesOn(day, data.classes);
   const { personalEvents } = useApp();

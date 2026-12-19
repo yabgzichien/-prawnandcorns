@@ -40,7 +40,7 @@ test("the requested room is preferred and maintenance is explained before offeri
   assert.ok(card?.kind === "rooms");
   assert.match(card.summary, /N205.*maintenance/i);
   assert.ok(card.alternatives && card.options.length && card.options.every(o => o.roomId !== "N205"));
-  const day = libraryRooms(buildWorld(), "2026-11-24")!;
+  const day = libraryRooms(buildWorld(), "2026-12-15")!;
   assert.equal(day.rooms.length, 43);
   const free = day.rooms.find(r => r.id === "N205")!.slots.find(s => s.status === "available")!;
   const found = await findRooms(async () => day, { ...parseRoomRequest(prompt), slots: [free.index] }, []);
@@ -55,8 +55,8 @@ test("a spoken starting landmark cannot replace the destination", async () => {
   assert.equal(card.place.id, "A1");
 });
 test("club application keeps the named organiser and both resource quantities", () => {
-  const req = parseEventRequest("Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club workshop on 10 December from 4pm to 8pm for 50 people");
+  const req = parseEventRequest("Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club workshop on 31 December from 4pm to 8pm for 50 people");
   assert.equal(req.organisers, "Cybersecurity Club");
-  assert.deepEqual([req.roomCount, req.participants, req.start, req.end, req.date], [2, 50, "16:00", "20:00", "2026-12-10"]);
+  assert.deepEqual([req.roomCount, req.participants, req.start, req.end, req.date], [2, 50, "16:00", "20:00", "2026-12-31"]);
   assert.deepEqual(req.items, [{ itemId: "plastic-chair", qty: 30 }]);
 });
