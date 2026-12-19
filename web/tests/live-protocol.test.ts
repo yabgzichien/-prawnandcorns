@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSpokenApproval, appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
+import { spokenDecision, appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
 
 test("Live uses only a direct Gemini credential and leaves OpenRouter independent", () => {
   assert.equal(liveKey({ OPENROUTER_API_KEY: "router" }), "");
@@ -73,7 +73,29 @@ test("visual amplitude remains bounded and quiet for silence", () => {
   assert.equal(liveAudioLevel(new Float32Array(320).fill(1)), 1);
 });
 
-test("spoken approval accepts standalone replies only", () => {
-  for (const text of ["确定。", "确 定", "確 定。", "确 认", "沒 問 題", "Yes,  please.", "確認", "好的！", "Yes, please.", "go ahead"]) assert.ok(isSpokenApproval(text));
-  for (const text of ["", "yes?", "yes but change the room", "不要", "不确定", "不 确 定", "确 定 吗", "确 定？", "确定吗", "no", "yes no"]) assert.equal(isSpokenApproval(text), false);
+test("Live requires an explicit semantic decision tied to the complete spoken reply", () => {
+  const tool = liveSetup("test").tools[0].functionDeclarations.find(fn => fn.name === "confirm_campus_action");
+  assert.deepEqual(tool?.parameters?.required, ["actionId", "decision", "reply"]);
+  for (const reply of ["Yes, sir.", "That works for me, please reserve it.", "就按你说的时间订吧", "Boleh, teruskan tempahan itu"]) {
+    assert.equal(spokenDecision(reply, { decision: "approve", reply }), "approve");
+    assert.equal(spokenDecision(reply, { reply }), "unclear");
+  }
+  assert.equal(spokenDecision("确 定。", { decision: "approve", reply: "确定" }), "approve");
+  assert.equal(spokenDecision("Yes, sir.", { decision: "approve", reply: "yes sir" }), "approve");
+  assert.equal(spokenDecision("不要", { decision: "decline", reply: "不要" }), "decline");
+  for (const reply of ["yes?", "不确定", "确 定 吗", "yes no", "yes but change the room"]) {
+    assert.equal(spokenDecision(reply, { decision: "unclear", reply }), "unclear");
+  }
+});
+
+test("missing speech, clipped consent and malformed decisions never execute", () => {
+  const approve = { decision: "approve", reply: "yes" };
+  for (const text of ["", "...", "yes but change the room", "I never said yes", "yes no"]) {
+    assert.equal(spokenDecision(text, approve), "unclear");
+  }
+  assert.equal(spokenDecision("不 确 定", { decision: "approve", reply: "确定" }), "unclear");
+  assert.equal(spokenDecision("yes", { decision: "approve" }), "unclear");
+  assert.equal(spokenDecision("yes", { ...approve, cancel: true }), "unclear");
+  assert.equal(spokenDecision("yes", { ...approve, decision: true }), "unclear");
+  assert.equal(spokenDecision("yes"), "unclear");
 });

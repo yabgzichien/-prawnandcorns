@@ -1,7 +1,7 @@
 import { modelJSON } from "./security/external.ts";
 import type { RoomOption } from "./library/search";
 import type { LivePreferences } from "./agent-profile";
-import { isSpokenApproval, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
+import { spokenDecision, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
 import { micMessage } from "./mic-message";
 
 export type LiveStatus = "connecting" | "listening" | "speaking" | "ended" | "error";
@@ -9,7 +9,7 @@ export type LiveCallbacks = {
   onStatus: (status: LiveStatus, message?: string) => void;
   onTranscript: (user: string, assistant: string) => void;
   onTurn: (turn: LiveTurn) => void;
-  onOffer?: (summary: string, ready: boolean) => void;
+  onOffer?: (summary: string) => void;
   onResult?: (text: string, booking?: RoomOption) => void;
   onLevel?: (level: number) => void;
   onTool?: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>;
@@ -42,7 +42,7 @@ export class LiveClient {
   private get offer() { return this.activeOffer; }
   private set offer(next: typeof this.activeOffer) {
     this.activeOffer = next;
-    this.callbacks.onOffer?.(next?.summary ?? "", false);
+    this.callbacks.onOffer?.(next?.summary ?? "");
   }
   private runningTools = new Map<string, AbortController>();
   private cancelledTools = new Set<string>();
@@ -180,14 +180,21 @@ export class LiveClient {
         this.offer = undefined;
         try {
           if (call.name === "confirm_campus_action") {
-            // Transcription and tool frames can arrive in either order.
-            if (!this.user.trim()) await new Promise(resolve => setTimeout(resolve, 450));
+            // Allow late transcription fragments, including corrections, to arrive.
+            await new Promise(resolve => setTimeout(resolve, 450));
             if (signal.aborted) continue;
-            if (call.args?.cancel === true) {
+            const decision = spokenDecision(this.user, call.args);
+            if (!offer || offer.turn !== turn || this.turn !== turn || offer.id !== call.args?.actionId ||
+              this.interrupted || this.offer || this.cancelledTools.has(offer.tool)) {
+              response = { ok: false, error: "This proposal is no longer active. Nothing changed." };
+            } else if (decision === "decline") {
               response = { ok: false, feedback: "Cancelled. Nothing changed." };
-            } else if (!offer || offer.turn !== turn || this.turn !== turn || offer.id !== call.args?.actionId ||
-              this.interrupted || !isSpokenApproval(this.user)) {
-              response = { ok: false, error: "I couldn’t confirm that. Nothing changed. Please ask again." };
+            } else if (decision !== "approve") {
+              this.offer = { ...offer, turn: turn + 1, tool: call.id };
+              response = {
+                ok: false, feedback: "Nothing changed. Please clarify your choice.",
+                pendingAction: { actionId: offer.id, summary: offer.summary },
+              };
             } else {
               response = await this.callbacks.onTool?.(call.name, call.args, signal) ?? response;
             }
@@ -215,7 +222,6 @@ export class LiveClient {
   private commitTurn() {
     this.turn++;
     if (this.offer && (!this.assistant.trim() || this.offer.turn !== this.turn)) this.offer = undefined;
-    if (this.offer) this.callbacks.onOffer?.(this.offer.summary, true);
     if (this.user.trim() && this.assistant.trim()) this.callbacks.onTurn({ user: this.user.trim(), assistant: this.assistant.trim(), interrupted: this.interrupted });
     this.user = "";
     this.assistant = "";
