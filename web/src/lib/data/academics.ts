@@ -130,16 +130,24 @@ export type Assignment = {
   publishedAt?: string;
 };
 
-const seededAssignments: Assignment[] = [
+const seededAssignments: (Assignment & { demoSubmittedAt?: string })[] = [
   { id: "a0", courseId: "eng1101", title: "Vocabulary Quiz 4", due: "2026-12-13T23:59:00+08:00", weight: 2, type: "Quiz", status: "overdue", note: "Late attempts open until Wed 16 Dec" },
-  { id: "a1", courseId: "cst1101", title: "Lab 6: Loops & Arrays", due: "2026-12-14T23:59:00+08:00", weight: 3, type: "Submission", status: "todo" },
-  { id: "a2", courseId: "cst1103", title: "Quiz 3: Boolean Algebra", due: "2026-12-15T20:00:00+08:00", weight: 4, type: "Quiz", status: "todo" },
-  { id: "a3", courseId: "mat1101", title: "Problem Set 5", due: "2026-12-16T17:00:00+08:00", weight: 4, type: "Submission", status: "progress" },
-  { id: "a4", courseId: "eng1101", title: "Reflective Essay: Draft", due: "2026-12-18T12:00:00+08:00", weight: 10, type: "Essay", status: "progress" },
+  { id: "a1", demoSubmittedAt: "2026-12-14T21:00:00+08:00", courseId: "cst1101", title: "Lab 6: Loops & Arrays", due: "2026-12-14T23:59:00+08:00", weight: 3, type: "Submission", status: "todo" },
+  { id: "a2", demoSubmittedAt: "2026-12-15T17:30:00+08:00", courseId: "cst1103", title: "Quiz 3: Boolean Algebra", due: "2026-12-15T20:00:00+08:00", weight: 4, type: "Quiz", status: "todo" },
+  { id: "a3", demoSubmittedAt: "2026-12-16T13:00:00+08:00", courseId: "mat1101", title: "Problem Set 5", due: "2026-12-16T17:00:00+08:00", weight: 4, type: "Submission", status: "progress" },
+  { id: "a4", demoSubmittedAt: "2026-12-18T10:00:00+08:00", courseId: "eng1101", title: "Reflective Essay: Draft", due: "2026-12-18T12:00:00+08:00", weight: 10, type: "Essay", status: "progress" },
   { id: "a5", courseId: "gen1201", title: "Group Presentation Slides", due: "2026-12-21T23:59:00+08:00", weight: 15, type: "Presentation", status: "todo" },
   { id: "a6", courseId: "cst1101", title: "Mini Project Proposal", due: "2026-12-11T18:00:00+08:00", weight: 5, type: "Submission", status: "submitted" },
 ];
 
-export const ASSIGNMENTS: Assignment[] = seededAssignments.map(a => a.status !== "submitted" && Date.parse(a.due) < DEMO_NOW.getTime() ? { ...a, status: "overdue" } : a);
+export function demoAssignmentsAt(now: Date): Assignment[] {
+  return seededAssignments.map(({ demoSubmittedAt, ...a }) => {
+    if (demoSubmittedAt && Date.parse(demoSubmittedAt) <= now.getTime()) return { ...a, status: "submitted" };
+    if (a.status !== "submitted" && Date.parse(a.due) < now.getTime()) return { ...a, status: "overdue" };
+    return a;
+  });
+}
+
+export const ASSIGNMENTS = demoAssignmentsAt(DEMO_NOW);
 
 export const sessionDate = (c: ClassSession) => ({ start: atDay(c.day, c.start), end: atDay(c.day, c.end) });

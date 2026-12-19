@@ -1239,3 +1239,9 @@ Keep the active Voice Call in a right column beside the rotating photo for stude
 ## Shared Voice Call workspace, 20 Dec 2026
 
 The dedicated phone column hid the conversation and duplicated workspace layout. Use the map tool's split and narrow-screen cover with the existing Chat, transcript and minimized call controls. Keep the call mounted outside tool switches. Check a single socket and microphone across tour, timetable, map and Chat, retained mute state and history, and the selected booking after a photo preview.
+
+## Calendar overdue reminders, 20 Dec 2026
+
+A full red list crowded out the week just after saving a plan. A count alone would hide the task. Show one compact row with the assignment title and open its details directly. If several items are overdue, show the true count and let the student expand all items. Check keyboard access, long titles, phone widths and the empty state.
+
+Record the demo student's four completed exercises in the fictional source so the calendar, Moodle demo and Live agree. Keep the original deadlines, the unfinished vocabulary quiz and the upcoming presentation. Do not modify browser submissions or hide later missed deadlines.

@@ -124,12 +124,7 @@ export function MasterCalendar({ initialDate }: { initialDate?: string } = {}) {
             <button type="button" onClick={() => step(1)} aria-label={`Next ${unit}`} className="press grid h-9 w-9 place-items-center rounded-full bg-surface-2 ring-1 ring-sep"><ChevronRight size={18} /></button>
             <h3 className="t-headline ml-1 min-w-0 flex-1 !text-[1.05rem]" aria-live="polite">{label}</h3>
           </div>
-          {overdue.length > 0 && (
-            <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-red-soft px-3 py-2 text-[0.85rem] font-semibold text-red">
-              <Hourglass size={15} className="shrink-0" aria-hidden /> <span>{overdue.length} overdue:</span>
-              {overdue.map((i) => <ItemTarget key={i.id} item={i} actions={actions} className="press min-h-[28px] max-w-full rounded-md px-1 underline decoration-red/40 underline-offset-2 [overflow-wrap:anywhere]">{i.title}</ItemTarget>)}
-            </div>
-          )}
+          <OverdueNotice items={overdue} actions={actions} />
           <motion.div key={`${view}:${view === "month" ? anchor.slice(0, 7) : days[0]}:${narrow}`} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={SPRING}>
             {view === "week"
               ? <WeekGrid items={items} days={days} today={TODAY} narrow={narrow} actions={actions} />
@@ -149,5 +144,38 @@ export function MasterCalendar({ initialDate }: { initialDate?: string } = {}) {
       {inBrowser && createPortal(<EventPopup item={detail} onClose={() => setDetail(null)} onRemove={removableSession ? () => { removeStudySession(removableSession); setDetail(null); } : undefined} />, document.body)}
       <EntrySheet editor={editor} onClose={() => setEditor(null)} onDate={setAnchor} />
     </div>
+  );
+}
+
+
+function OverdueNotice({ items, actions }: { items: TimelineItem[]; actions: CalendarActions }) {
+  if (!items.length) return null;
+  const label = (
+    <span className="flex shrink-0 items-center gap-1.5 font-semibold text-red">
+      <Hourglass size={16} strokeWidth={1.75} aria-hidden />
+      {items.length} overdue
+    </span>
+  );
+  const row = "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm text-label hover:bg-surface-2";
+  const link = (item: TimelineItem, single = false) => (
+    <ItemTarget key={item.id} item={item} actions={actions} className={row}>
+      {single && label}
+      <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{item.title}</span>
+      <ChevronRight size={16} strokeWidth={1.75} className="shrink-0 text-label-2" aria-hidden />
+    </ItemTarget>
+  );
+  return (
+    <section aria-label="Overdue items" className="mb-2 rounded-lg border border-sep">
+      {items.length === 1 ? link(items[0], true) : (
+        <details className="group/overdue">
+          <summary className={row + " cursor-pointer list-none [&::-webkit-details-marker]:hidden"}>
+            {label}
+            <span className="min-w-0 flex-1 truncate font-medium">View all</span>
+            <ChevronRight size={16} strokeWidth={1.75} className="shrink-0 text-label-2 group-open/overdue:rotate-90" aria-hidden />
+          </summary>
+          <div className="divide-y divide-sep border-t border-sep">{items.map(item => link(item))}</div>
+        </details>
+      )}
+    </section>
   );
 }
