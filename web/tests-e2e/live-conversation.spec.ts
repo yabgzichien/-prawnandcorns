@@ -853,3 +853,28 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect(page.getByRole("status").filter({ hasText: "Study sessions confirmed and saved" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm & save", exact: true })).toHaveCount(0);
 });
+
+test("Live plans a new Moodle assignment and revises before saving", async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date("2026-12-19T19:31:00+08:00"));
+  const { ask, responses, reply, send } = await mockLiveTools(page);
+  await openAssistant(page);
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  await expect.poll(() => responses.schedule?.classes).toBeTruthy();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}").studySessions ?? []);
+  ask("first", "I just got a new assignment on Moodle");
+  await expect.poll(() => responses.first?.answer, { timeout: 12000 }).toMatch(/Group Presentation Slides.*23:59.*180 minutes.*20:00/i);
+  ask("estimate", "I don't know how to estimate. Shouldn't you estimate it?");
+  await expect.poll(() => responses.estimate?.pendingAction).toBeTruthy();
+  ask("adjust", "Make it 45 minutes");
+  await expect.poll(() => responses.adjust?.answer).toMatch(/45 minutes/);
+  expect(await saved()).toHaveLength(0);
+  await info.attach("Tool proposals", { body: JSON.stringify(responses, null, 2), contentType: "application/json" });
+  reply("approved", "adjust", "yes");
+  await expect.poll(() => responses.approved?.ok).toBe(true);
+  const sessions = await saved();
+  expect(sessions).toHaveLength(1);
+  expect(Date.parse(sessions[0].end) - Date.parse(sessions[0].start)).toBe(45 * 60000);
+  send({ serverContent: { outputTranscription: { text: responses.approved.feedback }, turnComplete: true } });
+  await expect(page.getByRole("status").filter({ hasText: "Study sessions confirmed" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("confirmed.png") });
+});

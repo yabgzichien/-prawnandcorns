@@ -127,6 +127,7 @@ export type Assignment = {
   note?: string;
   /** Publisher recorded by the fictional source, if known. */
   publishedBy?: string;
+  publishedAt?: string;
 };
 
 const seededAssignments: Assignment[] = [

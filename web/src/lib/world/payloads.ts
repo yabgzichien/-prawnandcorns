@@ -48,6 +48,7 @@ export function moodleAssignments(world: World) {
           duedate: unixSeconds(a.due),
           grade: a.weight, // share of the final grade, in percent
           activitytype: a.type, // extra field, not in real Moodle
+          publishedat: a.publishedAt,
           publishedby: a.publishedBy, // fictional source metadata, not a standard Moodle field
           submissionstatus: submissionStatus(a.status), // real Moodle needs a second call for this
         })),

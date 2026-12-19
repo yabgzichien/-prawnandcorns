@@ -39,7 +39,7 @@ export function normalizeMoodle(input: { courses: MoodleCourses; assignments: Mo
       items.push({
         id: `moodle:deadline:${id}`, source: "moodle", kind: "deadline",
         courseId: courseIdFromMoodle(a.course) ?? "", courseCode: courseOf.get(a.course)?.shortname ?? course.shortname,
-        ...courseDetails(a.course), publishedBy: a.publishedby,
+        ...courseDetails(a.course), publishedBy: a.publishedby, ...(a.publishedat && { publishedAt: a.publishedat }),
         title: a.name, due: isoFromUnix(a.duedate), weight: a.grade,
         activity: ACTIVITY[a.activitytype] ?? "Submission", submission, submitted: submission === "submitted",
       } satisfies DeadlineItem);

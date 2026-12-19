@@ -68,6 +68,7 @@ import { buildProactiveChat, parseDelivered, PROACTIVE_CHAT_KEY } from "@/lib/sy
 import { readHabits } from "@/lib/habits";
 import { dismissAction, parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
 import type { Notification } from "@/lib/notifications";
+import { liveAssignment, type AssignmentTurn } from "@/lib/live-assignment";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
 import { controlVoiceScreen } from "./voiceScreen";
@@ -1776,7 +1777,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat]);
 
+  const assignmentTurn = useRef<AssignmentTurn | undefined>(undefined);
   const resetVoiceArtifacts = useCallback(() => {
+    assignmentTurn.current = undefined;
     lastVoiceBooking.current = undefined;
     voiceAction.current = null;
     voiceSaved.current = new Map();
@@ -1806,7 +1809,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     setLiveConversationId(activeConv.id);
   };
 
-  const handleVoiceTurnComplete = useCallback(() => {
+  const handleVoiceTurnComplete = useCallback((turn: LiveTurn) => {
+    // The model may ask for effort before ever invoking a tool.
+    if (!turn.interrupted && !voiceAction.current && !assignmentTurn.current) {
+      assignmentTurn.current = liveAssignment(turn.user, ctxRef.current)?.context;
+    }
     const bucket = voiceArtifactsRef.current;
     bucket.byTurn.push(bucket.pending);
     bucket.pending = { cards: [], tools: [] };
@@ -1868,7 +1875,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     return { ok: true, source: "fictional_demo", savedInBrowser: false, minimizedInCorner: true, feedback: preview.feedback };
   }, []);
 
-  const applyVoiceResult = useCallback((result: { text: string; cards: AgentCard[]; tools: ChatToolRow[] }, request = "") => {
+  const applyVoiceResult = useCallback((result: { text: string; cards: AgentCard[]; tools: ChatToolRow[] }, request = "", studySummary?: string) => {
     const guidedCard = result.cards.find((c): c is Extract<AgentCard, { kind: "guided-questions" }> => c.kind === "guided-questions");
     const guided = guidedCard && typeof guidedCard.request?.original === "string" ? prepareGuidedCommunication(guidedCard.request.original) : null;
     const modelCard = result.cards.find((c): c is Extract<AgentCard, { kind: "model-questions" }> => c.kind === "model-questions");
@@ -1907,6 +1914,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const actionId = crypto.randomUUID();
     const candidates = actionCards.map(card => prepareVoiceAction(card, voiceSources, actionId, request)).filter(a => a !== null);
     const action = candidates.length === 1 ? candidates[0] : null;
+    if (action?.card.kind === "study-plan" && studySummary) action.summary = studySummary;
     const places = actionCards.filter(card => card.kind === "room");
     if (!candidates.length && places.length === 1) {
       voiceAction.current = null;
@@ -1980,6 +1988,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const request = heard && (clockAnswer(heard) || isRoomChange(heard) || parseRoomRequest(heard).isRoomRequest) ? heard : supplied;
     if (!request || request.length > 1200) {
       return { error: "Provide a student request between 1 and 1200 characters." };
+    }
+    const plan = liveAssignment(heard || request, ctxRef.current, assignmentTurn.current);
+    assignmentTurn.current = plan?.context;
+    if (plan) {
+      const cards: AgentCard[] = plan.proposal ? [{ kind: "study-plan", proposal: plan.proposal }] : [];
+      return applyVoiceResult({ text: plan.answer, cards, tools: [] }, request, plan.answer);
     }
     const answer = clockAnswer(request);
     if (answer) return { source: "Asia/Kuala_Lumpur", answer };
