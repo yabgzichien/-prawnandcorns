@@ -13,6 +13,7 @@ test("timetable selection and week mode follow the visible view", async ({page})
   await input.fill("Show my classes tomorrow"); await input.press("Enter");
   await page.getByRole("button",{name:"Open timetable",exact:true}).first().click();
   await expect(page).toHaveURL(/\/workspace\?task=/);
+  await page.getByRole("tab",{name:"Day",exact:true}).click();
   await page.getByRole("tab",{name:/Fri/}).click();
   const dock=page.getByRole("form",{name:"Academic assistant dock"});
   await dock.getByRole("textbox").fill("What day is this?");

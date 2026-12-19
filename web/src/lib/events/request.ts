@@ -34,6 +34,7 @@ export type EventRequest = {
   participants: number;
   /** "3 classrooms" */
   roomCount: number;
+  setupMinutes?: number;
   /** The message asks for a room, even if it does not say how many. */
   wantsRooms: boolean;
   venueIds: string[];
@@ -180,9 +181,10 @@ export function draftFromRequest(req: EventRequest, others: readonly EventApplic
   const end = isTime(req.end) ? req.end : "22:00";
   const lines: EventLine[] = [];
 
-  // rooms: the ones named, then enough free ones to hold everybody. Set up time is added in front of the event.
+  // rooms: the ones named, then enough free ones to hold everybody. Only include setup the student requested.
   const eventMinutes = toMinutes(start);
-  const roomStart = eventMinutes >= 9 * 60 ? toHhmm(Math.floor((eventMinutes - 60) / 60), eventMinutes % 60) : start;
+  const from = eventMinutes - (req.setupMinutes ?? 0);
+  const roomStart = from >= 0 && from < eventMinutes ? toHhmm(Math.floor(from / 60), from % 60) : start;
   let chosen = req.venueIds.filter((id) => VENUE_BY_ID[id]);
   if (chosen.length === 0 && req.roomCount > 0 && date) {
     const target = Math.max(1, Math.ceil((req.participants || req.roomCount) / req.roomCount));

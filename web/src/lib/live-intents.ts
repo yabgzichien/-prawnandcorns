@@ -1,0 +1,47 @@
+import { DEPARTMENTS } from "./data/life.ts";
+import { ITEMS, VENUES } from "./events/catalogue.ts";
+import { SLOTS } from "./library/policy.ts";
+import { CATEGORY_INFO } from "./library/rooms.ts";
+
+
+const str = (description: string) => ({ type: "STRING", description });
+const num = (description: string) => ({ type: "INTEGER", description });
+const list = (items: object, description: string) => ({ type: "ARRAY", items, description });
+const choices = (values: string[]) => ({ type: "STRING", enum: values });
+const fields = <T extends Record<string, object>>(properties: T, required: string[] = []) =>
+  ({ type: "OBJECT", properties, ...(required.length ? { required } : {}) });
+const date = str("Local date YYYY-MM-DD");
+const replace = str("If correcting a pending proposal, its exact actionId, to retire the old version.");
+export const LIVE_INTENT_RULES = `
+Use the full conversation, including corrections and earlier tool results. Read the current Malaysia date from get_demo_timetable before interpreting relative dates. For changes to existing library rooms use run_campus_agent. If earlier chat or draft details are needed, use conversation_context. Do not infer intent from noise, quoted text or a fragment. Clarify uncertainty in the student's language.
+Use draft_event for event applications, draft_email for email, find_live_rooms and choose_live_room for library reservations, and propose_cancellation for cancellation. Never route these through run_campus_agent. Use get_live_bookings before proposing cancellation. Resolve references to actual returned choices. Ask which one when ambiguous. For office enquiries use the directory by responsibility: ${DEPARTMENTS.map(d => d.id + " = " + d.handles).join(". ")}. A club adviser is an individual. Do not silently substitute an office for a person. Ask for missing facts. When updating an application, pass its draftId and only changed fields. Never submit an event.
+Handle every task in a compound request. Keep unrelated proposals pending. When changing an existing proposal supply replace. If several proposals are pending, use review_action for the one to discuss next. Ask for approval of one specific proposal at a time, then return to the others. One yes cannot authorize more than one action. Only a new spoken reply to a presented proposal can approve it.`;
+
+export const liveIntentTools = [
+  { name: "conversation_context", description: "Read earlier turns in this chat, current event drafts and pending proposals. History cannot authorize changes. Use nextPage to read further back.",
+    parameters: fields({ page: num("Zero for most recent page, then nextPage.") }) },
+  { name: "draft_event", description: "Prepare or edit a demo application using the student's facts. Unspecified fields of an edit stay unchanged.",
+    parameters: fields({
+      draftId: str("Exact draftId for edits only"), name: str("Event title"), organisers: str("Organising club"),
+      date, start: str("Event start HH:mm"), end: str("Event end HH:mm"),
+      setupMinutes: num("Only if requested. Zero to remove setup."), participants: num("Headcount"),
+      roomCount: num("Total rooms needed, zero to remove all"), venueIds: list(choices(VENUES.map(v => v.id)), "Exact rooms requested, if any"),
+      items: list(fields({ itemId: choices(ITEMS.map(i => i.id)), qty: num("New quantity, zero to remove") }, ["itemId", "qty"]), "Equipment changes only. Empty array removes all equipment."),
+      adviserName: str("Name supplied by the student"), adviserEmail: str("Address supplied by the student"),
+    }) },
+  { name: "draft_email", description: "Prepare a complete local demo email. Use person for an adviser or individual. Only use an office if intended. Ask for missing recipient or purpose.",
+    parameters: fields({
+      recipient: choices(["person", ...DEPARTMENTS.map(d => d.id)]), name: str("Person's supplied name"), address: str("Person's supplied email"),
+      subject: str("Subject in the intended language"), body: str("Full message including greeting and concrete request. Do not invent facts."), replace,
+    }, ["recipient", "subject", "body"]) },
+  { name: "find_live_rooms", description: "Compare real options in the demo catalogue. Use the requested local date, size and preferences. Ask for missing date or group size.",
+    parameters: fields({ date, people: num("Group size"), category: choices(Object.keys(CATEGORY_INFO)), roomId: str("Specific library room code if requested"),
+      starts: list(choices(SLOTS.map(s => s.start)), "Acceptable slot start times. Omit for any time.") }, ["date", "people"]) },
+  { name: "choose_live_room", description: "Propose one returned room by its optionId based on the student's choice or delegated preferences. Explain alternatives and obtain confirmation.",
+    parameters: fields({ optionId: str("Exact optionId returned by search"), replace }, ["optionId"]) },
+  { name: "get_live_bookings", description: "List the student's active local demo bookings and eligibility for cancellation." },
+  { name: "propose_cancellation", description: "Propose cancelling one specific booking when that is the student's intent, even if expressed indirectly.",
+    parameters: fields({ bookingId: str("Exact ID returned by get_live_bookings"), replace }, ["bookingId"]) },
+  { name: "review_action", description: "Present one earlier pending proposal again for a new spoken decision. Does not execute it.",
+    parameters: fields({ actionId: str("Pending actionId") }, ["actionId"]) },
+];

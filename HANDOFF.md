@@ -406,6 +406,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 19 Dec 2026, Integrate contextual Live actions with main
+
+- Kept saved booking checks for switches, assignment estimates and the Malaysia clock. Live selects returned room options by ID. An assignment revision replaces the matching proposal while other tasks stay pending. The timetable tool uses the dates already shifted by nextWeek.
+- Updated the Live browser fixtures to exercise explicit room selection, day view and tomorrow's availability. npm test passed 816 tests with 3 skipped. Lint passed with 9 warnings. Production build passed. All 37 cases passed across five Live Chromium suites with simulated audio and model responses. The full browser suite was not rerun on this revision. Existing CI configuration is unchanged. No real microphone or paid provider call.
+
 ### 2026-12-19 Same-call library changes without maintenance
 
 Use an explicit Live tool intent and resolve references against saved upcoming bookings. Passing the request through general room search can lose the original date and party. Check a normal booking, unrelated turn, replacement, refusal, availability failure and final saved state with simulated Live frames. Keep the existing confirmation gate and single snapshot write.
@@ -422,11 +428,23 @@ Use an explicit Live tool intent and resolve references against saved upcoming b
 - First npm test ran 807 passing and 3 skipped. Final assignment and Live protocol subset passed 17 tests. TypeScript emitted no diagnostics during development. Changed-file ESLint had three existing AgentPanel warnings and no errors. The targeted Playwright test passed in installed full Chromium using a longer startup timeout and simulated Live tools. The fixed browser clock produced a DailyBriefing hydration warning. No remote Gemini, real Moodle, phone, full browser suite, production build or release verification.
 
 
+### 19 Dec 2026, Context-aware Live campus requests
+
+- web/src/lib/live-intents.ts, live-tasks.ts, live-protocol.ts, voice-campus-tools.ts and events/request.ts now handle multilingual structured requests from the ongoing Live session, on-demand redacted history from this chat, dated timetable results, room choices and cancellation by verified ID. Club matters still route to ECA. A named individual needs a student-supplied address. Venue start follows event start unless setup is requested. The shared draft builder also drops implicit setup for offline drafts.
+- web/src/lib/agent.ts and live-client.ts, web/src/components/agent/AgentPanel.tsx, LiveConversation.tsx, Cards.tsx and voiceAction.ts support independent proposals, revision, a fresh spoken decision for just one displayed item and local-only execution. Updated docs/ux/DECISIONS.md, web/tests/{events,live-protocol,live-tasks}.test.ts and web/tests-e2e/live-conversation.spec.ts. Keep the existing offline text parser for non-Live use.
+- npm test including copy checks passed 775 with 3 skips, TypeScript noEmit passed, lint reported zero errors and nine warnings. Five targeted Chromium cases passed, including desktop and mobile widths, after updating the legacy event fixture and scoping the receipt assertion to the call. Evidence in ../voice-evidence/context8-final. No live Gemini, physical phone, other browser, full E2E or production build evaluation. No deployment.
+
+
+### 19 Dec 2026, Contextual Live hangup and startup
+
+- In web/src/lib/live-protocol.ts, live-client.ts and web/src/components/agent/LiveConversation.tsx, Live now requests end_call from conversational intent across languages. No phrase matching. Wait for student transcription, completed turn and playback, cancel on interruption and return the transcript to chat. Bound availability checks to eight seconds with retry. Load capture code alongside mic access and token setup while retaining the permission gate.
+- Updated docs/ux/DECISIONS.md, web/tests/live-protocol.test.ts and web/tests-e2e/live-conversation.spec.ts. npm test passed 771, skipped 3, including the copy check. TypeScript noEmit passed. ESLint reported zero errors and ten warnings, including one in the temporary runner moved outside the repo. Four targeted local Chromium tests passed with simulated Live and audio, including retry, delayed capture, interruption, transcript and mic release. Evidence in ../voice-evidence/context-end. No live model, physical phone, other browser, full E2E, production build, deployment or production timing validation.
+
 ### 19 Dec 2026, Voice and chat calendar confirmation
 
 - AgentPanel, voiceAction, live-protocol, RoomsCard, LibraryView and LibraryWorkspace share timed conflicts from library/overlap and the dashboard timeline. Recheck pending changes before asynchronous room writes. Keep the original reservation if a move fails.
 - ToolPage, MasterCalendar and LiveConversation show the saved day and keep the call active. Plans parsing handles spoken time punctuation. Tests cover conflict disclosure, decline and confirmation, room changes, study plans and map continuity.
-- Copy check passed. After integrating #58, #59, #61 and #62, unit suite passed 814 with 3 skipped. Lint had 9 existing warnings and no errors. Production build passed. Eight targeted full Chromium cases passed including desktop and mobile widths with simulated Live tools. Venue microphone, other browsers and production voice remain unverified at commit time.
+- Copy check passed. With main through 1bd3304, unit suite passed 818 with 3 skipped. Lint had 9 existing warnings and no errors. Production build passed. Ten targeted full Chromium cases passed including desktop and mobile widths with simulated Live tools. Venue microphone, other browsers and production voice remain unverified at commit time.
 
 ### 19 Dec 2026, Resolve spoken directions by route intent
 

@@ -34,6 +34,8 @@ test("inline map tracks and clears destination", async ({ page }) => {
 });
 test("inline library selection requires confirmation", async ({ page }) => {
   await open(page, "Bookings"); const tool = page.getByRole("region", { name: "Bookings page" });
+  // Select tomorrow even when today's last slot has already started.
+  await tool.getByRole("tab", { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) / }).first().click();
   const option = tool.getByRole("button", { name: /, available$/ }).first(); const name = await option.getAttribute("aria-label"); await option.click();
   await expect(tool.getByRole("button", { name: "Confirm booking" })).toBeEnabled(); await ask(page, "Where is this room?");
   await expect(page.getByText(new RegExp("The currently selected room is " + name!.split(",")[0]))).toBeVisible();

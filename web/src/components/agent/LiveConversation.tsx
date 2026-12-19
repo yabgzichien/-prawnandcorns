@@ -40,7 +40,7 @@ function BookingReceipt({ booking }: { booking: RoomOption }) {
   );
 }
 
-export function LiveConversation({ callTranscript, callBar, callAudio, temporary, initialProfile, studentFirst, activeQuestion = null, toolOverlay = false, minimized = false, onMinimizedChange, onClose, onCampusTool, onTurnComplete, onAnswerQuestion }: { callTranscript: HTMLDivElement | null; callBar: HTMLDivElement | null; callAudio: AudioContext | null; temporary: boolean; initialProfile: AgentProfile; studentFirst: string; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; toolOverlay?: boolean; minimized?: boolean; onMinimizedChange?: (minimized: boolean) => void; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: (turn: LiveTurn) => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | { pendingAction: { actionId: string; summary: string } } | null> }) {
+export function LiveConversation({ callTranscript, callBar, callAudio, temporary, initialProfile, studentFirst, activeQuestion = null, toolOverlay = false, minimized = false, onMinimizedChange, onClose, onCampusTool, onDiscard, onTurnComplete, onAnswerQuestion }: { callTranscript: HTMLDivElement | null; callBar: HTMLDivElement | null; callAudio: AudioContext | null; temporary: boolean; initialProfile: AgentProfile; studentFirst: string; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; toolOverlay?: boolean; minimized?: boolean; onMinimizedChange?: (minimized: boolean) => void; onClose: (turns: LiveTurn[]) => void; onDiscard: (id: string) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal, heard?: string[]) => object | Promise<object>; onTurnComplete?: (turn: LiveTurn) => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | { pendingAction: { actionId: string; summary: string } } | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const visual = useRef<HTMLDivElement>(null);
   const levelRef = useRef(0);
@@ -54,12 +54,14 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
   const [receipt, setReceipt] = useState("");
   const client = useRef<LiveClient | null>(null);
   const turns = useRef<LiveTurn[]>([]);
+  const spoken = useRef("");
   const connectedAt = useRef<number | null>(null);
   const hangupTonePlayed = useRef(false);
   const pendingTools = useRef(0);
   const [status, setStatus] = useState<LiveStatus | "idle">("idle");
   const [toolBusy, setToolBusy] = useState(false);
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [checkAttempt, setCheckAttempt] = useState(0);
   const [deploymentDisabled, setDeploymentDisabled] = useState(false);
   const [notice, setNotice] = useState("");
   const [muted, setMuted] = useState(false);
@@ -86,6 +88,7 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
       el.showModal();
     }
     // A newly opened campus dialog takes the top layer on narrow screens.
+    return () => { if (el.open) el.close(); };
   }, [minimized, toolOverlay, callBar]);
 
   useEffect(() => {
@@ -125,15 +128,20 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
           hangupTonePlayed.current = true;
           playCallTone("end");
         }
+        if (next === "ended" && !message) { onClose(turns.current.slice()); return; }
         setStatus(next);
         if (message) setNotice(message);
       },
-      onTranscript: (user, assistant) => setTranscript({ user, assistant }),
+      onDiscard,
+      onTranscript: (user, assistant) => {
+        spoken.current = user;
+        setTranscript({ user, assistant });
+      },
       onTool: async (name, args, signal) => {
         pendingTools.current += 1;
         setToolBusy(true);
         try {
-          return await campusTool.current(name, args, signal);
+          return await campusTool.current(name, args, signal, [...turns.current.map(t => t.user), spoken.current]);
         } finally {
           pendingTools.current = Math.max(0, pendingTools.current - 1);
           if (pendingTools.current === 0) setToolBusy(false);
@@ -155,24 +163,35 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
   };
   const dial = useEffectEvent(() => start(callAudio));
   useEffect(() => {
-    const el = dialog.current;
     const abort = new AbortController();
-    void fetch("/api/live-token", { cache: "no-store", signal: abort.signal })
-      .then(response => response.json())
+    void fetch("/api/live-token", { cache: "no-store", signal: AbortSignal.any([abort.signal, AbortSignal.timeout(8000)]) })
+      .then(response => {
+        if (!response.ok) throw new Error("Live check failed");
+        return response.json();
+      })
       .then(result => {
         if (abort.signal.aborted) return;
         setConfigured(result.configured === true);
         setDeploymentDisabled(result.reason === "deployment_disabled");
         if (result.configured === true) dial();
       })
-      .catch(() => { if (!abort.signal.aborted) setConfigured(false); });
+      .catch(() => {
+        if (abort.signal.aborted) return;
+        setConfigured(false);
+        setNotice("Could not check voice availability. Please try again.");
+      });
     return () => {
       abort.abort();
       client.current?.dispose();
       client.current = null;
-      if (el?.open) el.close();
     };
-  }, []);
+  }, [checkAttempt]);
+
+  const retryCheck = () => {
+    setNotice("");
+    setConfigured(null);
+    setCheckAttempt(attempt => attempt + 1);
+  };
 
   const close = () => {
     const shouldPlayEndTone = !checking && busy && !hangupTonePlayed.current;
@@ -280,7 +299,7 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
       </div>}
 
       <footer className="live-call-footer">
-        {configured === false && <p className="live-call-notice" role="alert">{deploymentDisabled ? "Voice calling is not enabled on this deployment. You can still use text chat." : "Voice is unavailable. Close this window to continue in text chat."}</p>}
+        {configured === false && !notice && <p className="live-call-notice" role="alert">{deploymentDisabled ? "Voice calling is not enabled on this deployment. You can still use text chat." : "Voice is unavailable. Close this window to continue in text chat."}</p>}
         {proposal && busy ? <div className="live-call-proposal" role="status" aria-atomic="true">
           <strong>{proposal}</strong>
         </div> : booking ? <BookingReceipt booking={booking} /> : receipt && <p className="live-call-notice" role="status">{receipt}</p>}
@@ -290,7 +309,7 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
           <button type="button" aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={muted} disabled={checking} onClick={toggleMute} className="press live-call-control"><span className="live-call-controlCircle">{muted ? <MicOff size={22} strokeWidth={1.75} aria-hidden="true"/> : <Mic size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{muted ? "Unmute" : "Mute"}</span></button>
           <button type="button" aria-label="Toggle captions" aria-pressed={captions} data-captions-state={captions ? "on" : "off"} onClick={() => { followCaption.current = true; setCaptions(!captions); updateProfile({ ...profile, captions: !captions }); }} className="press live-call-control"><span className="live-call-controlCircle">{captions ? <Captions size={22} strokeWidth={1.75} aria-hidden="true"/> : <CaptionsOff size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{captions ? "Captions on" : "Captions off"}</span></button>
           <button type="button" aria-label="End call" onClick={close} className="press live-call-control live-call-controlEnd"><span className="live-call-controlCircle"><PhoneOff size={23} strokeWidth={1.75} aria-hidden="true"/></span><span>End call</span></button>
-        </div> : <button type="button" disabled={editing} onClick={configured ? () => start() : close} className="press btn btn-primary live-call-startBtn w-full disabled:opacity-40">{configured && <Phone size={20} strokeWidth={1.75} aria-hidden="true"/>}{!configured ? "Back to chat" : status === "ended" ? "Start another call" : "Retry call"}</button>}
+        </div> : <button type="button" disabled={editing} onClick={configured ? () => start() : notice ? retryCheck : close} className="press btn btn-primary live-call-startBtn w-full disabled:opacity-40">{configured && <Phone size={20} strokeWidth={1.75} aria-hidden="true"/>}{!configured ? (notice ? "Retry call" : "Back to chat") : status === "ended" ? "Start another call" : "Retry call"}</button>}
         {busy && temporary && <p className="live-call-footnote">Temporary chat</p>}
       </footer>
     </div>

@@ -30,17 +30,22 @@ test("unconfigured Live shows setup guidance and does not start a call", async (
   await expect(dialog).toHaveCount(0);
 });
 
-test("mocked audio pipeline streams, mutes, interrupts and returns transcript to Chat", async ({ page }) => {
-  await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  let starts = 0;
-  page.on("request", request => {
-    if (request.url().endsWith("/api/live-token") && request.method() === "POST") starts++;
+test("Live retries a failed availability check without reserving a call", async ({ page }) => {
+  let checks = 0;
+  await page.route("**/api/live-token", route => {
+    expect(route.request().method()).toBe("GET");
+    if (++checks === 1) return route.fulfill({ status: 503 });
+    return route.fulfill({ json: { configured: false } });
   });
-  let audioCount = 0;
-  let socketClosed = false;
-  let streamEnded = false;
-  let toolResult: Record<string, unknown> | undefined;
+  await openAssistant(page);
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  await dialog.getByRole("button", { name: "Retry call" }).click();
+  await expect(dialog.getByText(/Voice is unavailable/)).toBeVisible();
+  expect(checks).toBe(2);
+});
+
+async function mockLiveAudio(page: Page) {
   // Headless macOS can leave AudioContext.resume pending. Exercise the actual
   // WebSocket client and UI with deterministic WebAudio and microphone adapters.
   await page.addInitScript(() => {
@@ -54,7 +59,7 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
     class FakeContext {
       destination = {};
       currentTime = 0;
-      audioWorklet = { addModule: async () => {} };
+      audioWorklet = { addModule: async () => { if (location.search === "?delayCapture") await new Promise(resolve => document.addEventListener("capture-ready", resolve, { once: true })); } };
       resume = async () => {};
       close = async () => {};
       createAnalyser() { return { fftSize: 256, connect() {}, disconnect() {}, getFloatTimeDomainData(samples: Float32Array) { samples.fill(.18); } }; }
@@ -62,7 +67,7 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
       createBuffer(_channels: number, length: number, rate: number) {
         return { duration: length / rate, getChannelData: () => new Float32Array(length) };
       }
-      createBufferSource() { return { buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() { Object.defineProperty(window, "__playbackStopped", { value: true, configurable: true }); } }; }
+      createBufferSource() { return { buffer: null, onended: null, connect() {}, disconnect() {}, start() { document.addEventListener("finish-audio", () => (this.onended as (() => void) | null)?.(), { once: true }); }, stop() { Object.defineProperty(window, "__playbackStopped", { value: true, configurable: true }); } }; }
     }
     class FakeWorklet {
       private tick: ReturnType<typeof setInterval>;
@@ -74,6 +79,76 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
     Object.defineProperty(window, "AudioContext", { value: FakeContext, configurable: true });
     Object.defineProperty(window, "AudioWorkletNode", { value: FakeWorklet, configurable: true });
   });
+}
+
+test("Live overlaps capture loading with token setup and closes after the final goodbye audio", async ({ page }, testInfo) => {
+  await mockLiveAudio(page);
+  let posts = 0;
+  await page.route("**/api/live-token", route => {
+    if (route.request().method() === "POST") posts++;
+    return route.fulfill({ json: { configured: true, token: "test", model: "test" } });
+  });
+  let send!: (content: object) => void;
+  let requestEnd!: (id: string) => void;
+  let acknowledged = "";
+  let closed = false;
+  await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
+    ws.onClose(() => { closed = true; });
+    requestEnd = id => ws.send(JSON.stringify({ toolCall: { functionCalls: [{ id, name: "end_call" }] } }));
+    send = content => ws.send(JSON.stringify({ serverContent: content }));
+    ws.onMessage(raw => {
+      const message = JSON.parse(String(raw));
+      const result = message.toolResponse?.functionResponses[0];
+      if (result?.response.ok) acknowledged = result.id;
+      if (message.setup) ws.send(JSON.stringify({ setupComplete: {} }));
+    });
+  });
+  await page.goto("/?delayCapture");
+  await showAssistant(page);
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  await expect.poll(() => posts).toBe(1);
+  await page.evaluate(() => document.dispatchEvent(new Event("capture-ready")));
+  const orb = dialog.locator("[data-live-orb]");
+  await expect(orb).toHaveAttribute("data-phase", "listening");
+  const audio = { parts: [{ inlineData: { mimeType: "audio/pcm", data: "AAAAAA==" } }] };
+  send({ inputTranscription: { text: "By the way, what classes do I have?" }, outputTranscription: { text: "Math." }, turnComplete: true });
+  send({ inputTranscription: { text: "Why did you say bye bye?" }, outputTranscription: { text: "Sorry." }, turnComplete: true });
+  send({ inputTranscription: { text: "Please disconnect." } });
+  requestEnd("first");
+  await expect.poll(() => acknowledged).toBe("first");
+  send({ modelTurn: audio, turnComplete: true });
+  await expect(orb).toHaveAttribute("data-phase", "speaking");
+  send({ interrupted: true, turnComplete: true });
+  await expect(orb).toHaveAttribute("data-phase", "listening");
+  send({ inputTranscription: { text: "我先去上课了，" } });
+  send({ inputTranscription: { text: "今天就聊到这吧。" } });
+  requestEnd("second");
+  await expect.poll(() => acknowledged).toBe("second");
+  send({ outputTranscription: { text: "Bye Alex. Take care!" }, modelTurn: audio, turnComplete: true });
+  await expect(orb).toHaveAttribute("data-phase", "speaking");
+  expect(closed).toBe(false);
+  await page.screenshot({ path: testInfo.outputPath("farewell.png") });
+  await page.evaluate(() => document.dispatchEvent(new Event("finish-audio")));
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => closed).toBe(true);
+  await expect(page.getByText("Bye Alex. Take care!", { exact: true }).last()).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __liveTracks: MediaStreamTrack[] }).__liveTracks[0].readyState)).toBe("ended");
+  await page.screenshot({ path: testInfo.outputPath("returned.png") });
+});
+
+test("mocked audio pipeline streams, mutes, interrupts and returns transcript to Chat", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  let starts = 0;
+  page.on("request", request => {
+    if (request.url().endsWith("/api/live-token") && request.method() === "POST") starts++;
+  });
+  let audioCount = 0;
+  let socketClosed = false;
+  let streamEnded = false;
+  let toolResult: Record<string, unknown> | undefined;
+  await mockLiveAudio(page);
   await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
     ws.onClose(() => { socketClosed = true; });
     ws.onMessage(raw => {
@@ -439,7 +514,9 @@ test("voice run_campus_agent runs full agent tools and surfaces interactive card
   await expect.poll(() => toolResult?.source, { timeout: 20000 }).toBe("fictional_demo");
   expect(toolResult?.requiresConfirmationInChat).toBe(false);
   expect(Array.isArray(toolResult?.cardsPrepared) && (toolResult.cardsPrepared as string[]).includes("rooms")).toBe(true);
-  await expect(dialog.locator(".live-call-proposal")).toBeVisible();
+  expect(toolResult?.pendingAction).toBeUndefined();
+  expect((toolResult?.availableRooms as unknown[]).length).toBeGreaterThan(1);
+  await expect(dialog.locator(".live-call-proposal")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: /review in chat/i })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("call-without-review.png") });
   await dialog.getByRole("button", { name: "Minimize voice call" }).click();
@@ -589,7 +666,7 @@ async function mockLiveTools(page: Page) {
     Object.defineProperty(window, "AudioContext", { value: FakeContext, configurable: true });
     Object.defineProperty(window, "AudioWorkletNode", { value: FakeWorklet, configurable: true });
   });
-  let send: (frame: object) => void;
+  let send!: (frame: object) => void;
   await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
     send = frame => ws.send(JSON.stringify(frame));
     ws.onMessage(raw => {
@@ -683,13 +760,20 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect.poll(() => dialog.getByLabel("Live transcript").evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(2);
   await page.screenshot({ path: testInfo.outputPath("long-caption.png") });
   const directions = "I'm lost near the library. How do I walk to Block A1?";
-  const workshop = "Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club workshop on 10 December from 4pm to 8pm for 50 people";
-  ask("workshop", workshop);
+  const workshop = "Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club workshop on 28 December from 4pm to 8pm for 50 people";
+  ask("legacy-workshop", workshop);
+  await expect.poll(() => responses["legacy-workshop"]?.error, { timeout: 15000 }).toContain("draft_event");
+  send({ toolCall: { functionCalls: [{ id: "workshop", name: "draft_event", args: {
+    name: "Cybersecurity Club workshop", organisers: "Cybersecurity Club", date: "2026-12-28",
+    start: "16:00", end: "20:00", participants: 50, roomCount: 2, items: [{ itemId: "plastic-chair", qty: 30 }],
+  } }] } });
   await expect.poll(() => responses.workshop?.cardsPrepared).toContain("event");
   send!({ serverContent: { inputTranscription: { text: workshop }, outputTranscription: { text: "Draft ready." }, turnComplete: true } });
   await dialog.getByRole("button", { name: "Minimize voice call" }).click();
   const draft = page.getByRole("region", { name: "Club event application ready to review" });
   await expect(draft).toContainText("30 x Plastic chair");
+  await expect(draft).not.toContainText("15:00");
+  await expect(draft).toContainText("16:00 to 20:00");
   await expect(draft).toContainText("Not submitted");
   await expect(draft.getByRole("button", { name: "Review and submit" })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("in-call-event.png") });
@@ -775,16 +859,24 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect(page.locator("[data-tool-page]")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Expand voice call" }).click();
   await expect(dialog).not.toHaveAttribute("data-minimized", "true");
-  const request = "Help me book a library study room for 2 people tomorrow afternoon";
+  const choose = async (id: string) => {
+    const search = id + "-search";
+    send({ toolCall: { functionCalls: [{ id: search, name: "find_live_rooms", args: { date: responses.schedule.tomorrow, people: 2, starts: ["13:00"] } }] } });
+    await expect.poll(() => responses[search]?.availableRooms).toBeTruthy();
+    const options = responses[search].availableRooms as { optionId: string; roomId: string }[];
+    expect(options.length).toBeGreaterThan(1);
+    expect(responses[search].pendingAction).toBeUndefined();
+    send({ toolCall: { functionCalls: [{ id, name: "choose_live_room", args: { optionId: options[1].optionId } }] } });
+  };
   const bookings = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}").bookings ?? []);
-  ask("decline", request);
+  await choose("decline");
   await expect.poll(() => responses.decline?.pendingAction).toBeTruthy();
   expect((responses.decline.pendingAction as {summary: string}).summary).toMatch(/Overlaps CST1103.*14:00 to 16:00.*Book anyway/);
   reply("refused", "decline", "不要", "decline");
   await expect.poll(() => responses.refused?.ok).toBe(false);
   expect(await bookings()).toHaveLength(0);
   send!({ serverContent: { outputTranscription: { text: "Nothing changed." }, turnComplete: true } });
-  ask("unavailable", request);
+  await choose("unavailable");
   await expect.poll(() => responses.unavailable?.pendingAction).toBeTruthy();
   await page.route("**/api/mock/library/rooms?*", route => route.fulfill({ status: 503 }), { times: 1 });
   reply("failed", "unavailable", "yes");
@@ -794,7 +886,7 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect(dialog.getByText(/did not answer/).first()).toBeVisible();
   expect(await bookings()).toHaveLength(0);
   send!({ serverContent: { outputTranscription: { text: responses.failed.error }, turnComplete: true } });
-  ask("find", request);
+  await choose("find");
   await expect.poll(() => responses.find?.pendingAction).toBeTruthy();
   send!({ serverContent: { outputTranscription: { text: "Shall I reserve this room for you?" } } });
   const caption = dialog.locator(".live-call-captionAnswer");
@@ -812,23 +904,23 @@ test("voice call minimizes to corner pill on map directions and books a library 
   reply("book", "find", "Yes, sir.");
   await expect.poll(() => responses.book?.ok).toBe(true);
   expect(responses.book.savedInBrowser).toBe(true);
-  const first = (responses.find.availableRooms as { roomId: string; date: string; slot: number }[])[0];
-  expect(await bookings()).toMatchObject([{ roomId: first.roomId, date: first.date, slot: first.slot }]);
-  await expect(page.getByLabel("Saved on this day")).toContainText(first.roomId);
+  const selected = (responses["find-search"].availableRooms as { roomId: string; date: string; slot: number }[])[1];
+  expect(await bookings()).toMatchObject([{ roomId: selected.roomId, date: selected.date, slot: selected.slot }]);
+  await expect(page.getByLabel("Saved on this day")).toContainText(selected.roomId);
   await expect(dialog).toHaveAttribute("data-minimized", "true");
   await page.screenshot({ path: testInfo.outputPath("room-dashboard.png") });
   await page.getByRole("button", { name: "Expand voice call" }).click();
-  await expect(dialog.getByRole("status").filter({ hasText: first.roomId })).toBeVisible();
-  const receipt = dialog.getByRole("status").filter({ hasText: first.roomId });
-  await expect(receipt).toContainText("Room " + first.roomId + " booked");
+  await expect(dialog.getByRole("status").filter({ hasText: selected.roomId })).toBeVisible();
+  const receipt = dialog.getByRole("status").filter({ hasText: selected.roomId });
+  await expect(receipt).toContainText("Room " + selected.roomId + " booked");
   const tomorrow = new Date(await page.evaluate(() => Date.now()) + 86_400_000);
   const timeZone = "Asia/Kuala_Lumpur";
-  expect(first.date).toBe(tomorrow.toLocaleDateString("en-CA", { timeZone }));
+  expect(selected.date).toBe(tomorrow.toLocaleDateString("en-CA", { timeZone }));
   const weekday = tomorrow.toLocaleDateString("en-GB", { timeZone, weekday: "short" });
   const date = tomorrow.toLocaleDateString("en-GB", { timeZone, day: "numeric", month: "short" });
   await expect(receipt).toContainText(weekday + ", " + date);
-  expect([2, 3]).toContain(first.slot);
-  const start = 9 + first.slot * 2;
+  expect([2, 3]).toContain(selected.slot);
+  const start = 9 + selected.slot * 2;
   await expect(receipt).toContainText(start + ":00 to " + (start + 2) + ":00");
   await expect(receipt).toContainText("saved in this browser only");
   await expect(dialog.getByRole("button", { name: /Review .*chat/ })).toHaveCount(0);
@@ -850,6 +942,17 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect.poll(() => responses.replay?.ok).toBe(false);
   expect(await bookings()).toHaveLength(1);
   send!({ serverContent: { outputTranscription: { text: "Already handled." }, turnComplete: true } });
+  send({ toolCall: { functionCalls: [{ id: "current", name: "get_live_bookings" }] } });
+  await expect.poll(() => responses.current?.bookings).toMatchObject([{ roomId: selected.roomId }]);
+  const bookingId = (responses.current.bookings as { id: string }[])[0].id;
+  send({ serverContent: { inputTranscription: { text: "I don't need this room anymore." } } });
+  send({ toolCall: { functionCalls: [{ id: "release", name: "propose_cancellation", args: { bookingId } }] } });
+  await expect.poll(() => responses.release?.pendingAction).toBeTruthy();
+  expect(await bookings()).toHaveLength(1);
+  reply("cancelled", "release", "Yes, release it.");
+  await expect.poll(() => responses.cancelled?.ok).toBe(true);
+  await expect.poll(bookings).toHaveLength(0);
+  send({ serverContent: { outputTranscription: { text: "Cancelled." }, turnComplete: true } });
   ask("plan", "Help me plan my week");
   await expect.poll(() => responses.plan?.pendingAction, { timeout: 15000 }).toBeTruthy();
   reply("save", "plan", "确认");
@@ -865,6 +968,73 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Study sessions confirmed and saved" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm & save", exact: true })).toHaveCount(0);
+});
+
+test("Live keeps separate proposals, reads edits and never applies a yes to another task", async ({ page }, testInfo) => {
+  await mockLiveAudio(page);
+  await page.route("**/api/live-token", route => route.fulfill({ json: { configured: true, token: "test", model: "test" } }));
+  type Proposal = { actionId: string; summary: string };
+  type Response = { ok?: boolean; draftId?: string; pendingAction?: Proposal; pendingActions?: Proposal[]; events?: { roomCount: number }[] };
+  const responses = new Map<string, Response>();
+  let send!: (data: object) => void;
+  await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
+    send = data => ws.send(JSON.stringify(data));
+    ws.onMessage(raw => {
+      const message = JSON.parse(String(raw));
+      if (message.setup) send({ setupComplete: {} });
+      for (const result of message.toolResponse?.functionResponses ?? []) responses.set(result.id, result.response);
+    });
+  });
+  await openAssistant(page);
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  await expect(dialog.locator("[data-live-orb]")).toHaveAttribute("data-phase", "listening");
+  async function call(id: string, name: string, args: object = {}) {
+    send({ toolCall: { functionCalls: [{ id, name, args }] } });
+    await expect.poll(() => responses.has(id)).toBe(true);
+    return responses.get(id)!;
+  }
+  const complete = (text: string, reply: string) => send({ serverContent: {
+    inputTranscription: { text }, outputTranscription: { text: reply }, turnComplete: true,
+  } });
+  const draft = await call("draft", "draft_event", { name: "Workshop", organisers: "Cybersecurity Club", date: "2026-12-28",
+    start: "16:00", end: "20:00", participants: 50, roomCount: 2, items: [{ itemId: "plastic-chair", qty: 30 }] });
+  expect(draft.draftId).toBeTruthy();
+  complete("Prepare the workshop.", "Draft ready.");
+  await call("edit", "draft_event", { draftId: draft.draftId, roomCount: 1 });
+  expect((await call("read", "conversation_context")).events?.[0].roomCount).toBe(1);
+  complete("One room please.", "Updated.");
+  const email = await call("mail", "draft_email", { recipient: "eca", subject: "Workshop", body: "请审核我们社团的活动申请。" });
+  expect(email.pendingAction?.summary).toContain("ECA Office");
+  complete("Write to ECA.", email.pendingAction!.summary);
+  const second = await call("mail2", "draft_email", { recipient: "finance", subject: "Fees", body: "Could you confirm my tuition fees?" });
+  expect(second.pendingActions).toHaveLength(2);
+  expect(second.pendingAction).toBeUndefined();
+  const finance = second.pendingActions!.find(p => p.actionId !== email.pendingAction!.actionId)!;
+  const presented = await call("present", "review_action", { actionId: finance.actionId });
+  complete("And ask Finance.", presented.pendingAction!.summary);
+  const approve = (id: string) => {
+    send({ serverContent: { inputTranscription: { text: "Yes." } } });
+    return call(id, "confirm_campus_action", { actionId: email.pendingAction!.actionId, reply: "Yes.", decision: "approve" });
+  };
+  expect((await approve("wrong")).ok).toBe(false);
+  const sent = () => page.evaluate(() => JSON.parse(localStorage.getItem("compass:sent-mail:v1") ?? "[]"));
+  expect(await sent()).toHaveLength(0);
+  send({ serverContent: { outputTranscription: { text: "No changes." }, turnComplete: true } });
+  const reviewed = await call("review", "review_action", { actionId: email.pendingAction!.actionId });
+  expect(reviewed.pendingAction).toEqual(email.pendingAction);
+  complete("Go back to the club one.", reviewed.pendingAction!.summary);
+  const saved = await approve("approved");
+  expect(saved.ok).toBe(true);
+  expect(saved.pendingActions).toEqual([finance]);
+  expect(await sent()).toMatchObject([{ to: { name: "ECA Office" } }]);
+  send({ serverContent: { outputTranscription: { text: "Saved in demo Sent." }, turnComplete: true } });
+  expect((await call("stale", "review_action", { actionId: email.pendingAction!.actionId })).ok).toBe(false);
+  await dialog.getByRole("button", { name: "End call", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Saved in demo Sent.", { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Club event application ready to review" })).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath("separate-tasks.png") });
 });
 
 test("Live plans a new Moodle assignment and revises before saving", async ({ page }, info) => {

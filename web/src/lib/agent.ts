@@ -103,7 +103,7 @@ export type AgentCard =
   | { kind: "schedule"; label: string; items: ClassSession[] }
   | { kind: "destination"; place: Place; room?: Room; walk: boolean }
   | { kind: "room"; room: Room; place: Place; navigate?: boolean; from?: string }
-  | { kind: "email"; draft: Draft; need: string; clarified?: boolean }
+  | { kind: "email"; draft: Draft; need: string; clarified?: boolean; structured?: boolean }
   | { kind: "guided-questions"; request: GuidedCommunication }
   | { kind: "model-questions"; request: ModelGuidedRequest }
   | { kind: "layout"; summary: string[]; before: WidgetPref[]; after: WidgetPref[] }
