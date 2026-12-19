@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 2026-12-19 Live room confirmation follow-up
+
+- A production voice replay showed that Gemini can repeat the same swap question without a new tool call. Ask for a fresh proposal and allow one matching clarification turn. A new approval is still required and the app checks availability again. The two browser widths exercise the two model behaviours.
+
+
 ### 2026-12-19 Malaysia clock and December 20 rehearsal
 
 - The fictional academic week starts Monday 14 December 2026. Calendar dates and related records moved forward three weeks together. For 21 to 27 December only ordinary weekly classes recur. The browser clock and Live tools use Malaysia time.
