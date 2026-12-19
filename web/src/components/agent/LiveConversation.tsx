@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { VoiceRing } from "voice-ring";
 import { useReducedMotion } from "motion/react";
-import { Captions, CaptionsOff, Mic, MicOff, Phone, PhoneOff, Settings2, X } from "lucide-react";
+import { Captions, CaptionsOff, Maximize2, Mic, MicOff, Minimize2, Phone, PhoneOff, Settings2, X } from "lucide-react";
 import { LiveClient, type LiveStatus } from "@/lib/live-client";
 import { playCallTone } from "@/lib/call-tones";
 import type { LiveTurn } from "@/lib/live-protocol";
@@ -15,7 +15,7 @@ import type { GuidedAnswer, GuidedQuestionFlow } from "@/lib/guided-questions";
 
 const clockLabel = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
-export function LiveConversation({ temporary, initialProfile, studentFirst, readyCardCount = 0, activeQuestion = null, onClose, onCampusTool, onTurnComplete, onAnswerQuestion }: { temporary: boolean; initialProfile: AgentProfile; studentFirst: string; readyCardCount?: number; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: () => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | null> }) {
+export function LiveConversation({ temporary, initialProfile, studentFirst, readyCardCount = 0, activeQuestion = null, minimized = false, onMinimizedChange, onClose, onCampusTool, onTurnComplete, onAnswerQuestion }: { temporary: boolean; initialProfile: AgentProfile; studentFirst: string; readyCardCount?: number; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; minimized?: boolean; onMinimizedChange?: (minimized: boolean) => void; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: () => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const visual = useRef<HTMLDivElement>(null);
   const levelRef = useRef(0);
@@ -46,13 +46,24 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, read
 
   useEffect(() => {
     const el = dialog.current;
-    if (!el?.open) el?.showModal();
     const abort = new AbortController();
     void fetch("/api/live-token", { cache: "no-store", signal: abort.signal })
       .then(r => r.json()).then(r => { if (!abort.signal.aborted) { setConfigured(r.configured === true); setDeploymentDisabled(r.reason === "deployment_disabled"); } })
       .catch(() => { if (!abort.signal.aborted) setConfigured(false); });
     return () => { abort.abort(); client.current?.dispose(); client.current = null; if (el?.open) el.close(); };
   }, []);
+
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (minimized) {
+      if (el.open) el.close();
+      el.show();
+    } else {
+      if (el.open) el.close();
+      el.showModal();
+    }
+  }, [minimized]);
 
   useEffect(() => {
     if (!connected) return;
@@ -148,7 +159,20 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, read
   const hasPartial = Boolean(transcript.user || transcript.assistant);
   const visibleTurn = hasPartial ? transcript : completed.at(-1);
 
-  return <dialog ref={dialog} aria-label="Compass Live" onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }} className="live-call-dialog">
+  return <dialog ref={dialog} aria-label="Compass Live" data-minimized={minimized ? "true" : undefined} onCancel={event => { event.preventDefault(); event.stopPropagation(); if (busy && onMinimizedChange) onMinimizedChange(true); else close(); }} className={minimized ? "live-call-pill" : "live-call-dialog"}>
+    {minimized ? (
+      <div className="live-call-pillInner">
+        <span className={`live-call-dot ${connected ? "is-live" : status === "connecting" ? "is-connecting" : ""}`} aria-hidden="true" />
+        <Image className="live-call-pillAvatar" src={avatarSource(profile)} unoptimized={profile.avatar === "custom"} alt="" width={34} height={34} />
+        <div className="live-call-pillMeta">
+          <span className="live-call-pillTitle">{sanitizeAgentProfile(profile).name}</span>
+          <span className="live-call-pillSub" role="status">{label}</span>
+        </div>
+        {busy && <button type="button" aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={muted} onClick={toggleMute} className="press live-call-pillBtn">{muted ? <MicOff size={17} strokeWidth={1.75} aria-hidden="true"/> : <Mic size={17} strokeWidth={1.75} aria-hidden="true"/>}</button>}
+        <button type="button" aria-label="Expand voice call" onClick={() => onMinimizedChange?.(false)} className="press live-call-pillBtn"><Maximize2 size={17} strokeWidth={1.75} aria-hidden="true"/></button>
+        <button type="button" aria-label="End call" onClick={close} className="press live-call-pillBtn live-call-pillBtnEnd"><PhoneOff size={17} strokeWidth={1.75} aria-hidden="true"/></button>
+      </div>
+    ) : (
     <div className="live-call-shell">
       <header className="live-call-header">
         <div className="live-call-headerIdentity">
@@ -158,7 +182,7 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, read
             <p className="live-call-timer">{connected ? clockLabel(elapsed) : status === "connecting" ? "Calling..." : ""}</p>
           </div>
         </div>
-        <div className="live-call-headerActions">{!busy && <button type="button" aria-label="Customize agent" aria-expanded={editing} onClick={() => setEditing(v => !v)} className="press live-call-iconButton"><Settings2 size={20} strokeWidth={1.75} aria-hidden="true"/></button>}<button type="button" aria-label="Close live conversation" onClick={close} className="press live-call-iconButton"><X size={20} strokeWidth={1.75} aria-hidden="true"/></button></div>
+        <div className="live-call-headerActions">{!busy && <button type="button" aria-label="Customize agent" aria-expanded={editing} onClick={() => setEditing(v => !v)} className="press live-call-iconButton"><Settings2 size={20} strokeWidth={1.75} aria-hidden="true"/></button>}{busy && onMinimizedChange && <button type="button" aria-label="Minimize voice call" onClick={() => onMinimizedChange(true)} className="press live-call-iconButton"><Minimize2 size={20} strokeWidth={1.75} aria-hidden="true"/></button>}<button type="button" aria-label="Close live conversation" onClick={close} className="press live-call-iconButton"><X size={20} strokeWidth={1.75} aria-hidden="true"/></button></div>
       </header>
 
       {editing && !busy ? <div className="live-call-profilePanel"><h3>Make it yours</h3><AgentProfileEditor profile={profile} onChange={updateProfile} onUploadBusy={setUploadingAvatar}/>{profileNotice && <p role="alert">{profileNotice}</p>}<button type="button" className="btn btn-primary" disabled={uploadingAvatar} onClick={() => { setProfile(sanitizeAgentProfile(profile)); setEditing(false); }}>Done</button></div> : <div className="live-call-stage" data-captions={captions}>
@@ -211,5 +235,6 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, read
         {busy && temporary && <p className="live-call-footnote">Temporary chat</p>}
       </footer>
     </div>
+    )}
   </dialog>;
 }

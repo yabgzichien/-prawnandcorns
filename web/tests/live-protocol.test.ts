@@ -18,7 +18,7 @@ test("token is bounded, single-use and locked to voice setup", () => {
   assert.deepEqual(request.bidiGenerateContentSetup, liveSetup("gemini-test"));
   assert.deepEqual(request.bidiGenerateContentSetup.generationConfig.responseModalities, ["AUDIO"]);
   const names = request.bidiGenerateContentSetup.tools[0].functionDeclarations.map(fn => fn.name);
-  assert.deepEqual(names, ["get_demo_timetable", "get_demo_assignments", "run_campus_agent"]);
+  assert.deepEqual(names, ["get_demo_timetable", "get_demo_assignments", "run_campus_agent", "book_demo_library_room"]);
 });
 
 test("token request uses server key in header and returns only short-lived credential", async () => {

@@ -52,6 +52,9 @@ import { dismissAction, parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sy
 import type { Notification } from "@/lib/notifications";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
+import { fetchLibraryDay } from "@/lib/library/client";
+import { isDate, SLOTS } from "@/lib/library/policy";
+import { LIBRARY_ROOM_BY_ID } from "@/lib/library/rooms";
 import { Sheet } from "@/components/ui/Sheet";
 import { SPRING, SPRING_FAST, useMediaQuery, useStudentName } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
@@ -148,7 +151,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const { first: studentFirst } = useStudentName();
   const {
     hydrated, agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
-    personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast, saveEntry,
+    personalEvents, bookings, cancelledBookings, bookLibraryRoom, eventApplications, goals, preferences, setWidgets, showToast, saveEntry,
   } = useApp();
   const eventDecisions = useDecisions();
   const campus = useCampus();
@@ -341,6 +344,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
   const voiceArtifactsRef = useRef<{ pending: { cards: AgentCard[]; tools: ChatToolRow[] }; byTurn: { cards: AgentCard[]; tools: ChatToolRow[] }[] }>({ pending: { cards: [], tools: [] }, byTurn: [] });
   const [voiceCardCount, setVoiceCardCount] = useState(0);
+  const [voiceMinimized, setVoiceMinimized] = useState(false);
   const [voiceQuestion, setVoiceQuestion] = useState<{ id: string; flow: GuidedQuestionFlow; model?: ReturnType<typeof makeModelGuidedRequest>; guided?: GuidedCommunication } | null>(null);
   const voiceQuestionRef = useRef(voiceQuestion);
   useEffect(() => { voiceQuestionRef.current = voiceQuestion; }, [voiceQuestion]);
@@ -1607,6 +1611,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const resetVoiceArtifacts = useCallback(() => {
     voiceArtifactsRef.current = { pending: { cards: [], tools: [] }, byTurn: [] };
     setVoiceCardCount(0);
+    setVoiceMinimized(false);
     setVoiceQuestion(null);
   }, []);
 
@@ -1637,10 +1642,14 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           text = ev.text;
         } else if (ev.type === "card") {
           cards.push(ev.card);
-          if (ev.card.kind === "layout") setWidgets(ev.card.after);
+          if (ev.card.kind === "layout") {
+            setWidgets(ev.card.after);
+            setVoiceMinimized(true);
+          }
           if (ev.card.kind === "room" && ev.card.navigate) {
             const dest = ev.card.room.code || ev.card.place.id;
             openToolRef.current?.("map", dest, undefined, { to: dest, from: ev.card.from });
+            setVoiceMinimized(true);
           }
         } else if (ev.type === "tool") {
           const row: ChatToolRow = { id: ev.id, tool: ev.tool, input: ev.input, status: ev.status, output: ev.output, elapsedMs: ev.elapsedMs };
@@ -1673,6 +1682,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const actionCards = result.cards.filter(c => c.kind !== "guided-questions" && c.kind !== "model-questions");
 
     if (questionFlow) {
+      setVoiceMinimized(false);
       setVoiceQuestion({ id: String(++idRef.current), flow: questionFlow, guided: guided ?? undefined, model: modelReq ?? undefined });
     } else {
       setVoiceQuestion(null);
@@ -1691,17 +1701,60 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         note: "These questions are shown directly in the call so the student can speak, type, or click to answer.",
       };
     }
+    const roomsCard = actionCards.find((c): c is Extract<AgentCard, { kind: "rooms" }> => c.kind === "rooms");
+    const availableRooms = roomsCard?.options.slice(0, 5).map(o => ({
+      roomId: o.roomId,
+      roomName: LIBRARY_ROOM_BY_ID[o.roomId]?.name ?? o.roomId,
+      date: o.date,
+      slot: o.slot,
+      time: SLOTS[o.slot] ? `${SLOTS[o.slot].start} to ${SLOTS[o.slot].end}` : "",
+    }));
+    const openedMap = actionCards.some(c => c.kind === "room" && c.navigate);
     return {
       source: "fictional_demo",
       answer: result.text.slice(0, 2000),
       cardsPrepared: actionCards.map(c => c.kind),
-      requiresConfirmationInChat: actionCards.length > 0,
+      ...(availableRooms?.length ? { availableRooms } : {}),
+      ...(openedMap ? { minimizedInCorner: true } : {}),
+      requiresConfirmationInChat: actionCards.length > 0 && !openedMap,
     };
   }, []);
 
   const handleVoiceTool = useCallback(async (name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<object> => {
     if (name === "get_demo_timetable" || name === "get_demo_assignments") {
       return readVoiceCampusTool(name, ctxRef.current);
+    }
+    if (name === "book_demo_library_room") {
+      const roomId = typeof args?.roomId === "string" ? args.roomId.trim() : "";
+      const date = typeof args?.date === "string" ? args.date.trim() : "";
+      const slot = typeof args?.slot === "number" && Number.isInteger(args.slot) ? args.slot : -1;
+      if (!roomId || !isDate(date) || slot < 0 || slot >= SLOTS.length) {
+        return { ok: false, error: "Provide a valid roomId, YYYY-MM-DD date, and time slot index from availableRooms." };
+      }
+      try {
+        const day = await fetchLibraryDay(date, getTriggeredEvents());
+        if (signal?.aborted) return { ok: false, error: "Voice request cancelled." };
+        const room = day.rooms.find(r => r.id.toLowerCase() === roomId.toLowerCase());
+        if (!room) return { ok: false, error: `Library room ${roomId} was not found.` };
+        if (room.slots[slot]?.status !== "available") {
+          return { ok: false, error: `${room.id} at ${SLOTS[slot].start} to ${SLOTS[slot].end} is no longer available.` };
+        }
+        const booked = bookLibraryRoom(room.id, date, slot);
+        if (!booked.ok) return { ok: false, error: booked.error };
+        return {
+          ok: true,
+          source: "fictional_demo",
+          savedInBrowser: true,
+          roomId: room.id,
+          roomName: LIBRARY_ROOM_BY_ID[room.id]?.name ?? room.id,
+          date,
+          slot,
+          time: `${SLOTS[slot].start} to ${SLOTS[slot].end}`,
+          note: "Booked in this browser with Undo available.",
+        };
+      } catch {
+        return { ok: false, error: "The library booking system did not answer. Try again in a moment." };
+      }
     }
     if (name !== "run_campus_agent") {
       return readVoiceCampusTool(name, ctxRef.current);
@@ -1713,7 +1766,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const result = await runVoiceAgentRequest(request, request, signal);
     if (!result || signal?.aborted) return { error: "Voice request cancelled." };
     return applyVoiceResult(result);
-  }, [applyVoiceResult, runVoiceAgentRequest]);
+  }, [applyVoiceResult, bookLibraryRoom, runVoiceAgentRequest]);
 
   const handleVoiceAnswerQuestion = useCallback(async (answers: GuidedAnswer[]): Promise<string | null> => {
     const active = voiceQuestionRef.current;
@@ -2710,7 +2763,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         {content}
       </Sheet>}
       {isOpen && profileOpen && <AgentProfileDialog profile={agentProfile} onClose={() => setProfileOpen(false)}/>}
-      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
     </>
   );
 }

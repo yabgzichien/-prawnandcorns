@@ -486,3 +486,96 @@ test("voice call shows clarifying questions directly in the call and accepts cli
   await dialog.getByRole("button", { name: "End call" }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+test("voice call minimizes to corner pill on map directions and books a library room by voice", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
+  const responses: Record<string, Record<string, unknown>> = {};
+  await page.addInitScript(() => {
+    const track = { enabled: true, readyState: "live", stop() { this.readyState = "ended"; } };
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => ({
+      getTracks: () => [track], getAudioTracks: () => [track],
+    }) });
+    class FakeContext {
+      destination = {};
+      currentTime = 0;
+      audioWorklet = { addModule: async () => {} };
+      resume = async () => {};
+      close = async () => {};
+      createAnalyser() { return { fftSize: 256, connect() {}, disconnect() {}, getFloatTimeDomainData(samples: Float32Array) { samples.fill(0); } }; }
+      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+      createBuffer(_channels: number, length: number, rate: number) { return { duration: length / rate, getChannelData: () => new Float32Array(length) }; }
+      createBufferSource() { return { buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} }; }
+    }
+    class FakeWorklet {
+      private tick: ReturnType<typeof setInterval>;
+      port = { onmessage: null as ((ev: { data: Float32Array }) => void) | null, close: () => clearInterval(this.tick) };
+      constructor() { this.tick = setInterval(() => this.port.onmessage?.({ data: new Float32Array(320) }), 40); }
+      connect() {}
+      disconnect() { clearInterval(this.tick); }
+    }
+    Object.defineProperty(window, "AudioContext", { value: FakeContext, configurable: true });
+    Object.defineProperty(window, "AudioWorkletNode", { value: FakeWorklet, configurable: true });
+  });
+  await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
+    ws.onMessage(raw => {
+      const msg = JSON.parse(String(raw));
+      if (msg.setup) {
+        ws.send(JSON.stringify({ setupComplete: {} }));
+        ws.send(JSON.stringify({
+          toolCall: {
+            functionCalls: [{
+              id: "dir-test",
+              name: "run_campus_agent",
+              args: { request: "Give me walking directions to A1" },
+            }],
+          },
+        }));
+      }
+      if (msg.toolResponse) {
+        const res = msg.toolResponse.functionResponses[0];
+        responses[res.id] = res.response;
+        if (res.id === "dir-test") {
+          ws.send(JSON.stringify({
+            toolCall: {
+              functionCalls: [{
+                id: "find-room",
+                name: "run_campus_agent",
+                args: { request: "Help me book a library study room for 2 people tomorrow afternoon" },
+              }],
+            },
+          }));
+        } else if (res.id === "find-room") {
+          const first = (res.response.availableRooms as { roomId: string; date: string; slot: number }[])?.[0];
+          if (first) {
+            ws.send(JSON.stringify({
+              toolCall: {
+                functionCalls: [{
+                  id: "book-room",
+                  name: "book_demo_library_room",
+                  args: { roomId: first.roomId, date: first.date, slot: first.slot },
+                }],
+              },
+            }));
+          }
+        }
+      }
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  if (!(await page.getByRole("button", { name: "Open live conversation" }).isVisible())) {
+    await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  await dialog.getByRole("button", { name: "Start call" }).click();
+  await expect.poll(() => responses["dir-test"]?.minimizedInCorner, { timeout: 20000 }).toBe(true);
+  await expect(dialog).toHaveAttribute("data-minimized", "true");
+  await expect(dialog.getByRole("button", { name: "Expand voice call" })).toBeVisible();
+  await expect.poll(() => responses["book-room"]?.ok, { timeout: 20000 }).toBe(true);
+  expect(responses["book-room"]?.savedInBrowser).toBe(true);
+  await dialog.getByRole("button", { name: "Expand voice call" }).click();
+  await expect(dialog).not.toHaveAttribute("data-minimized", "true");
+  await dialog.getByRole("button", { name: "End call" }).click();
+  await expect(dialog).toHaveCount(0);
+});

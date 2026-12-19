@@ -407,6 +407,22 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Minimizable voice call corner pill and voice-confirmed library room booking
+
+- Files: `web/src/lib/live-protocol.ts`, `web/src/components/agent/LiveConversation.tsx`, `web/src/components/agent/AgentPanel.tsx`, `web/src/app/globals.css`, `web/tests/live-protocol.test.ts`, `web/tests-e2e/live-conversation.spec.ts`, and this handoff.
+- Added a minimizable non-modal floating corner pill (`live-call-pill`, using `<dialog>` `.show()` vs `.showModal()`) to `LiveConversation.tsx` with Mute, Expand, and End call controls so the voice session stays live while the student views and interacts with the page behind it.
+- Auto-minimized the voice call into the corner pill in `AgentPanel.tsx` whenever a voice tool opens a campus UI behind the call (such as map walking directions or dashboard layout updates), and auto-expanded it if a new clarifying question card arrives.
+- Added `book_demo_library_room(roomId, date, slot)` to `live-protocol.ts` and `handleVoiceTool` in `AgentPanel.tsx`, returning structured `availableRooms` from `run_campus_agent` so Compass can read options aloud and, once the student confirms by voice, run the deterministic `fetchLibraryDay` + `bookLibraryRoom` checks and save the booking in this browser without requiring a button tap.
+- Verified: `cd web && npm run check:copy` passed; `npm test` passed (757 tests: 754 pass, 0 fail, 3 skipped); `npm run lint` passed (0 errors); `npm run build` passed; Playwright Chromium `tests-e2e/live-conversation.spec.ts` (3 targeted voice tests: `voice run_campus_agent`, `voice call shows clarifying questions`, `voice call minimizes to corner pill on map directions and books a library room by voice`) passed 3/3 against `next start` (10.6s).
+- Not verified: live Gemini Live audio call with a physical microphone, Safari/Firefox, mobile physical device touch checks, and the rest of the Playwright suite. Not committed or pushed.
+
+### 19 Dec 2026, Add competition live demo script and controls guide
+
+- Files: `docs/LIVE_DEMO_SCRIPT.md`, `HANDOFF.md`.
+- Created `docs/LIVE_DEMO_SCRIPT.md` organizing the end-to-end live competition demo flow (onboarding, Today dashboard, proactive deterministic triggers and AI unseen-email fallback, library and club action workflows, hybrid RAG with `SourcesCard` and honest refusal, and Compass Live voice call handing off to Block A1 walking navigation), including presenter controls, exact prompts, and backup fallbacks.
+- Verified: `cd web && npm run check:copy` passed. Application code was not modified, so `npm test`, `npm run lint`, `npm run build`, and `npm run test:e2e` were not run.
+- Not verified: live dry-run timing of the full 5-part demo script in the browser.
+
 ### 19 Dec 2026, Show agent clarifying questions directly inside voice calls
 
 - Files: `web/src/lib/live-protocol.ts`, `web/src/lib/live-client.ts`, `web/src/components/agent/LiveConversation.tsx`, `web/src/components/agent/AgentPanel.tsx`, `web/tests-e2e/live-conversation.spec.ts`, and this handoff.
