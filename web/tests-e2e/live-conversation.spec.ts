@@ -32,6 +32,7 @@ test("unconfigured Live shows setup guidance and does not start a call", async (
 
 test("mocked audio pipeline streams, mutes, interrupts and returns transcript to Chat", async ({ page }) => {
   await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   let starts = 0;
   page.on("request", request => {
     if (request.url().endsWith("/api/live-token") && request.method() === "POST") starts++;
@@ -48,6 +49,8 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => ({
       getTracks: () => [track], getAudioTracks: () => [track],
     }) });
+    let micSample = 0;
+    document.addEventListener("test-mic", event => { micSample = (event as CustomEvent).detail; });
     class FakeContext {
       destination = {};
       currentTime = 0;
@@ -64,7 +67,7 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
     class FakeWorklet {
       private tick: ReturnType<typeof setInterval>;
       port = { onmessage: null as ((ev: { data: Float32Array }) => void) | null, close: () => clearInterval(this.tick) };
-      constructor() { this.tick = setInterval(() => this.port.onmessage?.({ data: new Float32Array(320) }), 20); }
+      constructor() { this.tick = setInterval(() => this.port.onmessage?.({ data: new Float32Array(320).fill(micSample) }), 20); }
       connect() {}
       disconnect() { clearInterval(this.tick); }
     }
@@ -105,6 +108,14 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
   await expect.poll(async () => Number(await dialog.locator("[data-live-orb]").evaluate(el => (el as HTMLElement).style.getPropertyValue("--live-level")))).toBeGreaterThan(.2);
   await expect(dialog).toHaveCSS("position", "fixed");
   await expect(dialog.locator(".live-call-shell")).toHaveCSS("display", "grid");
+  const ringScale = () => dialog.locator(".live-call-voiceRing").evaluate(el => Number.parseFloat(getComputedStyle(el).scale) || 1);
+  await expect.poll(ringScale).toBeGreaterThan(1.01);
+  await dialog.getByRole("button", { name: "Minimize voice call" }).click();
+  await expect(dialog.locator(".live-call-pillAvatar")).not.toHaveCSS("box-shadow", "none");
+  await dialog.getByRole("button", { name: "Expand voice call" }).click();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(dialog.locator(".live-call-avatar")).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 390, height: 844 });
   const captionsBtn = dialog.getByRole("button", { name: "Toggle captions" });
   const beforeCaptions = await dialog.getByRole("button", { name: "End call", exact: true }).boundingBox();
   const iconOn = await captionsBtn.locator("svg").innerHTML();
@@ -146,9 +157,14 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
   await expect(dialog.getByText("Microphone muted", { exact: true })).toBeVisible();
   expect(starts).toBe(1);
   expect(socketClosed).toBe(false);
+  await expect.poll(ringScale).toBe(1);
   const before = audioCount;
   await page.waitForTimeout(300);
   expect(audioCount - before).toBeLessThan(3);
+  await dialog.getByRole("button", { name: "Unmute microphone" }).click();
+  await expect.poll(ringScale).toBeLessThan(1.01);
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent("test-mic", { detail: .2 })));
+  await expect.poll(ringScale).toBeGreaterThan(1.01);
   await dialog.getByRole("button", { name: "End call", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(chat.getByText("Hello Compass", { exact: true })).toBeVisible();

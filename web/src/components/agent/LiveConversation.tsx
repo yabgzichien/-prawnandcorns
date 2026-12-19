@@ -215,11 +215,12 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
   const hasPartial = Boolean(transcript.user || transcript.assistant);
   const visibleTurn = hasPartial ? transcript : completed.at(-1);
 
+  const showLevel = phase === "listening" || phase === "speaking";
   const hasCaption = captions && Boolean(visibleTurn?.user || visibleTurn?.assistant);
 
   const surface = <dialog ref={dialog} aria-label="Compass Live" data-minimized={minimized ? "true" : undefined} onCancel={event => { event.preventDefault(); event.stopPropagation(); if (busy && onMinimizedChange) onMinimizedChange(true); else close(); }} className={minimized ? "live-call-pill" : "live-call-dialog"}>
     {minimized ? (
-      <div className="live-call-pillInner">
+      <div ref={visual} data-phase={phase} className="live-call-pillInner">
         <span className={`live-call-dot ${connected ? "is-live" : status === "connecting" ? "is-connecting" : ""}`} aria-hidden="true" />
         <Image className="live-call-pillAvatar" src={avatarSource(profile)} unoptimized={profile.avatar === "custom"} alt="" width={34} height={34} />
         <div className="live-call-pillMeta">
@@ -250,12 +251,12 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
               size={280}
               type="ring"
               state={phase === "speaking" ? "speaking" : phase === "listening" ? "listening" : "idle"}
-              level={() => phase === "listening" || phase === "speaking" ? levelRef.current : 0}
+              level={() => showLevel ? levelRef.current : 0}
               // Omit direction entirely: even direction=0 enables padded, viewport-aware lean.
               hoverBend={false}
               accent="blue"
               saturation={0.65}
-              idle={0.04}
+              idle={0.01}
               speed={0.85}
               sensitivity={1}
               paused={phase === "muted" || phase === "ended" || phase === "error" || Boolean(reduceMotion)}
