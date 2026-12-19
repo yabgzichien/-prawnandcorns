@@ -1187,7 +1187,7 @@ test.describe("A3 voice panorama", () => {
   });
 });
 
-for (const room of [false, true]) test("Sunday slides with " + (room ? "a separate room request" : "spoken consent"), async ({ page }, info) => {
+for (const scenario of ["spoken consent", "interrupted room", "repeated room question"]) test("Sunday slides with " + scenario, async ({ page }, info) => {
   await page.clock.setFixedTime(new Date("2026-12-20T00:30:00+08:00"));
   const { responses, ask, send } = await mockLiveTools(page);
   await openAssistant(page);
@@ -1208,8 +1208,8 @@ for (const room of [false, true]) test("Sunday slides with " + (room ? "a separa
   const slides = responses.slides.pendingAction as { actionId: string; summary: string };
   expect(slides.summary).toMatch(/180 minutes.*09:00 to 11:00.*09:00 to 10:00/);
   end(slides.summary + " Shall I add that?");
-  if (!room) {
-    input("Yeah, there that works for me. Go ahead and save it.");
+  if (scenario === "spoken consent") {
+    input("Yeah, that that works for me. Go ahead and save it.");
     const result = await call("save", "confirm_campus_action", { actionId: slides.actionId, decision: "approve", reply: "Yeah, that works for me. Go ahead and save it." });
     expect(result.ok, JSON.stringify(result)).toBe(true);
     end(String(result.feedback));
@@ -1228,7 +1228,11 @@ for (const room of [false, true]) test("Sunday slides with " + (room ? "a separa
   await page.screenshot({ path: info.outputPath("choice.png") });
   expect(choice.pendingAction, JSON.stringify(choice)).toBeTruthy();
   const { actionId, summary } = choice.pendingAction as { actionId: string; summary: string };
-  end(summary + " Is that okay?", true);
+  end(summary + " Is that okay?", scenario === "interrupted room");
+  if (scenario === "repeated room question") {
+    input("proposal");
+    end("I can book N201 for you tomorrow at 5 PM, but it would overlap your lecture which runs until 6. Do you want to book it anyway?");
+  }
   input("Yes, please.");
   const review = await call("reviewInterrupted", "confirm_campus_action", { actionId, decision: "approve", reply: "Yes, please." });
   expect(review.pendingAction).toEqual(choice.pendingAction);

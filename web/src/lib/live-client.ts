@@ -40,7 +40,7 @@ export class LiveClient {
   private user = "";
   private assistant = "";
   private interrupted = false;
-  private interruptedOfferId?: string;
+  private reviewableOfferId?: string;
   private messages = Promise.resolve();
   private turn = 0;
   private activeOffer?: { roomId?: string; previewing?: boolean; id: string; turn: number; tool: string; summary: string; repeated?: boolean };
@@ -164,7 +164,7 @@ export class LiveClient {
       this.assistant = appendLiveText(this.assistant, content.outputTranscription?.text);
       if (content.interrupted) {
         this.interrupted = true;
-        this.interruptedOfferId = this.offer?.id;
+        this.reviewableOfferId = this.offer?.id;
         this.offer = undefined;
         this.clearPlayback();
         this.callbacks.onStatus("listening");
@@ -198,10 +198,10 @@ export class LiveClient {
         const signal = AbortSignal.any([controller.signal, this.abort.signal]);
         const turn = this.turn;
         const offer = this.offer;
-        // An interrupted proposal may be read back, never executed on the first reply.
+        // Only review a lapsed offer. Its first reply can never execute it.
         const review = call.name === "confirm_campus_action" && !offer && !this.interrupted &&
-          this.interruptedOfferId !== undefined && this.interruptedOfferId === call.args?.actionId;
-        this.interruptedOfferId = undefined;
+          this.reviewableOfferId !== undefined && this.reviewableOfferId === call.args?.actionId;
+        this.reviewableOfferId = undefined;
         this.offer = undefined;
         try {
           if (call.name === "end_call") {
@@ -274,7 +274,12 @@ export class LiveClient {
         repeatsRoomSwap(pending.summary, this.user, this.assistant)) {
       this.offer = { ...pending, turn: this.turn, repeated: true };
     } else if (pending && (!this.assistant.trim() || pending.turn !== this.turn)) {
+      // Gemini can repeat a question without calling review_action. Keep only
+      // the identifier for a fresh readback, never a live authorization.
+      this.reviewableOfferId = pending.id;
       this.offer = undefined;
+    } else if (!pending && !this.interrupted) {
+      this.reviewableOfferId = undefined;
     }
     if (this.user.trim() && this.assistant.trim()) this.callbacks.onTurn({ user: this.user.trim(), assistant: this.assistant.trim(), interrupted: this.interrupted });
     this.user = "";

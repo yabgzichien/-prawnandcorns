@@ -145,6 +145,8 @@ test("spoken save and repeated yes tolerate only complete affirmative variants",
   const approve = { decision: "approve", reply };
   const heard = "Yeah, there that works for me. Go ahead and save it.";
   assert.equal(spokenDecision(heard, approve), "approve");
+  assert.equal(spokenDecision(heard.replace("there", "that"), approve), "approve");
+  assert.equal(spokenDecision(heard.replace("there", "not"), approve), "unclear");
   for (const text of [heard + " Wait.", heard + " But only Monday.", "No. " + heard, "Go ahead and save it."]) {
     assert.equal(spokenDecision(text, approve), "unclear");
   }
@@ -152,6 +154,9 @@ test("spoken save and repeated yes tolerate only complete affirmative variants",
   assert.equal(spokenDecision(heard, { ...approve, decision: "unclear" }), "unclear");
   const yes = { decision: "approve", reply: "Yes." };
   assert.equal(roomDecision("Yes, yes.", yes), "approve");
+  assert.equal(roomDecision("Yeah. Yeah.", yes), "approve");
+  assert.equal(roomDecision("Yeah. Yeah?", yes), "unclear");
+  assert.equal(roomDecision("Yeah. Yeah, but wait.", yes), "unclear");
   assert.equal(roomDecision("Yes, yes?", yes), "unclear");
   assert.equal(roomDecision("Yes, yes, but later", yes), "unclear");
 });
