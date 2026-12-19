@@ -5,7 +5,7 @@ import { goalFromReading } from "@/lib/goals/request";
 import { planGoal } from "@/lib/goals/plan";
 import { describeFix } from "@/lib/updates/validate";
 import { validDestination } from "@/lib/workspace-task";
-import { resolveWalkStop, routeWalk } from "@/lib/navigation/route";
+import { resolveWalkStop, routeWalk, type WalkDestination } from "@/lib/navigation/route";
 import { DEMO_NOW, dateShort, dayShort } from "@/lib/time";
 import { SLOTS } from "@/lib/library/policy";
 import { bookAvailableRoom } from "@/lib/library/book-available";
@@ -34,6 +34,11 @@ export function voiceMapPreview(card: Extract<AgentCard, { kind: "room" }>) {
   if (!card.navigate && !card.from) return { to, feedback: "Showing " + card.place.name + " on the map." };
   const origin = card.from && resolveWalkStop(card.from);
   if (!origin || !destination) return null;
+  return walkingPreview(origin, destination);
+}
+
+export function walkingPreview(origin: WalkDestination, destination: WalkDestination) {
+  const to = destination.code;
   const source = { kind: "waypoint" as const, stop: origin.stop };
   const primary = routeWalk(source, destination);
   const preview = primary.ok ? primary : routeWalk(source, destination, 0, true);
