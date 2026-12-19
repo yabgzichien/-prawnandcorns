@@ -2,7 +2,7 @@ import { repeatsRoomSwap } from "./library/live";
 import { modelJSON } from "./security/external.ts";
 import type { RoomOption } from "./library/search";
 import type { LivePreferences } from "./agent-profile";
-import { spokenDecision, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
+import { roomDecision, spokenDecision, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
 import { micMessage } from "./mic-message";
 
 export type LiveStatus = "connecting" | "listening" | "speaking" | "ended" | "error";
@@ -184,7 +184,8 @@ export class LiveClient {
             // Allow late transcription fragments, including corrections, to arrive.
             await new Promise(resolve => setTimeout(resolve, 450));
             if (signal.aborted) continue;
-            const decision = spokenDecision(this.user, call.args);
+            const decide = /demo (?:library room|booking from)/i.test(offer?.summary ?? "") ? roomDecision : spokenDecision;
+            const decision = decide(this.user, call.args);
             if (!offer || offer.turn !== turn || this.turn !== turn || offer.id !== call.args?.actionId ||
               this.interrupted || this.offer || this.cancelledTools.has(offer.tool)) {
               response = { ok: false, error: "This proposal is no longer active. Nothing changed." };

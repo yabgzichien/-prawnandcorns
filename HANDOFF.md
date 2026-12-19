@@ -406,6 +406,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 2026-12-19 Room confirmation speech checks
+
+- Production audio revealed that a name could be interpreted as consent even when transcribed as an unrelated word. Guard short room confirmations separately and preserve the pending action on uncertainty. Tests include both transcriptions of the unclear second turn and complete polite confirmations.
+
 ### 2026-12-19 Same-call library changes without maintenance
 
 Use an explicit Live tool intent and resolve references against saved upcoming bookings. Passing the request through general room search can lose the original date and party. Check a normal booking, unrelated turn, replacement, refusal, availability failure and final saved state with simulated Live frames. Keep the existing confirmation gate and single snapshot write.

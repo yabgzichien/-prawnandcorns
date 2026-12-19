@@ -160,6 +160,24 @@ export function liveAudioLevel(samples: Float32Array): number {
   return Math.min(1, Math.max(0, (Math.sqrt(energy / samples.length) - 0.008) * 5));
 }
 
+// For a room, a model decision alone cannot turn a name or short sound into consent.
+// Match the whole reply, including any conditions. Only these complete English
+// confirmations admit a yes/yeah variation between the two speech decoders.
+export function roomDecision(transcript: string, args?: Record<string, unknown>) {
+  const exact = spokenDecision(transcript, args);
+  if (args?.decision !== "approve" || args.cancel === true || typeof args.reply !== "string") return exact;
+  const words = (v: string) => v.normalize("NFKC").trim().toLowerCase().replace(/[.,!，。！]/gu, " ").replace(/\s+/g, " ").trim();
+  const heard = words(transcript);
+  if (/[?？]/u.test(transcript) || transcript.length >= 4000) return "unclear";
+  const affirmative = /^(?:yes|yeah) (please|sure)$/;
+  const match = heard.match(affirmative);
+  if (match && match[1] === words(args.reply).match(affirmative)?.[1]) return "approve";
+  if (/^(?:ya|yeah|yes) (?!sure$|please$|sir$|ok$|okay$|confirm$|thanks$|absolutely$|definitely$|book$)\p{L}+$/u.test(heard)) return "unclear";
+  if (/^[\p{L}]{1,12}$/u.test(heard) &&
+      !/^(yes|yeah|yep|yup|sure|ok|okay|confirm|confirmed|absolutely|definitely|agreed|correct|affirmative|please|boleh|ya|baik|setuju|teruskan|sahkan|好|好的|可以|确定|確認|确认|没问题|是|是的|行|订吧|就这么办|好啊|对|对的|請確認|请确认|네|예|좋아요|はい|sí|oui|ja)$/iu.test(heard)) return "unclear";
+  return exact;
+}
+
 // Live interprets intent. Bind its decision to the entire microphone transcript,
 // allowing differences in caption spacing, casing and punctuation only.
 export function spokenDecision(transcript: string, args?: Record<string, unknown>) {

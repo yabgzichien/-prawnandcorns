@@ -168,7 +168,7 @@ for (const { width, normal } of [
   }
   expect(await turn("first", "Hello, can you help me to book a 205 for tomorrow?")).toMatch(/N205.*maintenance.*N202.*Sun.*20 Dec.*09:00.*11:00/i);
   await page.screenshot({path:testInfo.outputPath("proposal.png")});
-  await turn("unclear", "Yashu", "first", "unclear");
+  await turn("unclear", width === 1280 ? "Yashu" : "야수", "first", "approve");
   expect(responses.unclear.pendingAction).toEqual(responses.first.pendingAction);
   expect(await bookings()).toHaveLength(0);
   await turn("yes", "Yes. Please.", "unclear");
