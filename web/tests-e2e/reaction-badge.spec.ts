@@ -15,7 +15,9 @@ for (const mobile of [false, true]) {
           { type: "text", text }, { type: "final", text, model: "gemini-2.5-flash", tools: [], cards: [] }, { type: "done" },
         ].map(event => JSON.stringify(event)).join("\n") + "\n" });
       });
+      const ready = page.waitForResponse(r => r.url().endsWith("/api/agent") && r.request().method() === "GET");
       await page.goto("/");
+      await ready;
       await page.keyboard.press("ControlOrMeta+k");
       const assistant = page.getByRole("complementary", { name: "Compass assistant" })
         .or(page.getByRole("dialog", { name: "Compass assistant" }));
@@ -74,7 +76,9 @@ test("reaction sits only on the selected AI reply segment", async ({ page }) => 
       { type: "text", text }, { type: "final", text, messageSegments, model: "gemini-2.5-flash", tools: [], cards: [] }, { type: "done" },
     ].map(event => JSON.stringify(event)).join("\n") + "\n" });
   });
+  const ready = page.waitForResponse(r => r.url().endsWith("/api/agent") && r.request().method() === "GET");
   await page.goto("/");
+  await ready;
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByRole("complementary", { name: "Compass assistant" })
     .or(page.getByRole("dialog", { name: "Compass assistant" }));

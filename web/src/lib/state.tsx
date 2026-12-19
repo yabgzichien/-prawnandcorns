@@ -192,7 +192,7 @@ type Ctx = State & {
   /** Removes one saved study session, saves in this browser first, and offers an Undo. Like deleteEntry, it says so in a toast if the save fails. */
   removeStudySession: (id: string) => void;
   /** Books a library room for the student, if the rules allow. Saved in this browser only, with an Undo. */
-  bookLibraryRoom: (roomId: string, date: string, slot: number) => { ok: true; booking: LibraryBooking } | { ok: false; error: string };
+  bookLibraryRoom: (roomId: string, date: string, slot: number, people?: number) => { ok: true; booking: LibraryBooking } | { ok: false; error: string };
   /** Cancels a booking, if it is not more than 15 minutes into its slot. */
   cancelLibraryBooking: (id: string) => { ok: true } | { ok: false; error: string };
   /** Saves a help desk ticket the student has reviewed and submitted. Nothing is sent to a real help desk. */
@@ -370,9 +370,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "plan", plan, lastApply: { id: applyId, before, ackIds: [], summary } });
       showToast(summary, () => { undoApply(applyId); });
     },
-    bookLibraryRoom: (roomId, date, slot) => {
+    bookLibraryRoom: (roomId, date, slot, people) => {
       if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
-      const check = checkBooking({ roomId, date, slot }, state.bookings, DEMO_NOW);
+      const check = checkBooking({ roomId, date, slot, people }, state.bookings, DEMO_NOW);
       if (!check.ok) return check;
       const booking: LibraryBooking = { id: bookingId(roomId, date, slot), roomId, date, slot };
       const next = [...state.bookings, booking];

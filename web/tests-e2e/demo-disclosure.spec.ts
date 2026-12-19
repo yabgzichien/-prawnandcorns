@@ -4,8 +4,9 @@ for (const width of [320, 390, 1440]) {
     await page.setViewportSize({width,height:900});
     await page.addInitScript(()=>localStorage.setItem("compass:agent-profile:v1",JSON.stringify({name:"CompassVeryLongAssistantName1234"})));
     await page.goto("/");
-    await expect(page.getByRole("navigation",{name:"Primary"}).filter({visible:true}).getByText("Demo data",{exact:true})).toHaveCount(0);
-    await expect(page.getByText("Demo campus data",{exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.getByRole("navigation",{name:"Primary"}).filter({visible:true}).getByText("Simulated data",{exact:true})).toHaveCount(0);
+    await expect(page.getByText("Simulated campus data",{exact:true}).filter({visible:true})).toBeVisible();
+    if (width >= 1024) await page.getByRole("button",{name:"Ask Compass",exact:true}).click();
     const name=page.locator(".agent-identity-name-text");
     await expect(name).toBeVisible();
     await expect(name).toHaveCSS("white-space","nowrap");

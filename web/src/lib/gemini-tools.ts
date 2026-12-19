@@ -1,3 +1,4 @@
+import { academicAnswer, assignmentFacts, SUBMISSION_NOTE } from "./academic-answer.ts";
 import { courseLocation, timetableCard, openWeek, rankDeadlines, feeCard } from "./campus-cards.ts";
 import { normalizePlaceLabel, placeId, smartGap, recoverDay, type GapOverrides } from "./intelligence.ts";
 import { parseWhatIfRequest, simulateScenario, type SimulationParams } from "./simulation.ts";
@@ -11,6 +12,7 @@ import { hasExplicitClockTime, parseRelativeDate } from "./relative-date.ts";
 import { readingFromArgs } from "./plans/parse.ts";
 import { ASSIGNMENTS } from "./data/academics.ts";
 import { DEPARTMENTS } from "./data/life.ts";
+import { directoryAlias, photoOnly } from "./reply-places.ts";
 import { findRoom, PLACE_BY_ID, searchCampus, type Room } from "./data/campus.ts";
 import { walkingEndpoints, isDirectionsRequest, resolveWalkStop } from "./navigation/route.ts";
 import { emailQuestions, needsOnset, needsSymptom } from "./communication.ts";
@@ -21,6 +23,7 @@ import { draftTicket } from "./aska.ts";
 import type { SearchResponse } from "./knowledge/search.ts";
 import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, leaveWarnings, rangeLabel } from "./leave.ts";
 import { dayOffSummary, isSickDayRequest, planDayOff } from "./day-off.ts";
+import { PARTY_ERROR, explicitParty, validParty } from "./library/party-size.ts";
 import { findRooms, parseRoomRequest } from "./library/search.ts";
 import { checkApplication, problemsOf, warningsOf } from "./events/checks.ts";
 import { draftFromRequest, parseEventRequest } from "./events/request.ts";
@@ -39,7 +42,7 @@ import { meetingLabel } from "./electives/parse.ts";
 import { courseStatus, parsedOf, suggestSets } from "./electives/plan.ts";
 import { parseGeRequest, plannerHref } from "./electives/request.ts";
 import { ALLOWED_STREAMS, DEFAULT_PREFS } from "./electives/types.ts";
-import { demoStudyProposal, sanitizeDemoStudySessions, tasksFrom } from "./planning-demo.ts";
+import { demoStudyProposal, sanitizeDemoStudySessions } from "./planning-demo.ts";
 import { sanitizeGoals, sanitizePreferences } from "./goals/sanitize.ts";
 import { goalFromReading, parseGoalRequest, readingFromGoalArgs } from "./goals/request.ts";
 import { planGoal } from "./goals/plan.ts";
@@ -168,14 +171,14 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
   const extracted = new Map<string, ExtractedFact[]>();
   const facts = () => [...extracted].flatMap(([noticeId, list]) => list.map((fact) => ({ noticeId, fact })));
 
-  return async function executeDemoTool(name: string, args: Record<string, unknown>, attemptSignal?: AbortSignal): Promise<GeminiToolResult> {
+  async function executeDemoTool(name: string, args: Record<string, unknown>, attemptSignal?: AbortSignal): Promise<GeminiToolResult> {
     switch (name) {
       case "ask_guided_questions": {
         // With earlier turns in memory the model asks for the effort itself and skips plan_goal, whose card is the real control.
         if (parseGoalRequest(prompt, DEMO_NOW, ctx.data.assignments).isGoal) return executeDemoTool("plan_goal", { request: prompt }, attemptSignal);
         const request = makeModelGuidedRequest(prompt, args.questions);
         return request
-          ? { value: { pending: true }, summary: "Waiting for the student's answers", card: { kind: "model-questions", request } }
+          ? { value: { pending: true }, summary: "Asked the student for details", card: { kind: "model-questions", request } }
           : { value: { pending: false, reason: "Invalid question group. Ask a concise question in chat instead." }, summary: "Question group rejected" };
       }
       case "evaluate_smart_gap":
@@ -234,11 +237,11 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         return { value: { ...result, source: "fictional_demo", saved: false }, summary: `${result.conflicts.length} affected commitment${result.conflicts.length === 1 ? "" : "s"}; ${result.proposal.fixes.length} proposed move${result.proposal.fixes.length === 1 ? "" : "s"}, not saved`, card: { kind: "day-recovery", result } };
       }
       case "get_demo_assignments": {
-        const tasks = tasksFrom(ctx.data.assignments, context.submitted);
+        const tasks = assignmentFacts(ctx.data, context.submitted);
         const showDeadlines = /\b(deadlines?|assignments?|homework|due)\b/i.test(prompt)
           && !/\b(plan|schedule|fees?|tuition)\b/i.test(prompt);
         return {
-          value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks },
+          value: { source: ctx.data.live.includes("moodle") ? "connected_moodle_demo" : "fictional_demo", tasks, note: SUBMISSION_NOTE },
           card: showDeadlines ? { kind: "deadlines", items: rankDeadlines(openWeek(ctx.data.assignments, context.submitted)) } : undefined,
           summary: `Read ${tasks.length} fictional assignment${tasks.length === 1 ? "" : "s"}`,
         };
@@ -246,7 +249,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       case "get_demo_timetable": {
         const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
         const classes = ctx.data.classes.map(item => ({
-          id: item.id, day: days[item.day], course: item.courseId.toUpperCase(), kind: item.kind,
+          id: item.id, day: days[item.day], course: item.courseId.toUpperCase(), kind: item.kind, noticeId: item.noticeId,
           start: item.start, end: item.end, room: item.room, originalRoom: item.originalRoom, status: item.status,
         }));
         const showTimetable = courseLocation(prompt) || /\b(timetable|classes|lectures?|next class|class schedule)\b|课表/i.test(prompt);
@@ -269,7 +272,12 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const endpoints = walkingEndpoints(prompt);
         const query = endpoints?.to ?? (typeof args.query === "string" ? args.query.slice(0, 80).trim() : "");
         const rawFrom = typeof args.from === "string" ? args.from.slice(0, 80).trim() : "";
-        const hits = query ? searchCampus(query, 5) : [];
+        const alias = process.env.NEXT_PUBLIC_LOCAL_TOUR === "yes" ? directoryAlias(query) : undefined;
+        if (alias?.startsWith("scene-")) {
+          const landmark = photoOnly.get(Number(alias.slice(6)))?.[0];
+          return { value: { source:"local_panorama", landmark, walkingStop:false }, summary:"Matched a panorama only" };
+        }
+        const hits = query ? searchCampus(alias ?? query, 5) : [];
         const matches = hits.map((hit) => hit.type === "room"
           ? { code: hit.room.code, name: hit.room.name, floor: hit.room.floor, place: hit.place.name }
           : { id: hit.place.id, place: hit.place.name, category: hit.place.kind });
@@ -277,7 +285,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
         const wantsDirections = args.navigate === true || isDirectionsRequest(prompt);
         const origin = endpoints?.from ?? (rawFrom ? resolveWalkStop(rawFrom)?.code : undefined);
         let card: GeminiToolResult["card"];
-        const exactRoom = query ? findRoom(query) : undefined;
+        const exactRoom = query ? findRoom(alias ?? query) ?? findRoom(query) : undefined;
         const exactPlace = !exactRoom && top?.type === "place" ? top.place : undefined;
         if (exactRoom && PLACE_BY_ID[exactRoom.place]) {
           const canWalk = wantsDirections && Boolean(resolveWalkStop(exactRoom.code));
@@ -339,7 +347,7 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "find_finance_documents": {
         const finance = context.campus.asOf.finance;
-        if (!finance) return { value: { error: "The Finance Office is not connected. Tell the student to connect it on the Connections page." }, summary: "Finance not connected" };
+        if (!finance) return { value: { error: "The Finance Office demo is not connected. Official access is unavailable. Fictional statements are optional in Connections." }, summary: "Finance not connected" };
         const request = typeof args.request === "string" ? args.request.slice(0, 300) : "";
         const parsed = parseDocumentRequest(request);
         const entries = buildLedger(buildWorld(finance));
@@ -564,8 +572,14 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       }
       case "find_library_rooms": {
         const request = typeof args.request === "string" ? args.request.slice(0, 300) : "";
+        const count = explicitParty(prompt);
         const original = parseRoomRequest(prompt, DEMO_NOW);
-        const parsed = original.roomId && original.isRoomRequest ? original : parseRoomRequest(request, DEMO_NOW);
+        const parsed = parseRoomRequest(original.roomId && original.isRoomRequest ? prompt : request, DEMO_NOW, count ?? (args.people !== undefined ? String(args.people) : undefined));
+        const requested = explicitParty(request);
+        if (parsed.invalidParty || (requested !== undefined && !validParty(requested)) ||
+            (args.people !== undefined && !validParty(String(args.people)))) {
+          return { value: { error: PARTY_ERROR, rooms: [], saved: false }, summary: PARTY_ERROR };
+        }
         const world = buildWorld(context.library.events);
         const found = await findRooms(async (date) => libraryRooms(world, date)!, parsed, context.library.bookings, DEMO_NOW);
         return {
@@ -737,5 +751,6 @@ export function createDemoExecutor(options: DemoExecutorOptions) {
       default:
         throw new Error("Unsupported Gemini tool");
     }
-  };
+  }
+  return Object.assign(executeDemoTool, { academicAnswer: () => academicAnswer(prompt, ctx.data, context.submitted, context.memory?.recentTurns) });
 }

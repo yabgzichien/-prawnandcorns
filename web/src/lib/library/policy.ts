@@ -1,4 +1,5 @@
 import { DEMO_NOW } from "../time.ts";
+import { PARTY_ERROR, validParty } from "./party-size.ts";
 import { LIBRARY_ROOM_BY_ID } from "./rooms.ts";
 
 /**
@@ -57,8 +58,15 @@ export const hasStarted = (date: string, slot: number, now: Date = DEMO_NOW) => 
 export type Check = { ok: true } | { ok: false; error: string };
 
 /** Everything the rules say about a new booking. The booking page and the agent both ask this. */
-export function checkBooking(request: { roomId: string; date: string; slot: number }, existing: readonly LibraryBooking[], now: Date = DEMO_NOW): Check {
+export function checkBooking(request: { roomId: string; date: string; slot: number; people?: number }, existing: readonly LibraryBooking[], now: Date = DEMO_NOW): Check {
   if (!LIBRARY_ROOM_BY_ID[request.roomId]) return { ok: false, error: "That room does not exist." };
+  if (request.people !== undefined) {
+    if (!Number.isInteger(request.people) || !validParty(request.people)) return { ok: false, error: PARTY_ERROR };
+    const room = LIBRARY_ROOM_BY_ID[request.roomId];
+    if (request.people < (room.minPax ?? 1) || request.people > room.capacity) {
+      return { ok: false, error: "This room takes " + (room.minPax ?? 1) + " to " + room.capacity + " people." };
+    }
+  }
   if (!Number.isInteger(request.slot) || request.slot < 0 || request.slot >= SLOTS.length) return { ok: false, error: "Choose one of the two-hour slots." };
   if (!isDate(request.date) || !bookableDates(now).includes(request.date)) return { ok: false, error: `Rooms can be booked up to ${MAX_DAYS_AHEAD} days ahead, counting today.` };
   if (hasStarted(request.date, request.slot, now)) return { ok: false, error: "That slot has already started." };

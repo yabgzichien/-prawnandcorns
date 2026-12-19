@@ -8,7 +8,7 @@ test("Compass proactively repairs a shortened deadline without moving a session 
   await page.clock.install();
   await page.goto("/connections", { waitUntil: "networkidle" });
   await page.getByRole("region", { name: "Moodle" }).getByRole("button", { name: "Connect", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("region", { name: "Moodle" }).getByText(/Last read at/)).toBeVisible();
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions);
   await page.evaluate(() => localStorage.setItem("compass:scenario-events:v1", JSON.stringify(["shorten-problem-set-deadline"])));

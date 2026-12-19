@@ -45,8 +45,8 @@ test("P0.1 and P2: reading joined clubs vs waitlists and singular tool call gram
   await expect(clubsCard).toContainText("does not connect to an official XMUM club membership registry");
 
   // P2: singular/plural tool count grammar
-  await expect(assistant.getByRole("button", { name: /Execution trace: 1 tool call completed/ })).toBeVisible();
-  await expect(assistant).not.toContainText("1 tool calls completed");
+  await expect(assistant.getByRole("button", { name: /Used 1 tool\./ })).toBeVisible();
+  await expect(assistant).not.toContainText("Used 1 tools");
 });
 
 test("P0.2: relative date 'later' uses demo date 2026-11-23 and requires missing time before saving", async ({ page }) => {
@@ -130,15 +130,14 @@ test("P1: Daily Briefing clearly separates the next class, what is due soon and 
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  const briefing = page.getByRole("region", { name: "Daily briefing" });
-  await expect(briefing).toBeVisible();
-  // The briefing now shows the next class, what is due soon and today's cancellations in separate parts.
-  const nextClass = briefing.getByRole("region", { name: "Next Class" });
+  await expect(page.getByRole("heading", {name:"Daily briefing"})).toBeVisible();
+  const nextClass = page.getByRole("button", { name: /Next Class/ });
   await expect(nextClass).toContainText("ENG1101 Lecture");
   await expect(nextClass).toContainText("16:00");
-  await expect(nextClass).toContainText("Leave by");
-  await expect(briefing.getByRole("heading", { name: "Due Soon" })).toBeVisible();
-  await expect(briefing.getByRole("listitem").filter({ hasText: "Lab 6: Loops & Arrays" })).toContainText("23:59");
-  await expect(briefing).toContainText("Cancelled class:");
-  await expect(briefing).toContainText("MAT1101 Tutorial");
+  await nextClass.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("status")).toContainText("MAT1101 Tutorial");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", {name: /^Deadlines/}).click();
+  await expect(dialog.getByRole("listitem").filter({hasText:"Lab 6: Loops & Arrays"})).toContainText("Urgent");
 });

@@ -18,11 +18,20 @@ async function ask(page: import("@playwright/test").Page, text: string) {
 
 test("a sick message gets a leave slip, not an email, and needs proof before it can be confirmed", async ({ page }) => {
   const assistant = await ask(page, "I cannot attend class to day because I am sick, help me apply for a sick leave");
+  await expect(assistant.getByRole("checkbox",{name:"File the leave slip"})).toBeChecked();
+  await expect(assistant.getByText(/Covers 2 classes/)).toBeVisible();
+  await expect(assistant.getByRole("button",{name:/Approve all/})).toBeDisabled();
+  await expect(assistant.getByLabel("Draft email")).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").leaveSlips ?? [])).toEqual([]);
+});
+
+test("an explicit sick leave application requires proof and saves only after approval", async ({page}) => {
+  const assistant = await ask(page, "Apply for sick leave today because of flu");
   const card = assistant.getByLabel("Leave slip, not confirmed");
   await expect(card).toBeVisible({ timeout: 15000 });
   await expect(assistant.getByLabel("Draft email")).toHaveCount(0);
   await expect(card.getByRole("radio", { name: "Sick" })).toHaveAttribute("aria-checked", "true");
-  await expect(card.getByLabel("Reason for absence")).toHaveValue(/I cannot attend class to day because I am sick/);
+  await expect(card.getByLabel("Reason for absence")).toHaveValue(/Apply for sick leave today because of flu/);
   // Monday 23 Nov in the demo: two classes count and the cancelled tutorial is shown as already cancelled
   await expect(card.getByText("Already cancelled")).toBeVisible();
   await expect(card.getByText("2 classes covered by this slip", { exact: false })).toBeVisible();

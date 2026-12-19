@@ -1,5 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 
+// Match the browser and GPU backend used by the campus navigation suite.
+test.use({
+  channel: "chromium",
+  launchOptions: process.platform === "darwin" ? { args: ["--use-angle=metal"] } : {},
+});
+
 async function openChat(page: Page) {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
@@ -56,7 +62,7 @@ test("rehearsal: review a changed class, assignment and ambiguous quiz without s
   for (const name of ["Moodle", "Academic Centre", "University email"]) {
     const region = page.getByRole("region", { name });
     await region.getByRole("button", { name: "Connect", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
     await expect(region.getByText(/Last read at/)).toBeVisible();
   }
   const { chat, ask } = await openChat(page);

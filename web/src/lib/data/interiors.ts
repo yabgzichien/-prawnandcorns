@@ -1187,6 +1187,10 @@ export const INTERIORS: Interior[] = [
 
 export const INTERIOR_BY_PLACE: Record<string, Interior> = Object.fromEntries(INTERIORS.map((i) => [i.place, i]));
 
+export function canViewInside(place: string, room?: string | null) {
+  return hasInterior(place) && (!room || room === place || !!findSpace(room, place));
+}
+
 export const hasInterior = (place: string | null | undefined): boolean => !!place && place in INTERIOR_BY_PLACE;
 
 export type SpaceHit = { interior: Interior; level: number; space: Space };

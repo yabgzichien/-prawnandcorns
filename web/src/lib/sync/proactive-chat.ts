@@ -143,7 +143,9 @@ export function buildProactiveChat(ctx: CampusToolContext, proactive: ProactiveC
     reason: (habitLine && habit.band ? habitLine + " " : "") + "A suggested starter session around your known commitments. You can keep this time free instead.",
   });
   const hasAction = proposal.fixes.some(f => f.type !== "acknowledge" && f.type !== "ask_question");
-  const nextStep = proactiveNextStep(proposal.fixes);
+  const nextStep = ripple.some(i => i.kind === "event" && i.attention)
+    ? "Keep your class and review another time for your personal event."
+    : proactiveNextStep(proposal.fixes);
   const reasoning = proactiveReasoning({ live: proactive.live, failed: proactive.failed, changes: ctx.changes.length, conflicts, ripple, proposal,
     ownIds: new Set([...(proactive.plan.studySessions ?? []), ...(proactive.plan.personalEvents ?? []), ...(proactive.plan.bookings ?? [])].map(item => item.id)) });
   const onlyChange = ctx.changes.length === 1 ? ctx.changes[0] : null;

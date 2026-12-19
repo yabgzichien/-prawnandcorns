@@ -11,6 +11,7 @@ import { walkingEndpoints, isDirectionsRequest, resolveWalkStop } from "./naviga
 import { CONSTRUCTION_ZONES } from "./data/construction.ts";
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
 import { WIDGET_META, type WidgetPref } from "./state";
+import { academicAnswer } from "./academic-answer.ts";
 import { courseLocation, timetableCard, openWeek, rankDeadlines, feeCard } from "./campus-cards.ts";
 import { TODAY_IDX, upcomingClasses } from "./schedule";
 import { emailQuestions } from "./communication";
@@ -35,6 +36,7 @@ import { LEAVE_REASON_INFO, classesMissed, draftLeave, isLeaveRequest, rangeLabe
 import { dayOffSummary, isSickDayRequest, planDayOff, type DayOffPlan } from "./day-off";
 import { DORM_KIND_LABEL, detectDormIssue, draftTicket, type AskaDraft } from "./aska";
 import { fetchLibraryDay } from "./library/client";
+import { PARTY_ERROR } from "./library/party-size.ts";
 import { findRooms, parseRoomRequest, type RoomOption } from "./library/search";
 import { detectBookingDate, detectBookingFilter, getMyLibraryBookings, isMyBookingsQuery, type MyLibraryBookingsResult } from "./library/bookings";
 import { SLOTS, ymd, type CancelledLibraryBooking, type LibraryBooking } from "./library/policy";
@@ -99,6 +101,7 @@ export type AgentCard =
   | { kind: "deadlines"; items: Assignment[] }
   | { kind: "class"; session: ClassSession; notice?: Notice; makeup?: ClassSession; next?: ClassSession }
   | { kind: "schedule"; label: string; items: ClassSession[] }
+  | { kind: "destination"; place: Place; room?: Room; walk: boolean }
   | { kind: "room"; room: Room; place: Place; navigate?: boolean; from?: string }
   | { kind: "email"; draft: Draft; need: string; clarified?: boolean }
   | { kind: "guided-questions"; request: GuidedCommunication }
@@ -342,6 +345,13 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
   const fitSources: FitSources = { thisWeek: CLASSES, studySessions: ctx.studySessions, personalEvents: ctx.personalEvents ?? ctx.campus?.plan.personalEvents ?? [], bookings: ctx.library?.bookings ?? [], assignments: ASSIGNMENTS };
 
   try {
+    const facts = academicAnswer(prompt, campusData, ctx.submitted, ctx.memory?.recentTurns);
+    if (facts) {
+      yield* say(facts.text, signal);
+      if (facts.card) yield { type: "card", card: facts.card };
+      yield { type: "done" };
+      return;
+    }
     switch (intent) {
       case "clarify": {
         const question = ctx.clarification?.question ?? "Which assignment or option did you mean?";
@@ -481,7 +491,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           yield* tool("get_recent_changes", "latest sync", () => ({ output: "No new updates", value: [] }), signal);
           yield* say(c?.failed.length
             ? `Nothing new to review, but ${c.failed.map((f) => f.message.replace(/\.$/, "")).join(" and ")}. What I show for that system is from an earlier read. Try syncing again from the **Connections** page in a moment.`
-            : c ? "You are up to date. There is nothing new to review since your last check." : "No campus system is connected yet, so there is nothing to review. Open **Connections** to connect Moodle, the Academic Centre, Finance or your email.", signal);
+            : c ? "You are up to date. There is nothing new to review since your last check." : "No campus system is connected yet, so there is nothing to review. Open **Connections** to enable fictional demo records. Official access is unavailable.", signal);
           break;
         }
         yield { type: "plan", steps: ["Read the latest changes", "Read and check any new emails", "Look for clashes in your plan", "Propose fixes for you to approve"] };
@@ -636,6 +646,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       }
       case "booking": {
         const req = parseRoomRequest(prompt);
+        if (req.invalidParty) { yield* say(PARTY_ERROR, signal); break; }
         const mine = ctx.library?.bookings ?? [];
         yield { type: "plan", steps: ["Work out when and how many people", "Check the library's availability", "Check the booking rules", "Offer rooms for you to book"] };
         yield { type: "step", index: 0 };
@@ -668,7 +679,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         const connected = ctx.campus?.data.fees.live === true;
         yield* tool("finance.status", "Finance Office", () => ({ output: connected ? "Connected (demo, read only)" : "Not connected", value: connected }), signal);
         if (!connected) {
-          yield* say("I can only read your account statement once the **Finance Office** is connected. Open **Connections**, connect it (no password is needed), then ask me again. Nothing was downloaded.", signal);
+          yield* say("Official Finance Office access is unavailable. Open **Connections** and enable the **Finance Office** demo for fictional statements. Nothing was downloaded.", signal);
           break;
         }
         yield { type: "step", index: 1 };
@@ -919,7 +930,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         const iso = ymd(DEMO_NOW.getTime());
         const date = zh ? `${iso.slice(0, 4)} 年 ${Number(iso.slice(5, 7))} 月 ${Number(iso.slice(8, 10))} 日` : `${dateShort(DEMO_NOW)} ${iso.slice(0, 4)}`;
         yield* say(!lead
-          ? zh ? `今天没有未提交的作业到期（Moodle 演示数据，${date}）。` : `No unsubmitted assignments are due today in the Moodle demo (${date}).`
+          ? zh ? `今天没有未完成的作业到期（Moodle 演示数据，${date}）。` : `No open assignments are due today in the Moodle demo (${date}).`
           : zh
             ? `**${lead.title}** ${lead.passed ? "已过截止时间：" : "今天"} **${lead.time}**${lead.passed ? "（马来西亚时间）。" : " 前要交（马来西亚时间）。"}${lead.markedHere ? " 你在 Compass 标记了完成，但 Moodle 演示数据未显示已提交。" : ""}`
             : `**${lead.title}** ${lead.passed ? "was due" : "is due"} today at **${lead.time} MYT**.${lead.markedHere ? " Marked done in Compass, but not shown as submitted in the Moodle demo." : ""}`, signal);
@@ -966,7 +977,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           yield { type: "card", card: { kind: "deadlines", items: ranked } };
           break;
         }
-        yield* say(classSummary + `You have **${ranked.length} open item${ranked.length === 1 ? "" : "s"}** this week. Most urgent: **${next.title}** (${COURSE_BY_ID[next.courseId].code}). Due ${dueLabel(new Date(next.due)).toLowerCase()}, ${relative(new Date(next.due))}.${overdue.length ? ` ${overdue[0].title} is overdue: ${overdue[0].note ?? "check whether late attempts are open"}.` : ""} The Reflective Essay carries the most marks (10%), so start it early.${hereOnly.length ? ` **Heads up:** you marked ${hereOnly.map((a) => a.title).join(", ")} as done here, but Moodle still shows ${hereOnly.length === 1 ? "it" : "them"} as not submitted. Compass cannot submit for you, so check Moodle.` : ""}${examLine}`, signal);
+        yield* say(classSummary + `You have **${ranked.length} open item${ranked.length === 1 ? "" : "s"}** this week. Most urgent: **${next.title}** (${COURSE_BY_ID[next.courseId].code}). Due ${dueLabel(new Date(next.due)).toLowerCase()}, ${relative(new Date(next.due))}.${overdue.length ? ` ${overdue[0].title} is overdue: ${overdue[0].note ?? "check whether late attempts are open"}.` : ""} The Reflective Essay carries the most marks (10%), so start it early.${hereOnly.length ? ` **Heads up:** you marked ${hereOnly.map((a) => a.title).join(", ")} as done here, but the simulated Moodle record still shows ${hereOnly.length === 1 ? "it" : "them"} as not submitted. Compass cannot submit for you, so check Moodle.` : ""}${examLine}`, signal);
         yield { type: "card", card: { kind: "deadlines", items: ranked } };
         break;
       }

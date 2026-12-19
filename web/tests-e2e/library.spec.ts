@@ -66,7 +66,9 @@ test("the booking shows on Home and is saved across a reload", async ({ page }) 
   await expect(page.getByRole("list", { name: "My library bookings" })).toContainText("N205");
   // Today shows saved bookings in the Master calendar (Week view opens by default).
   await page.goto("/", { waitUntil: "networkidle" });
-  await expect(page.getByRole("region", { name: "Master calendar" })).toContainText("N205");
+  const calendar = page.locator('details[data-widget="calendar"]');
+  await calendar.locator("summary").first().click();
+  await expect(calendar.getByRole("button", { name: /N205/ }).first()).toBeVisible();
 });
 
 test("when the library closes a room the student booked, the booking is flagged in Compass", async ({ page, context }) => {
@@ -244,6 +246,8 @@ test("asking what I booked reads the saved booking, and cancelling takes the stu
   expect(await bookings()).toHaveLength(1);
   await mine.getByRole("button", { name: "Cancel booking" }).click();
   await mine.getByRole("button", { name: "Confirm cancel" }).click();
+  await expect(mine.getByText("0 active, 1 cancelled")).toBeVisible();
+  await mine.getByRole("button", { name: "Cancelled", exact: true }).click();
   await expect(mine.locator("li").getByText("Cancelled", { exact: true })).toBeVisible();
   await expect(mine.getByText("Cancel by 15:15 (Malaysia time).", { exact: true })).toHaveCount(0);
   expect(await bookings()).toEqual([]);

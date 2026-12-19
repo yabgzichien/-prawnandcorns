@@ -11,7 +11,7 @@ for (const width of [320,390]) {
     // On phones the root is the Compass chat itself.
     await page.goto('/');
     const dialog=page.getByLabel('Compass assistant',{exact:true});
-    await dialog.getByText('Assistant settings',{exact:true}).click();
+    await dialog.getByTitle('Assistant settings',{exact:true}).click();
     await dialog.getByRole('button',{name:'Demo',exact:true}).click();
     await dialog.getByRole('textbox',{name:'Message Compass'}).fill('Help me plan my week');
     await dialog.getByRole('button',{name:'Send',exact:true}).click();

@@ -27,17 +27,15 @@ test("compact updates reveal only the selected item and leave AI explanation opt
     return route.fulfill({ json: { configured: false } });
   });
   await page.goto("/", { waitUntil: "networkidle" });
-  const brief = page.getByRole("region", { name: "Daily briefing" });
-  // The update counts sit inside Why & details.
-  await brief.getByRole("button", { name: "Why & details" }).click();
-  await brief.getByRole("button", { name: /1 cancelled class/ }).click();
-  const updates = brief.getByRole("region", { name: "Schedule updates" });
+  const brief = page.locator(".brief-blocks");
+  await brief.getByRole("button", { name: /^Next Class/ }).click();
+  const updates = page.getByRole("dialog", { name: "Today's schedule" }).getByRole("status");
   await expect(updates).toContainText("MAT1101 Tutorial");
-  await expect(updates.getByText("Make-up class", { exact: true })).toBeHidden();
+  const announcement = updates.getByText(/A2-104/);
+  await expect(announcement).toBeHidden();
   await updates.locator("summary").filter({ hasText: "MAT1101 Tutorial" }).click();
-  await expect(updates.getByText("Make-up class", { exact: true })).toBeVisible();
-  await expect(updates.getByText("A2-104", { exact: true })).toBeVisible();
-  await expect(brief.getByRole("region", { name: "Briefing details" })).toBeVisible();
+  await expect(announcement).toBeVisible();
+  await expect(announcement).toContainText("Thu 26 Nov");
   expect(requests).toBe(0);
   await expect(brief.getByText("Deterministic brief")).toHaveCount(0);
 });
@@ -46,8 +44,9 @@ test("mobile Today agenda is accessible and fits the screen", async ({ page }) =
   // Today now holds only the Daily briefing and the Master calendar. On phones it lives at /today.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/today", { waitUntil: "networkidle" });
-  await expect(page.getByRole("region", { name: "Daily briefing" })).toBeVisible();
-  const calendar = page.getByRole("region", { name: "Master calendar" });
+  await expect(page.locator(".brief-blocks")).toBeVisible();
+  const calendar = page.locator('details[data-widget="calendar"]');
+  await calendar.locator(":scope > summary").click();
   await expect(calendar.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
   await calendar.getByRole("tab", { name: "To-do" }).click();
   await expect(calendar.getByRole("tab", { name: "To-do" })).toHaveAttribute("aria-selected", "true");

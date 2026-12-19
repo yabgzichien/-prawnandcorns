@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 for (const width of [390, 1280]) {
@@ -6,7 +7,8 @@ for (const width of [390, 1280]) {
     await page.route("**/api/briefing", r => r.fulfill({ json: { configured: false, mode: "offline" } }));
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
-    const assistant = page.getByRole("complementary", { name: "Compass assistant" });
+    await openHomeChat(page);
+    const assistant = page.getByLabel("Compass assistant", { exact: true });
     const composer = assistant.getByRole("textbox", { name: "Message Compass" });
     await composer.fill("What are my upcoming deadlines?");
     await composer.press("Enter");

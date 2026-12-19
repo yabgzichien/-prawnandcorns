@@ -6,8 +6,8 @@ test.use({ viewport: { width: 1280, height: 800 }, isMobile: false });
 async function connectFinance(page: Page) {
   await page.goto("/connections", { waitUntil: "networkidle" });
   await page.getByRole("region", { name: "Finance Office" }).getByRole("button", { name: "Connect", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
-  await expect(page.getByRole("region", { name: "Finance Office" }).getByText("Connected", { exact: true })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("region", { name: "Finance Office" }).getByText("Sync active", { exact: true })).toBeVisible();
 }
 
 async function ask(page: Page, text: string) {
@@ -64,7 +64,7 @@ test("a paid invoice comes with the receipt that paid it, and the whole statemen
 
 test("without a Finance connection the assistant says so instead of guessing", async ({ page }) => {
   const dialog = await ask(page, "Find my tuition invoice and download it");
-  await expect(dialog.getByText(/once the Finance Office is connected/)).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByText(/Official Finance Office access is unavailable/)).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByRole("region", { name: "Documents you can download" })).toHaveCount(0);
 });
 

@@ -38,7 +38,8 @@ export function assessEntry(draft: Pick<EntryDraft, "date" | "start" | "end" | "
   const b = toMinutes(draft.end);
   if (new Date(`${draft.date}T${draft.end}:00+08:00`) <= now) return { verdict: "past", ...none, headline: `That time has already passed on ${dateLabel(draft.date)}.` };
 
-  const day = busyOn(draft.date, sources).filter((x) => !(draft.id && x.label === draft.id));
+  const schedule = draft.id ? { ...sources, personalEvents: sources.personalEvents?.filter(e => e.id !== draft.id) } : sources;
+  const day = busyOn(draft.date, schedule);
   const hits = day.filter((x) => toMinutes(x.start) < b && a < toMinutes(x.end));
   const clashes = hits.filter((x) => x.kind !== "study");
   const displaced = hits.filter((x) => x.kind === "study");
@@ -62,7 +63,7 @@ export function assessEntry(draft: Pick<EntryDraft, "date" | "start" | "end" | "
       const date = addDays(draft.date, i);
       if (date < today) continue;
       const slots: Slot[] = [];
-      for (const [s, e] of freeIntervalsOn(date, prefs, sources, date === today ? nowMin : 0)) {
+      for (const [s, e] of freeIntervalsOn(date, prefs, schedule, date === today ? nowMin : 0)) {
         for (let start = Math.ceil(s / 30) * 30; start + length <= e; start += 30) slots.push({ date, start: hhmm(start), end: hhmm(start + length) });
       }
       // nearest to the time the student asked for first

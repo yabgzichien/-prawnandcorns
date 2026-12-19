@@ -114,7 +114,7 @@ test("every registered tool in TOOL_EFFECTS executes cleanly via createDemoExecu
   }
 });
 
-test("live tool exposes a map card only for an exact campus room", async () => {
+test("map cards support campus buildings and exact rooms, rejecting partial room codes", async () => {
   const run = createDemoExecutor({
     prompt: "Where is A1-210?", context: sanitizeDemoContext({}), apiKey: "", model: "test",
   });

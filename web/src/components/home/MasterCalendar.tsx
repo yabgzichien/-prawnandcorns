@@ -7,7 +7,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Hourglass, Plus } from "lucide
 import { daysFrom, monthLabel, monthStartOf, weekStartOf, type TimelineItem } from "@/lib/calendar/timeline";
 import { addDays, dateLabel } from "@/lib/events/checks";
 import { ymd } from "@/lib/library/policy";
-import { draftFromEvent, draftFromReminder, draftFromTodo, emptyDraft, hourAfter, type EntryDraft } from "@/lib/plans/entries";
+import { draftFromEvent, draftFromReminder, draftFromTodo, emptyDraft, hourAfter } from "@/lib/plans/entries";
 import { ItemTarget, MonthGrid, WeekGrid, type CalendarActions, type EntryRef } from "./CalendarGrid";
 import { CardInfo } from "./CardInfo";
 import { EventPopup } from "./EventPopup";
@@ -16,8 +16,7 @@ import { useTimeline } from "./useTimeline";
 import { SPRING, useMediaQuery } from "@/lib/hooks";
 import { useApp } from "@/lib/state";
 import { DEMO_NOW, timeOf } from "@/lib/time";
-import { EntryEditor } from "@/components/plans/EntryEditor";
-import { Sheet } from "@/components/ui/Sheet";
+import { EntrySheet, type Editor } from "@/components/plans/EntrySheet";
 import { CardTitle, Segmented } from "@/components/ui/kit";
 
 type View = "today" | "week" | "month";
@@ -34,11 +33,9 @@ const defaultStart = (date: string) => (date === TODAY ? `${String(Math.min(23, 
 /** True once the page is running in the browser, so a portal into the body is allowed. */
 const useInBrowser = () => useSyncExternalStore(() => () => {}, () => true, () => false);
 
-type Editor = { draft: EntryDraft; mode: "create" | "edit"; key: number };
-
 /** Everything that is going to happen, in a week grid or a month grid, with a categorized to-do list. The student can add, edit and tick things off; everything else opens the page that owns it. */
 export function MasterCalendar() {
-  const { personalEvents, reminders, todos, saveEntry, deleteEntry, setTodoDone, removeStudySession } = useApp();
+  const { personalEvents, reminders, todos, setTodoDone, removeStudySession } = useApp();
   const items = useTimeline();
   // Keep the initial server and hydration render visible and motion-free.
   const reduce = useMediaQuery("(prefers-reduced-motion: reduce)", true);
@@ -138,35 +135,7 @@ export function MasterCalendar() {
       </div>
 
       {inBrowser && createPortal(<EventPopup item={detail} onClose={() => setDetail(null)} onRemove={removableSession ? () => { removeStudySession(removableSession); setDetail(null); } : undefined} />, document.body)}
-      {inBrowser && createPortal(
-        <Sheet open={!!editor} onClose={() => setEditor(null)} label={editor?.mode === "edit" ? "Edit entry" : "Add to calendar"} modalOnDesktop fitContent>
-          {editor && (
-            <>
-              <div className="flex items-center justify-between px-5 pb-2 pt-3 lg:pt-5">
-                <h2 className="t-headline">{editor.mode === "edit" ? (editor.draft.kind === "todo" ? "Edit to-do" : editor.draft.kind === "reminder" ? "Edit reminder" : "Edit event") : "Add to your calendar"}</h2>
-                <button type="button" onClick={() => setEditor(null)} className="press btn btn-sm btn-plain">Close</button>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-                <EntryEditor
-                  key={editor.key}
-                  initial={editor.draft}
-                  mode={editor.mode}
-                  idPrefix="cal"
-                  stickyActions
-                  onCancel={() => setEditor(null)}
-                  onDelete={editor.draft.id ? () => { deleteEntry(editor.draft.kind, editor.draft.id!); setEditor(null); } : undefined}
-                  onSave={(d) => {
-                    const r = saveEntry(d);
-                    if (!r.ok) return r;
-                    setEditor(null);
-                    if (d.date) setAnchor(d.date);
-                    return { ok: true };
-                  }}
-                />
-              </div>
-            </>
-          )}
-        </Sheet>, document.body)}
+      <EntrySheet editor={editor} onClose={() => setEditor(null)} onDate={setAnchor} />
     </div>
   );
 }

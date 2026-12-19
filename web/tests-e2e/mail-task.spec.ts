@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -9,6 +10,7 @@ for (const width of [390, 1280]) {
   test(`chat transfers exact email and applies a contextual edit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
+    await openHomeChat(page);
     const input = page.getByRole("textbox", { name: "Message Compass" });
     await input.fill("Email Academic Affairs to request an extension for CST1101 assignment until December 10, 2026 because of overlapping deadlines");
     await input.press("Enter");
@@ -35,6 +37,7 @@ for (const width of [390, 1280]) {
     await expect(draft.getByRole("button", { name: "Send email" })).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.getByRole("link", { name: "Back to Compass" }).click();
+    if (width >= 1024) await openHomeChat(page);
     await expect(page.getByText("Change subject to Assignment extension request", { exact: true })).toBeVisible();
   });
 }
@@ -42,6 +45,7 @@ for (const width of [390, 1280]) {
 test("reload restores the edited draft but does not retain AI consent", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto("/");
+  await openHomeChat(page);
   const input = page.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Email Academic Affairs to request an extension for CST1101 assignment until December 10, 2026 because of overlapping deadlines");
   await input.press("Enter");
@@ -70,6 +74,7 @@ test("AI wording uses the edited draft, proposes rather than applies, and does n
   });
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto("/", { waitUntil: "networkidle" });
+  await openHomeChat(page);
   const input = page.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Email Academic Affairs to request an extension for CST1101 assignment until December 10, 2026 because of overlapping deadlines");
   await input.press("Enter");
@@ -89,5 +94,5 @@ test("AI wording uses the edited draft, proposes rather than applies, and does n
   await expect(draft.getByLabel("Message")).toHaveValue(/Thank you for considering my request/);
   await dock.getByRole("textbox").fill("Show my classes today");
   await dock.getByRole("button", { name: "Send email editing request" }).click();
-  await expect(page.getByText("Your class schedule is available.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Compass assistant",{exact:true})).toContainText(/ENG1101.*16:00.*A3-601/);
 });

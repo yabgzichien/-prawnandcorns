@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -8,6 +9,7 @@ test.beforeEach(async ({ page }) => {
 test("assignment handoff restores referenced assignments", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await openHomeChat(page);
   const input = page.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Show my assignment deadlines");
   await input.press("Enter");
@@ -24,6 +26,7 @@ test("assignment handoff restores referenced assignments", async ({ page }) => {
 test("timetable opens the day from the conversation", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto("/");
+  await openHomeChat(page);
   const input = page.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Show my classes tomorrow");
   await input.press("Enter");
@@ -42,6 +45,7 @@ test("timetable opens the day from the conversation", async ({ page }) => {
 test("map restores the selected campus destination", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto("/");
+  await openHomeChat(page);
   const input = page.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Where is A3-601?");
   await input.press("Enter");

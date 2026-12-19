@@ -1614,6 +1614,18 @@ button:disabled,
   transition: opacity var(--motion-press) ease-out, background-color var(--motion-press) ease-out;
 }
 @media (hover: hover) and (pointer: fine) {
+  /* Keep keyboard targets in flow without reserving a touch-sized row. */
+  .compass-agent-row .compass-message-actions:not(:has([data-has-reaction="true"])) {
+    min-height: 0;
+    height: 24px;
+    width: fit-content;
+  }
+  .compass-agent-row .compass-message-actions:not(:has([data-has-reaction="true"])) button:not(:where(.compass-message-popover button)) {
+    min-height: 24px;
+    height: 24px;
+    width: 32px;
+    padding-block: 0;
+  }
   /* Hide only the inline controls. Top-layer popovers do not reliably keep the
      message row hovered or focused when the pointer moves onto their actions. */
   .compass-message-actions button:not([data-has-reaction="true"], :where(.compass-message-popover button)) { opacity: 0; }
@@ -1770,7 +1782,7 @@ button:disabled,
   .compass-ask-fab { bottom: calc(var(--mobile-nav-clearance) + 12px); }
   /* Sheets open inside main, whose stacking context sits below the nav, so the nav
      would cover a modal's own buttons (the assistant's Send, for one). Hide it while one is open. */
-  .app-shell:has(> .app-main [role="dialog"][aria-modal="true"]) > .compass-bottom-nav { display: none; }
+  .app-shell:has(> .app-main [role="dialog"][aria-modal="true"]) :is(.compass-bottom-nav, .compass-ask-fab) { display: none; }
   .app-shell:has(.compass-ask-fab) > .app-main { padding-bottom: 80px; }
 }
 
@@ -1991,8 +2003,25 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
 .compass-topbar > a:first-child, .compass-topbar nav > a, .compass-topbar > button { transition:gap 320ms ease, padding 320ms ease; }
 .compass-topbar[data-compact=true] > a:first-child, .compass-topbar[data-compact=true] nav > a, .compass-topbar[data-compact=true] > button { gap:0; }
 .compass-topbar > a:first-child img { transition:width 320ms ease, height 320ms ease; }
+/* Leave the floating assistant a clear lane as deadline rows scroll behind it. */
 @media (min-width: 1024px) {
-  .connection-consent-sheet { top: 120px; }
+  .app-shell:has(.compass-ask-fab) .assignment-time {
+    margin-inline-end: max(0px, 10.5rem + 50cqw - 50vw);
+  }
+}
+.connection-consent-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(500px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow: hidden;
+  padding: 0;
+  background: var(--surface);
+  color: var(--label);
+  border: 2px solid var(--frame);
+  border-radius: 24px;
+  box-shadow: var(--shadow-lg);
 }
 @media (prefers-reduced-motion: reduce) {
   .compass-topbar, .compass-topbar .topbar-label, .compass-topbar > a:first-child, .compass-topbar nav > a, .compass-topbar > button, .compass-topbar > a:first-child img { transition:none; }

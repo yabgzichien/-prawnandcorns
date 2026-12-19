@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("gap planner computes a demo gap and shows actual executed tool results", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/", {waitUntil:"networkidle"});
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByTitle("Assistant settings", { exact: true }).click();
@@ -18,11 +18,11 @@ test("gap planner computes a demo gap and shows actual executed tool results", a
   await expect(card.getByRole("button", { name: /Lunch at D6 Cafeteria/ })).toBeVisible();
   await card.getByText("How this was estimated").click();
   await expect(card.getByText(/Walking estimates use campus footprint/)).toBeVisible();
-  const trace = assistant.getByRole("button", { name: /Execution trace: 2 tool calls completed/ });
+  const trace = assistant.getByRole("button", { name: /Used 2 tools/ });
   await expect(trace).toBeVisible();
   if (await trace.getAttribute("aria-expanded") === "false") await trace.click();
-  await expect(assistant.getByLabel("Actual tool execution results")).toContainText("evaluate_smart_gap");
-  await expect(assistant.getByLabel("Actual tool execution results")).toContainText("45 free minutes");
+  await expect(assistant.getByLabel("What Compass ran")).toContainText("Evaluate smart gap");
+  await expect(assistant.getByLabel("What Compass ran")).toContainText("45 free minutes");
 });
 
 test("recovery proposes a move and only changes browser plans on approval", async ({ page }) => {
@@ -34,7 +34,7 @@ test("recovery proposes a move and only changes browser plans on approval", asyn
     localStorage.setItem(key, JSON.stringify(data));
     sessionStorage.setItem("intelligence-seeded", "1");
   });
-  await page.goto("/");
+  await page.goto("/", {waitUntil:"networkidle"});
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByTitle("Assistant settings", { exact: true }).click();
@@ -57,8 +57,8 @@ test("a presenter triggers a fictional make-up class and the agent recovers the 
   await page.goto("/connections", { waitUntil: "networkidle" });
   for (let i = 0; i < 4; i++) {
     await page.getByRole("button", { name: "Connect", exact: true }).first().click();
-    await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
-    await expect(page.getByText("Connected", { exact: true })).toHaveCount(i + 1);
+    await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Sync active", { exact: true })).toHaveCount(i + 1);
   }
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
@@ -94,7 +94,7 @@ test("a presenter triggers a fictional make-up class and the agent recovers the 
 
 test("gap card fits a narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/");
+  await page.goto("/", {waitUntil:"networkidle"});
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByTitle("Assistant settings", { exact: true }).click();
@@ -106,19 +106,15 @@ test("gap card fits a narrow mobile viewport", async ({ page }) => {
   expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
 
-test("assistant starts with four task shortcuts, opens Explore tools popover, and budget interaction updates fits", async ({ page }) => {
-  await page.goto("/");
+test("assistant starts with four task shortcuts, lists Campus tools, and budget interaction updates fits", async ({ page }) => {
+  await page.goto("/", {waitUntil:"networkidle"});
   await page.keyboard.press("ControlOrMeta+k");
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   const shortcuts = assistant.getByRole("group", { name: "Quick tasks" });
   await expect(shortcuts.getByRole("button")).toHaveCount(4);
-  await assistant.getByRole("button", { name: "Explore tools" }).click();
-  const explore = assistant.getByRole("region", { name: "Explore tools" });
+  const explore = assistant.getByRole("navigation", { name: "Campus tools" });
   await expect(explore).toBeVisible();
   expect(await explore.getByRole("button").count()).toBeGreaterThan(8);
-  await page.keyboard.press("Escape");
-  await expect(explore).toBeHidden();
-  await expect(assistant).toBeVisible();
   await shortcuts.getByRole("button", { name: "Plan a break" }).click();
   const card = assistant.getByLabel("Smart gap planner");
   await expect(card).toBeVisible({ timeout: 15000 });
@@ -133,13 +129,13 @@ test("assistant starts with four task shortcuts, opens Explore tools popover, an
   await expect(card.getByRole("button", { name: /Lunch at D6 Cafeteria.*Too tight/ })).toBeVisible();
   await card.getByRole("button", { name: /Get a drink at D6/ }).click();
   await expect(card.getByRole("link", { name: "View on campus map" })).toBeVisible();
-  await expect(assistant.getByRole("button", { name: /Execution trace:/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(assistant.getByRole("button", { name: /Used 2 tools/ })).toHaveAttribute("aria-expanded", "false");
 });
 
 test("home quick actions are discoverable and desktop navigation is single-line", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
-  // The quick tasks now sit in the inline assistant, and the primary navigation is in the header.
+  await page.goto("/", {waitUntil:"networkidle"});
+  await page.keyboard.press("ControlOrMeta+k");
   const tasks = page.getByLabel("Compass assistant", { exact: true }).getByRole("group", { name: "Quick tasks" });
   const start = tasks.getByRole("button", { name: "Plan a break" });
   await expect(start).toBeInViewport();
@@ -157,7 +153,8 @@ test("home quick actions are discoverable and desktop navigation is single-line"
 });
 
 test("gap map link shows the three-stop trip and estimated legs, not fictional directions", async ({page})=>{
-  await page.goto("/");
+  await page.goto("/", {waitUntil:"networkidle"});
+  await page.keyboard.press("ControlOrMeta+k");
   await page.getByLabel("Compass assistant",{exact:true}).getByRole("group",{name:"Quick tasks"}).getByRole("button",{name:"Plan a break"}).click();
   const card=page.getByLabel("Smart gap planner");
   await expect(card).toBeVisible({timeout:15000});

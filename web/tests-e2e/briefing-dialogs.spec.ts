@@ -103,13 +103,19 @@ test("To-do dialog can add, edit, and remove a manual task", async ({ page }) =>
   const updated = dialog.getByRole("listitem").filter({ hasText: "Revise lecture 5" });
   await expect(updated).toBeVisible();
 
+  await page.setViewportSize({ width: 390, height: 844 });
   await updated.getByRole("button", { name: "Remove Revise lecture 5" }).click();
-  await expect(dialog.getByRole("listitem").filter({ hasText: "Revise lecture 5" })).toHaveCount(0);
+  await expect(updated).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Undo" }).click();
+  await expect(updated).toBeVisible();
+  await expect(updated).toContainText("Bring summary sheet");
 });
 
 test("deadline dates sit in coloured urgency badges beside assignment names", async ({ page }) => {
   await page.goto("/today");
-  await page.locator(".brief-blocks > button").filter({ hasText: "Deadlines" }).click();
+  const card = page.locator(".brief-blocks > button").filter({ hasText: "Deadlines" });
+  await expect(card.locator("strong")).toHaveText("1 overdue, 1 urgent");
+  await card.click();
   const dialog = page.getByRole("dialog");
   const colours = new Set<string>();
   for (const [title, urgency, label] of [["Vocabulary Quiz 4", "overdue", "Overdue"], ["Lab 6: Loops & Arrays", "urgent", "Urgent"], ["Quiz 3: Boolean Algebra", "upcoming", "Upcoming"]]) {
@@ -236,7 +242,7 @@ test("On Campus shows existing campus records in a readable popup", async ({ pag
     await expect(dialog).toContainText(notice.source);
   }
   await expect(dialog).not.toContainText("Suggested, not saved");
-  await expect(dialog.locator("footer")).toContainText("Demo campus data");
+  await expect(dialog.locator("footer")).toContainText("Simulated campus data");
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);

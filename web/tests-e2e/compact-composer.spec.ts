@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 for (const width of [320, 390, 1280]) {
@@ -9,7 +10,8 @@ for (const width of [320, 390, 1280]) {
     await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
-    const assistant = page.getByRole("complementary", { name: "Compass assistant" });
+    await openHomeChat(page);
+    const assistant = page.getByLabel("Compass assistant", { exact: true });
     const input = assistant.getByRole("textbox", { name: "Message Compass" });
     await expect(input).toBeVisible();
     await expect(assistant.getByRole("group", { name: "Assistant model mode" })).toBeHidden();

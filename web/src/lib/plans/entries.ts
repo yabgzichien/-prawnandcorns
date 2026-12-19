@@ -1,3 +1,4 @@
+import { submissionRef } from "../submission-reminders.ts";
 import type { TimelineItem } from "../calendar/timeline.ts";
 import { isBlock } from "../calendar/timeline.ts";
 import { isTime } from "../events/checks.ts";
@@ -18,7 +19,7 @@ export type Todo = { category?: TodoCategory; id: string; title: string; descrip
 export type EntryKind = "event" | "todo" | "reminder";
 
 /** One shape for the editor. For a to-do, `date` and `start` are the optional due date and time. For a reminder they are the day and time. */
-export type EntryDraft = { category?: TodoCategory; kind: EntryKind; id?: string; title: string; description?: string; date: string; start: string; end: string; place: string };
+export type EntryDraft = { submissionId?: string; category?: TodoCategory; kind: EntryKind; id?: string; title: string; description?: string; date: string; start: string; end: string; place: string };
 
 export const LIMITS = { title: 120, description: 500, place: 60, events: 100, reminders: 100, todos: 200 } as const;
 
@@ -61,7 +62,7 @@ export const draftFromTodo = (t: Todo): EntryDraft => ({ kind: "todo", id: t.id,
 export const newEntryId = (kind: EntryKind, seed: string): string => `${kind === "event" ? "pe" : kind === "reminder" ? "rm" : "td"}-${seed}`;
 
 export const eventFromDraft = (d: EntryDraft, id: string): PersonalEvent => ({ id, title: d.title.trim().slice(0, LIMITS.title), start: isoOf(d.date, d.start), end: isoOf(d.date, d.end), ...(d.place.trim() ? { place: d.place.trim().slice(0, LIMITS.place) } : {}) });
-export const reminderFromDraft = (d: EntryDraft, id: string, keep?: Reminder): Reminder => ({ ...(keep ?? {}), id, title: d.title.trim().slice(0, LIMITS.title), at: isoOf(d.date, d.start) });
+export const reminderFromDraft = (d: EntryDraft, id: string, keep?: Reminder): Reminder => ({ ...(keep ?? {}), ...(d.submissionId ? { ref:submissionRef(d.submissionId) } : {}), id, title: d.title.trim().slice(0, LIMITS.title), at: isoOf(d.date, d.start) });
 export const todoFromDraft = (d: EntryDraft, id: string, done = false): Todo => ({ id, title: d.title.trim().slice(0, LIMITS.title), done, ...(d.description?.trim() ? { description: d.description.trim().slice(0, LIMITS.description) } : {}), ...(d.category ? { category: d.category } : {}), ...(d.date ? { due: d.date, ...(d.start ? { time: d.start } : {}) } : {}) });
 
 /** Replace the entry with the same id, or add it at the end. */

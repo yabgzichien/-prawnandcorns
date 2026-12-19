@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CalendarDays, CheckSquare, Trash2, Undo2 } from "lucide-react";
 import { dateLabel, isTime } from "@/lib/events/checks";
-import { hourAfter, overlapsFor, validateDraft, LIMITS, type EntryDraft, type EntryKind } from "@/lib/plans/entries";
+import { hourAfter, freeTimesFor, overlapsFor, validateDraft, LIMITS, type EntryDraft, type EntryKind } from "@/lib/plans/entries";
 import { ClashResolver } from "./ClashResolver";
 import { scheduledAt, timeText } from "@/lib/calendar/timeline";
 import { useTimeline } from "@/components/home/useTimeline";
+import { assessEntry } from "@/lib/plans/assess";
+import { useAgentSources } from "@/components/agent/useAgentSources";
 import { Segmented } from "@/components/ui/kit";
 
 const field = "min-h-[44px] w-full min-w-0 rounded-xl bg-surface-2 px-3 text-[16px] ring-1 ring-sep outline-none placeholder:text-label-3 focus-visible:ring-2 focus-visible:ring-accent";
@@ -56,6 +58,11 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
   const setKind = (kind: EntryKind) => { setPreviousTime(null); if (stickyActions) formRef.current?.parentElement?.scrollTo({ top: 0 }); setError(""); setD((cur) => ({ ...cur, kind, end: kind === "event" ? cur.end || hourAfter(cur.start) : "" })); };
 
   const overlaps = useMemo(() => overlapsFor(items, d), [items, d]);
+  const { sources, prefs } = useAgentSources();
+  const options = useMemo(() => {
+    if (!overlaps.length || freeTimesFor(items, d).length || idPrefix === "agent-entry") return null;
+    return assessEntry(d, sources, prefs).alternatives.filter(slot => !overlapsFor(items, { ...d, ...slot }).length);
+  }, [d, idPrefix, items, overlaps, prefs, sources]);
   const dueConflict = d.kind === "todo" ? scheduledAt(items, d.date, d.start)[0] : undefined;
   const blocking = touched ? validateDraft(d) : null;
 
@@ -139,6 +146,13 @@ export function EntryEditor({ initial, mode, onSave, onDelete, onCancel, submitL
               <p className="mt-0.5 text-label-2">You can still save this time.</p>
             </div>
           </div>
+      {options && <div className="space-y-1.5" role="group" aria-label="Compass suggestions">
+        <p className="text-sm font-medium">{options.length ? "Compass found time for the same duration. Pick a time to preview it." : "Keep the class or booking. Ask for another time or the meeting notes."}</p>
+        <div className="flex flex-wrap gap-2">
+          {options.map(slot => <button type="button" className="press btn btn-sm btn-tint min-h-11" key={slot.date + slot.start}
+            onClick={() => { set(slot); setEndIsAuto(false); }}>{dateLabel(slot.date)}, {slot.start} to {slot.end}</button>)}
+        </div>
+      </div>}
           <ClashResolver draft={d} onUseTime={(time) => {
             set(time);
             setPreviousTime({ start: d.start, end: d.end, auto: endIsAuto });

@@ -8,6 +8,7 @@ import type { SelectableGeminiModel } from "./gemini-model-selection";
 
 // A new card must opt in here. Workspace actions and browser-only flows stay local.
 const liveCards = {
+  "destination": false,
   "schedule": true, "class": true, "room": true, "deadlines": true, "fees": true,
   "clubs": true, "event-status": true, "smart-gap": true, "what-if": true, "day-recovery": true,
   "study-plan": true, "updates": true, "email": true, "aska": true, "leave": true,

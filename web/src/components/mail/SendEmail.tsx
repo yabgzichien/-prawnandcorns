@@ -33,4 +33,4 @@ export function SendEmailButton({ mail, primary = true, blocked = false }: { mai
   return <button type="button" onClick={() => send(mail)} disabled={blocked || reviewMessage(mail.subject, mail.body).length > 0} className={`press btn btn-sm ${primary ? "btn-primary" : "btn-tint"} disabled:opacity-40`}><Send size={14} /> Send email</button>;
 }
 
-export const SEND_NOTE = "Demo only: Send saves the message in this browser. Nothing is delivered to a real office.";
+export const SEND_NOTE = "Send saves the message in this browser. Nothing is delivered to a real office.";

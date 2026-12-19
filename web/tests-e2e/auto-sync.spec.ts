@@ -4,7 +4,7 @@ test("automatic Moodle polling finds a new assignment without a scenario event o
   await page.clock.install();
   await page.goto("/connections", { waitUntil: "networkidle" });
   await page.getByRole("region", { name: "Moodle" }).getByRole("button", { name: "Connect", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("region", { name: "Moodle" }).getByText(/Last read at/)).toBeVisible();
   // Change the mock source silently in this tab; no storage event or scenario-change event fires.
   await page.evaluate(() => localStorage.setItem("compass:scenario-events:v1", JSON.stringify(["new-moodle-assignment"])));

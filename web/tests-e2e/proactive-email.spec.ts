@@ -6,7 +6,7 @@ test("Compass triages campus emails without changing the student plan", async ({
   for (const name of ["Moodle", "University email"]) {
     const region = page.getByRole("region", { name });
     await region.getByRole("button", { name: "Connect", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
     await expect(region.getByText(/Last read at/)).toBeVisible();
   }
   await page.evaluate(() => localStorage.setItem("compass:scenario-events:v1", JSON.stringify(["extend-lab6-deadline", "ambiguous-quiz-email", "club-info-session", "noise-emails"])));

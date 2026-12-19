@@ -27,7 +27,7 @@ test("an assignment shows a check before leaving Open and stays completed on rel
   await page.getByRole("tab", { name: "Done" }).click();
   await expect(task).toHaveAttribute("aria-pressed", "true");
   await expect(task.getByText("Done here only")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Mini Project Proposal/ }).getByText("Submitted", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Mini Project Proposal/ }).getByText("Submitted (sample)", { exact: true })).toBeVisible();
 });
 
 test("toggling an assignment back before it leaves cancels its removal", async ({ page }) => {
@@ -91,6 +91,7 @@ test("clearing Open shows a direct way to review completed assignments", async (
   const finalAssignment = page.getByRole("button", { name: /Problem Set 5/ });
   await expect(finalAssignment).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("heading", { name: "You’re all caught up" })).toHaveCount(0);
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await finalAssignment.click();
   await expect(finalAssignment).toHaveAttribute("aria-pressed", "true");
   await page.clock.runFor(600);

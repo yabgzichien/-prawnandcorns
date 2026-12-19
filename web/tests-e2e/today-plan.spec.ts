@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 test("Today previews checked time blocks, rejects without writing, and approves just the study block", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/today", { waitUntil: "networkidle" });
-  // The suggested plan sits inside the briefing's Why & details.
-  const details = page.getByRole("region", { name: "Daily briefing" }).getByRole("button", { name: "Why & details" });
+  // The suggested plan sits in the expandable calendar.
+  const details = page.locator('details[data-widget="calendar"] > summary');
   await details.click();
   const card = page.getByRole("region", { name: "Suggested plan" });
   await expect(card).toBeVisible();

@@ -46,3 +46,6 @@ next-env.d.ts
 # Old local AR exports (scene-specific release assets are tracked)
 /public/ar/compass-campus-detail.glb
 /public/ar/compass-campus-detail.usdz
+
+# Local XMUM tour photos and viewer generated for development only
+/public/local-tour/

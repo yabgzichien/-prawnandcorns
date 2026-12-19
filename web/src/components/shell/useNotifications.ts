@@ -6,6 +6,7 @@ import { useDecisions } from "@/components/events/useEventData";
 import { alertText, useReplacementAnswers } from "@/components/replacement/useReplacements";
 import { useStored } from "@/components/portal/useScenario";
 import { buildNotifications, NOTIF_KEY, parseStore, type NotifStore } from "@/lib/notifications";
+import { submissionNotices } from "@/lib/submission-reminders";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { ASSIGNMENT_WATCH_KEY, parseWatches, reconcileWatches, watchNotifications } from "@/lib/assistant-intelligence/follow-through";
@@ -18,7 +19,7 @@ const write = (store: NotifStore) => {
 /** The student's notification list, built from the help desk, lecturers, ECA office and sync. Kept per browser. */
 export function useNotifications(enabled = true) {
   const { pending, acknowledged, replacements, data, failed } = useCampus();
-  const { tickets, eventApplications, studySessions, submitted, hydrated } = useApp();
+  const { tickets, eventApplications, studySessions, submitted, hydrated, reminders } = useApp();
   const [observedAt, setObservedAt] = useState(() => new Date().toISOString());
   useEffect(() => {
     if (!enabled) return;
@@ -50,8 +51,8 @@ export function useNotifications(enabled = true) {
 
   const items = useMemo(() => buildNotifications({
     changes: pending, acknowledged, tickets, askaUpdates, replacements, answers, applications: eventApplications, decisions, store,
-    now: observedAt, replacementText: alertText, followUps,
-  }), [pending, acknowledged, tickets, askaUpdates, replacements, answers, eventApplications, decisions, store, observedAt, followUps]);
+    now: observedAt, replacementText: alertText, followUps: [...followUps, ...submissionNotices(reminders, data.assignments, observedAt)],
+  }), [pending, acknowledged, tickets, askaUpdates, replacements, answers, eventApplications, decisions, store, observedAt, followUps, reminders, data.assignments]);
 
   // Remember when each one first appeared, because some sources carry no time of their own.
   useEffect(() => {

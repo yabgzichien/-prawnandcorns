@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("campus changes arrive proactively once and plans still require approval", async ({ page }) => {
+async function openCampusChat(page: Page) {
   await page.route("**/api/agent", r => r.fulfill({ json: { configured: false } }));
   await page.route("**/api/briefing", r => r.fulfill({ json: { configured: false, mode: "offline" } }));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -8,7 +8,7 @@ test("campus changes arrive proactively once and plans still require approval", 
   for (const name of ["Moodle", "Academic Centre"]) {
     const region = page.getByRole("region", { name });
     await region.getByRole("button", { name: "Connect", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
     await expect(region.getByText(/Last read at/)).toBeVisible();
   }
   await page.getByRole("link", { name: "Today", exact: true }).first().click();
@@ -24,6 +24,11 @@ test("campus changes arrive proactively once and plans still require approval", 
     localStorage.setItem("compass:scenario-events:v1", JSON.stringify(ids));
     window.dispatchEvent(new Event("compass:scenario-changed"));
   }, ids);
+  return { chat, openChat, trigger };
+}
+
+test("campus changes arrive proactively once and plans still require approval", async ({ page }) => {
+  const { chat, openChat, trigger } = await openCampusChat(page);
   await trigger(["new-moodle-assignment"]);
   await expect(chat.getByText("New assignment on Moodle.", { exact: false })).toBeVisible({ timeout: 20000 });
   await expect(chat.getByText(/Lab 4: Flip-Flops Worksheet/).first()).toBeVisible();
@@ -40,6 +45,8 @@ test("campus changes arrive proactively once and plans still require approval", 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions?.length ?? 0)).toBe(0);
   await trigger(["new-moodle-assignment"]);
   await page.reload();
+  // Wait for the saved notification to hydrate before toggling the assistant.
+  await expect(page.getByRole("button", { name: /^Notifications, .* unread/ }).first()).toBeVisible();
   await openChat();
   await expect(chat.locator("[data-agent-response]")).toHaveCount(1);
   await trigger(["new-moodle-assignment", "move-class-tue"]);
@@ -53,4 +60,18 @@ test("campus changes arrive proactively once and plans still require approval", 
   const panel = page.getByRole("dialog", { name: "Compass assistant" });
   await expect(panel).toBeVisible();
   await expect.poll(async () => (await panel.boundingBox())?.x ?? 999).toBeLessThan(20);
+});
+
+test("CST1103 timetable and announcement have distinct sources and selections", async ({ page }) => {
+  const { chat, trigger } = await openCampusChat(page);
+  await trigger(["move-class-tue"]);
+  await expect(chat.locator("[data-agent-response]")).toHaveCount(1, { timeout: 20000 });
+  const notices = chat.locator("details").filter({ hasText: "Academic Centre timetable" }).last();
+  await notices.locator("summary").first().click();
+  const timetable = notices.getByRole("listitem").filter({ hasText: "Academic Centre timetable" });
+  const announcement = notices.getByRole("listitem").filter({ hasText: "Academic Centre announcement" });
+  await expect(timetable).toContainText("CST1103");
+  await expect(announcement).toContainText("CST1103");
+  await timetable.getByRole("checkbox").uncheck();
+  await expect(announcement.getByRole("checkbox")).toBeChecked();
 });

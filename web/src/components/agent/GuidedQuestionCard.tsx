@@ -11,11 +11,12 @@ import {
 type Props = {
   flow: GuidedQuestionFlow;
   onComplete: (answers: GuidedAnswer[]) => void;
+  onCancel?: () => void;
   disabled?: boolean;
 };
 
 /** Key by conversation and flow id in the parent. Place directly above the composer, not inside a modal. */
-export function GuidedQuestionCard({ flow, onComplete, disabled = false }: Props) {
+export function GuidedQuestionCard({ flow, onComplete, onCancel, disabled = false }: Props) {
   const [state, setState] = useState(startGuidedFlow);
   const [direction, setDirection] = useState(1);
   const [collapsed, setCollapsed] = useState(false);
@@ -58,6 +59,7 @@ export function GuidedQuestionCard({ flow, onComplete, disabled = false }: Props
         <p className="text-xs font-medium text-label-2" role="status" aria-live="polite">
           {state.reviewing ? "Review answers" : `Question ${progress} of ${flow.questions.length}`}
         </p>
+        {onCancel && <button type="button" className="press ml-auto min-h-11 px-2 text-sm font-medium text-accent" onClick={onCancel}>Cancel questions</button>}
         <button type="button" onClick={() => setCollapsed(true)} aria-label="Hide questions" className="press grid h-11 w-11 place-items-center rounded-full text-label-2 hover:bg-surface-2"><X size={17} /></button>
       </div>
       <div aria-hidden="true" className="mx-3 flex gap-1">
@@ -84,8 +86,12 @@ export function GuidedQuestionCard({ flow, onComplete, disabled = false }: Props
                 </fieldset>}
                 {question.allowCustom !== false && <input type={inputType}
                   aria-label={inputType === "date" ? "Choose a date" : inputType === "time" ? "Choose a time" : options.length ? "Other answer" : question.prompt}
-                  min={inputType === "number" ? question.min : undefined} max={inputType === "number" ? question.max : undefined} step={inputType === "number" ? "any" : undefined}
+                  min={inputType === "number" ? question.min : undefined} max={inputType === "number" ? question.max : undefined} step={question.validation === "party-size" ? 1 : inputType === "number" ? "any" : undefined}
+                  aria-invalid={question.validation === "party-size" && !!value && !canAnswer(question, value)}
                   onClick={event => { if (picker) { try { event.currentTarget.showPicker?.(); } catch { /* native input remains usable */ } } }} value={selectedOption ? "" : value} maxLength={question.maxLength ?? 500} disabled={disabled} placeholder={question.placeholder ?? (options.length ? "Other answer" : "Type your answer")} onChange={(event) => setState((old) => setGuidedAnswer(old, question, event.target.value))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (canAnswer(question, value)) advance(); } }} className="min-h-11 w-full min-w-0 rounded-xl border border-sep bg-surface px-3 text-base focus:border-accent focus:outline-none" />}
+                {question.validation === "party-size" && value && !canAnswer(question, value) && (
+                  <p role="status" className="mt-1 text-sm text-red">Enter a whole number from {question.min} to {question.max}.</p>
+                )}
               </div>
             )}
           </motion.div>

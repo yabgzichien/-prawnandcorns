@@ -10,7 +10,8 @@ for (const live of [false, true]) test(`study repair and map in ${live ? "AI wit
   await context.route("**/api/agent", async route => {
     if (route.request().method() === "GET") return route.fulfill({ json: { configured: live, model: "gemini-2.5-flash" } });
     const body = route.request().postDataJSON();
-    const i = calls++;
+    // The timetable reads the same snapshot as the UI without a provider round trip.
+    const i = [0, 2][calls++];
     expect(live).toBe(true);
     expect(body.prompt).toBe(questions[i]);
     const run = createDemoExecutor({ prompt: body.prompt, context: sanitizeDemoContext(body.context), apiKey: "", model: "test" });
@@ -34,7 +35,7 @@ for (const live of [false, true]) test(`study repair and map in ${live ? "AI wit
   await page.goto("/connections");
   for (let i = 1; i <= 4; i++) {
     await button("Connect").click();
-    await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText(/Last read at/)).toHaveCount(i);
   }
   await page.goto("/today", { waitUntil: "networkidle" });
@@ -72,5 +73,5 @@ for (const live of [false, true]) test(`study repair and map in ${live ? "AI wit
   await expect(open).toHaveCount(1);
   await open.click();
   await expect(page.getByText("Destination: A1-210", { exact: true })).toBeVisible();
-  expect(calls).toBe(live ? 3 : 0);
+  expect(calls).toBe(live ? 2 : 0);
 });

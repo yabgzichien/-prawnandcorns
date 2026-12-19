@@ -61,7 +61,7 @@ test("reply to an older answer, react without a request, preserve the quote and 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/", { waitUntil: "networkidle" });
   await page.keyboard.press("ControlOrMeta+k");
-  const assistant = page.getByRole("complementary", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", {exact:true});
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
   const send = async (text: string) => {
     await composer.fill(text);
@@ -92,7 +92,7 @@ test("reply to an older answer, react without a request, preserve the quote and 
   await expect(first).toBeFocused();
   await expect(first).toHaveCSS("outline-style", "none");
   await page.reload({ waitUntil: "networkidle" });
-  await page.keyboard.press("ControlOrMeta+k");
+  if (!await assistant.isVisible()) await page.keyboard.press("ControlOrMeta+k");
   await expect(first.getByRole("button", { name: "Change reaction: Thinking" })).toBeVisible();
   await expect(quote).toBeVisible();
   await first.getByRole("button", { name: "Change reaction: Thinking" }).click();
@@ -177,7 +177,8 @@ test("AI reaction-only replies attach to user messages, restore and do not suppr
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/", { waitUntil: "networkidle" });
-  const assistant = page.getByRole("complementary", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
+  if (!await assistant.isVisible()) await page.keyboard.press("ControlOrMeta+k");
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
   const send = async (prompt: string) => {
     await composer.fill(prompt);
@@ -222,7 +223,8 @@ test("model-chosen bubbles keep independent reactions, exact quote targeting and
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/", { waitUntil: "networkidle" });
-  const assistant = page.getByRole("complementary", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
+  if (!await assistant.isVisible()) await page.keyboard.press("ControlOrMeta+k");
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
   const send = async (prompt: string) => {
     await composer.fill(prompt);
@@ -280,7 +282,8 @@ test("reaction feedback can proactively clarify, stay silent and yield to typed 
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/", { waitUntil: "networkidle" });
-  const assistant = page.getByRole("complementary", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
+  if (!await assistant.isVisible()) await page.keyboard.press("ControlOrMeta+k");
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
   const send = async (prompt: string) => {
     await composer.fill(prompt);
@@ -359,7 +362,8 @@ test("directed quotes use real historical user messages and automatic reaction f
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/", { waitUntil: "networkidle" });
-  const assistant = page.getByRole("complementary", { name: "Compass assistant" });
+  const assistant = page.getByLabel("Compass assistant", { exact: true });
+  if (!await assistant.isVisible()) await page.keyboard.press("ControlOrMeta+k");
   const composer = assistant.getByRole("textbox", { name: "Message Compass" });
   const send = async (prompt: string) => {
     await composer.fill(prompt);

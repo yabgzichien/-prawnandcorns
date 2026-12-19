@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { clearMailCache } from "../connectors/connectors.ts";
 import { connectSystem, connectSystems, disconnectSystem, getConnections, CONNECTIONS_KEY, type Connections } from "../connectors/connections.ts";
 import { SYSTEM_IDS, type SystemId } from "../world/types.ts";
@@ -28,6 +28,8 @@ const subscribeReplacements = (fn: () => void) => subscribeStorage([REPLACEMENTS
 const readReplacements = () => { try { return localStorage.getItem(REPLACEMENTS_KEY) ?? "[]"; } catch { return "[]"; } };
 
 type CampusCtx = {
+  declined: readonly SystemId[];
+  decline: (system: SystemId) => void;
   hydrated: boolean;
   connections: Connections;
   connected: SystemId[];
@@ -90,6 +92,10 @@ export function CampusProvider({ children }: { children: ReactNode }) {
   const bare = (usePathname() ?? "").startsWith("/demo"); // the console window never syncs
   const [local, dispatch] = useReducer(reduce, INITIAL);
   const { hydrated, connections, sync, syncing, acknowledged } = local;
+  const [declined, setDeclined] = useState<SystemId[]>([]);
+  const decline = useCallback((system: SystemId) => {
+    setDeclined(ids => ids.includes(system) ? ids : [...ids, system]);
+  }, []);
   const ackRef = useRef<string[]>([]);
   const stateRef = useRef<SyncState>(EMPTY_SYNC);
   const scenarioRun = useRef(0);
@@ -149,7 +155,13 @@ export function CampusProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "hydrate", connections: conn, sync: saved, acknowledged: ackRef.current });
     if (connectedOf(conn).length) void syncNow();
     let active = getTriggeredEvents().length > 0;
+    // Notification receipts use the same event bus. They are not source changes.
+    const sourceKey = () => JSON.stringify([getTriggeredEvents(), getCustomNotices()]);
+    let previousSource = sourceKey();
     return subscribeScenario(() => {
+      const source = sourceKey();
+      if (source === previousSource) return;
+      previousSource = source;
       const next = getTriggeredEvents().length > 0;
       if (active && !next) {
         // Replaying an identical scenario reuses the same change IDs. Retire
@@ -193,9 +205,31 @@ export function CampusProvider({ children }: { children: ReactNode }) {
     });
   }, [bare, hydrated, syncNow]);
 
+  // Retry a transient failure promptly, then fall back to normal polling.
+  const attempts = useRef(0);
+  useEffect(() => {
+    if (!sync.failed.length) { attempts.current = 0; return; }
+    if (bare || !hydrated || syncing) return;
+    const retry = () => {
+      if (document.hidden || !navigator.onLine || running.current) return;
+      attempts.current++;
+      void syncNow();
+    };
+    const delay = [5000, 15000, 60000][attempts.current];
+    const timer = delay ? window.setTimeout(retry, delay) : undefined;
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [sync.failed, syncing, bare, hydrated, syncNow]);
+
   const connect = useCallback((system: SystemId) => {
     const next = connectSystem(system, new Date().toISOString());
     if (!next) return false;
+    setDeclined(ids => ids.filter(s => s !== system));
     dispatch({ type: "connections", connections: next });
     void syncNow();
     return true;
@@ -204,12 +238,15 @@ export function CampusProvider({ children }: { children: ReactNode }) {
   const connectMany = useCallback((systems: readonly SystemId[]) => {
     const next = connectSystems(systems, new Date().toISOString());
     if (!next) return false;
+    setDeclined(ids => ids.filter(s => !systems.includes(s)));
     dispatch({ type: "connections", connections: next });
     void syncNow();
     return true;
   }, [syncNow]);
 
   const disconnect = useCallback((system: SystemId) => {
+    scenarioRun.current++;
+    if (running.current) again.current = true;
     dispatch({ type: "connections", connections: disconnectSystem(system) });
     const prev = stateRef.current;
     if (!prev.snapshot) return;
@@ -242,6 +279,7 @@ export function CampusProvider({ children }: { children: ReactNode }) {
     clearMailCache();
     stateRef.current = EMPTY_SYNC;
     ackRef.current = [];
+    setDeclined([]);
     dispatch({ type: "reset" });
   }, []);
 
@@ -262,9 +300,9 @@ export function CampusProvider({ children }: { children: ReactNode }) {
   const replacements = useMemo(() => allReplacements.filter((r) => data.classes.some((c) => c.noticeId === `rpl-${r.id}`)), [allReplacements, data.classes]);
 
   const value = useMemo<CampusCtx>(() => ({
-    hydrated, connections, connected, syncing, lastSyncAt: sync.lastSyncAt, failed: sync.failed, snapshot: sync.snapshot,
+    declined, decline, hydrated, connections, connected, syncing, lastSyncAt: sync.lastSyncAt, failed: sync.failed, snapshot: sync.snapshot,
     changes, pending: sync.pending, acknowledged, data, replacements, connect, connectMany, disconnect, syncNow, acknowledge, unacknowledge, resetAll,
-  }), [hydrated, connections, connected, syncing, sync, changes, acknowledged, data, replacements, connect, connectMany, disconnect, syncNow, acknowledge, unacknowledge, resetAll]);
+  }), [declined, decline, hydrated, connections, connected, syncing, sync, changes, acknowledged, data, replacements, connect, connectMany, disconnect, syncNow, acknowledge, unacknowledge, resetAll]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

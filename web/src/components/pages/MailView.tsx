@@ -150,7 +150,7 @@ function ManualMailView() {
             </div>
           </>}
         </section>
-        <p className="t-caption mt-3 px-1">Demo only. Use fictional details.</p>
+        <p className="t-caption mt-3 px-1">Use fictional details.</p>
       </div>}
 
       {stage === "questions" && question && <section className="card mail-section !p-4 sm:!p-6" aria-label="Guided questions">
@@ -196,7 +196,7 @@ function ManualMailView() {
             </div>
           </details>
         </div>
-        <p className="t-caption mt-3">Demo only. Send saves locally; no email is delivered. Verify the recipient before using your mail app.</p>
+        <p className="t-caption mt-3">Send saves locally without delivering email. Verify the recipient before using your mail app.</p>
       </section>}
 
       {sent.length > 0 && stage === "describe" && <details className="mt-5 border-t border-sep px-1 pt-2">

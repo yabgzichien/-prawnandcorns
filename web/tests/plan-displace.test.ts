@@ -41,3 +41,18 @@ test("a session with no room before its deadline gets no move, never a wrong one
   const moves = movesForDisplaced(entry, a.displaces, withTight, tasks, DEFAULT_PREFERENCES, DEMO_NOW);
   for (const m of moves) if (m.type === "move_study_session") assert.ok(Date.parse(m.end) <= Date.parse(ASSIGNMENTS.find((x) => x.id === "a3")!.due));
 });
+
+test("21:00 club meeting keeps a fixed class and offers equal-length times, excluding the edited event", () => {
+  const fixed = { ...CLASSES[0], day: 0, start: "21:00", end: "22:00" };
+  const event = { id: "mine", title: "Club meeting", start: "2026-11-23T21:00:00+08:00", end: "2026-11-23T22:00:00+08:00" };
+  const entry = { id: event.id, date: "2026-11-23", start: "21:00", end: "22:00" };
+  const schedule = { thisWeek: [fixed], personalEvents: [event] };
+  const check = assessEntry(entry, schedule);
+  assert.equal(check.clashes.length, 1);
+  assert.equal(check.clashes[0].kind, "class");
+  assert.deepEqual(check.alternatives[0], { date: "2026-11-23", start: "20:00", end: "21:00" });
+  assert.equal(assessEntry(entry, { ...schedule, thisWeek: [] }).verdict, "free");
+  assert.deepEqual(assessEntry(entry, schedule, { ...DEFAULT_PREFERENCES, protectedBlocks: [
+    { id: "full", label: "Busy", days: [0, 1, 2], start: "09:00", end: "21:00" },
+  ] }).alternatives, []);
+});

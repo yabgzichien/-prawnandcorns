@@ -7,7 +7,9 @@ import { resetScenario, triggerEvent } from "@/lib/world/storage";
 import type { EventGroup, ScenarioEvent } from "@/lib/world/types";
 import { Badge, PButton, PCard, PageTitle, type PTone } from "./ui";
 import { ProactiveAgentDemo } from "./ProactiveAgentDemo";
-import { useTriggered } from "./useScenario";
+import { CONNECTIONS_KEY, sanitizeConnections } from "@/lib/connectors/connections";
+import { SYNC_KEY, sanitizeSyncState } from "@/lib/sync/store";
+import { useStored, useTriggered } from "./useScenario";
 import { PhoneControl } from "./PhoneControl";
 
 const GROUP_TONE: Record<EventGroup, PTone> = { Lecturer: "blue", "Academic Centre": "purple", "Finance Office": "green", Clubs: "orange", Library: "teal", "Inbox and systems": "gray" };
@@ -19,6 +21,13 @@ const TILE: Record<PTone, string> = { blue: "bg-[var(--p-primary-soft)] text-[va
 /** The presenter's list of things that can happen on the invented campus. One click changes the shared world. */
 export function EventsPage() {
   const triggered = useTriggered();
+  const [error, setError] = useState("");
+  const connectionText = useStored(CONNECTIONS_KEY);
+  const syncText = useStored(SYNC_KEY);
+  const { connections, sync } = useMemo(() => {
+    const read = (raw: string) => { try { return JSON.parse(raw); } catch { return null; } };
+    return { connections: sanitizeConnections(read(connectionText)), sync: sanitizeSyncState(read(syncText)) };
+  }, [connectionText, syncText]);
   const [group, setGroup] = useState<EventGroup | "All">("All");
   const [query, setQuery] = useState("");
   const [showGuide, setShowGuide] = useState(false);
@@ -30,6 +39,7 @@ export function EventsPage() {
       <p className="mb-5 max-w-3xl text-[0.92rem] leading-relaxed text-[var(--p-muted)]">Trigger a fictional campus update, then review it in Compass.</p>
 
       <ProactiveAgentDemo />
+      {error && <p role="alert">{error}</p>}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -53,6 +63,7 @@ export function EventsPage() {
               const order = triggered.indexOf(event.id) + 1;
               const done = order > 0;
               const GIcon = GROUP_ICON[event.group];
+              const ready = event.system === "library" || (connections[event.system] && sync.snapshot?.asOf[event.system]);
               const SIcon = SYSTEM_ICON[event.system];
               return (
                 <li key={event.id} className={`flex flex-col rounded-xl border bg-white p-4 shadow-[0_1px_3px_rgba(24,28,50,0.04)] transition-colors ${done ? "border-[#bfe6cd]" : "border-[var(--p-line)]"}`}>
@@ -65,9 +76,10 @@ export function EventsPage() {
                   </div>
                   <details className="mt-2 flex-1 text-[0.82rem] text-[var(--p-muted)]"><summary className="cursor-pointer select-none">What changes?</summary><p className="mt-1 leading-snug">{event.summary}</p></details>
                   <p className="mt-2 flex items-center gap-1.5 text-[0.74rem] text-[var(--p-muted)]"><SIcon size={13} aria-hidden />Shows in {SHOWS_IN[event.system]}</p>
+                  {!ready && <a href="/connections" target="_blank" rel="noreferrer" className="mt-2 text-sm font-medium text-[var(--p-primary)] underline">Connect {SHOWS_IN[event.system]} and wait for the first read to see a change in Compass.</a>}
                   <div className="mt-3 flex items-center justify-between gap-2">
                     {done ? <span className="text-[0.78rem] font-semibold text-[var(--p-success)]">Done, number {order}</span> : <span />}
-                    <PButton small onClick={() => triggerEvent(event.id)} disabled={done}>{done ? <><Check size={14} strokeWidth={3} /> Triggered</> : <><Play size={13} fill="currentColor" aria-hidden /> Trigger</>}</PButton>
+                    <PButton small onClick={() => setError(triggerEvent(event.id) ? "" : "Could not save the trigger. Check browser storage and try again.")} disabled={done}>{done ? <><Check size={14} strokeWidth={3} /> Triggered</> : <><Play size={13} fill="currentColor" aria-hidden /> Trigger</>}</PButton>
                   </div>
                 </li>
               );
@@ -89,7 +101,7 @@ export function EventsPage() {
             <ol className="list-decimal space-y-2 pl-5 text-[0.84rem] leading-snug text-[var(--p-muted)]">
               <li>In Compass, connect all four systems, ask for a study plan and confirm it.</li>
               <li>Here, trigger the Lab 6 deadline change.</li>
-              <li>In Compass, tap Review on the banner, approve the fixes, then press Undo.</li>
+              <li>In Compass, select Open Compass on the banner, approve the fixes, then press Undo.</li>
               <li>Open Library Rooms in the side menu to close a room your student has booked.</li>
             </ol>)}
           </PCard>

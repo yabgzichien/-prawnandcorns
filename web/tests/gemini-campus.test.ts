@@ -233,3 +233,25 @@ test("with nothing connected the Gemini tools read the built-in example data, as
   assert.equal(assignments.tasks.length, 7);
   assert.equal(((await exec("get_recent_changes", {})).value as { changes: unknown[] }).changes.length, 0);
 });
+
+test("room review keeps timetable and announcement separately selectable across repeated tool calls", async () => {
+  const { server, context } = await serverSide(["move-class-tue"]);
+  const rows = server.changes.map(c => ({
+    type: "acknowledge", changeId: c.id, summary: "CST1103 moved to A1-210", reason: "Room change", source: "AC",
+  }));
+  const script = [
+    call("propose_updates", { items: [rows[0]] }),
+    call("propose_updates", { items: [rows[1], { ...rows[0], summary: "Lecture moved" }] }),
+    say("Review the room change."),
+  ];
+  const prompt = "Review my latest campus updates";
+  const fetcher = async () => ok(script.shift());
+  const executeTool = createDemoExecutor({ prompt, context, apiKey: "k", model: "gemini-2.5-flash", fetcher });
+  const events: string[] = [];
+  const run = await runGeminiToolLoop({ prompt, apiKey: "k", fetcher, executeTool, onEvent: e => events.push(e.type) });
+  const card = run.cards.find(c => c.kind === "updates");
+  assert.ok(card);
+  assert.deepEqual(card.proposal.fixes.map(f => f.type === "acknowledge" && f.changeId), rows.map(r => r.changeId));
+  assert.equal(new Set(card.proposal.fixes.map(f => f.id)).size, 2);
+  assert.deepEqual(events.slice(-2), ["card", "text"]);
+});

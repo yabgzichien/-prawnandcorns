@@ -2,6 +2,14 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { lookupService, readAfterSync } from "@/lib/sync-read";
+import type { SystemId } from "@/lib/world/types";
+import { CampusTour } from "../map/CampusTour";
+import { replyPlaces } from "@/lib/reply-places";
+import { placeLocation } from "@/lib/place-location";
+import { academicAnswer } from "@/lib/academic-answer";
+import { CampusAccess } from "./CampusAccess";
+import { cancelsQuestions, declinedServices, officialRequest, requiredServices } from "@/lib/campus-access";
 import { usePathname } from "next/navigation";
 import { deleteConversationTasks, getTaskSnapshot, markTemporaryTaskConversation } from "@/lib/task-store";
 import { ResumeTasks } from "@/components/workspace/ResumeTasks";
@@ -51,6 +59,7 @@ import { useCampus } from "@/lib/sync/CampusProvider";
 import { readWelcomeBriefing, subscribeOnboarding, writeWelcomeBriefing } from "@/lib/onboarding";
 import { buildWelcomeBriefing } from "@/lib/sync/welcome-briefing";
 import { useStored } from "@/components/portal/useScenario";
+import { useScenarioNotices } from "@/components/portal/useScenario";
 import { buildProactiveChat, parseDelivered, PROACTIVE_CHAT_KEY } from "@/lib/sync/proactive-chat";
 import { readHabits } from "@/lib/habits";
 import { dismissAction, parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
@@ -195,6 +204,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const welcomeState = useSyncExternalStore(subscribeOnboarding, () => readWelcomeBriefing(), () => "none" as const);
   const welcomeAttempt = useRef(false);
   const deliveryAttempts = useRef(new Set<string>());
+  const notices = useScenarioNotices();
   const deliveredText = useStored(PROACTIVE_CHAT_KEY);
   const profileText = useStored(AGENT_PROFILE_KEY);
   const agentProfile = useMemo(() => parseAgentProfile(profileText), [profileText]);
@@ -540,6 +550,65 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       }
     }
   }, []);
+
+  // Bind the continuation to a particular question. A new turn or chat supersedes it.
+  const pendingRead = useRef<{ chat:string; user:number; system:SystemId; first:boolean; baseline?:string } | null>(null);
+  const previousCampus = useRef(campus);
+  const resumedBatch = useRef<{id:number; changes:Set<string>} | null>(null);
+  useEffect(() => {
+    const before = previousCampus.current;
+    previousCampus.current = campus;
+    const conversation = activeConvRef.current;
+    const messages = conversation.messages;
+    const user = [...messages].reverse().find(m => m.role === "user");
+    if (!user || !isOpen || user.id <= (conversation.memoryClearedThroughId ?? 0)) {
+      pendingRead.current = null;
+      return;
+    }
+    const answer = messages.find(m => m.id > user.id && m.role === "agent");
+    if (!answer || answer.role !== "agent" || running || !answer.done || user.attachmentMeta) return;
+    const sources = requiredServices(user.text, answer.tools.map(t => t.tool), answer.cards.map(c => c.kind));
+    const turns = messages.filter(m => m.role === "user" && m.id < user.id && m.id > (conversation.memoryClearedThroughId ?? 0)).slice(-6);
+    for (const system of sources) {
+      const first = before.hydrated && !before.connections[system] && !!campus.connections[system];
+      if (first || campus.failed.some(f => f.system === system)) {
+        if (!first && pendingRead.current?.user === user.id && pendingRead.current.chat === conversation.id) break;
+        const baseline = campus.snapshot && readAfterSync(system, user.text, campus.data, campus.snapshot, submitted, turns)?.text;
+        pendingRead.current = {baseline:baseline ?? undefined, chat:conversation.id, user:user.id, system, first};
+        break;
+      }
+    }
+    const pending = pendingRead.current;
+    if (!pending) return;
+    const {system} = pending;
+    if (pending.chat !== conversation.id || pending.user !== user.id || !campus.connections[system]) {
+      pendingRead.current = null;
+      return;
+    }
+    if (campus.syncing || !campus.snapshot?.fetchedAt[system] || campus.failed.some(f => f.system === system)) return;
+    pendingRead.current = null;
+    const read = readAfterSync(system, user.text, campus.data, campus.snapshot, submitted, turns);
+    if (!read || (!pending.first && read.text === (pending.baseline ?? answer.text))) return;
+    const zh = /[\u3400-\u9fff]/.test(user.text);
+    const prefix = zh ? "已更新" : "Records updated";
+    const text = prefix + "\n\n" + read.text;
+    if (messages.at(-1)?.text === text) return;
+    const now = new Date().toISOString();
+    const followUp: PersistedAgentMessage = {
+      id: ++idRef.current, role:"agent", createdAt:now, status:"complete", done:true, mode:"demo", text,
+      snapshotStamp:currentScheduleStamp, plan:[], step:0, cards:read.card ? [read.card] : [],
+      tools:[{id:"sync-" + user.id, tool:read.tool, input:"Synced campus records", status:"done", output:"Checked updated records"}],
+    };
+    // Follow a continuation only while the student is reading the affected answer.
+    const viewport = scroller.current?.getBoundingClientRect();
+    const previous = scroller.current?.querySelector("[data-latest-agent-response]")?.getBoundingClientRect();
+    if (viewport && previous && previous.top < viewport.bottom && previous.bottom > viewport.top) {
+      nearBottomRef.current = true;
+      followCapRef.current = true;
+    }
+    resumedBatch.current = {id:followUp.id, changes:new Set(campus.changes.filter(c => c.system === system).map(c => c.id))};
+    commitConversation({...conversation, updatedAt:now, messages:[...messages,followUp]}, true);
+  }, [campus, activeConv, running, submitted, isOpen, currentScheduleStamp, commitConversation]);
 
   const cancelReactionFeedback = useCallback(() => {
     const task = feedbackTask.current;
@@ -1041,7 +1110,35 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
     try {
       try {
-        if (reply && effectiveMode === "demo") {
+        const previous = targetConv.messages.at(-1);
+        const cancel = previous?.role === "agent" && previous.cards.some(c => c.kind === "model-questions" || c.kind === "guided-questions") && cancelsQuestions(text);
+        const unavailable = !attachFile && !modelContinuation && officialRequest(text);
+        // A sync may invalidate cached answers. Keep only the student's question
+        // parameters within this conversation and resolve them on the visible data.
+        const serviceLookup = !dueToday && lookupService(text);
+        const facts = !cancel && !unavailable && !attachFile && !guidedCompletion && !modelContinuation && !mailTask && !repairTask
+          ? (process.env.NEXT_PUBLIC_LOCAL_TOUR === "yes" ? placeLocation(text) : undefined)
+            ?? academicAnswer(text, campus.data, submitted, targetConv.messages.filter(m =>
+              m.role === "user" && m.id > (targetConv.memoryClearedThroughId ?? 0)).slice(-6))
+            ?? (serviceLookup && readAfterSync(serviceLookup, text, campus.data, campus.snapshot, submitted, []))
+          : undefined;
+        if (facts) {
+          streamedText = facts.text;
+          if (facts.card) streamedCards.push(facts.card);
+          const row: ChatToolRow = facts.tool === "find_demo_room" && (facts.card?.kind === "room" || facts.card?.kind === "destination")
+            ? { id: "place-" + aid, tool: facts.tool, input: facts.card.place.name, status: "done", output: "Found in the campus directory" }
+            : { id: "academic-" + aid, tool: facts.tool, input: "Current campus records", status: "done", output: "Checked the same records shown on the page" };
+          patchCurrentAgent(m => ({ ...m, tools: [row], text: facts.text, cards: [...streamedCards], done: true }));
+          answeredReply = Boolean(reply);
+        } else if (cancel || unavailable) {
+          if (unavailable && !cancel) {
+            for (const service of declinedServices(text)) {
+              if (!campus.connections[service]) campus.decline(service);
+            }
+          }
+          streamedText = cancel ? "Questions cancelled. No action was taken." : unavailable || "";
+          patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
+        } else if (reply && effectiveMode === "demo") {
           streamedText = "Demo mode cannot interpret quoted messages. Switch to an available AI model, or include the subject in your question.";
           patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
         } else if (contextReply) {
@@ -1175,7 +1272,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         commitConversation(updatedConv, true);
       }
     }
-  }, [agentProfile.name, studentFirst, cancelDictation, cancelReactionFeedback, campus.data, submitted, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
+  }, [agentProfile.name, studentFirst, cancelDictation, cancelReactionFeedback, campus, submitted, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
 
   const run = useCallback(async (prompt: string, includeReply = false) => {
     const pic = picture;
@@ -1261,7 +1358,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   // Delivery is separate from approving a proposed fix.
   useEffect(() => {
     if (welcomeState === "pending" && !welcomeAttempt.current) return;
-    if (!hydrated || !historyReady || !campus.hydrated || !campus.snapshot || !isOpen || running || abort.current ||
+    if (!hydrated || !historyReady || !campus.hydrated || !isOpen || running || abort.current ||
         activeConv.temporary || editingMsgId !== null || liveConversationId || dictationBusy || feedbackPending ||
         (agentOpen && agentSeed && agentSeed.nonce !== handled.current)) return;
     const delivered = new Set(parseDelivered(deliveredText));
@@ -1271,29 +1368,40 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const unseen = (key: string) => !delivered.has(key) && !deliveryAttempts.current.has(key);
     const fresh = campus.changes.filter(c => unseen("chg:" + c.id) && !campus.failed.some(f => f.system === c.system));
     const follow = followUps.filter(n => unseen(n.key));
-    const keys = [...fresh.map(c => "chg:" + c.id), ...follow.map(n => n.key)];
+    const outage = campus.failed.find(f => f.system === pendingRead.current?.system)?.error.outageEvent;
+    const extra = notices.filter(n => unseen(n.key) && (!outage || n.key !== "outage:" + outage));
+    const keys = [...extra.map(n => n.key), ...fresh.map(c => "chg:" + c.id), ...follow.map(n => n.key)];
     if (!keys.length) return;
     const c = ctxRef.current.campus;
-    if (!c) return;
+    if (!extra.length && !c) return;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled || abort.current || activeConvRef.current.id !== activeConv.id) return;
       const current = activeConvRef.current;
-      const proposal = buildProactiveChat({ ...c, changes: fresh }, {
+      const proposal = c && campus.snapshot && (fresh.length || follow.length) ? buildProactiveChat({ ...c, changes: fresh }, {
         live: campus.data.live, failed: campus.failed.map(f => f.system),
         plan: { thisWeek: campus.data.classes, assignments: campus.data.assignments, studySessions, personalEvents, bookings, preferences, submitted },
         habits: readHabits(),
-      }, campus.snapshot!, follow, campus.pending, parseDismissed(dismissedText));
+      }, campus.snapshot!, follow, campus.pending, parseDismissed(dismissedText)) : null;
       keys.forEach(key => deliveryAttempts.current.add(key));
       const now = new Date().toISOString();
       const message: PersistedAgentMessage = {
-        id: ++idRef.current, role: "agent", text: proposal.text, createdAt: now, done: true, status: "complete",
-        mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: fresh.length ? proposal.reasoning.steps : [],
-        cards: (proposal.proposal.fixes.length || proposal.proposal.ripple?.length) ? [{ kind: "updates", proposal: proposal.proposal }] : [],
+        id: ++idRef.current, role: "agent", text: [proposal?.text, ...extra.map(n => n.text)].filter(Boolean).join("\n\n"), createdAt: now, done: true, status: "complete",
+        mode: "demo", model: "Compass campus monitor", plan: [], step: -1, tools: proposal && fresh.length ? proposal.reasoning.steps : [],
+        cards: proposal && (proposal.proposal.fixes.length || proposal.proposal.ripple?.length) ? [{ kind: "updates", proposal: proposal.proposal }] : [],
       };
+      // Keep the answer in view. Only actionable proposals need a second card.
+      const last = current.messages.at(-1);
+      const batch = resumedBatch.current;
+      const merge = last?.role === "agent" && batch?.id === last.id && !extra.length && !follow.length
+        && fresh.length && fresh.every(change => batch.changes.has(change.id));
+      const actionable = proposal?.proposal.fixes.some(f => f.type !== "acknowledge") || proposal?.proposal.ripple?.length;
+      const messages = merge
+        ? [...current.messages.slice(0,-1), {...last, cards:actionable ? [...last.cards, ...message.cards] : last.cards}]
+        : [...current.messages, message];
       const saved = commitConversation({
         ...current, updatedAt: now, title: current.messages.length ? current.title : "Campus updates",
-        messages: [...current.messages, message],
+        messages,
       }, true);
       void saved?.then(ok => {
         if (!ok || !keys.every(key => deliveryAttempts.current.has(key))) return;
@@ -1305,7 +1413,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       });
     });
     return () => { cancelled = true; };
-  }, [welcomeState, hydrated, historyReady, campus, isOpen, running, activeConv.id, activeConv.temporary, editingMsgId, liveConversationId, dictationBusy, feedbackPending, agentOpen, agentSeed, deliveredText, dismissedText, followUps, studySessions, personalEvents, bookings, preferences, submitted, commitConversation]);
+  }, [welcomeState, hydrated, historyReady, campus, isOpen, running, activeConv.id, activeConv.temporary, editingMsgId, liveConversationId, dictationBusy, feedbackPending, agentOpen, agentSeed, deliveredText, dismissedText, notices, followUps, studySessions, personalEvents, bookings, preferences, submitted, commitConversation]);
 
   // Prompts handed over from elsewhere (Home ask bar, chips, Cmd/Ctrl+K)
   useEffect(() => {
@@ -2454,7 +2562,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               </div>)}
             </div>
           </section> : <>
-          {inline && <p className="mobile-chat-disclosure hidden px-4 pb-1 text-[0.7rem] text-label-2">Demo campus data</p>}
+          {inline && <p className="mobile-chat-disclosure hidden px-4 pb-1 text-[0.7rem] text-label-2">Simulated campus data</p>}
 
           <AnimatePresence initial={false}>
             {storageNotice && (
@@ -2537,7 +2645,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-accent">Due today at {deadlineNudge.time} MYT</p>
                         <p className="mt-0.5 break-words text-sm font-semibold text-label">{deadlineNudge.title}</p>
-                        <p className="t-caption mt-0.5">Moodle demo data</p>
+                        <p className="t-caption mt-0.5">Simulated Moodle records</p>
                       </div>
                       <button type="button" aria-label="Hide this deadline suggestion" onClick={event => { dismissDeadlineNudge(deadlineNudge.key); if (!event.detail) quickTasks.current?.querySelector("button")?.focus({ preventScroll: true }); }} className="press grid size-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface">
                         <X size={16} aria-hidden="true" />
@@ -2645,6 +2753,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       m={m}
                       calendarActionScope={activeConv.temporary ? undefined : `${activeConv.profileId}:${activeConv.id}`}
                       conversationId={activeConv.id}
+                      question={msgs[msgIdx - 1]?.role === "user" ? msgs[msgIdx - 1].text : ""}
+                      cancelledQuestions={msgs[msgIdx + 1]?.role === "user" && cancelsQuestions(msgs[msgIdx + 1].text)}
                       isLatest={msgIdx === lastAgentIndex}
                       historical={restoredIds.has(`${activeConv.id}:${m.id}`)}
                       scheduleChanged={Boolean(m.snapshotStamp && currentScheduleStamp && m.snapshotStamp !== currentScheduleStamp)}
@@ -2733,7 +2843,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             {pendingFlow && pendingFlow.questions.length > 0 && (
               <>
                 {modelQuestionsUnavailable && <p className="mb-2 text-xs text-label-2" role="status">Select an available AI model to continue these questions.</p>}
-                <GuidedQuestionCard key={activeConv.id + ":" + lastAgentMsg?.id} flow={pendingFlow} onComplete={completeGuided} disabled={running || dictationBusy || modelQuestionsUnavailable} />
+                <GuidedQuestionCard key={activeConv.id + ":" + lastAgentMsg?.id} flow={pendingFlow} onComplete={completeGuided}
+                  onCancel={!running && !dictationBusy ? () => void executePromptOnConv(activeConvRef.current, "Cancel") : undefined} disabled={running || dictationBusy || modelQuestionsUnavailable} />
               </>
             )}
             {picture && (
@@ -2897,7 +3008,7 @@ function PromptVersionPager({ conversation, userId, disabled, onSwitch }: {
 }
 
 function AgentBubble({
-  m,
+  m, question, cancelledQuestions,
   calendarActionScope,
   conversationId,
   isLatest,
@@ -2928,6 +3039,8 @@ function AgentBubble({
   agentName,
 }: {
   m: PersistedAgentMessage;
+  question: string;
+  cancelledQuestions: boolean;
   calendarActionScope?: string;
   conversationId: string;
   isLatest: boolean;
@@ -2972,6 +3085,9 @@ function AgentBubble({
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
 
   const showTextBubble = Boolean(m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)));
+  // Derive from the final reply, never the prompt. Keep persisted card indices
+  // stable for undo, regeneration and restored conversations.
+  const places = useMemo(() => process.env.NEXT_PUBLIC_LOCAL_TOUR === "yes" ? replyPlaces(m) : [], [m]);
   const actionsAfterCards = !showTextBubble || m.cards.some(c => c.kind === "rooms");
   const inlineDeadline = showTextBubble && !m.segments?.length ? m.cards.find(c => c.kind === "due-today") : undefined;
   const renderActions = (text: string, reaction: MessageReaction | undefined, attached: boolean, segment?: number) => {
@@ -3013,12 +3129,14 @@ function AgentBubble({
                         <span className="mt-0.5 shrink-0">{t.status === "running" ? <Loader2 size={13} className="animate-spin text-accent" /> : t.status === "stopped" ? <Square size={12} className="text-orange" /> : <Check size={13} className="text-green" strokeWidth={3} />}</span>
                         <span className="min-w-0 break-words text-label-2">
                           <span className="font-semibold text-label">{toolLabel(t.tool)}</span>
-                          {t.output && <span className="mt-0.5 line-clamp-3 block text-label-2">{t.output}</span>}
+                          {t.output && <span className="mt-0.5 line-clamp-3 block text-label-2">{t.tool === "ask_guided_questions" && (t.output === "Waiting for the student's answers" || t.output === "Asked the student for details")
+                            ? cancelledQuestions ? "Asked for details. Cancelled." : isLatest && m.status === "complete" && m.cards.some(c => c.kind === "model-questions") ? "Waiting for your answers" : "Asked for details earlier. No longer waiting."
+                            : t.output}</span>}
                           <details className="group/detail">
                             <summary className="press-row inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-[0.75rem] font-medium text-label-3 [&::-webkit-details-marker]:hidden">Details <ChevronDown size={12} aria-hidden className="transition-transform group-open/detail:rotate-180 motion-reduce:transition-none" /></summary>
                             <span className="block pb-1 text-xs text-label-3">Input: {t.input}</span>
                             {t.elapsedMs !== undefined && <span className="block text-xs text-label-3">Runtime: {t.elapsedMs < 1 ? "<1" : t.elapsedMs} ms</span>}
-                            <span className="block pt-1 text-xs text-label-3">Demo data only. No university systems are accessed.</span>
+                            <span className="block pt-1 text-xs text-label-3">Simulated records. No university account was accessed.</span>
                           </details>
                         </span>
                       </motion.li>
@@ -3052,6 +3170,7 @@ function AgentBubble({
         </div>
       )}
 
+      <CampusAccess zh={/[\u3400-\u9fff]/.test(question)} latest={isLatest} expanded={Boolean(officialRequest(question))} changed={scheduleChanged} systems={requiredServices(question, m.tools.map(t => t.tool), m.cards.map(c => c.kind))} />
       {m.directedReply && <div className="max-w-[92%]"><ReplyQuote reference={m.directedReply} onJump={onJumpDirected} /></div>}
       {m.reactionFollowUp && <div className="max-w-[92%]"><div className="mb-1 text-xs text-label-2">Following up on your {m.reactionFollowUp.emoji} reaction</div><ReplyQuote reference={m.reactionFollowUp.target} onJump={onJumpFeedback} /></div>}
 
@@ -3093,6 +3212,15 @@ function AgentBubble({
           />
         </motion.div>
       ))}
+
+      {places.length > 0 && <div className="min-w-0 divide-y divide-sep" data-reply-places="">
+        {places.map(item => item.kind === "photo" ? (
+          <section key={item.scene} aria-label={item.label} className="flex flex-wrap items-center justify-between gap-2 py-3 [&>button]:min-h-11!">
+            <span className="font-semibold">{item.label}</span>
+            <CampusTour place={`scene-${item.scene}`} from="chat" />
+          </section>
+        ) : <AgentCardView key={item.room?.code ?? item.place.id} card={item} onNavigate={onNavigate} lifecycle={{conversationId}} />)}
+      </div>}
 
       {m.done && m.status === "stopped" && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-[0.8rem] text-label-2">

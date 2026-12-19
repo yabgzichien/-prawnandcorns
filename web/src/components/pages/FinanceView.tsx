@@ -137,7 +137,7 @@ export function FinanceView() {
               ))}
             </AnimatePresence>
           </ul>
-          <p className="t-caption mt-3 px-1">Fictional demo figures. Dormitory rental and Smart One-Card electricity charges are tracked separately from tuition.</p>
+          <p className="t-caption mt-3 px-1">Simulated amounts. Dormitory rental and Smart One-Card electricity charges are tracked separately from tuition.</p>
         </Item>
 
         {connections.finance && (

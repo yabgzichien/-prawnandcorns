@@ -1,5 +1,10 @@
 "use client";
 
+import { hasWalkingStop } from "@/lib/reply-places";
+import { ROOM_BY_CODE } from "@/lib/data/campus";
+import { canViewInside } from "@/lib/data/interiors";
+import { CampusTour } from "../map/CampusTour";
+import { ClassDirections } from "../map/ClassDirections";
 import { UpcomingEventsCard } from "./UpcomingEventsCard";
 
 import Link from "next/link";
@@ -141,7 +146,7 @@ export function AgentCardView({
     case "due-today":
       return (
         <section aria-label={card.zh ? "今天到期的作业" : "Assignments due today"} className="mt-2.5 border-t border-sep pt-2">
-          <p className="t-caption">{card.zh ? `Moodle 演示数据，${card.date}。` : `Moodle demo data as of ${card.date}.`}</p>
+          <p className="t-caption">{card.zh ? `Moodle 模拟数据，${card.date}。` : `Simulated Moodle records as of ${card.date}.`}</p>
           <details>
             <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-label">
               {card.zh ? `截止详情（${card.items.length} 项）` : `Deadline details (${card.items.length})`}
@@ -174,7 +179,7 @@ export function AgentCardView({
             <span className="mt-1 h-10 w-1 rounded-full" style={{ background: cancelled ? "var(--red)" : "var(--accent)" }} aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="font-semibold tracking-[-0.01em]">{course.code}, {c.kind}</p>
-              <p className="t-caption">{c.start} to {c.end}, {c.room}</p>
+              <p className="t-caption">{c.start} to {c.end}, <span>{c.room}</span></p>
             </div>
             <Pill tone={cancelled ? "red" : c.status === "normal" ? "green" : "orange"}>{cancelled ? "Cancelled" : c.status === "room-changed" ? "Room changed" : c.status === "makeup" ? "Make-up" : "On"}</Pill>
           </div>
@@ -187,6 +192,9 @@ export function AgentCardView({
           {cancelled && !card.makeup && c.noticeId?.startsWith("rpl-") && (
             <Link href="/hub?section=timetable" onClick={onNavigate} className="press-row flex min-h-[44px] items-center justify-between border-t border-sep px-3.5 text-[0.9rem] font-semibold text-accent">Tell the lecturer which times work <ArrowRight size={16} /></Link>
           )}
+          {!cancelled && process.env.NEXT_PUBLIC_LOCAL_TOUR === "yes" && <div className="border-t border-sep p-3">
+            <ClassDirections session={c} onNavigate={onNavigate} />
+          </div>}
           {!cancelled && <div className="flex flex-wrap gap-2 border-t border-sep p-3"><WorkspaceAction input={{ kind: "timetable", day: c.day }} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href="/hub?section=timetable" className="press btn btn-sm btn-plain">Open timetable</WorkspaceAction>{validDestination(c.room) && <WorkspaceAction input={{ kind: "map", destination: c.room }} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href={`/hub?section=map&focus=${c.room}`} className="press btn btn-sm btn-tint"><MapPin size={14} /> Show on map</WorkspaceAction>}</div>}
           {card.next && cancelled && (
             <div className="border-t border-sep px-3.5 py-2.5">
@@ -210,6 +218,7 @@ export function AgentCardView({
                   <p className="t-caption">{c.room}{c.status === "room-changed" ? ` (was ${c.originalRoom})` : ""}</p>
                 </div>
                 {c.status === "cancelled" && <Pill tone="red">Cancelled</Pill>}
+                {c.status === "makeup" && <Pill tone="blue">Make-up</Pill>}
                 {c.status === "room-changed" && <Pill tone="orange">Room changed</Pill>}
               </li>
             ))}
@@ -218,18 +227,51 @@ export function AgentCardView({
         </div>
       );
 
+    case "destination": {
+      const { place, room } = card;
+      const walk = hasWalkingStop(place.id);
+      const destination = room?.code ?? place.id;
+      if (!validDestination(destination)) return null;
+      const url = "/hub?section=map&focus=" + encodeURIComponent(destination);
+      const photo = (!room || room.code === "A3-LIB") && place.id === "A3" ? "360° shows the library entrance."
+        : !room && place.id === "B1" ? "360° shows the ground floor cafeteria." : null;
+      return <section aria-label={`Directions to ${destination}`} className="space-y-3 py-2">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><MapPin size={20} aria-hidden /></span>
+          <div>
+            <p className="font-semibold">{place.id === "CANTEEN" ? "D6 Cafeteria" : room && room.code !== place.id ? room.code + ", " + room.name : place.name}</p>
+            {photo && <p className="t-caption">{photo}</p>}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 [&>*]:min-h-11! max-sm:[&>*]:grow">
+          {walk && <Link href={url + "&walkTo=" + encodeURIComponent(destination)} prefetch={false} onClick={onNavigate} className="press btn btn-sm btn-primary">Navigate</Link>}
+          <CampusTour place={place.id} room={room?.code} from="chat" />
+          {canViewInside(place.id, room?.code) && <Link href={url + "&inside=" + encodeURIComponent(place.id) + (room ? "&room=" + encodeURIComponent(room.code) : "")} prefetch={false} onClick={onNavigate} className="press btn btn-sm btn-plain">View inside</Link>}
+          <WorkspaceAction input={{kind:"map",destination}} conversationId={lifecycle?.conversationId} onNavigate={onNavigate} href={url} className="press btn btn-sm btn-plain">Show on map</WorkspaceAction>
+        </div>
+      </section>;
+    }
+
     case "room": {
       const dest = validDestination(card.room.code) ? card.room.code : card.place.id;
       const canWalk = Boolean(resolveWalkStop(dest));
       const walkParams = new URLSearchParams({ section: "map", focus: dest, walkTo: dest, ...(card.from ? { walkFrom: card.from } : {}) });
+      if (process.env.NEXT_PUBLIC_LOCAL_TOUR === "yes" && card.room.floor !== "Outdoor" &&
+          ROOM_BY_CODE[card.room.code]?.place === card.place.id && validDestination(card.room.code)) {
+        return <AgentCardView card={{kind:"destination", place:card.place, room:card.room, walk:false}}
+          onNavigate={onNavigate} lifecycle={lifecycle} />;
+      }
+      const dining = card.room.type === "Dining" && card.room.code === card.place.id &&
+        (card.place.id === "CANTEEN" || card.place.id === "LY3");
       return (
         <div className="flex flex-wrap items-center gap-3 min-w-0 py-2">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><MapPin size={20} /></span>
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold tracking-[-0.01em]">{card.room.code === card.place.id ? card.place.name : card.room.code}</p>
-            <p className="t-caption break-words">{card.room.code === card.place.id ? card.place.blurb : `${card.place.name}, ${card.room.floor}`}</p>
+          <div className="min-w-0 flex-1 basis-36">
+            <p className="font-semibold tracking-[-0.01em]">{dining ? (card.place.id === "CANTEEN" ? "D6 Cafeteria" : "LY3 Cafeteria") : card.room.code}</p>
+            <p className="t-caption break-words">{dining ? "Campus dining" : `${card.place.name}, ${card.room.floor}`}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-wrap gap-2 [&>*]:min-h-11! max-sm:[&>*]:grow">
+            {dining && <CampusTour place={card.place.id} room={card.room.code} from="chat" />}
             {canWalk && (
               <Link
                 href={`/hub?${walkParams.toString()}`}
@@ -358,7 +400,7 @@ export function AgentCardView({
               </li>
             ))}
           </ul>
-          <p className="t-caption border-t border-sep py-2">Demo exam timetable, not the exam office&rsquo;s.</p>
+          <p className="t-caption border-t border-sep py-2">Simulated exam dates. Confirm with the exam office.</p>
         </div>
       );
 

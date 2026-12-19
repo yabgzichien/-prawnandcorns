@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 test("keyboard submission still works with no microphone and no AI key", async ({ page }) => {
@@ -8,7 +9,8 @@ test("keyboard submission still works with no microphone and no AI key", async (
   await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  const dialog = page.getByRole("complementary", { name: "Compass assistant" });
+  await openHomeChat(page);
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   const input = dialog.getByRole("textbox", { name: "Message Compass" });
   await expect(dialog.getByRole("button", { name: "Voice dictation unavailable" })).toBeDisabled();
   await input.fill("Tell me about clubs");

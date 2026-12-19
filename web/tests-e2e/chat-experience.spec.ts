@@ -44,7 +44,7 @@ test("Upcoming club events shortcut matches the On Campus event list in AI mode"
   await page.getByRole("button", { name: "Upcoming club events" }).click();
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   const list = assistant.getByRole("region", { name: "Upcoming campus events" });
-  await expect(list).toContainText("Fictional demo events as of 23 November 2026.");
+  await expect(list).toContainText("Simulated events as of 23 November 2026.");
   await expect(list.getByRole("listitem")).toHaveCount(titles.length);
   for (const title of titles) await expect(list.getByRole("button", { name: `Does ${title} fit my timetable?` })).toBeVisible();
   expect(aiRequests).toBe(0);
@@ -77,7 +77,7 @@ test("Phase 1: multi-conversation history, search, date grouping, reload recover
 
   // Reload browser and confirm active Conversation B restores cleanly
   await page.reload({ waitUntil: "networkidle" });
-  await page.keyboard.press("ControlOrMeta+k");
+  await expect(assistant).toBeVisible(); // A desktop reload restores the open chat in this tab.
   await expect(assistant.getByRole("region", { name: "Your saved clubs and waitlists" })).toBeVisible();
 
   // Open History sidebar: Today bucket contains both chats
@@ -93,7 +93,7 @@ test("Phase 1: multi-conversation history, search, date grouping, reload recover
   // Restored card shows historical badge and preserved context + trace
   await expect(assistant.getByLabel("Smart gap planner").last()).toContainText("Historical estimate");
   await expect(assistant.getByLabel("Active conversation context")).toContainText("To D6");
-  await expect(assistant.getByRole("button", { name: /Execution trace:/ }).first()).toBeVisible();
+  await expect(assistant.getByRole("button", { name: /^Used [0-9]+ tools?\. Show details$/ }).first()).toBeVisible();
 });
 
 test("Card safety: restored saved actions do not duplicate and live booking cards track real state", async ({ page }) => {
@@ -128,7 +128,7 @@ test("Card safety: restored saved actions do not duplicate and live booking card
 
   // Reload page and confirm Thread 2's PlanEntryCard stays locked in saved state
   await page.reload({ waitUntil: "networkidle" });
-  await page.keyboard.press("ControlOrMeta+k");
+  await expect(assistant).toBeVisible(); // A desktop reload restores the open chat in this tab.
   await expect(assistant).toContainText("Previously saved:");
   await expect(assistant.getByRole("button", { name: "Add to calendar" })).toHaveCount(0);
 
@@ -144,7 +144,7 @@ test("Card safety: restored saved actions do not duplicate and live booking card
   await restoredBookings.getByRole("button", { name: "Confirm cancel" }).first().click();
 
   await page.reload({ waitUntil: "networkidle" });
-  await page.keyboard.press("ControlOrMeta+k");
+  await expect(assistant).toBeVisible(); // A desktop reload restores the open chat in this tab.
   const afterCancel = assistant.getByRole("region", { name: "Your library room bookings" }).last();
   await expect(afterCancel).toContainText("Live browser state");
   await expect(afterCancel).toContainText("0 active, 1 cancelled");
@@ -372,6 +372,7 @@ test("Phase 4 & resilience: Clear memory, Temporary chat, corrupted storage reco
   await expect(skipOnboarding).toBeVisible();
   await skipOnboarding.click();
   await expect(skipOnboarding).toBeHidden();
+  await page.getByRole("link", { name: "Compass", exact: true }).click();
   await assistant.getByRole("button", { name: "Toggle conversation history" }).click();
   // The reset removes the earlier chats. Skipping the welcome leaves only Compass's own greeting.
   const history = assistant.getByRole("complementary", { name: "Conversation history" });
@@ -470,7 +471,7 @@ test("Side Panel <-> Full-screen mode switching preserves campus page, live stre
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("Full-screen mode restores across reload and mobile renders edge-to-edge in dark mode", async ({ page }) => {
+test("Full-screen mode restores across reload and mobile keeps the product light palette with a dark OS preference", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   // Use the side sheet on a non-Today route; Today embeds its chat inline.
   await page.goto("/mail", { waitUntil: "networkidle" });
@@ -479,18 +480,17 @@ test("Full-screen mode restores across reload and mobile renders edge-to-edge in
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await assistant.getByRole("button", { name: "Full screen" }).click();
 
-  // Empty state starts with 4 quick tasks and opens Explore tools popover without growing height
+  // The current empty state shows direct campus shortcuts beside four quick tasks.
   const desktopQuickTasks = assistant.getByRole("group", { name: "Quick tasks" });
   await expect(desktopQuickTasks.getByRole("button")).toHaveCount(4);
-  await assistant.getByRole("button", { name: "Explore tools" }).click();
-  const explore = assistant.getByRole("region", { name: "Explore tools" });
-  await expect(explore).toBeVisible();
-  await explore.getByRole("button", { name: "Academic", exact: true }).click();
-  await expect(explore.getByRole("button", { name: /Next exam/ })).toBeVisible();
-  await expect(explore.getByRole("button", { name: /Book study room/ })).toHaveCount(0);
-  await explore.getByRole("button", { name: "All", exact: true }).click();
+  const tools = assistant.getByRole("navigation", { name: "Campus tools" });
+  for (const name of ["Timetable", "Assignments", "Bookings", "Clubs & events"]) {
+    await expect(tools.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await tools.getByRole("button", { name: "Bookings" }).click();
+  await expect(page.locator('[data-tool-page="bookings"]')).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(explore).toBeHidden();
+  await expect(page.locator('[data-tool-page="bookings"]')).toBeHidden();
   await expect(assistant).toBeVisible();
 
   await assistant.getByRole("textbox", { name: "Message Compass" }).fill("What are my upcoming deadlines?");
@@ -499,7 +499,7 @@ test("Full-screen mode restores across reload and mobile renders edge-to-edge in
   await expect(desktopQuickTasks).toHaveCount(0);
 
   await page.reload({ waitUntil: "networkidle" });
-  await page.keyboard.press("ControlOrMeta+k");
+  await expect(assistant).toBeVisible(); // A desktop reload restores the open chat in this tab.
   await expect(assistant.locator("[data-assistant-mode]")).toHaveAttribute("data-assistant-mode", "fullscreen");
   await expect(assistant.getByRole("complementary", { name: "Conversation history" })).toBeVisible();
   await expect(assistant.getByText("Open Assignments")).toBeVisible();
@@ -507,7 +507,7 @@ test("Full-screen mode restores across reload and mobile renders edge-to-edge in
   await expect(assistant.locator("[data-assistant-mode]")).toHaveAttribute("data-assistant-mode", "side");
   await assistant.getByRole("button", { name: "Close assistant" }).click();
 
-  // Mobile edge-to-edge layout, dark mode tokens, and Explore tools bottom sheet execution check
+  // Mobile edge-to-edge layout, dark mode tokens, and Campus tools navigation
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Ask Compass" }).click();
@@ -522,18 +522,19 @@ test("Full-screen mode restores across reload and mobile renders edge-to-edge in
   expect(geometry.width).toBe(375);
   expect(geometry.height).toBe(812);
   expect(geometry.bg).not.toBe("rgb(255, 255, 255)");
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe("rgb(255, 255, 255)");
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(255, 255, 255)");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 
   await assistant.getByRole("button", { name: "New chat" }).click();
-  await assistant.getByRole("button", { name: "Explore tools" }).click();
-  await expect(explore).toBeVisible();
-  const sheetBox = await explore.boundingBox();
-  expect(sheetBox).not.toBeNull();
-  expect(Math.round(sheetBox!.width)).toBe(375);
+  await tools.getByRole("button", { name: "Clubs & events" }).click();
+  const screen = page.getByRole("dialog", { name: "Campus tool" });
+  await expect(screen.locator('[data-tool-page="clubs"]')).toBeVisible();
+  expect(Math.round((await screen.boundingBox())!.width)).toBe(375);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await explore.getByRole("button", { name: /My clubs/ }).click();
-  await expect(explore).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(screen).toBeHidden();
+  await assistant.getByRole("textbox", { name: "Message Compass" }).fill("What clubs have I joined?");
+  await assistant.getByRole("button", { name: "Send", exact: true }).click();
   await expect(assistant.getByRole("region", { name: "Your saved clubs and waitlists" })).toBeVisible({ timeout: 15000 });
 });
 
@@ -577,5 +578,7 @@ test("Empty state adapts to current page, prefills complex prompts safely, and s
   await followUps.getByRole("button", { name: "Plan my week" }).click();
   await expect(assistant.getByRole("heading", { name: "Proposed study plan" })).toBeVisible({ timeout: 15000 });
   await expect(assistant.getByLabel("Suggested follow-ups")).toHaveCount(1);
-  await expect(assistant.getByLabel("Suggested follow-ups").getByRole("button", { name: "Today's classes" })).toBeVisible();
+  await expect(followUps.getByRole("button", { name: "Find study time today" })).toBeVisible();
+  await expect(followUps.getByRole("button", { name: "Upcoming deadlines" })).toBeVisible();
+  await expect(followUps.getByRole("button", { name: "Plan my week" })).toHaveCount(0);
 });

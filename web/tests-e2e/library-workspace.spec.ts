@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -50,7 +51,7 @@ for (const width of [390, 1280]) {
   test(`library review, chat approval gate and reload at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
-    if (width >= 1024) await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+    await openHomeChat(page);
     const composer = page.getByRole("textbox", { name: "Message Compass" });
     await composer.fill("Book a study room for 2 tomorrow at 3pm");
     await composer.press("Enter");
@@ -78,7 +79,7 @@ for (const width of [390, 1280]) {
 test("a room becoming reserved before confirmation cannot be booked", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto("/");
-  if (page.viewportSize()!.width >= 1024) await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+  await openHomeChat(page);
   const composer = page.getByRole("textbox", { name: "Message Compass" });
   await composer.fill("Book a study room for 2 tomorrow at 3pm");
   await composer.press("Enter");

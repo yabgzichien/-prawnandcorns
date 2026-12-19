@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test, type Page } from "@playwright/test";
 
 const chat = (page: Page) => page.locator('[aria-label="Compass assistant"]:visible');
@@ -18,10 +19,11 @@ test("A: a fictional campus update leads to an approval-gated repair", async ({ 
   await page.goto("/connections");
   for (let i = 0; i < 4; i++) {
     await page.getByRole("button", { name: "Connect", exact: true }).first().click();
-    await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
-    await expect(page.getByText("Connected", { exact: true })).toHaveCount(i + 1);
+    await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Sync active", { exact: true })).toHaveCount(i + 1);
   }
   await page.goto("/");
+  await openHomeChat(page);
   await ask(page, "Help me plan my week");
   await expect(chat(page).getByRole("heading", { name: "Proposed study plan" })).toBeVisible();
   await chat(page).getByRole("button", { name: "Confirm & save" }).click();
@@ -49,6 +51,7 @@ test("A: a fictional campus update leads to an approval-gated repair", async ({ 
 
 test("B: a student reviews and simulates sending an email", async ({ page }) => {
   await page.goto("/");
+  await openHomeChat(page);
   await ask(page, "Help me write an email to Academic Affairs asking for an assignment extension");
   const card = chat(page).getByRole("region", { name: "Guided questions" });
   await expect(card.getByText("Which module or assignment is affected?")).toBeVisible();
@@ -70,6 +73,7 @@ test("B: a student reviews and simulates sending an email", async ({ page }) => 
 
 test("C: conversational next-class lookup opens the correct campus map", async ({ page }) => {
   await page.goto("/");
+  await openHomeChat(page);
   await ask(page, "When is my next class?");
   // Show on map is a button that opens the campus map workspace with the room as the destination.
   const mapButton = chat(page).getByRole("button", { name: "Show on map" }).first();

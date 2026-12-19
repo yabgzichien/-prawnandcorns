@@ -12,7 +12,7 @@ async function connectDemoMoodle(page: Page) {
   await page.goto("/connections");
   const moodle = page.getByRole("region", { name: "Moodle" });
   await moodle.getByRole("button", { name: "Connect", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
   await expect(moodle.getByText(/Last read at/)).toBeVisible();
   await page.getByRole("link", { name: "Today", exact: true }).first().click();
   await openChat(page);

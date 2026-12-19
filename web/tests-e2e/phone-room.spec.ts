@@ -13,7 +13,7 @@ test("a phone triggers the Proactive Agent walkthrough while the laptop stays on
   await laptop.goto("/connections", { waitUntil: "networkidle" });
   await expect(laptop.getByRole("status").filter({ hasText: /Phone control.*live/ })).toBeVisible({ timeout: 20000 });
   await laptop.getByRole("region", { name: "Moodle" }).getByRole("button", { name: "Connect", exact: true }).click();
-  await laptop.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+  await laptop.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
   await expect(laptop.getByRole("region", { name: "Moodle" }).getByText(/Last read at/)).toBeVisible();
 
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true })).newPage();
@@ -27,7 +27,7 @@ test("scanning the QR code works even while the laptop is still on /demo", async
   const laptop = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   await laptop.goto("/connections", { waitUntil: "networkidle" });
   await laptop.getByRole("region", { name: "Moodle" }).getByRole("button", { name: "Connect", exact: true }).click();
-  await laptop.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+  await laptop.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
   await expect(laptop.getByRole("region", { name: "Moodle" }).getByText(/Last read at/)).toBeVisible();
 
   await laptop.goto("/demo", { waitUntil: "networkidle" });

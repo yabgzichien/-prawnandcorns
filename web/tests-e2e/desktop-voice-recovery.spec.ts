@@ -130,7 +130,7 @@ test("API transcription failure keeps draft and never switches to native speech"
   await page.route("**/api/agent", route => route.fulfill({ json: { configured: true, model: "gemini-2.5-flash" } }));
   await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false } }));
   await page.route("**/api/transcribe", route => route.fulfill({ status: 502, json: { error: "Voice transcription is unavailable right now." } }));
-  await page.goto("/");
+  await page.goto("/", {waitUntil:"networkidle"});
   await page.keyboard.press("ControlOrMeta+k");
   const chat = page.getByLabel("Compass assistant", { exact: true });
   const input = chat.getByRole("textbox", { name: "Message Compass" });

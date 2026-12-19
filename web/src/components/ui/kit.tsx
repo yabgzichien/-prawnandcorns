@@ -47,10 +47,10 @@ export function DemoBadge({ className = "", align = "right" }: { className?: str
       }
     }}>
       <summary className="press inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full bg-orange-soft px-2.5 py-1 text-[0.72rem] font-semibold tracking-wide text-orange [&::-webkit-details-marker]:hidden">
-        <span className="h-1.5 w-1.5 rounded-full bg-orange" aria-hidden /> Demo data
+        <span className="h-1.5 w-1.5 rounded-full bg-orange" aria-hidden /> Simulated data
       </summary>
       <div className={`card absolute top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] p-3 text-sm leading-relaxed text-label shadow-lg ${align === "left" ? "left-0" : "right-0"}`}>
-        Student and academic data are fictional. University system integrations are simulated; Compass is not connected to real Moodle, Academic Centre or other private university systems.
+        These records are simulated. Compass has no access to your university accounts.
       </div>
     </details>
   );

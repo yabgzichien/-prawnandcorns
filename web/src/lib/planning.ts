@@ -164,7 +164,7 @@ export function tryRemoveStudySession(
 function assumedMeetings(prompt: string, weekStart: number): { blocked: BusyBlock[]; assumptions: string[]; unresolved: boolean } {
   if (!/\b(meeting|appointment|commitment|event)\b/i.test(prompt)) return { blocked: [], assumptions: [], unresolved: false };
   const match = prompt.match(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b[\s\S]{0,30}\bevening\b/i);
-  if (!match) return { blocked: [], assumptions: ["Please give the meeting day and time. This demo only understands a named weekday evening (blocked 18:00 to 21:00); no study sessions were proposed."], unresolved: true };
+  if (!match) return { blocked: [], assumptions: ["Please give the meeting day and time, such as Tuesday evening (18:00 to 21:00). No study sessions were proposed."], unresolved: true };
   const day = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].indexOf(match[1].toLowerCase());
   const start = weekStart + day * DAY + 18 * HOUR;
   return {

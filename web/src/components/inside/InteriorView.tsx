@@ -63,7 +63,15 @@ export function InteriorView({ place: initialPlace, room, entryDirection, onEnte
   const opening = useMemo(() => (room ? findSpace(room, initialPlace) : null), [room, initialPlace]);
   const [place, setPlace] = useState(initialPlace);
   const interior = INTERIOR_BY_PLACE[place] ?? INTERIORS[0];
-  const [level, setLevel] = useState(opening?.level ?? groundLevel(interior));
+  const destination = room ? ROOM_BY_CODE[room] : undefined;
+  const [level, setLevel] = useState(() => {
+    if (opening) return opening.level;
+    if (destination?.place === initialPlace) {
+      const index = interior.levels.findIndex(l => l.label === destination.floor.replace(/^Floor /, "Level "));
+      if (index >= 0) return index;
+    }
+    return groundLevel(interior);
+  });
   const [selected, setSelected] = useState<string | null>(opening?.space.id ?? null);
   const [labels, setLabels] = useState(true);
   const [navigation, setNavigation] = useState<"rotate" | "pan">("rotate");
@@ -94,7 +102,7 @@ export function InteriorView({ place: initialPlace, room, entryDirection, onEnte
       const [x, z] = centroid(opening.space.shape);
       return { x, y: opening.level * opening.interior.storey, z, dist: inspectionDistance(opening.space.shape), key: `open-${opening.space.id}` };
     }
-    return { x: 0, y: groundLevel(interior) * interior.storey, z: 0, keep: true, key: `start-${initialPlace}` };
+    return { x: 0, y: level * interior.storey, z: 0, keep: true, key: `start-${initialPlace}` };
   });
 
   const goLevel = useCallback(
@@ -237,6 +245,11 @@ export function InteriorView({ place: initialPlace, room, entryDirection, onEnte
           </button>
         )}
         </div>
+        {!opening && destination?.place === place && lv.label === destination.floor.replace(/^Floor /, "Level ") && (
+          <p className="glass-thick w-fit rounded-xl px-3 py-2 text-xs font-medium">
+            {destination.code} is on {destination.floor}. Its exact location is not mapped.
+          </p>
+        )}
         {desktop && <div className="rail pointer-events-auto flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Buildings">
           {INTERIORS.map((i) => (
             <button

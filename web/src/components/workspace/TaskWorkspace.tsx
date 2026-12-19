@@ -75,7 +75,7 @@ function RepairWorkspace({ task }: { task: RepairTask }) {
           const r = submitAskaTicket(d);
           if (r.ok) markRepairSubmitted(task.id, r.ticket.id); else setError(r.error);
         }}>Submit ticket</button>
-        <p className="t-caption">Demo only. Submit saves this ticket in your browser.</p>
+        <p className="t-caption">Submit saves this ticket in your browser.</p>
       </>}
     </section>
   </>;

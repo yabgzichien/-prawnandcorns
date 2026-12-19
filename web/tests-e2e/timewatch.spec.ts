@@ -158,7 +158,7 @@ test("exams and revision week: the answer and the card use the demo calendar", a
   const dialog = assistant(page);
   await expect(dialog.getByText(/So it is not revision week yet\./).first()).toBeVisible({ timeout: 15000 });
   await expect(dialog.getByText("MAT1101 Calculus I midterm").first()).toBeVisible();
-  await expect(dialog.getByText("Demo exam timetable, not the exam office’s.")).toBeVisible();
+  await expect(dialog.getByText("Simulated exam dates. Confirm with the exam office.")).toBeVisible();
   await shot(page, "21-exams-answer", dialog);
 });
 
@@ -213,7 +213,7 @@ test("today deadline leads with the exact time, then discloses Moodle details wi
   await expect(answer).toContainText("Lab 6: Loops & Arrays is due today at 23:59 MYT.");
   const details = answer.locator(".compass-agent-bubble").getByRole("region", { name: "Assignments due today" });
   await expect(answer.getByRole("region", { name: "Assignments due today" })).toHaveCount(1);
-  await expect(details).toContainText("Moodle demo data as of 23 Nov 2026.");
+  await expect(details).toContainText("Simulated Moodle records as of 23 Nov 2026.");
   await expect(details.getByText("CST1101, 3% of the course grade")).not.toBeVisible();
   await details.getByText("Deadline details (1)").click();
   await expect(details.getByText("CST1101, 3% of the course grade")).toBeVisible();

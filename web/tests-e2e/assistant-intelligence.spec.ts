@@ -12,15 +12,16 @@ test("Ripple shows connected impacts and tracks an assignment without silently s
   for (const name of ["Moodle", "Academic Centre"]) {
     const region = page.getByRole("region", { name });
     await region.getByRole("button", { name: "Connect", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
     await expect(region.getByText(/Last read at/)).toBeVisible();
   }
   await page.getByRole("link", { name: "Today", exact: true }).first().click();
-  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  const chat = page.getByRole("dialog", { name: "Compass assistant" });
   await page.evaluate(() => {
     localStorage.setItem("compass:scenario-events:v1", JSON.stringify(["recovery-monday-makeup"]));
     window.dispatchEvent(new Event("compass:scenario-changed"));
   });
+  await page.getByRole("button", {name: "Open Compass", exact: true}).click();
   const ripple = chat.getByRole("region",{name:"Ripple impact"});
   await expect(ripple).toBeVisible({timeout:20000});
   await expect(ripple).toContainText("Lab 6");
@@ -40,7 +41,8 @@ test("What if compares options interactively, with details collapsed and no save
   await page.route("**/api/briefing", r => r.fulfill({ json: { configured: false, mode: "offline" } }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  const chat = page.getByRole("dialog", { name: "Compass assistant" });
   await chat.getByRole("textbox",{name:"Message Compass"}).fill("What if I join the hackathon committee? 5 hours a week");
   await chat.getByRole("button",{name:"Send",exact:true}).click();
   const card = chat.getByRole("region",{name:"Commitment advice"});

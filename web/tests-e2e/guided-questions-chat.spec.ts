@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -8,7 +9,8 @@ test.beforeEach(async ({ page }) => {
 test("actual chat collects assignment extension details and creates an unsent email", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await openHomeChat(page);
+  const chat = page.getByLabel("Compass assistant", { exact: true });
   const input = chat.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Help me write an email to Academic Affairs asking for an assignment extension");
   await input.press("Enter");
@@ -46,6 +48,7 @@ test("actual chat collects assignment extension details and creates an unsent em
 test("actual mobile chat collects AskA details without submitting", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await openHomeChat(page);
   const inlineInput = page.getByRole("textbox", { name: "Message Compass" });
   if (!(await inlineInput.isVisible())) await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Message Compass" });
@@ -76,7 +79,8 @@ test("actual mobile chat collects AskA details without submitting", async ({ pag
 test("complete request and unrelated question do not open the card", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await openHomeChat(page);
+  const chat = page.getByLabel("Compass assistant", { exact: true });
   const input = chat.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Email Academic Affairs to request an extension for CST1101 assignment until December 10, 2026 because of overlapping deadlines");
   await input.press("Enter");
@@ -85,7 +89,7 @@ test("complete request and unrelated question do not open the card", async ({ pa
   await chat.getByRole("button", { name: "New chat" }).click();
   await input.fill("Show my classes today");
   await input.press("Enter");
-  await expect(chat.getByText(/Today you have.*active class/)).toBeVisible({ timeout: 15000 });
+  await expect(chat.getByText(/ENG1101.*16:00.*A3-601/)).toBeVisible({ timeout: 15000 });
   await expect(chat.getByRole("region", { name: "Guided questions" })).toHaveCount(0);
 });
 
@@ -102,8 +106,9 @@ test("model-selected questions use the same composer and send all answers once",
   await page.setViewportSize({ width: 1280, height: 800 });
   const ready = page.waitForResponse(r => r.url().endsWith("/api/agent") && r.request().method() === "GET");
   await page.goto("/");
+  await openHomeChat(page);
   await ready;
-  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  const chat = page.getByLabel("Compass assistant", { exact: true });
   const input = chat.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Help me plan a revision routine");
   await input.press("Enter");
@@ -140,8 +145,9 @@ test("AI can choose a single calendar question, then a time question on a follow
   await page.setViewportSize({ width: 1280, height: 800 });
   const ready = page.waitForResponse(r => r.url().endsWith("/api/agent") && r.request().method() === "GET");
   await page.goto("/");
+  await openHomeChat(page);
   await ready;
-  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  const chat = page.getByLabel("Compass assistant", { exact: true });
   const input = chat.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Help arrange a meeting");
   await input.press("Enter");

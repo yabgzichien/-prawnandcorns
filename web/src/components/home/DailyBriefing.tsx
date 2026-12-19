@@ -97,7 +97,7 @@ export function DailyBriefing() {
     } catch { /* Local storage is optional. */ }
     return [];
   }, [localHidden, storedPreferences]);
-  const { studySessions, personalEvents, todos, bookings, submitted, saveEntry, deleteEntry, setTodoDone } = useApp();
+  const { studySessions, personalEvents, todos, bookings, submitted, toast, saveEntry, deleteEntry, setTodoDone } = useApp();
   const campus = useCampus();
 
   const briefing = useMemo(
@@ -128,13 +128,17 @@ export function DailyBriefing() {
   const gap = briefing.freeOpportunity;
   const deadlines = campus.data.assignments.filter(a => a.status !== "submitted" && (!submitted.includes(a.id) || campus.data.live.includes("moodle"))).sort((a, b) => a.due.localeCompare(b.due));
   const urgentIds = new Set(timeAlerts({ assignments: campus.data.assignments, markedDone: submitted, now: DEMO_NOW }).filter(a => a.level === "urgent" && ["deadline", "overdue", "unsubmitted"].includes(a.kind)).map(a => a.id.slice(2)));
-  const urgent = deadlines.filter(a => urgentIds.has(a.id));
+  const urgencyOf = (item: (typeof deadlines)[number]) =>
+    Date.parse(item.due) <= DEMO_NOW.getTime() ? "overdue" : urgentIds.has(item.id) ? "urgent" : "upcoming";
+  const priority = deadlines.filter(item => urgencyOf(item) !== "upcoming");
+  const overdue = priority.filter(item => urgencyOf(item) === "overdue").length;
+  const urgent = priority.length - overdue;
   const campusEvents = upcomingCampusEvents();
   const campusNotices = campus.data.notices.filter(notice => notice.kind === "admin" && Date.parse(notice.posted) <= DEMO_NOW.getTime())
     .sort((a, b) => b.posted.localeCompare(a.posted));
   const blocks = [
     { title: "Next Class", value: next ? timeOf(new Date(next.start)) : "All clear", lines: next ? [next.title, next.location].filter(Boolean) : ["No more classes today"] },
-    { title: "Deadlines", value: `${urgent.length} urgent`, lines: urgent.length ? urgent.map(a => a.title) : [deadlines.length ? `${deadlines.length} upcoming deadlines` : "No outstanding deadlines"] },
+    { title: "Deadlines", value: `${overdue}\u00a0overdue, ${urgent}\u00a0urgent`, lines: priority.length ? priority.map(a => a.title) : [deadlines.length ? `${deadlines.length} upcoming deadlines` : "No outstanding deadlines"] },
     { title: "To-do", value: remaining ? `${remaining} left today` : "All clear today", lines: todayTodos.filter(t => !t.done).map(t => t.title) },
     { title: "Smart Breaks", value: gap ? `${gap.minutes} min` : "No gap", lines: gap ? [`${gap.start} to ${gap.end}`, briefing.urgentTask?.title ?? "Take a break or study"] : ["No free window found today"] },
     { title: "On Campus", value: `${campusEvents.length} upcoming`, lines: campusEvents.length ? campusEvents.slice(0, 2).map(event => event.title) : ["No upcoming events listed"] },
@@ -371,11 +375,17 @@ export function DailyBriefing() {
       <header><div><p>Daily briefing</p><h2 id="brief-dialog-title">{active === "Next Class" ? "Today's schedule" : active}</h2></div><button type="button" aria-label="Close briefing" onClick={closePopup} autoFocus><X size={20} /></button></header>
       <div className="brief-dialog-content">
         {active === "Next Class" && <>
-          {cancelledClasses.length > 0 && <section className="brief-cancellations" role="status"><h3>{cancelledClasses.length === 1 ? "Class cancelled" : "Classes cancelled"}</h3>{cancelledClasses.map(item => <p key={item.id}><strong>{item.title}</strong>: {timeOf(new Date(item.start))}{item.end && ` to ${timeOf(new Date(item.end))}`}. No need to attend.</p>)}</section>}
+          {cancelledClasses.length > 0 && <section className="brief-cancellations" role="status"><h3>{cancelledClasses.length === 1 ? "Class cancelled" : "Classes cancelled"}</h3>{cancelledClasses.map(item => {
+            const original = campus.data.classes.find(c => `class:${c.id}` === item.id);
+            const notice = campus.data.notices.find(n => n.id === original?.noticeId && n.kind === "cancellation");
+            return <div key={item.id}><p><strong>{item.title}</strong>: {timeOf(new Date(item.start))}{item.end && ` to ${timeOf(new Date(item.end))}`}. No need to attend.</p>
+              {notice && <details><summary className="cursor-pointer">View announcement for {item.title}</summary><p>{notice.body}</p></details>}
+            </div>;
+          })}</section>}
           {schedule.length ? <ul className="brief-detail-list">{schedule.map(item => <li key={item.id} className="brief-schedule-row"><div><span className="brief-detail-meta">{timeOf(new Date(item.start))}{item.end && ` to ${timeOf(new Date(item.end))}`}</span><h3>{item.title}</h3></div>{item.location && <div className="brief-schedule-room"><p>{item.location}</p>{placeId(item.location) && <a className="brief-map-link" href={`/hub?section=map&focus=${encodeURIComponent(item.location)}`}><MapPin size={15} /> View on campus map</a>}</div>}</li>)}</ul> : empty("No scheduled commitments today.")}
         </>}
         {active === "Deadlines" && (deadlines.length ? <ul className="brief-detail-list">{deadlines.map(item => {
-          const urgency = Date.parse(item.due) <= DEMO_NOW.getTime() ? "overdue" : urgentIds.has(item.id) ? "urgent" : "upcoming";
+          const urgency = urgencyOf(item);
           return <li key={item.id} className="brief-deadline-row"><h3>{item.title}</h3><span className="brief-due-badge" data-urgency={urgency}><strong>{urgency === "overdue" ? "Overdue" : urgency === "urgent" ? "Urgent" : "Upcoming"}</strong><span>Due {dateLabel(item.due.slice(0, 10))}</span></span></li>;
         })}</ul> : empty("No outstanding deadlines."))}
         {active === "To-do" && <>
@@ -410,7 +420,12 @@ export function DailyBriefing() {
           <h3 className="brief-campus-label brief-campus-notice-label">Noticeboard</h3>
           {campusNotices.length ? campusNotices.map(notice => <details className="brief-campus-notice" key={notice.id}><summary><span>{notice.title}</span><ChevronDown size={16} aria-hidden="true" /></summary><div><p>{notice.body}</p><p className="brief-campus-source">{notice.source}, {dateLabel(notice.posted.slice(0, 10))}</p></div></details>) : empty("No campus notices available.")}
         </div>}
-      </div><footer>{active === "On Campus" ? "Demo campus data" : "Demo campus data. Personal lists are held in this browser."}</footer>
+      </div>
+      {active === "To-do" && toast && <footer role="status" className="brief-toast flex items-center justify-between gap-3">
+        <span className="min-w-0 text-sm wrap-anywhere">{toast.text}</span>
+        {toast.undo && <button type="button" className="press btn btn-tint min-h-11 shrink-0" onClick={toast.undo}>Undo</button>}
+      </footer>}
+      <footer>{active === "On Campus" ? "Simulated campus data" : "Simulated campus data. Personal lists are held in this browser."}</footer>
     </dialog>
   </>);
 }

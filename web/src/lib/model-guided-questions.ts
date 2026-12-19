@@ -1,3 +1,4 @@
+import { asksParty, MAX_PARTY, validParty } from "./library/party-size.ts";
 import { canAnswer, GUIDED_INPUT_TYPES, type GuidedInputType, type GuidedAnswer, type GuidedQuestion, type GuidedQuestionFlow } from "./guided-questions.ts";
 
 export type ModelGuidedRequest = { original: string; flow: GuidedQuestionFlow };
@@ -13,7 +14,8 @@ export function makeModelGuidedRequest(original: unknown, raw: unknown): ModelGu
     const q = entry as Record<string, unknown>;
     const prompt = typeof q.prompt === "string" ? q.prompt.replace(/\s+/g, " ").trim() : "";
     if (!prompt || prompt.length > 120 || privateDetail.test(prompt) || questions.some(existing => existing.prompt.toLowerCase() === prompt.toLowerCase())) return null;
-    const inputType = q.inputType === undefined ? "text" : q.inputType;
+    const party = /\brooms?\b|自习室|学习室/i.test(original) && (q.validation === "party-size" || asksParty(prompt) || (q.inputType === "number" && /how many\??$/i.test(prompt)));
+    const inputType = party ? "number" : q.inputType === undefined ? "text" : q.inputType;
     if (typeof inputType !== "string" || !GUIDED_INPUT_TYPES.includes(inputType as GuidedInputType)) return null;
     const options: string[] = [];
     if (q.options !== undefined) {
@@ -28,10 +30,12 @@ export function makeModelGuidedRequest(original: unknown, raw: unknown): ModelGu
     const min = typeof q.min === "number" && Number.isFinite(q.min) ? q.min : undefined;
     const max = typeof q.max === "number" && Number.isFinite(q.max) ? q.max : undefined;
     if (inputType === "number" && ((q.min !== undefined && min === undefined) || (q.max !== undefined && max === undefined) || (min !== undefined && max !== undefined && min > max))) return null;
+    if (party && Math.max(1, min ?? 1) > Math.min(MAX_PARTY, max ?? MAX_PARTY)) return null;
     questions.push({
-      id: "q" + (questions.length + 1), prompt, options, inputType: inputType as GuidedInputType, required: q.required !== false,
+      id: "q" + (questions.length + 1), prompt, options: party ? options.filter(validParty) : options, inputType: inputType as GuidedInputType, required: party || q.required !== false,
       ...(inputType === "confirmation" ? { allowCustom: false } : {}),
-      ...(inputType === "number" ? { min, max } : {}),
+      ...(party ? { validation: "party-size" as const, min: Math.max(1, min ?? 1), max: Math.min(MAX_PARTY, max ?? MAX_PARTY) }
+        : inputType === "number" ? { min, max } : {}),
     });
   }
   const overhead = introduction.length + original.length + "\nAnswers:\n".length + questions.reduce((n, q) => n + q.prompt.length + 4, 0);

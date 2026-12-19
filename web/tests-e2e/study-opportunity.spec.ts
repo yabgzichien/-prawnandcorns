@@ -6,7 +6,7 @@ test("Compass suggests a study session after a class cancellation and saves only
   for (const name of ["Moodle", "Academic Centre"]) {
     const region = page.getByRole("region", { name });
     await region.getByRole("button", { name: "Connect", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
     await expect(region.getByText(/Last read at/)).toBeVisible();
   }
   await page.evaluate(() => localStorage.setItem("compass:scenario-events:v1", JSON.stringify(["cancel-lecture-makeup"])));

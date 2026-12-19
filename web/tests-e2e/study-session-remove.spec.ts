@@ -5,10 +5,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 const savedSessions = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").studySessions ?? []);
 
-/** Approves the Daily briefing's suggested study block, as in today-plan.spec.ts, and returns what was saved. */
+/** Approves the calendar's suggested study block, as in today-plan.spec.ts, and returns what was saved. */
 async function approveSuggestedStudyTime(page: Page) {
   await page.goto("/today", { waitUntil: "networkidle" });
-  await page.getByRole("region", { name: "Daily briefing" }).getByRole("button", { name: "Why & details" }).click();
+  await page.locator('details[data-widget="calendar"] > summary').click();
   await page.getByRole("region", { name: "Suggested plan" }).getByRole("button", { name: "Preview suggested plan" }).click();
   await page.getByRole("dialog", { name: "Review suggested plan" }).getByRole("button", { name: "Confirm & save study time" }).click();
   await expect(page.getByText("Study time saved", { exact: true })).toBeVisible();
@@ -21,7 +21,7 @@ async function approveSuggestedStudyTime(page: Page) {
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const sessionBlock = (page: Page, title: string) =>
-  page.getByRole("region", { name: "Master calendar" }).getByRole("button", { name: `Study session: ${title}, 13:20 to 14:20, saved in this browser` });
+  page.locator('details[data-widget="calendar"]').getByRole("button", { name: `Study session: ${title}, 13:20 to 14:20, saved in this browser` });
 
 test("a saved study session can be removed from the calendar, undone, and stays gone after a reload", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -52,11 +52,11 @@ test("a saved study session can be removed from the calendar, undone, and stays 
   await expect(block).toHaveCount(0);
 
   await page.reload({ waitUntil: "networkidle" });
-  await expect(page.getByRole("region", { name: "Master calendar" })).toBeVisible();
+  await expect(page.locator('details[data-widget="calendar"]')).toBeVisible();
   expect(await savedSessions(page)).toEqual([]);
   await expect(block).toHaveCount(0);
-  // With nothing saved for today, the briefing offers the suggestion again instead of "Study time saved".
-  await page.getByRole("region", { name: "Daily briefing" }).getByRole("button", { name: "Why & details" }).click();
+  // With nothing saved for today, the calendar offers the suggestion again instead of "Study time saved".
+  await page.locator('details[data-widget="calendar"] > summary').click();
   await expect(page.getByRole("button", { name: "Preview suggested plan" })).toBeVisible();
   await expect(page.getByText("Study time saved", { exact: true })).toHaveCount(0);
 });
@@ -64,7 +64,8 @@ test("a saved study session can be removed from the calendar, undone, and stays 
 test("other calendar items keep their detail card without a Remove button", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/today", { waitUntil: "networkidle" });
-  await page.getByRole("region", { name: "Master calendar" }).getByRole("button", { name: /^Class: / }).first().click();
+  await page.locator('details[data-widget="calendar"] > summary').click();
+  await page.locator('details[data-widget="calendar"]').getByRole("button", { name: /^Class: / }).first().click();
   const card = page.getByRole("dialog", { name: /^Class: / });
   await expect(card).toBeVisible();
   await expect(card.getByRole("button", { name: "Remove study session" })).toHaveCount(0);

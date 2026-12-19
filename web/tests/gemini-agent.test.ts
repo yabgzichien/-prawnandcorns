@@ -478,3 +478,47 @@ test("both providers can quote an actual earlier user message without inventing 
     }
   }
 });
+
+test("OpenRouter switches once on transient transport, upstream and broken stream failures", async () => {
+  const sse = (data:string) => new Response(data, {headers:{"content-type":"text/event-stream"}});
+  const partial = 'data: {"choices":[{"delta":{"content":"stale A1"}}]}\n\n';
+  for (const fail of [
+    () => { throw new TypeError("fetch failed"); },
+    ...[408,500,502,504].map(status => () => new Response(null,{status})),
+    () => new Response("bad json"),
+    () => sse(partial),
+    () => sse(partial+'data: {"error":{"code":502}}\n\n'),
+    () => sse("data: [DONE]\n\n"),
+  ]) {
+    const events:string[] = [];
+    let calls = 0;
+    const result = await runGeminiWithFallback({
+      prompt:"Compare D6 and LY3", provider:"openrouter", apiKey:"test", stream:true,
+      model:"google/gemini-3.1-flash-lite", fallbackModel:"google/gemini-2.5-flash-lite",
+      fetcher:async () => ++calls === 1 ? fail() : ok({choices:[{message:{content:"D6 and LY3"}}]}),
+      onEvent:e=>events.push(e.type), executeTool:async()=>({value:{},summary:""}),
+    });
+    assert.equal(calls,2);
+    assert.equal(result.fallbackFrom,"google/gemini-3.1-flash-lite");
+    assert.equal(result.text,"D6 and LY3");
+    assert.deepEqual(events.slice(events.indexOf("reset")),["reset","text"]);
+  }
+});
+
+test("a transient connection loss before the backup responds has one bounded retry", async () => {
+  for (const recover of [true, false]) {
+    let calls = 0;
+    const run = runGeminiWithFallback({
+      prompt:"Compare D6 and LY3", provider:"openrouter", apiKey:"test", retryDelayMs:0,
+      model:"google/gemini-3.1-flash-lite", fallbackModel:"google/gemini-2.5-flash-lite",
+      fetcher:async () => {
+        if (++calls === 3 && recover) return ok({choices:[{message:{content:"D6 and LY3"}}]});
+        throw new TypeError("fetch failed");
+      },
+      executeTool:async()=>({value:{},summary:""}),
+    });
+    if (recover) assert.equal((await run).model,"google/gemini-2.5-flash-lite");
+    else await assert.rejects(run,/provider response interrupted/);
+    assert.equal(calls,3);
+  }
+});

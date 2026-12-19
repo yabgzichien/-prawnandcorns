@@ -32,7 +32,7 @@ export function AskaCard({ draft, conversationId, onNavigate }: { draft: AskaDra
         {!already && <button type="button" onClick={() => { if (!conversationId) { openAskaTicket(draft); return; } const task = createWorkspaceTask(conversationId, { kind: "aska", draft }); onNavigate?.(); router.push("/workspace?task=" + task.id); }} className="press btn btn-sm btn-primary"><LifeBuoy size={14} /> Review and submit</button>}
         {already && <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`${draft.path}\n${draft.title}\n\n${draft.description}`); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch {} }} className="press btn btn-sm btn-plain">{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy text"}</button>}
       </div>
-      <p className="t-caption border-t border-sep px-3.5 py-2.5">Demo only: Submit saves the ticket in this browser. Nothing reaches a real help desk.</p>
+      <p className="t-caption border-t border-sep px-3.5 py-2.5">Submit saves the ticket in this browser. Nothing reaches a real help desk.</p>
     </section>
   );
 }

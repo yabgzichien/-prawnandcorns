@@ -14,28 +14,27 @@ test("P0.2 daily briefing prioritises today's commitments, explains why, and upd
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/", { waitUntil: "networkidle" });
 
-  const briefing = page.getByRole("region", { name: "Daily briefing" });
+  const briefing = page.locator(".brief-blocks");
   await expect(briefing).toBeVisible();
   // The briefing leads with the next class, what is due soon and today's cancellation.
-  const next = briefing.getByRole("region", { name: "Next Class" });
+  const next = briefing.getByRole("button", { name: /^Next Class/ });
   await expect(next).toContainText("ENG1101 Lecture");
   await expect(next).toContainText("16:00");
-  await expect(next).toContainText("Leave by");
-  await expect(briefing.getByRole("listitem").filter({ hasText: "Lab 6: Loops & Arrays" })).toContainText("Today, 23:59");
-  await expect(briefing).toContainText("MAT1101 Tutorial");
-  await expect(briefing.getByText("Most urgent academic task")).toHaveCount(0);
-
-  await briefing.getByRole("button", { name: "Why & details" }).click();
-  await expect(briefing).toContainText("1 cancelled class");
-  await expect(briefing).toContainText("Most urgent academic task");
-  await expect(briefing.getByRole("region", { name: "Briefing details" })).toContainText("160m");
-  await expect(briefing).toContainText("Relevant changes today");
-  await briefing.getByRole("button", { name: /Relevant changes today/ }).click();
-  await expect(briefing.getByRole("region", { name: "Schedule updates" })).toContainText("MAT1101 Tutorial");
-
-  const cal = page.getByRole("region", { name: "Master calendar" });
+  await next.click();
+  const schedule = page.getByRole("dialog", { name: "Today's schedule" });
+  await expect(schedule.getByRole("status")).toContainText("MAT1101 Tutorial");
+  await expect(schedule.getByRole("status")).toContainText("No need to attend");
+  await page.keyboard.press("Escape");
+  await briefing.getByRole("button",{name:/^Deadlines/}).click();
+  await expect(page.getByRole("dialog").getByRole("listitem").filter({hasText:"Lab 6: Loops & Arrays"})).toContainText("Urgent");
+  await page.keyboard.press("Escape");
+  await briefing.getByRole("button",{name:/^Smart Breaks/}).click();
+  await expect(page.getByRole("dialog")).toContainText("Lab 6");
+  await page.keyboard.press("Escape");
+  const cal = page.locator('details[data-widget="calendar"]');
+  await cal.locator(":scope > summary").click();
   await cal.getByRole("tab", { name: "To-do" }).click();
-  await briefing.getByRole("button", { name: "View today's plan" }).click();
+  await cal.getByRole("tab", { name: "Week" }).click();
   await expect(cal.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
 
   // Upstream Calendar Detail Popup coexists cleanly after switching from Daily Briefing
@@ -88,12 +87,9 @@ test("P0.3 + cross-feature integration: briefing -> club event what-if -> leave 
   await page.goto("/", { waitUntil: "networkidle" });
 
   // 1. Daily Briefing surfaces Lab 6 and offers Ask Compass
-  const briefing = page.getByRole("region", { name: "Daily briefing" });
+  const briefing = page.locator(".brief-blocks");
   await expect(briefing).toContainText("Lab 6: Loops & Arrays");
-  await briefing.getByRole("button", { name: "Why & details" }).click();
-  await briefing.locator(".briefing-more-actions summary").click();
-  await briefing.getByRole("button", { name: "Open assistant" }).click();
-
+  await page.getByRole("button", { name: "Open assistant" }).click();
   const assistant = page.getByLabel("Compass assistant", { exact: true });
   await expect(assistant).toBeVisible();
 
@@ -164,16 +160,14 @@ test("Gemini failure falls back gracefully and P0 UI fits narrow 375px mobile vi
   // On phones "/" is the chat; the briefing lives on /today.
   await page.goto("/today", { waitUntil: "networkidle" });
 
-  const briefing = page.getByRole("region", { name: "Daily briefing" });
+  const briefing = page.locator(".brief-blocks");
   await expect(briefing).toBeVisible();
   expect(briefingRequests).toBe(0);
   await expect(briefing.getByText("Deterministic brief")).toHaveCount(0);
-  await briefing.getByRole("button", { name: "Why & details" }).click();
+  await briefing.getByRole("button",{name:/^Next Class/}).click();
+  await expect(page.getByRole("dialog")).toContainText("ENG1101 Lecture");
+  await page.keyboard.press("Escape");
   expect(briefingRequests).toBe(0);
-  await briefing.getByRole("button", { name: "Explain with AI" }).click();
-  await expect.poll(() => briefingRequests).toBe(1);
-  await expect(briefing).toContainText("Deterministic brief");
-  await briefing.getByRole("button", { name: "Hide details" }).click();
   expect(await briefing.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
   await page.getByRole("button", { name: "Ask Compass" }).click();

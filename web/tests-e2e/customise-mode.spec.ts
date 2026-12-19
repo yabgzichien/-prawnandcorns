@@ -9,10 +9,11 @@ for (const width of [1360, 390]) {
     await page.reload();
     const dashboard = page.locator(".home-view");
     await expect(dashboard.locator(":scope > section")).toHaveCount(2);
-    await expect(dashboard.locator(":scope > section").first()).toHaveAccessibleName("Daily briefing");
-    const calendar = dashboard.getByRole("region", { name: "Master calendar" });
+    await expect(dashboard.getByRole("heading", {name:"Daily briefing"})).toBeVisible();
+    await dashboard.locator('details[data-widget="calendar"] > summary').click();
+    const calendar = dashboard.locator('details[data-widget="calendar"]');
     await expect(calendar).toBeVisible();
-    if (width >= 1024) await expect(page.locator("#today-chat")).toBeVisible();
+    if (width >= 1024) await expect(page.getByRole("button", { name:"Ask Compass", exact:true })).toBeVisible();
     await expect(dashboard.getByRole("heading", { level: 1 })).toContainText("Alex");
     await expect(dashboard.getByRole("button", { name: "Customise" })).toHaveCount(0);
     await calendar.getByRole("tab", { name: "To-do" }).click();

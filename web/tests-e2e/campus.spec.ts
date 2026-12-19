@@ -9,8 +9,8 @@ async function connectAll(page: Page) {
   await page.goto("/connections", { waitUntil: "networkidle" });
   for (let i = 0; i < 4; i++) {
     await page.getByRole("button", { name: "Connect", exact: true }).first().click();
-    await page.getByRole("dialog").getByRole("button", { name: "Allow" }).click();
-    await expect(page.getByText("Connected", { exact: true })).toHaveCount(i + 1);
+    await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Sync active", { exact: true })).toHaveCount(i + 1);
   }
   await expect(page.getByText(/Last read at/).first()).toBeVisible();
 }
@@ -136,7 +136,7 @@ test("Moodle going down is reported once and Retry recovers", async ({ page, con
 
 test("ticking a deadline in Compass warns that Moodle still shows it as not submitted", async ({ page }) => {
   // Today now holds only the briefing and the master calendar, so the deadline list is on the Assignments page.
-  const warning = "Marked done here, but not submitted in Moodle yet";
+  const warning = "Done locally. The sample records show no submission";
   const openAll = async () => {
     await page.goto("/assignments", { waitUntil: "networkidle" });
     await page.getByRole("tab", { name: "All" }).click();

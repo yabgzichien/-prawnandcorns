@@ -4,8 +4,8 @@ import type { RoomOption } from "./search";
 import { getTriggeredEvents } from "../world/storage";
 
 export async function bookAvailableRoom(
-  { roomId, date, slot }: RoomOption,
-  book: (roomId: string, date: string, slot: number) => { ok: true } | { ok: false; error: string },
+  { roomId, date, slot, people }: RoomOption,
+  book: (roomId: string, date: string, slot: number, people?: number) => { ok: true } | { ok: false; error: string },
   signal?: AbortSignal,
 ) {
   try {
@@ -17,5 +17,5 @@ export async function bookAvailableRoom(
   } catch {
     return { ok: false, error: "The library booking system did not answer. Try again in a moment." } as const;
   }
-  return book(roomId, date, slot);
+  return book(roomId, date, slot, people);
 }

@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -9,6 +10,7 @@ for (const width of [390, 1280]) {
   test(`AskA workspace transfers ticket and shares the assistant at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
+    await openHomeChat(page);
     const input = page.getByRole("textbox", { name: "Message Compass" });
     await input.fill("The aircon in D3-512 is leaking water since yesterday");
     await input.press("Enter");
@@ -46,6 +48,7 @@ for (const width of [390, 1280]) {
 test("Finance workspace offers guidance without making a payment", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto("/");
+  await openHomeChat(page);
   const input = page.getByRole("textbox", { name: "Message Compass" });
   await input.fill("How much do I owe?");
   await input.press("Enter");

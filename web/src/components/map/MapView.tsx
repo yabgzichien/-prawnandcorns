@@ -9,6 +9,7 @@ import { CampusCanvas, type CanvasHandle } from "./CampusCanvas";
 import { NavigationPanel } from "./NavigationPanel";
 import { useWalkingLocation } from "./useWalkingLocation";
 import { fixIssue, mapLocationFix, resolveWalkStop, type EN, type Fix, type MapWalk, type WalkRoute } from "@/lib/navigation/route";
+import { CampusTour } from "./CampusTour";
 import { CampusArEntry } from "./CampusArEntry";
 import { InteriorView } from "@/components/inside/InteriorView";
 import { defaultView, viewFor, type Pin3D } from "./Campus3D";
@@ -19,7 +20,7 @@ import { useApp } from "@/lib/state";
 import { PLACE_BY_ID, PLACES, ROOMS, ROOM_BY_CODE, findRoom, placeCenter, placeRadius, searchCampus, type PlaceKind, type Room } from "@/lib/data/campus";
 import { CONSTRUCTION_ZONES } from "@/lib/data/construction";
 import { COURSE_BY_ID } from "@/lib/data/academics";
-import { findSpace, hasInterior } from "@/lib/data/interiors";
+import { canViewInside, findSpace, hasInterior } from "@/lib/data/interiors";
 import { classesOn, TODAY_IDX } from "@/lib/schedule";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { SPRING, useMediaQuery } from "@/lib/hooks";
@@ -463,9 +464,10 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
           <div className="flex min-w-0 items-center gap-1.5">
           <div role="tablist" aria-label="Map view" className="flex shrink-0 items-center rounded-full bg-surface-3">
             {(["2d", "3d"] as const).map((v) => (
-              <button key={v} data-live-control={v === "2d" ? "map_2d" : "map_3d"} role="tab" aria-selected={view === v} onClick={() => { if (v === view) return; if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } setVisit(null); setView(v); if (v === "3d") { setVisited3d(true); if (walking && walk.route) fitWalk(walk.route); else if (selected) setFlyNonce((n) => n + 1); } }} className="press relative isolate grid h-11 w-12 shrink-0 place-items-center rounded-full text-[0.8rem] font-semibold uppercase" style={{ color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{view===v && <motion.span layoutId="map-view-active" transition={disclosureTransition} className="absolute inset-0 -z-10 rounded-full bg-accent"/>}{v}</button>
+              <button key={v} data-live-control={v === "2d" ? "map_2d" : "map_3d"} role="tab" aria-selected={view === v} onClick={() => { if (v === view) return; if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } setVisit(null); setView(v); if (v === "3d") { setVisited3d(true); if (walking && walk.route) fitWalk(walk.route); else if (selected) setFlyNonce((n) => n + 1); } }} className="press relative isolate grid h-11 w-12 max-[370px]:w-11 shrink-0 place-items-center rounded-full text-[0.8rem] font-semibold uppercase" style={{ color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{view===v && <motion.span layoutId="map-view-active" transition={disclosureTransition} className="absolute inset-0 -z-10 rounded-full bg-accent"/>}{v}</button>
             ))}
           </div>
+          <CampusTour place={place?.id} room={room?.code} />
           <CampusArEntry mode={mode} />
           </div>
           <div ref={optionsRef} className="relative shrink-0">
@@ -616,7 +618,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
           </button>
           <button type="button" onClick={(event) => startWalk(room?.code ?? place.id, event.currentTarget, true)}
             aria-label="Start navigation" title="Start navigation" className="press grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"><Navigation size={18} aria-hidden /></button>
-          {hasInterior(place.id) && <button type="button" onClick={showInside} aria-disabled={entering || returning} aria-label={room && findSpace(room.code,place.id) ? `View ${room.code} inside` : "View inside"} className="press btn btn-primary min-h-11 shrink-0 gap-1.5 px-3 text-xs"><Box size={16}/>Inside</button>}
+          {canViewInside(place.id, room?.code) && <button type="button" onClick={showInside} aria-disabled={entering || returning} aria-label={room && findSpace(room.code,place.id) ? `View ${room.code} inside` : "View inside"} className="press btn btn-primary min-h-11 shrink-0 gap-1.5 px-3 text-xs"><Box size={16}/>Inside</button>}
           <button type="button" aria-label="Close selected place" title="Close selected place" onClick={closePlace} className="press grid h-11 w-9 shrink-0 place-items-center rounded-full text-label-2"><X size={18}/></button>
         </div>
       </motion.section>}
@@ -649,7 +651,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
                   <Navigation size={17} aria-hidden /> Start navigation
                 </button>
               </div>
-              {hasInterior(place.id) && (
+              {canViewInside(place.id, room?.code) && (
                 <div className="mx-5 mb-3 hidden lg:block">
                   <button onClick={showInside} aria-disabled={entering || returning} className="press btn btn-primary w-full">
                     <Box size={17} /> {room && findSpace(room.code, place.id) ? `View ${room.code} inside` : "View inside"}

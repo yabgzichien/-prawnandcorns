@@ -9,14 +9,14 @@ const next = (page: Page, name: string | RegExp) => flow(page).getByRole("button
 /** Welcome, sign in, then the four story steps, ending on the connect step. */
 async function walkToConnect(page: Page, name = "Sam Lee") {
   await page.goto("/", { waitUntil: "networkidle" });
-  await next(page, /Connect to XMUM/);
+  await next(page, /Explore Compass/);
   await flow(page).getByRole("textbox", { name: "Your name" }).fill(name);
   await next(page, "Continue");
   await next(page, "Show me my subjects");
   await next(page, "What I do outside class");
   await next(page, "Show me this week");
   await next(page, "Continue");
-  await expect(flow(page).getByRole("heading", { name: "Connect your campus systems" })).toBeVisible();
+  await expect(flow(page).getByRole("heading", { name: "Choose campus services" })).toBeVisible();
 }
 
 test("first visit opens the welcome, says it is fictional, and has no field before sign-in", async ({ page }) => {
@@ -24,13 +24,13 @@ test("first visit opens the welcome, says it is fictional, and has no field befo
   const dialog = flow(page);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "XMUM Compass" })).toBeVisible();
-  await expect(dialog.getByText(/made up/).first()).toBeVisible();
+  await expect(dialog.getByText(/simulated campus records/).first()).toBeVisible();
   await expect(dialog.getByRole("textbox")).toHaveCount(0);
 });
 
 test("sign-in asks only for a name, prints it on the card, and tells the story", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  await next(page, /Connect to XMUM/);
+  await next(page, /Explore Compass/);
   const dialog = flow(page);
   await expect(dialog.getByRole("textbox")).toHaveCount(1);
   await expect(dialog.locator('input[type="password"]')).toHaveCount(0);
@@ -58,8 +58,8 @@ test("sign-in asks only for a name, prints it on the card, and tells the story",
 
 test("the typed name reaches Today and survives a reload", async ({ page }) => {
   await walkToConnect(page);
-  await expect(flow(page).getByText("Signed in as Sam Lee (demo student)")).toBeVisible();
-  await next(page, "Allow and connect all four");
+  await expect(flow(page).getByText("Compass uses simulated campus records. Official university accounts cannot be linked yet.")).toBeVisible();
+  await next(page, "Connect all four services");
   await next(page, "Done");
   await expect(flow(page)).toBeHidden();
   await expect(page.getByRole("heading", { name: /What.s next, Sam\?$/ })).toBeVisible();
@@ -69,8 +69,8 @@ test("the typed name reaches Today and survives a reload", async ({ page }) => {
 
 test("the demo name option keeps Alex", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  await next(page, /Connect to XMUM/);
-  await next(page, "Use the demo name, Alex Tan");
+  await next(page, /Explore Compass/);
+  await next(page, "Use Alex Tan");
   await expect(flow(page).getByRole("heading", { name: "Welcome, Alex Tan." })).toBeVisible();
 });
 
@@ -97,24 +97,24 @@ test("Allow connects all four, shows what was read, and Done does not bring it b
   await walkToConnect(page);
   const dialog = flow(page);
   await expect(dialog.getByRole("checkbox")).toHaveCount(4);
-  await next(page, "Allow and connect all four");
-  await expect(dialog.getByRole("heading", { name: "You are connected" })).toBeVisible();
-  await expect(dialog.getByText("Connected", { exact: true })).toHaveCount(4);
+  await next(page, "Connect all four services");
+  await expect(dialog.getByRole("heading", { name: "Your workspace is ready" })).toBeVisible();
+  await expect(dialog.getByText("Sync active", { exact: true })).toHaveCount(4);
   await next(page, "Done");
   await expect(dialog).toBeHidden();
   await page.reload({ waitUntil: "networkidle" });
   await expect(flow(page)).toBeHidden();
   await page.goto("/connections", { waitUntil: "networkidle" });
-  await expect(page.getByText("Connected", { exact: true })).toHaveCount(4);
+  await expect(page.getByText("Sync active", { exact: true })).toHaveCount(4);
 });
 
 test("switching a row off leaves that system disconnected", async ({ page }) => {
   await walkToConnect(page);
   const dialog = flow(page);
   await dialog.getByRole("checkbox", { name: /Finance Office/ }).uncheck();
-  await next(page, "Allow and connect 3 systems");
-  await expect(dialog.getByRole("heading", { name: "You are connected" })).toBeVisible();
-  await expect(dialog.getByText("Connected", { exact: true })).toHaveCount(3);
+  await next(page, "Connect 3 services");
+  await expect(dialog.getByRole("heading", { name: "Your workspace is ready" })).toBeVisible();
+  await expect(dialog.getByText("Sync active", { exact: true })).toHaveCount(3);
   await expect(dialog.getByText("Not connected", { exact: true })).toHaveCount(1);
 });
 
@@ -122,7 +122,7 @@ test("with every row off, Allow is unavailable and Skip still works", async ({ p
   await walkToConnect(page);
   const dialog = flow(page);
   for (const box of await dialog.getByRole("checkbox").all()) await box.uncheck();
-  await expect(dialog.getByRole("button", { name: "Choose a system to connect" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Choose a service" })).toBeDisabled();
   await next(page, "Skip for now");
   await expect(dialog).toBeHidden();
 });
@@ -137,9 +137,9 @@ test("blocked storage keeps the flow open with a message, never a success", asyn
   });
   await walkToConnect(page);
   const dialog = flow(page);
-  await next(page, "Allow and connect all four");
+  await next(page, "Connect all four services");
   await expect(dialog.getByRole("alert")).toContainText("Could not save the connections");
-  await expect(dialog.getByRole("heading", { name: "Connect your campus systems" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Choose campus services" })).toBeVisible();
 });
 
 test("Reset demo brings it back and forgets the name, and other pages never show it", async ({ page }) => {
@@ -163,7 +163,7 @@ test("Reset demo brings it back and forgets the name, and other pages never show
 
 test("Meet Compass opens the assistant with a personalized first message", async ({ page }) => {
   await walkToConnect(page);
-  await next(page, "Allow and connect all four");
+  await next(page, "Connect all four services");
   await next(page, "Meet Compass");
   await expect(page.locator('[aria-label="Compass assistant"]')).toBeVisible();
   const chat = page.locator('[aria-label="Compass assistant"]');
@@ -190,7 +190,7 @@ test("after Reset demo, Meet Compass still leaves focus in the assistant", async
   await page.getByRole("button", { name: "Reset demo" }).first().click();
   await expect(flow(page)).toBeVisible();
   await walkToConnect(page);
-  await next(page, "Allow and connect all four");
+  await next(page, "Connect all four services");
   await next(page, "Meet Compass");
   await expect(page.locator('[aria-label="Compass assistant"]')).toBeVisible();
   await page.waitForTimeout(1200);
@@ -208,9 +208,9 @@ test("fits at 320 px with the buttons reachable on every step", async ({ page })
     expect(inner).toBeLessThanOrEqual(0);
     await expect(flow(page).getByRole("button", { name: button })).toBeInViewport();
   };
-  await fits(/Connect to XMUM/);
+  await fits(/Explore Compass/);
   await fits("Skip for now");
-  await next(page, /Connect to XMUM/);
+  await next(page, /Explore Compass/);
   await flow(page).getByRole("textbox", { name: "Your name" }).fill("A very long demo name for a narrow phone");
   await fits("Continue");
   await next(page, "Continue");
@@ -222,6 +222,6 @@ test("fits at 320 px with the buttons reachable on every step", async ({ page })
   await next(page, "Show me this week");
   await fits("Continue");
   await next(page, "Continue");
-  await fits("Allow and connect all four");
+  await fits("Connect all four services");
   await fits("Skip for now");
 });

@@ -12,6 +12,7 @@ import { CLUBS, EVENTS } from "@/lib/data/life";
 import { SPRING } from "@/lib/hooks";
 import { readOnboarding, subscribeOnboarding, writeOnboarding, writeStudentName, writeWelcomeBriefing, type OnboardingState } from "@/lib/onboarding";
 import { useApp } from "@/lib/state";
+import { ACCESS_NOTICE } from "@/lib/campus-access";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { DEMO_NOW, WEEK_START, dateShort, dayLong, timeOf } from "@/lib/time";
 import { SYSTEM_IDS, SYSTEM_LABEL, type SystemId } from "@/lib/world/types";
@@ -35,7 +36,7 @@ const TONE_CHIP: Record<Tone, string> = {
 const POP = { type: "spring", bounce: 0.35, duration: 0.6 } as const;
 
 const timeOfIso = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "");
-const buttonLabel = (n: number) => (n === SYSTEM_IDS.length ? "Allow and connect all four" : n === 1 ? "Allow and connect 1 system" : `Allow and connect ${n} systems`);
+const buttonLabel = (n: number) => (n === SYSTEM_IDS.length ? "Connect all four services" : n === 1 ? "Connect 1 service" : `Connect ${n} services`);
 const firstOf = (name: string) => name.split(" ")[0];
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const dayIndex = (d: Date) => Math.floor((d.getTime() - WEEK_START.getTime()) / 86_400_000);
@@ -249,13 +250,13 @@ function WelcomeScene() {
 
 function Welcome({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
   return (
-    <Frame footer={<><Primary onClick={onNext}>Connect to XMUM <ArrowRight size={17} aria-hidden /></Primary><Quiet onClick={onSkip}>Skip for now</Quiet></>}>
+    <Frame footer={<><Primary onClick={onNext}>Explore Compass <ArrowRight size={17} aria-hidden /></Primary><Quiet onClick={onSkip}>Skip for now</Quiet></>}>
       <div className="@container flex min-h-full flex-col justify-center pb-2 text-center">
         <WelcomeScene />
-        <Rise i={4}><p className="t-eyebrow mt-3">Fictional demo</p></Rise>
+        <Rise i={4}><p className="t-eyebrow mt-3">Your campus assistant</p></Rise>
         <Rise i={5}><h2 tabIndex={-1} className="onb-brand onb-float t-display mt-2 outline-none">XMUM Compass</h2></Rise>
         <Rise i={6}><p className="t-sub mx-auto mt-3 max-w-[22rem] !text-[1.05rem]">Your classes, deadlines, clubs and campus in one calm place, with an assistant that notices changes and plans around them.</p></Rise>
-        <Rise i={7}><p className="t-caption !text-[0.72rem] mx-auto mt-5 max-w-[20rem]">Every person, course and system here is made up. Nothing connects to a real XMUM account.</p></Rise>
+        <Rise i={7}><p className="t-caption text-sm mx-auto mt-5 max-w-[22rem]">Explore with simulated campus records. No university login is needed.</p></Rise>
       </div>
     </Frame>
   );
@@ -297,12 +298,12 @@ function SignIn({ name, setName, onNext }: { name: string; setName: (v: string) 
   const [showInfo, setShowInfo] = useState(false);
   const typed = name.trim();
   return (
-    <Frame footer={<><Primary onClick={() => onNext(typed)} disabled={!typed}>Continue</Primary><Quiet onClick={() => { setName(""); onNext(""); }}>Use the demo name, {DEMO_NAME}</Quiet></>}>
-      <Heading eyebrow="Demo sign-in">What should we call you?</Heading>
-      <div className="mt-1"><Narrator>Hi, I am your campus guide. Tell me your name and I will print your student card.</Narrator></div>
+    <Frame footer={<><Primary onClick={() => onNext(typed)} disabled={!typed}>Continue</Primary><Quiet onClick={() => { setName(""); onNext(""); }}>Use {DEMO_NAME}</Quiet></>}>
+      <Heading eyebrow="Your profile">What should we call you?</Heading>
+      <div className="mt-1"><Narrator>Choose a display name or use the name below.</Narrator></div>
       <form className="mt-1" onSubmit={(e) => { e.preventDefault(); if (typed) onNext(typed); }}>
         <div className="flex items-center gap-1"><label htmlFor="onb-name" className="t-caption font-semibold text-label">Your name</label>
-          <button type="button" aria-label="About your demo name" aria-expanded={showInfo} aria-controls="onb-name-info" onClick={() => setShowInfo(!showInfo)} className="grid size-7 place-items-center rounded-full text-label-2"><Info size={15} /></button>
+          <button type="button" aria-label="About your display name" aria-expanded={showInfo} aria-controls="onb-name-info" onClick={() => setShowInfo(!showInfo)} className="grid size-7 place-items-center rounded-full text-label-2"><Info size={15} /></button>
         </div>
         <input
           id="onb-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" autoFocus enterKeyHint="next"
@@ -310,7 +311,7 @@ function SignIn({ name, setName, onNext }: { name: string; setName: (v: string) 
           data-empty={!typed || undefined}
           className="onb-field mt-1 block h-11 w-full rounded-2xl bg-surface px-4 text-[1.15rem] tracking-[-0.01em] outline-none ring-1 ring-sep transition-shadow placeholder:text-label-3 focus:ring-2 focus:ring-accent"
         />
-        <p hidden={!showInfo} id="onb-name-info" className="t-caption mt-2">Use a fictional name for this demo. Your name is stored in this browser and used in demo requests. Your first name helps the AI address you. Reset demo clears the local name.</p>
+        <p hidden={!showInfo} id="onb-name-info" className="t-caption mt-2">Use a nickname. Your display name is stored in this browser and used in assistant requests. Your first name helps the AI address you. Reset demo clears the local name.</p>
       </form>
       <Rise i={3} className="mt-5"><StudentCard name={typed} /></Rise>
     </Frame>
@@ -321,7 +322,7 @@ function You({ onNext }: { onNext: () => void }) {
   const name = STUDENT.name;
   return (
     <Frame footer={<Primary onClick={onNext}>Show me my subjects</Primary>}>
-      <Heading eyebrow="Your demo identity" sub="For this demo, you are a first-year Computer Science student at XMUM.">Welcome, {name}.</Heading>
+      <Heading eyebrow="Student profile" sub="Explore a first-year Computer Science student’s week at XMUM.">Welcome, {name}.</Heading>
       <motion.div
         initial={{ opacity: 0, y: 24, rotateX: 18, scale: 0.96 }} animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
         transition={{ ...SPRING, duration: 0.7, delay: 0.1 }} style={{ transformPerspective: 900 }}
@@ -520,7 +521,7 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
 
   const footer = !result ? (
     <>
-      <Primary onClick={allow} disabled={picked.length === 0}>{picked.length === 0 ? "Choose a system to connect" : buttonLabel(picked.length)}</Primary>
+      <Primary onClick={allow} disabled={picked.length === 0}>{picked.length === 0 ? "Choose a service" : buttonLabel(picked.length)}</Primary>
       <Quiet onClick={() => onFinish("skipped")}>Skip for now</Quiet>
     </>
   ) : (
@@ -543,11 +544,11 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
           <p hidden={!showInfo} id="onb-access-info" className="mt-2 rounded-2xl bg-surface-3 p-2.5 text-[0.85rem] leading-snug text-label-2">
             Read only. Compass cannot change anything in these systems, and no real XMUM system is contacted. What it reads stays in this browser, and you can disconnect at any time.
           </p>
-          <h2 ref={headingRef} tabIndex={-1} className="t-title mt-2 outline-none">Connect your campus systems</h2>
-          <p className="t-sub mt-2.5">Signed in as {name} (demo student). These four systems are invented, so there is no password to enter.</p>
+          <h2 ref={headingRef} tabIndex={-1} className="t-title mt-2 outline-none">Choose campus services</h2>
+          <p className="t-sub mt-2.5">{ACCESS_NOTICE}</p>
 
           <div className="mt-3 flex items-center justify-between gap-2">
-            <h3 className="t-eyebrow">Compass would like to read</h3>
+            <h3 className="t-eyebrow">Services</h3>
             <button type="button" onClick={() => setPicked(picked.length === SYSTEM_IDS.length ? [] : [...SYSTEM_IDS])} className="press text-xs font-semibold text-accent underline-offset-2 hover:underline">
               {picked.length === SYSTEM_IDS.length ? "Clear all" : "Select all"}
             </button>
@@ -584,11 +585,11 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
           </div>
           <p className="t-eyebrow mt-1 text-center">All set, {firstOf(name)}</p>
           <h2 ref={headingRef} tabIndex={-1} className="t-title mt-2 text-center outline-none">
-            {problems.length ? "Connected, with a problem" : allRead ? "You are connected" : "Reading your systems"}
+            {problems.length ? "Some updates are delayed" : allRead ? "Your workspace is ready" : "Checking for updates"}
           </h2>
           <p className="t-sub mt-2.5 text-center">
             {problems.length ? "Compass could not read every system. You can try again or carry on."
-              : allRead ? `Compass read invented data from ${connectedNow.length === 1 ? "1 system" : `${connectedNow.length} systems`}. Nothing in them was changed. Your first briefing is ready when you are.`
+              : allRead ? `Your first briefing uses simulated records from ${connectedNow.length === 1 ? "1 service" : `${connectedNow.length} services`}.`
                 : "This takes about a second."}
           </p>
           <ul className="mt-3 space-y-1.5">
@@ -605,10 +606,10 @@ function Connect({ onEngage, onFinish }: { onEngage: () => void; onFinish: (kind
                     <span className="min-w-0 flex-1">
                       <span className="onb-serif flex flex-wrap items-center gap-2 font-semibold tracking-[-0.01em]">
                         {SYSTEM_LABEL[system]}
-                        {on ? (problem ? <Pill tone="orange">Unavailable</Pill> : last ? <Pill tone="green">Connected</Pill> : <Pill tone="blue">Reading</Pill>) : <Pill tone="blue">Not connected</Pill>}
+                        {on ? (problem ? <Pill tone="orange">Unavailable</Pill> : last ? <Pill tone="green">Sync active</Pill> : <Pill tone="blue">Reading</Pill>) : <Pill tone="blue">Not connected</Pill>}
                       </span>
                       <span className="t-caption block">
-                        {!on ? "You can connect it later in Connections." : problem ? problem.error.message : last ? `Read at ${timeOfIso(last)}.` : syncing ? "Reading now." : "Connected. Not read yet."}
+                        {!on ? "You can connect it later in Connections." : problem ? problem.error.message : last ? `Read at ${timeOfIso(last)}.` : syncing ? "Reading now." : "Waiting for the first update."}
                       </span>
                     </span>
                     {problem && <button onClick={() => void syncNow()} disabled={syncing} className="press btn btn-sm btn-tint shrink-0"><RefreshCw size={14} /> Try again</button>}

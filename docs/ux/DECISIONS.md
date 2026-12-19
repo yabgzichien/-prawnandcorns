@@ -1126,6 +1126,15 @@ Acceptance: The warning updates with date and time edits, appears after saving a
 
 **Acceptance:** The bar sits above the content without covering it; zooming in and out keeps chat as chat and Today as Today; refreshing keeps the route, the open assistant and the open tool.
 
+## UX-ADR-044: Rehearse changes with chat closed and keep phone controls within reach
+
+13 December 2026. Supersedes the top position in UX-ADR-043. Students moving between rooms need to spot a change and decide what to do with one hand. Keep the cream shell, teal actions and existing tab labels.
+
+- Use a dismissible in-app status with a specific update and a route into Compass. A badge alone hides the event, while forcing chat open interrupts work. Keep library and outage messages distinct from a successful connector read. Show connection prerequisites at the console.
+- Offer equal-length options from the existing calendar checker. A student can review a change to their own copy. A class or a club announcement remains fixed. Verify no write before confirmation, stale or removed entries, Undo and a no-slot fallback.
+- Restore the bottom bar below 1024 CSS pixels. Reserve space for device insets, Ask and the composer. Test scrolling, resizing, More, chat, a short screen and desktop. Native keyboard and installed app need separate device checks.
+- Exercise each console scenario and shortcut from a second tab with fictional data. Check both the closed state and subsequent chat, then rehearsal prompts and repeat delivery after a scenario reset.
+
 ## UX-ADR-045: Connect the mobile tab bar to the current page
 
 13 December 2026. Students often switch between chat, Today and mail while holding their phone in one hand. The old floating pill left a white strip and two stacked outlines under the composer. Keep the four destinations in a full-width footer on the same cream surface as the conversation. Use a quiet separator on scrolling pages and no line beneath the composer. Keep the controls centered on tablets.
@@ -1149,6 +1158,30 @@ Keep the existing detailed layout for quizzes, changed deadlines, multiple updat
 ## Walking directions on the campus map
 
 13 December 2026. Students checking a route need the destination, the time left and one clear next step. Keep full screen and recenter on the map so the panel does not repeat them. Use a speaker toggle, an expandable list of steps and a route overview. Show retry beside a failed location and offer indoor directions at arrival. A hidden action menu would add extra taps to reach the route. Limit camera guidance to touch layouts below 1024px. Check desktop and phone layouts, keyboard use, GPS loss, arrival, camera cleanup and 2D and 3D route continuity.
+
+### 19 Dec 2026, local 360° campus preview
+
+Use one contextual action beside the map modes. A separate page would lose the selected destination and duplicate map navigation. Keep the map mounted under a modal, with a named return button and Escape. Preview the A3 library entrance, D6 front, LY3 front, B1 cafeteria or track only for a matching place. Otherwise label the action as a campus overview. Never imply an exact classroom, a live camera or a verified walking route. Check desktop and touch widths, on-demand photo loading, aerial returns and map selection after dismissal. Keep the original single-file demo offline and the local photo set out of version control and production.
+
+### 19 Dec 2026, local class location actions
+
+Use the same three actions in the class answer and timetable, instead of routing every click through another destination picker. Open a photo over the current view so returning keeps the question or date. Keep the map shortcut and name the actual photo coverage. Match a posted room where available, otherwise use a known floor without a fabricated pin. Check English and Chinese next-class requests against current samples, cancellations, rescheduling, day and week controls, destination links and narrow screens.
+
+### 19 Dec 2026, exact destination coverage
+
+A campus panorama or library entrance cannot stand in for a classroom. Hide unsupported actions instead of adding fallback explanations. Keep campus exploration on the unfocused map, named building previews on supported buildings and room actions only for matching destinations. Check unmarked A3-601, mapped A2-203, and building and campus exploration separately.
+
+### 19 Dec 2026, chat dining preview
+
+Keep Show on map and add Preview in 360° to verified dining cards. A generic lunch lookup can suggest D6 without claiming open hours or a nearest venue. Use a local directory lookup for simple questions and leave time-sensitive or conditional requests with the existing planner. Exercise both example prompts, enter D6, return to chat and verify map access. A road notice also uses CANTEEN as a map anchor and must not acquire a cafeteria preview.
+
+### 19 Dec 2026, building directions in chat
+
+Use a building card for standalone directions instead of choosing an arbitrary room in the block. Name the actual photo coverage and only offer walking for a matched stop. Check "how to go to a3", its indoor and walking destinations, and absence of classroom preview for A3-601. Keep constrained route and meal questions on their existing paths.
+
+### 19 Dec 2026, actions from answer content
+
+Match the final assistant reply, including segmented and historical messages, against the campus directory and verified scene list. Prompt-based shortcuts alone miss arbitrary questions. Derive UI at render time without changing saved messages, card positions or model input. Keep original class actions, merge repeat mentions and avoid using a parent building for an unknown room. Validate with unrelated prompts and scripted local model responses, including multi-place, Chinese, missing coverage and history.
 
 ## A clash comes with a way out
 
@@ -1179,6 +1212,9 @@ A larger avatar alone would squeeze captions on laptop screens. Keep the mascot 
 ## 19 December 2026, Campus map controls
 
 A student previewing a route from A1 to A3 can start GPS from the route panel. A second location button cannot recenter until a position exists. Show it only with a usable marker during navigation and keep it available when browsing. Keep north visible only when the map rotates. Use the available map width to combine toolbar rows, retaining larger targets on phones. Verify preview, live follow, zoom, reset, steps and full screen at phone and desktop sizes.
+### 19 Dec 2026, live multi-place checks
+
+A real provider response put the library in the wrong building, and a lunch comparison became a gap planner with no location controls. Use the same local directory for tool lookups and named landmarks. Keep comparisons separate from schedule feasibility. Read visible gap option destinations as well as answer text without altering the calculated plan. Check actual model ids, the opened panorama title, and the walking destination independently.
 
 ### 19 Dec 2026, Viewing campus tools during a call
 

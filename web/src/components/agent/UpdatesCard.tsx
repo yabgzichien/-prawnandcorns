@@ -13,6 +13,7 @@ import { composeLecturerEmail, mailtoHref } from "@/lib/email";
 import { DEMO_NOW, dateShort, dayShort, timeOf } from "@/lib/time";
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
+import { InvitationAdvice } from "./EventAlternatives";
 import { Pill } from "@/components/ui/kit";
 import { RippleSummary, RippleFollowThrough } from "./RippleSummary";
 import { AssignmentFollowThrough } from "./AssignmentFollowThrough";
@@ -182,12 +183,16 @@ export function UpdatesCard({
     const bad = check && !check.ok ? check.error : "";
     const isSelected = selected.has(f.id);
     const hasConflict = Boolean(bad && isSelected);
+    const change = f.type === "acknowledge" ? changes.find(c => c.id === f.changeId) : undefined;
+    const record = change?.system === "ac" && change.item.kind === "class" ? "Academic Centre timetable"
+      : change?.system === "ac" && change.item.kind === "notice" ? "Academic Centre announcement" : null;
     const original = f.type === "move_study_session" ? studySessions.find(s => s.id === f.sessionId) : undefined;
     return (
       <li key={f.id} className={`py-3 transition-opacity ${hasConflict ? "-mx-1 rounded-xl bg-red-soft/45 px-2.5 ring-1 ring-red/30" : !isSelected ? "opacity-65" : ""}`}>
         <div className="flex items-start gap-3">
           <input type="checkbox" checked={isSelected} onChange={() => toggle(f.id)} aria-label={title(f, studySessions)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" />
           <div className="min-w-0 flex-1">
+            {record && <p className="mb-1 text-xs font-semibold text-label-2">{record}</p>}
             {f.type === "move_study_session" && original ? <>
               <p className="break-words text-[0.9rem] font-semibold leading-snug">{original.title}</p>
               <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 text-xs">
@@ -198,7 +203,8 @@ export function UpdatesCard({
             </> : <p className="break-words text-[0.9rem] font-semibold leading-snug">{title(f, studySessions)}</p>}
             <p className="t-caption mt-1 break-words">{f.reason}</p>
             <details className="mt-1 text-xs text-label-2"><summary className="cursor-pointer">Source</summary><p className="mt-1">{f.source}</p></details>
-            {f.warning && <p className="mt-1"><Pill tone="orange">{f.warning}</Pill></p>}
+            {f.type === "add_calendar_event" && <InvitationAdvice event={{ ...f, id: "" }}/>}
+            {f.type !== "add_calendar_event" && f.warning && <p className="mt-1"><Pill tone="orange">{f.warning}</Pill></p>}
             {editing === f.id && (
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {f.type === "add_reminder" ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { PersonalEventMove } from "./EventAlternatives";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, CalendarClock, ChevronDown, DoorOpen, Footprints } from "lucide-react";
 import type { RippleImpact } from "@/lib/assistant-intelligence/ripple";
@@ -13,6 +14,7 @@ function ImpactRow({ impact }: { impact: RippleImpact }) {
     <div className="min-w-0 flex-1">
       <p className="break-words text-[0.85rem] font-semibold">{impact.title}</p>
       <p className="mt-0.5 break-words text-[0.8rem] leading-relaxed text-label-2">{impact.detail}</p>
+      {impact.kind === "event" && impact.attention && <PersonalEventMove id={impact.targetId}/>}
       {impact.kind === "booking" && <Link href="/library" className="press inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent">Review reservations <ArrowUpRight size={13} aria-hidden/></Link>}
       {impact.kind === "travel" && <Link href="/map" className="press inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent">Open campus map <ArrowUpRight size={13} aria-hidden/></Link>}
     </div>

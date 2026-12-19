@@ -6,6 +6,7 @@ import { ArrowRight, CalendarPlus, Check, RefreshCw, Unplug } from "lucide-react
 import { COURSE_BY_ID, type Assignment } from "@/lib/data/academics";
 import { dueLabel, relative, atDay } from "@/lib/time";
 import { deadlinesICS, download } from "@/lib/ics";
+import { SubmissionReminder } from "./SubmissionReminder";
 import { useApp } from "@/lib/state";
 import { SPRING } from "@/lib/hooks";
 import { Item, PageHeader, Segmented, Stagger, toneClass } from "@/components/ui/kit";
@@ -25,6 +26,8 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
   const moodle = connections.moodle ? "connected" : "disconnected";
   const moodleProblem = failed.some((f) => f.system === "moodle");
   const [filter, setFilter] = useState<Filter>(initialFilter ?? (initialAssignmentIds?.length ? "all" : "open"));
+  const [recent, setRecent] = useState<string>();
+  const ready = ASSIGNMENTS.find(a => a.id === recent && submitted.includes(a.id) && a.status !== "submitted");
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
   const removalTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -65,6 +68,7 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
         setLeaving(previous => { const next = new Set(previous); next.delete(a.id); return next; });
       }, COMPLETION_FEEDBACK_MS));
     }
+    setRecent(isDone(a) ? undefined : a.id);
     toggleSubmitted(a.id);
   }
 
@@ -97,14 +101,23 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
       <PageHeader eyebrow="Coursework" title="Assignments"
         action={<div className="flex flex-wrap gap-2">
           {moodle === "connected" ? <>
-            <button onClick={() => { void syncNow(); showToast("Reading Moodle again"); }} disabled={syncing} className="press btn btn-sm btn-plain disabled:opacity-40"><RefreshCw size={14} /> {moodleProblem ? "Retry Moodle" : "Sync Moodle"}</button>
+            <button onClick={() => { void syncNow(); showToast("Refreshing assignments"); }} disabled={syncing} className="press btn btn-sm btn-plain disabled:opacity-40"><RefreshCw size={14} /> {moodleProblem ? "Retry sync" : "Refresh"}</button>
             <button onClick={() => disconnect("moodle")} className="press btn btn-sm btn-plain"><Unplug size={14} /> Disconnect</button>
           </> : <button onClick={() => setAsking(true)} className="press btn btn-sm btn-tint">Connect Moodle</button>}
           <button onClick={() => { download("xmum-deadlines.ics", deadlinesICS(ASSIGNMENTS)); showToast("Deadlines exported with reminders"); }} className="press btn btn-sm btn-plain"><CalendarPlus size={16} /> Export .ics</button>
         </div>} />
 
+      <aside aria-label="Moodle status" className="mb-4 rounded-xl border border-sep bg-surface-2 px-4 py-3 text-sm leading-5">
+        <strong className="text-label">{moodleProblem ? "Simulated Moodle updates are delayed. We’ll retry automatically while you’re online." : moodle === "connected" ? "Moodle (simulated data). Sync active." : "Moodle is not connected. Showing simulated data."}</strong>
+        <p className="mt-1">Done saves progress on this device. Compass cannot upload assignments or verify submissions. Submit manually on your school&rsquo;s Moodle.</p>
+      </aside>
+
       <div ref={filterTabs} className="mb-4"><Segmented label="Filter" value={filter} onChange={v => changeFilter(v)} options={[{ value: "open", liveControl: "assignments_open", label: "Open" }, { value: "done", liveControl: "assignments_done", label: "Done" }, { value: "all", liveControl: "assignments_all", label: "All" }]} /></div>
 
+      {filter === "open" && ready && <div className="mb-4 rounded-xl bg-accent-soft px-4 pt-3 pb-1 lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-4 lg:py-2">
+        <p className="text-sm font-semibold">{ready.title} is ready to submit</p>
+        <SubmissionReminder key={ready.id} task={ready} />
+      </div>}
       {focused && <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="t-caption">{ASSIGNMENTS.length} assignment{ASSIGNMENTS.length === 1 ? "" : "s"} from your conversation{ASSIGNMENTS.length === 0 ? ". These records are no longer available." : ""}</p><button type="button" onClick={() => { setFocused(false); onContextChange?.(true, filter); }} className="press btn btn-plain min-h-11">Show all assignments</button></div>}
       <Stagger key={filter} className="space-y-6">
         {groups.map((g) => (
@@ -118,23 +131,24 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
                   const course = COURSE_BY_ID[a.courseId];
                   return (
                     <motion.li key={a.id} layout={reduced ? false : "position"} transition={{ layout: REFLOW }}>
-                      <button onClick={event => changeCompletion(a, event.currentTarget)} aria-pressed={done} disabled={a.status === "submitted"} className="press-row flex w-full flex-wrap items-center gap-4 px-4 py-3.5 text-left">
+                      <button onClick={event => changeCompletion(a, event.currentTarget)} aria-pressed={done} disabled={a.status === "submitted"} className="press-row grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3.5 text-left disabled:opacity-100 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition-colors" style={{ borderColor: done ? "var(--green)" : "var(--label-3)", background: done ? "var(--green)" : "transparent" }}>
                           <AnimatePresence>{done && <motion.span initial={reduced ? false : { scale: 0 }} animate={{ scale: 1 }} exit={reduced ? undefined : { scale: 0 }} transition={reduced ? { duration: 0 } : SPRING}><Check size={16} color="#fff" strokeWidth={3.5} aria-hidden="true" /></motion.span>}</AnimatePresence>
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className={`block break-words text-[1rem] font-semibold tracking-[-0.012em] ${done ? "text-label-3 line-through" : ""}`}>{a.title}</span>
+                          <span className={`block break-words text-[1rem] font-semibold tracking-[-0.012em] ${done ? "text-label-2 line-through" : ""}`}>{a.title}</span>
                           <span className="t-caption mt-0.5 flex flex-wrap items-center gap-x-2">
                             <span className={`inline-flex items-center gap-1.5 ${toneClass[course.tone].fg} font-semibold`}><span className={`h-1.5 w-1.5 rounded-full ${toneClass[course.tone].dot}`} />{course.code}</span>
                             {a.note && <span className="text-red">{a.note}</span>}
                           </span>
                           {warn && <span className="mt-1 block text-[0.8rem] font-semibold text-orange">{MOODLE_NOT_SUBMITTED}. Compass cannot submit for you.</span>}
                         </span>
-                        <span className="min-w-0 max-w-full text-right">
+                        <span className="assignment-time col-start-2 min-w-0 max-w-full sm:col-start-3 sm:text-right">
                           <span className="tnum block text-[0.88rem] font-semibold" style={{ color: a.status === "overdue" && !done ? "var(--red)" : undefined }}>{a.status === "overdue" && !done ? "Overdue" : dueLabel(new Date(a.due))}</span>
-                          <span className="t-caption">{done ? (a.status === "submitted" ? "Submitted" : "Done here only") : relative(new Date(a.due))}</span>
+                          <span className={done ? "block text-sm font-semibold text-label" : "t-caption"}>{done ? (a.status === "submitted" ? "Submitted (sample)" : "Done here only") : relative(new Date(a.due))}</span>
                         </span>
                       </button>
+                      {filter !== "open" && done && a.status !== "submitted" && <div className="px-4 sm:pl-14"><SubmissionReminder task={a} /></div>}
                     </motion.li>
                   );
                 })}
@@ -158,7 +172,7 @@ export function AssignmentsView({ initialAssignmentIds, initialShowAll, initialF
         </div>}
       </Stagger>
       <p role="status" className="sr-only">{emptyTitle ?? ""}</p>
-      <motion.p layout={reduced ? false : "position"} transition={{ layout: REFLOW }} className="t-caption mt-6 px-1">Ticking here doesn&rsquo;t submit anything to Moodle.</motion.p>
+
 
       <ConsentSheet system={asking ? "moodle" : null} onClose={() => setAsking(false)} />
     </div>

@@ -25,25 +25,26 @@ export function ConnectionsView() {
   return (
     <div>
       <PageHeader
-        eyebrow="Demo connections"
+        eyebrow="Campus services"
         title="Connections"
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/demo" className="press btn btn-sm btn-tint"><ExternalLink size={14} /> Open demo campus sites</Link>
+            <Link href="/demo" className="press btn btn-sm btn-tint"><ExternalLink size={14} /> View simulated services</Link>
             <button onClick={() => void syncNow()} disabled={!connected.length || syncing} className="press btn btn-primary disabled:opacity-40">
-              {syncing ? <AgentOrb state="connecting" inverted /> : <RefreshCw size={17} />} {syncing ? "Syncing" : "Sync now"}
+              {syncing ? <AgentOrb state="connecting" inverted /> : <RefreshCw size={17} />} {syncing ? "Refreshing" : "Refresh"}
             </button>
           </div>
         }
       />
 
-      <div className="mb-2 flex justify-end">
+      <div className="mb-3 flex items-center gap-2">
+        <p className="t-sub flex-1"><strong className="text-label">Simulated data.</strong> Official university accounts cannot be linked yet.</p>
         <details className="relative z-10">
-          <summary className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full text-[var(--label-2)] hover:bg-[var(--surface-3)] focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="About demo connections">
+          <summary className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full text-[var(--label-2)] hover:bg-[var(--surface-3)] focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="About connections">
             <Info size={19} />
           </summary>
-          <div className="absolute right-0 top-11 w-[min(19rem,calc(100vw-3rem))] rounded-xl border border-[var(--label-2)] bg-[var(--surface)] p-4 shadow-lg">
-            <p className="t-sub">These are demo systems, not real XMUM connections. Unconnected systems show built-in examples. Connections are read only and checked about every 3 minutes while Compass is open and online. Data stays in this browser; disconnecting removes it.</p>
+          <div className="absolute right-0 top-11 w-[min(19rem,calc(100vw-5rem))] rounded-xl border border-[var(--label-2)] bg-[var(--surface)] p-4 shadow-lg">
+            <p className="t-sub">Compass checks for updates every 3 minutes while open and online. Access is read-only. Disconnecting removes synced records from this browser and restores the built-in examples.</p>
             {lastSyncAt && <p className="t-caption mt-3">Last sync finished at {timeOf(lastSyncAt)}.</p>}
           </div>
         </details>
@@ -57,29 +58,29 @@ export function ConnectionsView() {
           const last = snapshot?.fetchedAt[system];
           return (
             <Item key={system}>
-              <section className="card flex flex-wrap items-center gap-4 p-4 sm:p-5" aria-label={SYSTEM_LABEL[system]}>
+              <section className="card grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 p-4 sm:flex sm:gap-4 sm:p-5" aria-label={SYSTEM_LABEL[system]}>
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ background: problem ? "var(--orange-soft)" : on ? "var(--green-soft)" : "var(--surface-3)", color: problem ? "var(--orange)" : on ? "var(--green)" : "var(--label-2)" }}>
                   {problem ? <AlertTriangle size={22} /> : on ? <CheckCircle2 size={22} /> : <Icon size={22} />}
                 </span>
-                <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                <div className="min-w-0 flex-1">
                   <p className="t-headline flex flex-wrap items-center gap-2">
                     {SYSTEM_LABEL[system]}
-                    {on ? (problem ? <Pill tone="orange">Unavailable</Pill> : <Pill tone="green">Connected</Pill>) : <Pill tone="blue">Not connected</Pill>}
+                    {on ? (problem ? <Pill tone="orange">Unavailable</Pill> : <Pill tone="green">Sync active</Pill>) : <Pill tone="blue">Not connected</Pill>}
                   </p>
                   {(!hydrated || problem || on) && <p className="t-sub mt-0.5 break-words">
                     {!hydrated ? "Checking connection" : problem
-                      ? `${problem.error.message} Compass is showing what it read ${last ? `at ${timeOf(last)}` : "earlier"}. Try again in a moment.`
-                      : last ? `Last read at ${timeOf(last)}.` : syncing ? "Reading now." : "Connected. Not read yet."}
+                      ? `${problem.error.message} ${last ? `Showing records from ${timeOf(last)}.` : "Showing built-in examples."} Retrying automatically.`
+                      : last ? `Last read at ${timeOf(last)}.` : syncing ? "Reading now." : "Waiting for the first update."}
                   </p>}
                   <p className="t-caption mt-1">{SCOPE_SUMMARY[system]}</p>
                 </div>
                 {on ? (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="col-span-2 flex flex-wrap justify-end gap-2">
                     {problem && <button onClick={() => void syncNow()} disabled={syncing} className="press btn btn-sm btn-tint"><RefreshCw size={14} /> Try again</button>}
                     <button onClick={() => disconnect(system)} className="press btn btn-sm btn-plain"><Unplug size={14} /> Disconnect</button>
                   </div>
                 ) : (
-                  <button onClick={() => setAsking(system)} disabled={!hydrated} className="press btn btn-primary disabled:opacity-40"><Plug size={16} /> Connect</button>
+                  <button onClick={() => setAsking(system)} disabled={!hydrated} className="press btn btn-primary col-span-2 min-h-11 disabled:opacity-40"><Plug size={16} /> Connect</button>
                 )}
               </section>
             </Item>

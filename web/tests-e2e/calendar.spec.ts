@@ -5,7 +5,7 @@ const open = async (page: Page, view = "Week") => { await page.goto("/today", { 
 
 test("a fresh visit opens Week and Today shows the to-do list", async ({ page }) => {
   const cal = await open(page, "Today");
-  await expect(page.locator(".home-widget")).toHaveCount(1);
+  await expect(page.locator('details[data-widget="calendar"]')).toHaveCount(1);
   for (const name of ["Up next", "Due soon", "Class changes", "Today", "Find a room", "Clubs & events"]) await expect(page.getByRole("region", { name, exact: true })).toHaveCount(0);
   await expect(cal.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
   await cal.getByRole("tab", { name: "To-do" }).click();
@@ -90,7 +90,7 @@ test("blocks that overlap in time sit side by side, never on top of each other",
     try { const k = "xmum-compass:v1"; const s = JSON.parse(localStorage.getItem(k) ?? "{}"); s.personalEvents = [{ id: "pe-x", title: "Dentist", start: "2026-11-23T10:30:00+08:00", end: "2026-11-23T11:30:00+08:00" }]; localStorage.setItem(k, JSON.stringify(s)); } catch {}
   });
   const cal = await open(page);
-  const a = await cal.getByRole("button", { name: /^Class: CST1101 Lecture, 10:00 to 12:00$/ }).boundingBox();
+  const a = await cal.getByRole("button", { name: /^Class: CST1101 Lecture, 10:00 to 12:00, overlaps another scheduled item$/ }).boundingBox();
   const b = await cal.getByRole("button", { name: /^Calendar entry: Dentist/ }).boundingBox();
   expect(a && b).toBeTruthy();
   expect(a!.x + a!.width <= b!.x + 1 || b!.x + b!.width <= a!.x + 1, "the two blocks share the day column without covering each other").toBe(true);

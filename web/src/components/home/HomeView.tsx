@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowRight, CalendarDays, MapPin, Users } from "lucide-react";
 import { useStudentName } from "@/lib/hooks";
 import { useApp } from "@/lib/state";
@@ -9,6 +9,21 @@ import { DEMO_NOW } from "@/lib/time";
 import { SECTIONS } from "@/components/hub/sections";
 import { DailyBriefing } from "./DailyBriefing";
 import { MasterCalendar } from "./MasterCalendar";
+
+import { useCampus } from "@/lib/sync/CampusProvider";
+import { buildDailyBriefing } from "@/lib/briefing";
+import { suggestTodayPlan } from "@/lib/today-plan";
+import { SuggestedPlan } from "./SuggestedPlan";
+
+function CalendarSuggestion() {
+  const { data } = useCampus();
+  const { studySessions, personalEvents, bookings, submitted, todos, preferences } = useApp();
+  const plan = useMemo(() => {
+    const context = { classes: data.classes, assignments: data.assignments, studySessions, personalEvents, bookings, submitted, todos, now: DEMO_NOW };
+    return suggestTodayPlan(buildDailyBriefing(context), context, preferences);
+  }, [data.classes, data.assignments, studySessions, personalEvents, bookings, submitted, todos, preferences]);
+  return <SuggestedPlan plan={plan} />;
+}
 
 export function HomeView() {
   const student = useStudentName();
@@ -41,8 +56,8 @@ export function HomeView() {
       <h2 id="campus-tools" tabIndex={-1}><span className="heading-highlight" style={{ background: "linear-gradient(transparent 58%, #ffd361 58%, #ffd361 94%, transparent 94%)", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>Explore</span> with Compass</h2>
       <nav aria-label="Campus tools">{SECTIONS.map(({id,title,icon: Icon}) =>
         <button key={id} onClick={() => { openAgent(); window.dispatchEvent(new CustomEvent("compass:select-tool", {detail:id})); }}><Icon size={32} /><span>{title}</span></button>)}</nav>
-      <details data-widget="calendar"><summary>Master Calendar</summary><MasterCalendar /></details>
+      <details data-widget="calendar"><summary>Master Calendar</summary><MasterCalendar /><CalendarSuggestion /></details>
     </section>
-    <p className="t-caption text-center">Demo campus data</p>
+    <p className="t-caption text-center">Simulated campus data</p>
   </div>;
 }

@@ -5,7 +5,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport);
     // The calendar lives on Today: /today on every width (on phones the root is the chat).
     await page.goto("/today", { waitUntil: "networkidle" });
-    const calendar = page.getByRole("region", { name: "Master calendar" });
+    const calendar = page.locator('details[data-widget="calendar"]');
+    await calendar.locator(":scope > summary").click();
+    await expect(calendar).toHaveAttribute("open", "");
     await calendar.getByRole("button", { name: "Add to calendar or to-do" }).click();
     const modal = page.getByRole("dialog", { name: "Add to calendar" });
     const save = modal.getByRole("button", { name: "Add to calendar", exact: true });
@@ -18,9 +20,18 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await modal.getByLabel("Title").fill("Study group");
     await expect(modal.getByRole("alert")).toHaveCount(0);
     const eventHeight = (await modal.boundingBox())!.height;
+    const form = modal.locator("form");
+    const contentHeight = (await form.boundingBox())!.height;
     await modal.getByRole("tab", { name: "To-do" }).click();
     await expect(modal.getByRole("button", { name: "Add to-do", exact: true })).toBeInViewport();
-    await expect.poll(async () => (await modal.boundingBox())!.height).toBeLessThan(eventHeight);
+    // On short phones both sheets reach the 92dvh cap. The form itself still shrinks.
+    await expect.poll(async () => (await form.boundingBox())!.height).toBeLessThan(contentHeight);
+    if (eventHeight < viewport.height * 0.92 - 1) {
+      await expect.poll(async () => (await modal.boundingBox())!.height).toBeLessThan(eventHeight);
+    } else {
+      expect((await modal.boundingBox())!.height).toBeLessThanOrEqual(viewport.height * 0.92 + 1);
+      await modal.getByRole("button", { name: "Add to-do", exact: true }).click({ trial: true });
+    }
     expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     const gap = await modal.evaluate(el => el.getBoundingClientRect().bottom - el.querySelector("form")!.getBoundingClientRect().bottom);
     expect(gap).toBeLessThan(20);

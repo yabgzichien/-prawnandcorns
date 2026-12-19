@@ -66,3 +66,15 @@ test("generated copy drops lines that only announce a card", () => {
   assert.equal(normalizeGeneratedCopy("(Approval card for leave slip)\nOk"), "Ok");
   assert.equal(normalizeGeneratedCopy("(Note: use the card to confirm)"), "(Note: use the card to confirm)");
 });
+
+test("a pending reminder overrides premature model confirmation only before approval", () => {
+  const card: AgentCard = { kind: "updates", proposal: { notes: [], rejected: [], fixes: [
+    { id: "r", type: "add_reminder", title: "Lab 6", at: "2026-11-26T18:00:00+08:00", reason: "Deadline moved.", source: "Moodle" },
+  ] } };
+  const claim = "I've added a reminder for Lab 6.";
+  const text = presentGeminiAnswer(claim, [card], "Gemini");
+  assert.match(text, /I suggest adding a reminder/);
+  assert.match(text, /Nothing is saved until you approve/);
+  assert.doesNotMatch(text, /added/);
+  assert.equal(presentGeminiAnswer(claim, [], "Gemini"), claim);
+});

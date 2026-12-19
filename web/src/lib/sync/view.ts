@@ -90,7 +90,7 @@ function toFees(items: FeeItem[], account: Snapshot["account"]): FeesView {
 export const markedHereOnly = (a: Assignment, submitted: readonly string[], data: Pick<CampusData, "live">): boolean =>
   data.live.includes("moodle") && submitted.includes(a.id) && a.status !== "submitted";
 
-export const MOODLE_NOT_SUBMITTED = "Marked done here, but not submitted in Moodle yet";
+export const MOODLE_NOT_SUBMITTED = "Done locally. The sample records show no submission";
 
 export function baseCampusData(): CampusData {
   return {

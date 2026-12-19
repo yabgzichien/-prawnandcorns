@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -7,6 +8,7 @@ test.beforeEach(async ({ page }) => {
 });
 test("timetable selection and week mode follow the visible view", async ({page}) => {
   await page.goto("/");
+  await openHomeChat(page);
   const input=page.getByRole("textbox",{name:"Message Compass"});
   await input.fill("Show my classes tomorrow"); await input.press("Enter");
   await page.getByRole("button",{name:"Open timetable",exact:true}).first().click();
@@ -26,6 +28,7 @@ test("timetable selection and week mode follow the visible view", async ({page})
 });
 test("map follows a different room and forgets a cleared destination", async ({page}) => {
   await page.goto("/");
+  await openHomeChat(page);
   const input=page.getByRole("textbox",{name:"Message Compass"});
   await input.fill("Where is A3-601?"); await input.press("Enter");
   await page.getByRole("button",{name:"Show on map",exact:true}).first().click();
@@ -47,6 +50,7 @@ test("map follows a different room and forgets a cleared destination", async ({p
 });
 test("library browse clears stale selection and review uses the newly chosen slot", async ({page}) => {
   await page.goto("/");
+  await openHomeChat(page);
   const input=page.getByRole("textbox",{name:"Message Compass"});
   await input.fill("Book a study room for 2 tomorrow at 3pm"); await input.press("Enter");
   await page.getByRole("button",{name:"Review room",exact:true}).first().click();
@@ -74,6 +78,7 @@ test("library browse clears stale selection and review uses the newly chosen slo
 
 test("assignment scope and filter stay in sync with chat and reload", async ({page}) => {
   await page.goto("/");
+  await openHomeChat(page);
   const input=page.getByRole("textbox",{name:"Message Compass"});
   await input.fill("Show my assignment deadlines"); await input.press("Enter");
   await page.getByRole("button",{name:"Open Assignments",exact:true}).click();

@@ -60,7 +60,7 @@ export function MailTaskWorkspace({ id }: { id: string }) {
           </div></details>
         </div>
         <label className="mt-3 flex min-h-11 items-start gap-2 text-xs text-label-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]" checked={aiWording} onChange={e => { setAiWording(e.target.checked); setMailTaskConsent(id, e.target.checked); }} /><span>Enable AI wording for fictional demo details. Draft and edit request are shared with the configured AI provider.</span></label>
-        <p className="t-caption mt-3">Demo only. Nothing is delivered to a real office.</p>
+        <p className="t-caption mt-3">Messages stay here. No email is delivered.</p>
       </section>
       <AssistantDock label="Email assistant dock" placeholder={sent ? "Ask Compass..." : "Ask Compass about this email..."} inputLabel="Ask about this email" sendLabel="Send email editing request" />
     </div>

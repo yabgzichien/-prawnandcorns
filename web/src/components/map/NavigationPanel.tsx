@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ChevronDown, LocateFixed, Route, Volume2, VolumeX, X } from "lucide-react";
 import { useMediaQuery } from "@/lib/hooks";
-import { hasInterior } from "@/lib/data/interiors";
+import { canViewInside } from "@/lib/data/interiors";
 import { routeCue } from "@/lib/navigation/camera-guidance";
 import {
   approximateRouteWalk, fixIssue, isOffWalkingRoute, mapLocationFix, remainingWalkingPath, resolveWalkStop, routeWalk, walkingProgress, walkingSteps, WALK_STOPS,
@@ -200,7 +200,7 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
           {mobile && cameraNotice && <p role="status" className="mt-2 text-label-2">{cameraNotice} Walking map is still active.</p>}
           {status && <p role="status" className="mt-2 text-label-2">{status}</p>}
           {voice.message && <p role="status" className="mt-2 text-label-2">{voice.message}</p>}
-          {arrived && building && hasInterior(building) && <button type="button" onClick={() => onIndoor(building, destination.room ?? null)} className="press mt-3 min-h-11 w-full rounded-xl bg-accent px-3 font-semibold text-accent-fg">Open indoor map</button>}
+          {arrived && building && canViewInside(building, destination.room) && <button type="button" onClick={() => onIndoor(building, destination.room ?? null)} className="press mt-3 min-h-11 w-full rounded-xl bg-accent px-3 font-semibold text-accent-fg">Open indoor map</button>}
           {!arrived && (manualStart || (!route && (gpsIssue === "outside" || (reading && reading.kind !== "fix" && reading.kind !== "finding" && reading.kind !== "paused")))) && (
             <label className="mt-2 block space-y-1 text-xs font-medium text-label-2">
               <span>Starting point</span>

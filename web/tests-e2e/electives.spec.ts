@@ -51,6 +51,7 @@ test("a clash between two electives in some weeks is shown on both, and saving w
 
   // a course that clashes with a core class cannot be added at all
   await page.getByRole("textbox", { name: "Search electives" }).fill("GEA1101");
+  await page.locator("details").filter({hasText:"GEA1101"}).locator(":scope > summary").click();
   await expect(page.getByText("Clashes with CST1202 Lecture, Mon 10:00")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add GEA1101 to your choices" })).toBeDisabled();
 
@@ -74,11 +75,11 @@ test("the stream rule locks own-stream electives, and the list filters by stream
 
 test("credits and interests carry over from a link, and the credit stepper changes the suggestions", async ({ page }) => {
   await open(page, "&credits=2&likes=languages");
-  await expect(page.getByLabel("2 credits")).toBeVisible();
+  await expect(page.locator('[aria-live="polite"][aria-label="2 credits"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Languages" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("2 credits", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "One credit more" }).click();
-  await expect(page.getByLabel("3 credits")).toBeVisible();
+  await expect(page.locator('[aria-live="polite"][aria-label="3 credits"]')).toBeVisible();
   for (const card of await page.getByRole("article").filter({ hasText: "Use this set" }).all()) await expect(card.getByText("3 credits", { exact: true })).toBeVisible();
 });
 

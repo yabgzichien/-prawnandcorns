@@ -1,3 +1,4 @@
+import { openHomeChat } from "./open-home-chat";
 import { expect, test } from "@playwright/test";
 
 test("opening campus tools keeps the fullscreen header in place", async ({ page }) => {
@@ -6,22 +7,22 @@ test("opening campus tools keeps the fullscreen header in place", async ({ page 
   await page.route("**/api/agent", route => route.fulfill({ json: { configured: false, data: "fictional_demo" } }));
   await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
   await page.goto("/");
-  await page.locator("#today-chat").getByRole("button", { name: "Timetable", exact: true }).click();
+  await openHomeChat(page);
   const assistant = page.getByRole("dialog", { name: "Compass assistant" });
   const main = assistant.locator("[data-chat-main]");
   for (const section of ["Timetable", "Assignments"]) {
-    if (section === "Assignments") await assistant.getByRole("navigation", { name: "Campus tools" }).getByRole("button", { name: section, exact: true }).click();
-    const card = assistant.getByRole("region", { name: `${section} in chat` }).last();
-    await expect(card).toBeVisible();
-    await expect.poll(() => card.evaluate(el => {
-      const scroll = el.closest("[data-chat-scroll]")!;
-      return Math.abs(el.getBoundingClientRect().top - scroll.getBoundingClientRect().top);
-    })).toBeLessThan(2);
+    const tools = assistant.getByRole("navigation", { name: "Campus tools" });
+    if (await tools.getByRole("button",{name:"Campus tools"}).isVisible()) await tools.getByRole("button",{name:"Campus tools"}).click();
+    await tools.getByRole("button", { name: section, exact: true }).click();
+    const tool = assistant.getByRole("region", { name: `${section} page` });
+    await expect(tool).toBeVisible();
+    await expect(tool.getByRole("button", { name: "Back to Ask Compass" })).toBeInViewport({ratio:1});
+    await expect(main.getByRole("button", {name:"New chat"})).toBeInViewport({ratio:1});
     expect(await main.evaluate(el => el.scrollTop)).toBe(0);
-    await expect(assistant.getByRole("button", { name: "Return to side panel" })).toBeInViewport({ ratio: 1 });
   }
+  await assistant.getByRole("button", {name:"Back to Ask Compass"}).click();
   await assistant.getByRole("button", { name: "Return to side panel" }).click();
-  await expect(page.locator("#today-chat").getByRole("button", { name: "Full screen" })).toBeVisible();
+  await expect(assistant.getByRole("button", { name: "Full screen" })).toBeVisible();
 });
 
 for (const width of [390, 1280]) {
@@ -30,7 +31,8 @@ for (const width of [390, 1280]) {
     await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
-    const chat = page.getByRole("complementary", { name: "Compass assistant" });
+    await openHomeChat(page);
+    const chat = page.getByLabel("Compass assistant", { exact: true });
     const input = chat.getByRole("textbox", { name: "Message Compass" });
     const scroller = chat.locator("[data-chat-scroll]");
     await input.fill("Plan my week");
@@ -58,7 +60,8 @@ for (const [width, height] of [[390, 700], [1280, 720]] as const) {
     await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    const chat = page.getByRole("complementary", { name: "Compass assistant" });
+    await openHomeChat(page);
+    const chat = page.getByLabel("Compass assistant", { exact: true });
     const input = chat.getByRole("textbox", { name: "Message Compass" });
     const scroller = chat.locator("[data-chat-scroll]");
     await input.fill("Can I go to D6 for lunch before my next class?");

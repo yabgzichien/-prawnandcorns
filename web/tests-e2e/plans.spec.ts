@@ -12,12 +12,13 @@ test.beforeEach(async ({ page, context }) => {
     : route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Gemini API key not configured." }) }));
 });
 
-const calendar = (page: Page) => page.getByRole("region", { name: "Master calendar" });
+const calendar = (page: Page) => page.locator('details[data-widget="calendar"]');
 const assistant = (page: Page) => page.getByLabel("Compass assistant", { exact: true });
 const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}")[k] ?? [], key);
 
 async function openCalendar(page: Page) {
   await page.goto((page.viewportSize()?.width ?? 1280) < 1024 ? "/today" : "/", { waitUntil: "networkidle" });
+  await calendar(page).locator(":scope > summary").click();
   await expect(calendar(page)).toBeVisible();
   await calendar(page).getByRole("tab", { name: "Week" }).click();
 }
@@ -46,7 +47,7 @@ test("tell Compass about an event: it reads the day and time, shows what it over
   const saved = await stored(page, "personalEvents");
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ title: "Dentist appointment", start: "2026-11-27T15:00:00+08:00", end: "2026-11-27T16:30:00+08:00" });
-  await expect(calendar(page).getByRole("button", { name: /^Calendar entry: Dentist appointment, 15:00 to 16:30, saved in this browser\. Edit$/ })).toBeVisible();
+  await expect(calendar(page).getByRole("button", { name: /^Calendar entry: Dentist appointment, 15:00 to 16:30, saved in this browser, overlaps another scheduled item\. Edit$/ })).toBeVisible();
 });
 
 test("tell Compass a task: it becomes a to-do with a due date, on the list and on the calendar", async ({ page }) => {
@@ -58,6 +59,7 @@ test("tell Compass a task: it becomes a to-do with a due date, on the list and o
   await expect(card.getByLabel(/^Due date/)).toHaveValue("2026-11-24");
   await card.getByRole("button", { name: "Add to-do" }).click();
   await expect(calendar(page).getByRole("button", { name: /^To-do: Print my lab report, Due, saved in this browser\. Edit$/ })).toBeVisible();
+  await page.keyboard.press("Escape");
   await calendar(page).getByRole("tab", { name: "To-do" }).click();
   await expect(calendar(page).getByRole("button", { name: /^Print my lab report, Tue 24 Nov\. Edit$/ })).toBeVisible();
   expect(await stored(page, "todos")).toEqual([{ id: expect.any(String), title: "Print my lab report", done: false, due: "2026-11-24" }]);
@@ -87,6 +89,7 @@ test("add by hand: Add opens a sheet, a missing title is said plainly and nothin
   await expect(dialog).toHaveCount(0);
   await expect(calendar(page).getByRole("button", { name: /^Calendar entry: Study group, 17:00 to 18:00, saved in this browser\. Edit$/ })).toBeVisible();
   await page.reload({ waitUntil: "networkidle" });
+  await calendar(page).locator(":scope > summary").click();
   await calendar(page).getByRole("tab", { name: "Week" }).click();
   await expect(calendar(page).getByRole("button", { name: /^Calendar entry: Study group/ })).toBeVisible();
 });
@@ -142,6 +145,7 @@ test("the to-do list: quick add, tick, completed, edit a due date, and it surviv
   await expect(calendar(page).getByRole("button", { name: /^Completed \(1\)/ })).toBeVisible();
   expect(await stored(page, "todos")).toMatchObject([{ title: "Buy pens", done: true }]);
   await page.reload({ waitUntil: "networkidle" });
+  await calendar(page).locator(":scope > summary").click();
   await today.click();
   await calendar(page).getByRole("button", { name: /^Completed \(1\)/ }).click();
   await calendar(page).getByRole("checkbox", { name: "Done: Buy pens" }).click();
@@ -209,6 +213,7 @@ for (const width of [320, 1360]) {
       localStorage.setItem(key, JSON.stringify(snapshot));
     });
     await page.reload({ waitUntil: "networkidle" });
+    await calendar(page).locator(":scope > summary").click();
     const cal = calendar(page);
     const selectView = (view: string) => cal.getByRole("tab", { name: view, exact: true }).click();
     await selectView("To-do");
@@ -284,6 +289,7 @@ for (const width of [320, 1360]) {
     expect(edited).not.toHaveProperty("time");
 
     await page.reload({ waitUntil: "networkidle" });
+    await calendar(page).locator(":scope > summary").click();
     await expect(tick).toHaveAttribute("aria-checked", "true");
     await selectView("To-do");
     await expect(panel.getByText("Legacy task", { exact: true })).toBeVisible();

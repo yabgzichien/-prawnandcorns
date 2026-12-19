@@ -23,7 +23,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import type { Notification } from "@/lib/notifications";
 import type { PlanRepair } from "@/lib/sync/plan-repair";
 import { assignmentSuggestion, opportunitySuggestion, proactiveActions, parseDismissed, dismissAction, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
-import { useStored } from "@/components/portal/useScenario";
+import { useScenarioNotices, useStored } from "@/components/portal/useScenario";
 
 const list = (systems: SystemId[]) => {
   const names = systems.map((s) => SYSTEM_SHORT[s]);
@@ -83,6 +83,7 @@ function AssignmentNotice({ item, onOpen, onDismiss, study }: {
 export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false }: { followUps?: readonly Notification[]; onFollowUpSeen?: (key: string) => void; suppress?: boolean }) {
   const { changes: unreviewed, pending, failed, syncNow, syncing, snapshot, data } = useCampus();
   const delivered = parseDelivered(useStored(PROACTIVE_CHAT_KEY));
+  const notices = useScenarioNotices().filter(n => !delivered.includes(n.key));
   const changes = unreviewed.filter(c => !delivered.includes("chg:" + c.id));
   const undeliveredFollowUps = followUps.filter(n => !delivered.includes(n.key));
   const { openAgent, agentOpen, tickets, eventApplications, studySessions, personalEvents, bookings, preferences, submitted, confirmStudyPlan, applyUpdates, showToast } = useApp();
@@ -113,9 +114,9 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
   const eventDecisions = useDecisions();
   const classes = useReplacementAlerts();
   const [hiddenFor, setHiddenFor] = useState("");
-  const signature = JSON.stringify([changes.map(c => c.id), failed.map(f => f.system), alerts.map(a => `${a.ticket.id}:${a.update.status}`), events.alerts.map(a => a.stamp), classes.alerts.map(r => `${r.id}:${r.stamp}`), queue.map(a => a.key)]);
+  const signature = JSON.stringify([notices.map(n => n.key), changes.map(c => c.id), failed.map(f => f.system), alerts.map(a => `${a.ticket.id}:${a.update.status}`), events.alerts.map(a => a.stamp), classes.alerts.map(r => `${r.id}:${r.stamp}`), queue.map(a => a.key)]);
   const followUp = primary?.kind === "followup" ? primary.notification : undefined;
-  const visible = ((changes.length > 0 || failed.length > 0 || alerts.length > 0 || events.alerts.length > 0 || classes.alerts.length > 0) && hiddenFor !== signature || !!followUp) && !agentOpen && !suppress;
+  const visible = ((notices.length > 0 || changes.length > 0 || failed.length > 0 || alerts.length > 0 || events.alerts.length > 0 || classes.alerts.length > 0) && hiddenFor !== signature || !!followUp) && !agentOpen && !suppress;
   const systems = [...new Set(changes.map((c) => c.system))];
   const deadlines = changes.filter(c => c.item.kind === "deadline").sort((a,b) => primary?.kind === "assignment" ? Number(b.id === primary.changeId) - Number(a.id === primary.changeId) : 0);
   const repairs = queue.flatMap(a => a.kind === "repair" ? [a.repair] : []);
@@ -126,7 +127,7 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
   const single = changes.length === 1 ? changes[0] : undefined;
   const assignment = single?.system === "moodle" && single.type === "added" &&
     single.item.kind === "deadline" && single.item.activity !== "Quiz" &&
-    (!primary || primary.kind === "assignment") && !failed.length &&
+    (!primary || primary.kind === "assignment") && !notices.length && !failed.length &&
     !alerts.length && !events.alerts.length && !classes.alerts.length ? single.item : null;
   const dismiss = () => {
     if (followUp) onFollowUpSeen?.(followUp.key);
@@ -162,7 +163,7 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
   return (<>
     <div aria-live="polite" className={`pointer-events-none z-[45] flex justify-center ${assignment
       ? "sticky mx-3 mt-3 top-[max(var(--assignment-top,12px),env(safe-area-inset-top))] empty:hidden"
-      : "fixed inset-x-3 top-3 lg:left-[284px]"}`}>
+      : "fixed inset-x-3 top-[max(12px,env(safe-area-inset-top))] lg:left-[284px]"}`}>
       <AnimatePresence>
         {visible && (
           <motion.div
@@ -172,7 +173,7 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
             animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
             exit={{ opacity: 0, y: -12, scale: 0.98, filter: "blur(8px)" }}
             transition={SPRING}
-            className={`glass-thick pointer-events-auto flex w-full max-w-[640px] flex-col gap-2 rounded-[22px] p-2 pl-4 sm:flex-row sm:items-center ${compact ? "max-h-[65dvh] overflow-y-auto overscroll-contain" : ""}`}
+            className="glass-thick pointer-events-auto flex max-h-[65dvh] w-full overflow-y-auto overscroll-contain max-w-[640px] flex-col gap-2 rounded-[22px] p-2 pl-4 sm:flex-row sm:items-center"
           >
             {assignment ? (
               <AssignmentNotice
@@ -188,6 +189,9 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
               />
             ) : <>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-1">
+              {notices.map(n => <p key={n.key} className="break-words text-sm font-medium">{n.text} <Link className="text-accent underline" href={n.href}>{n.href === "/library" ? "Check rooms" : "Connections"}</Link></p>)}
+              {!followUp && deadlines.length === 0 && !email && changes.length > 0 &&
+                <p className="break-words text-sm">{describeChange(changes.find(c => c.item.kind === "class" && c.type === "added") ?? changes[changes.length - 1])}</p>}
               {followUp && (() => {
                 const change = pending.find(c => c.id === followUp.assignmentChangeId);
                 const session = change ? suggest(change) : null;
@@ -261,12 +265,12 @@ export function UpdatesBanner({ followUps = [], onFollowUpSeen, suppress = false
               {failed.length > 0 && (
                 <button onClick={() => void syncNow()} disabled={syncing} className="press btn btn-sm btn-plain disabled:opacity-40"><RefreshCw size={14} className={syncing ? "animate-spin" : ""} /> Retry</button>
               )}
-              {!followUp && changes.length > 0 && <button onClick={() => openAgent()} className="press btn btn-sm btn-primary">Open Compass</button>}
+              {(followUp || changes.length > 0 || notices.length > 0) && <button onClick={() => openAgent()} className="press btn btn-sm btn-primary">Open Compass</button>}
               {alerts.length > 0 && <Link href="/hub?section=helpdesk" onClick={markSeen} className="press btn btn-sm btn-primary">View ticket</Link>}
               {classes.alerts.length > 0 && <Link href="/hub?section=timetable" onClick={classes.markSeen} className="press btn btn-sm btn-primary">{classes.alerts.some((r) => r.status === "asking") ? "Answer" : "View class"}</Link>}
               {events.alerts.length > 0 && <Link href="/hub?section=events" onClick={events.markSeen} className="press btn btn-sm btn-primary">View booking</Link>}
               {primary && <button type="button" onClick={hideSuggestion} className="press btn btn-sm btn-plain">Hide suggestion</button>}
-              <button onClick={dismiss} aria-label="Dismiss for now" className="press grid h-9 w-9 place-items-center rounded-full bg-surface-3 text-label-2"><X size={16} /></button>
+              <button onClick={dismiss} aria-label="Dismiss for now" className="press grid h-11 w-11 place-items-center rounded-full bg-surface-3 text-label-2"><X size={16} /></button>
             </div>
             </>}
           </motion.div>

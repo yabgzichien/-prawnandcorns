@@ -1,3 +1,5 @@
+import { validParty } from "./library/party-size.ts";
+
 export const GUIDED_INPUT_TYPES = ["text", "choice", "date", "time", "number", "confirmation"] as const;
 export type GuidedInputType = typeof GUIDED_INPUT_TYPES[number];
 
@@ -12,7 +14,7 @@ export type GuidedQuestion = {
   inputType?: GuidedInputType;
   min?: number;
   max?: number;
-  validation?: "hostel-room" | "extension-date";
+  validation?: "party-size" | "hostel-room" | "extension-date";
 };
 
 export type GuidedQuestionFlow = {
@@ -40,8 +42,9 @@ export function formatGuidedDate(value: string): string {
 
 export function canAnswer(question: GuidedQuestion, value: string): boolean {
   const trimmed = value.trim();
+  if (question.validation === "party-size" && !validParty(trimmed)) return false;
   const option = Boolean(question.options?.includes(trimmed));
-  if (!option) {
+  if (!option || question.validation === "party-size") {
     if (question.inputType === "date" && !isGuidedDate(trimmed)) return false;
     if (question.inputType === "time" && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(trimmed)) return false;
     if (question.inputType === "confirmation") return false;

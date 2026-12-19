@@ -117,13 +117,13 @@ test("connecting Moodle asks for consent, never a password, and only connects af
   const dialog = page.getByRole("dialog", { name: "Connect Moodle" });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('input[type="password"]')).toHaveCount(0);
-  await expect(dialog.getByText("Compass would like to read")).toBeVisible();
+  await expect(dialog.getByText("Read-only access")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Moodle demo connected", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Updating Moodle", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Connect Moodle" }).click();
-  await dialog.getByRole("button", { name: "Allow" }).click();
-  await expect(page.getByRole("button", { name: "Sync Moodle" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: "Refresh" })).toBeVisible();
 });
 
 test("modal keeps keyboard focus inside and returns it to the launcher on Escape", async ({ page }) => {

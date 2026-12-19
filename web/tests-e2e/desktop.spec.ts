@@ -98,6 +98,7 @@ test("Today reflows across desktop widths and the calendar toggles by keyboard",
   await toggle.press("Space");
   await expect(calendar).toHaveJSProperty("open", false);
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page).toHaveURL(/\/today$/);
   await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Message Compass" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

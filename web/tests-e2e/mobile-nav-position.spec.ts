@@ -42,7 +42,7 @@ for (const width of [320, 390, 768, 834]) {
     await expect(chat).toBeVisible();
     await chat.getByRole("button",{name:"Close assistant"}).click();
     await expect(nav.getByRole("link",{name:"Mail assistant"})).toBeVisible();
-    await expect(nav.getByText("Demo data",{exact:true})).toHaveCount(0);
+    await expect(nav.getByText("Simulated data",{exact:true})).toHaveCount(0);
     await nav.getByRole("button",{name:"More",exact:true}).click();
     await expect(page.getByRole("dialog",{name:"More"}).getByText(/campus data is fictional/)).toBeVisible();
   });

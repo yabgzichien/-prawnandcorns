@@ -48,7 +48,7 @@ export function LibraryWorkspace({ task }: { task: LibraryTask }) {
       if (day.rooms.find(r => r.id === selection.roomId)?.slots[selection.slot]?.status !== "available") {
         setError("This room is no longer available. Browse rooms for another slot."); return;
       }
-      const result = bookLatest.current(selection.roomId, selection.date, selection.slot);
+      const result = bookLatest.current(selection.roomId, selection.date, selection.slot, selection.people);
       if (!result.ok) setError(result.error);
     } catch { if (!controller.signal.aborted) setError("Could not check room availability. Nothing was booked. Try again."); }
     finally { inFlight.current = null; if (!controller.signal.aborted) setBusy(false); }
@@ -65,7 +65,7 @@ export function LibraryWorkspace({ task }: { task: LibraryTask }) {
         <button type="button" disabled={busy || !hydrated || !rules.ok} onClick={confirm} className="press btn btn-primary min-h-11 disabled:opacity-40">{busy ? "Checking availability..." : "Confirm booking"}</button>
       </>}
       <button type="button" disabled={busy} onClick={() => { setError(""); updateWorkspaceContext(task.id, { kind: "library", selection: null, mine: booked, browseDate: selection.date }); }} className="press btn btn-plain min-h-11">{booked ? "View library rooms" : "Choose another room"}</button>
-      <p className="t-caption">Demo only. Availability is checked again before saving. No real library reservation is made.</p>
+      <p className="t-caption">Availability is checked again before saving. No real library reservation is made.</p>
     </section>
   </>;
 }

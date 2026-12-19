@@ -52,7 +52,7 @@ export function DayOffCard({ card, historical, cardState, onCardStateChange }: {
           <p className="min-w-0 flex-1 text-[0.9rem] font-medium">{saved.applyId < 0 ? `Previously approved: ${saved.summary}` : saved.summary}</p>
           {canUndo && <button type="button" onClick={() => { if (undoLastApply()) { setSaved(null); onCardStateChange?.(null); } }} className="press btn btn-sm btn-tint"><Undo2 size={14} aria-hidden /> Undo all</button>}
         </div>
-        <p className="t-caption mt-2">Demo only: saved in this browser. Nothing went to a real office or lecturer.</p>
+        <p className="t-caption mt-2">Saved in this browser. Nothing went to a real office or lecturer.</p>
       </section>
     );
   }
@@ -168,7 +168,7 @@ export function DayOffCard({ card, historical, cardState, onCardStateChange }: {
           <button type="button" onClick={approve} disabled={historical || count === 0 || Boolean(leaveProblem)} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40"><Check size={16} aria-hidden /> Approve all ({count})</button>
           <button type="button" onClick={() => { setDeclined(true); onCardStateChange?.({ status: "rejected", summary: "Not now. Nothing was saved or sent.", at: new Date().toISOString() }); }} className="press btn btn-plain min-h-11 flex-1 justify-center">Not now</button>
         </div>
-        <p className="t-caption mt-2">Demo only: approving saves in this browser. Nothing goes to a real office or lecturer.</p>
+        <p className="t-caption mt-2">Approving saves in this browser. Nothing goes to a real office or lecturer.</p>
       </div>
     </section>
   );

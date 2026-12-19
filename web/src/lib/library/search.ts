@@ -1,9 +1,10 @@
+import { explicitParty, validParty } from "./party-size.ts";
 import { DEMO_NOW, normalizeSpokenClock } from "../time.ts";
 import { parseRelativeDate } from "../relative-date.ts";
 import { isMyBookingsQuery } from "./bookings.ts";
 import type { LibraryDay } from "./client.ts";
 import { bookableDates, checkBooking, SLOTS, type LibraryBooking } from "./policy.ts";
-import { LIBRARY_ROOM_BY_ID, type RoomCategory } from "./rooms.ts";
+import { type RoomCategory } from "./rooms.ts";
 
 /**
  * Understanding "book me a study room for two tomorrow at 3pm", and finding rooms that fit. Plain code, so the
@@ -18,6 +19,7 @@ export type RoomRequest = {
   /** Slots the student asked for. Empty means any time. */
   slots: number[];
   people: number | null;
+  invalidParty?: boolean;
   category: RoomCategory | null;
   /** What the request was understood as, in words the student can check. */
   summary: string;
@@ -25,7 +27,7 @@ export type RoomRequest = {
 
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
-export function parseRoomRequest(text: string, now: Date = DEMO_NOW): RoomRequest {
+export function parseRoomRequest(text: string, now: Date = DEMO_NOW, confirmedParty?: string): RoomRequest {
   const t = normalizeSpokenClock(text.toLowerCase());
   const roomId = text.match(/\b[NSEW]\d{3}\b/i)?.[0].toUpperCase();
   const isRoomRequest = !isMyBookingsQuery(text) && /\b(study|library|silent|quiet|discussion|group|success|meeting)\s+rooms?\b/.test(t) && /\b(book|reserve|find|need|get|any|available|free|want|looking|show|can i|could i)\b/.test(t);
@@ -59,7 +61,9 @@ export function parseRoomRequest(text: string, now: Date = DEMO_NOW): RoomReques
   const raw = num ? num[1] ?? num[2] ?? num[3] : undefined;
   if (raw) people = Number(raw) || NUMBER_WORDS[raw] || null;
   else if (/\b(alone|solo|myself|by myself)\b/.test(t)) people = 1;
-  if (people !== null && (people < 1 || people > 10)) people = null;
+  const count = confirmedParty ?? explicitParty(text);
+  const invalidParty = count !== undefined && !validParty(count);
+  if (count !== undefined) people = invalidParty ? null : Number(count);
 
   let category: RoomCategory | null = null;
   if (/\b(silent|quiet|alone|solo)\b/.test(t)) category = "silent";
@@ -68,15 +72,10 @@ export function parseRoomRequest(text: string, now: Date = DEMO_NOW): RoomReques
 
   const when = `${new Date(`${date}T12:00:00+08:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" })}`;
   const at = slots.length === 1 ? `at ${SLOTS[slots[0]].start}` : slots.length > 1 ? `between ${SLOTS[slots[0]].start} and ${SLOTS[slots[slots.length - 1]].end}` : "at any time";
-  return { isRoomRequest, ...(roomId ? { roomId } : {}), date, slots, people, category, summary: `${when}, ${at}${people ? `, for ${people}` : ""}${category ? `, ${category} room` : ""}` };
+  return { isRoomRequest, ...(roomId ? { roomId } : {}), date, slots, people, category, ...(invalidParty ? { invalidParty } : {}), summary: `${when}, ${at}${people ? `, for ${people}` : ""}${category ? `, ${category} room` : ""}` };
 }
 
-export type RoomOption = { roomId: string; date: string; slot: number };
-
-const fits = (roomId: string, people: number | null) => {
-  const r = LIBRARY_ROOM_BY_ID[roomId];
-  return people === null || (people <= r.capacity && (r.minPax ?? 1) <= people);
-};
+export type RoomOption = { roomId: string; date: string; slot: number; people?: number };
 
 /** Free rooms that fit, best first: the smallest room that holds everyone, nearest the time asked for. */
 export function searchRooms(day: LibraryDay, query: { slots: number[]; people: number | null; category: RoomCategory | null }, bookings: readonly LibraryBooking[], now: Date = DEMO_NOW, limit = 4): RoomOption[] {
@@ -84,10 +83,9 @@ export function searchRooms(day: LibraryDay, query: { slots: number[]; people: n
   const options: (RoomOption & { score: number })[] = [];
   for (const room of day.rooms) {
     if (query.category && room.category !== query.category) continue;
-    if (!fits(room.id, query.people)) continue;
     for (const slot of SLOTS.map((s) => s.index)) {
       if (room.slots[slot]?.status !== "available") continue;
-      if (!checkBooking({ roomId: room.id, date: day.date, slot }, bookings, now).ok) continue;
+      if (!checkBooking({ roomId: room.id, date: day.date, slot, people: query.people ?? undefined }, bookings, now).ok) continue;
       const near = query.slots.length ? Math.min(...query.slots.map((s) => Math.abs(s - slot))) : 0;
       if (query.slots.length && !wanted.includes(slot) && near > 1) continue; // never wander more than one slot from what was asked
       options.push({ roomId: room.id, date: day.date, slot, score: near * 100 + (room.capacity - (query.people ?? 1)) * 3 + (room.category === "silent" ? 0 : 1) });
@@ -97,7 +95,7 @@ export function searchRooms(day: LibraryDay, query: { slots: number[]; people: n
   // offer a spread of rooms rather than four slots of the same room
   const seen = new Set<string>();
   const spread: RoomOption[] = [];
-  for (const o of options) { if (seen.has(o.roomId)) continue; seen.add(o.roomId); spread.push({ roomId: o.roomId, date: o.date, slot: o.slot }); if (spread.length >= limit) break; }
+  for (const o of options) { if (seen.has(o.roomId)) continue; seen.add(o.roomId); spread.push({ roomId: o.roomId, date: o.date, slot: o.slot, ...(query.people !== null ? { people: query.people } : {}) }); if (spread.length >= limit) break; }
   return spread;
 }
 
@@ -108,10 +106,11 @@ export function searchRooms(day: LibraryDay, query: { slots: number[]; people: n
  */
 export async function findRooms(
   getDay: (date: string) => Promise<LibraryDay>,
-  request: Pick<RoomRequest, "roomId" | "date" | "slots" | "people" | "category">,
+  request: Pick<RoomRequest, "roomId" | "date" | "slots" | "people" | "category" | "invalidParty">,
   bookings: readonly LibraryBooking[],
   now: Date = DEMO_NOW,
 ): Promise<{ options: RoomOption[]; alternatives: boolean; reason?: string }> {
+  if (request.invalidParty || (request.people !== null && !validParty(request.people))) return { options: [], alternatives: false };
   const first = await getDay(request.date);
   if (request.roomId) {
     const room = first.rooms.find(r => r.id === request.roomId);

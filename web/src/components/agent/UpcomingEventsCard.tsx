@@ -18,7 +18,7 @@ export function UpcomingEventsCard({ eventIds, historical }: { eventIds: string[
     <section aria-label="Upcoming campus events" className="overflow-hidden rounded-2xl bg-surface">
       <div className="px-3.5 py-3">
         <h3 className="text-[0.95rem] font-semibold text-label">Upcoming campus events</h3>
-        <p className="t-caption mt-0.5">Fictional demo events as of 23 November 2026.</p>
+        <p className="t-caption mt-0.5">Simulated events as of 23 November 2026.</p>
       </div>
       <ul className="divide-y divide-sep border-t border-sep">
         {events.map(event => {

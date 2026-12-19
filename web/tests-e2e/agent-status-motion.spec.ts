@@ -200,7 +200,7 @@ async function exerciseRealPhaseTransitions(
     win.__endAgentStream();
   });
 
-  await expect(assistant.getByRole("button", { name: /Execution trace:/ })).toBeVisible();
+  await expect(assistant.getByRole("button", { name: /Used 2 tools/ })).toBeVisible();
   await expect(assistant.getByText("Quiz 3: Boolean Algebra")).toBeVisible();
   await expect(processingRegion).toHaveCount(0);
   await expect(beamWrapper).toHaveCount(0);
