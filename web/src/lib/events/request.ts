@@ -107,11 +107,16 @@ export function parseTimes(t: string): { start: string; end: string } {
   return { start: "", end: "" };
 }
 
-function parseName(text: string): string {
-  const quoted = text.match(/["“]([^"”]{3,80})["”]/);
+export function explicitEventName(text: string): string {
+  const quoted = text.match(/["“]([^"”]{3,80})["”]/) ?? text.match(/(?:^|\s)['‘]([^'’\n]{3,80})['’](?=\s|[.,!?]|$)/);
   if (quoted) return quoted[1].trim();
   const called = text.match(/\b(?:called|named|titled)\s+(.{3,70}?)(?=\s+(?:on|from|at|for|with|in)\b|[,.;]|$)/i);
-  if (called) return called[1].trim();
+  return called?.[1].trim() ?? "";
+}
+
+function parseName(text: string): string {
+  const explicit = explicitEventName(text);
+  if (explicit) return explicit;
   const ours = text.match(/\bfor\s+(?:our|the|my)\s+(.{3,70}?)(?=\s+(?:on|from|at|for|with|in|this|next)\b|[,.;]|$)/i);
   const candidate = ours?.[1].trim() ?? "";
   if (!candidate || /^(club|society|committee|event|activity|activities|club event|society event|event day|programme|program)$/i.test(candidate)) return "";
@@ -123,7 +128,7 @@ function parseOrganisers(t: string): string {
   return hits.map((c) => c.name).slice(0, 2).join(" and ");
 }
 
-export function parseEventRequest(text: string, now: Date = DEMO_NOW): EventRequest {
+export function parseEventRequest(text: string, now: Date = DEMO_NOW, spokenTitle = ""): EventRequest {
   const t = text.toLowerCase().replace(/\s+/g, " ");
   const items = parseItems(t);
   const codes = [...text.toUpperCase().matchAll(/\b([AB]\d-(?:G\d{2}|B\d{2}(?:-\d)?|\d{3}))\b/g)].map((m) => m[1]).filter((id) => VENUE_BY_ID[id]);
@@ -137,7 +142,7 @@ export function parseEventRequest(text: string, now: Date = DEMO_NOW): EventRequ
   const people = t.match(/\b(\d{1,3})\s*(?:people|pax|participants|students|attendees|members|persons|guests|audience)\b/);
   const date = parseDate(t, now);
   const { start, end } = parseTimes(t);
-  const name = parseName(text);
+  const name = spokenTitle || parseName(text);
   const namedClub = text.match(/\b(?:our|the|my)\s+([\w&-]+(?:\s+[\w&-]+){0,4}\s+(?:club|society|guild|corps))\b/i);
   const organisers = parseOrganisers(t) || namedClub?.[1] || "";
   const participants = people ? Number(people[1]) : 0;

@@ -386,3 +386,19 @@ it("preserves spoken afternoon hours for library alternatives and club drafts", 
   const event = parseEventRequest("Prepare an application for my Cybersecurity Club workshop on December 10th from 4:00 p.m. to 8:00 p.m. for 50 people, two classrooms and 30 plastic chairs");
   assert.deepEqual([event.start, event.end, event.organisers], ["16:00", "20:00", "Cybersecurity Club"]);
 });
+
+it("keeps the spoken workshop title when Live rewrites the tool argument", async () => {
+  const details = " on December 10th from 4 to 8 PM for 50 people, two classrooms and 30 plastic chairs";
+  const prompt = "Draft an application for the Running Club's workshop 'Race Safety'" + details;
+  const run = createDemoExecutor({ prompt, context: sanitizeDemoContext({}), apiKey: "", model: "test" });
+  for (const request of [prompt, "Prepare a Running Club workshop" + details]) {
+    const result = await run("prepare_event_application", { request });
+    assert.equal(result.card?.kind, "event");
+    assert.equal(result.card.draft.name, "Race Safety");
+    assert.equal(result.card.draft.organisers, "Running Club");
+    assert.ok(!result.card.missing.includes("the event name"));
+    assert.equal((result.value as { submitted: boolean }).submitted, false);
+  }
+  assert.equal(parseEventRequest("Prepare the Running Club’s workshop ‘Race Safety’" + details).name, "Race Safety");
+  assert.equal(parseEventRequest("Prepare the Running Club's workshop" + details).name, "");
+});
