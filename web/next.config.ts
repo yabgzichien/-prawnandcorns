@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   env: {
-    NEXT_PUBLIC_LOCAL_TOUR: process.env.NODE_ENV === "development" && existsSync("public/local-tour/viewer.html") &&
+    NEXT_PUBLIC_SILENT_TOUR: existsSync("public/local-tour/silent-room.html") ? "yes" : "no",
+    NEXT_PUBLIC_LOCAL_TOUR: existsSync("public/local-tour/viewer.html") &&
       Array.from({length: 39}, (_, i) => existsSync(`public/local-tour/${i}.jpg`)).every(Boolean) ? "yes" : "no",
   },
   async headers() {

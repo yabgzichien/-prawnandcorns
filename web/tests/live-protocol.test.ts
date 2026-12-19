@@ -120,3 +120,22 @@ test("room consent rejects short names even when the model approves them", () =>
   assert.equal(roomDecision("Yeah. Please.", { ...approve, decision: "unclear" }), "unclear");
   assert.equal(roomDecision("好的", { decision: "approve", reply: "好的" }), "approve");
 });
+
+test("the N206 photo is an exact match only for N206 and stays inside the silent room category", async () => {
+  const { silentRoomPreview, hasSilentTour } = await import("../src/lib/live-tour.ts");
+  const setup = liveSetup("test");
+  const screen = setup.tools[0].functionDeclarations.find(fn => fn.name === "control_screen");
+  const properties = screen?.parameters?.properties;
+  assert.ok(properties && "action" in properties);
+  assert.equal(properties.action?.enum.includes("tour_silent_study"), hasSilentTour);
+  for (const room of ["S221", "N215", "N200", "W241", "SSR1", "A3-601", "N2050"]) assert.equal(silentRoomPreview(room), undefined);
+  for (let i = 201; i <= 214; i++) {
+    const preview = silentRoomPreview("N " + i);
+    if (!hasSilentTour) assert.equal(preview, undefined);
+    else {
+      assert.equal(preview?.id, "N" + i);
+      assert.equal(preview?.exact, i === 206);
+      if (i !== 206) assert.match(preview!.label, /Same room type, photo of N206/);
+    }
+  }
+});

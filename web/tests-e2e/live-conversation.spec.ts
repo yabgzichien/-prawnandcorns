@@ -11,7 +11,7 @@ async function openAssistant(page: Page) {
   await showAssistant(page);
 }
 
-test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] }, permissions: ["microphone"] });
+test.use({ ...(process.env.TEST_LOCAL_TOUR === "1" ? {channel:"chromium"} : {}), launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] }, permissions: ["microphone"] });
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/agent", route => route.fulfill({ json: { configured: false, data: "fictional_demo" } }));
   await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
@@ -1052,4 +1052,63 @@ test("Live plans a new Moodle assignment and revises before saving", async ({ pa
   send({ serverContent: { outputTranscription: { text: responses.approved.feedback }, turnComplete: true } });
   await expect(page.getByRole("status").filter({ hasText: "Study sessions confirmed" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("confirmed.png") });
+});
+
+test.describe("A3 voice panorama", () => {
+  test.skip(process.env.TEST_LOCAL_TOUR !== "1", "Requires the local scene export");
+  for (const width of [1440,390]) test("tour controls and return to the same call at " + width, async ({page}, info) => {
+    test.setTimeout(110000);
+    await page.setViewportSize({width,height:width===390?844:900});
+    await page.emulateMedia({reducedMotion:width===390?"reduce":"no-preference"});
+    // Keep local Fast Refresh rebuilds from interrupting this long-running call.
+    await page.routeWebSocket(/\/_next\/(?:webpack-)?hmr/, ws => {
+      const server = ws.connectToServer();
+      server.onMessage(data => {
+        if (typeof data === "string" && /"type":"(?:reloadPage|turbopack-message|serverComponentChanges)"/.test(data)) return;
+        ws.send(data);
+      });
+    });
+    const {responses,send}=await mockLiveTools(page);
+    await page.goto("/", { waitUntil:"domcontentloaded", timeout:60000 });
+    const live = page.getByRole("button", { name: "Open live conversation" });
+    await expect(async () => {
+      await showAssistant(page);
+      await expect(live).toBeVisible({ timeout: 2500 });
+    }).toPass({timeout:45000});
+    await live.click();
+    await expect.poll(()=>responses.schedule?.classes,{timeout:15000}).toBeTruthy();
+    const command=(action:string)=>send({toolCall:{functionCalls:[{id:action,name:"control_screen",args:{action}}]}});
+    command("tour_a3_inside");
+    const dialog=page.getByRole("dialog",{name:"Compass Live"});
+    const view=dialog.frameLocator("iframe");
+    await expect(view.locator("#loc")).toContainText("Learning Commons",{timeout:20000});
+    await expect(view.locator("#status")).toBeHidden();
+    const camera=()=>view.locator("canvas").evaluate("yaw");
+    const start=await camera();
+    if(width===390){
+      await expect(dialog.getByRole("button",{name:"Resume rotation"})).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(await camera()).toBe(start);
+      command("tour_resume");
+    }
+    await expect.poll(camera).not.toBe(start);
+    await page.screenshot({path:info.outputPath("commons.png")});
+    await view.locator("canvas").click({position:{x:110,y:260},force:true});
+    await expect(dialog.getByRole("button",{name:"Resume rotation"})).toBeVisible();
+    const stopped=await camera();
+    await page.waitForTimeout(350);
+    expect(await camera()).toBe(stopped);
+    await dialog.getByRole("button",{name:"Resume rotation"}).click();
+    await expect.poll(camera).not.toBe(stopped);
+    command("tour_pause");
+    await expect(dialog.getByRole("button",{name:"Resume rotation"})).toBeVisible();
+    command("tour_a3_discussion");
+    await expect(view.locator("#loc")).toContainText("discussion room",{timeout:15000});
+    await expect(view.locator("#status")).toBeHidden();
+    await page.screenshot({path:info.outputPath("discussion.png")});
+    command("tour_close");
+    await expect(dialog.locator("iframe")).toHaveCount(0);
+    await expect(dialog.getByRole("button",{name:"End call"})).toBeVisible();
+    await dialog.getByRole("button",{name:"End call"}).click();
+  });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { CampusTour } from "@/components/map/CampusTour";
 import { useBookingClock } from "@/lib/library/useBookingClock";
 
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +60,7 @@ export function LibraryWorkspace({ task }: { task: LibraryTask }) {
     <PageHeader title="Review room" sub="Library booking" />
     <section className="card space-y-4 p-4 sm:p-6" aria-label="Library booking workspace">
       <div><h2 className="t-title">{room.name}</h2><p className="t-sub flex items-center gap-1"><MapPin size={15} /> A3 Library, {whereIs(room)}</p></div>
+      <CampusTour from="booking" room={room.id} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm"><dt className="text-label-2">Date</dt><dd className="font-medium">{selection.date}</dd><dt className="text-label-2">Time</dt><dd className="font-medium">{SLOTS[selection.slot].start} to {SLOTS[selection.slot].end}</dd><dt className="text-label-2">Capacity</dt><dd>Up to {room.capacity} people</dd></dl>
       <details><summary className="press cursor-pointer py-2 text-sm font-medium text-accent">Room location</summary><RoomLocator roomId={room.id} /></details>
       {booked ? <p role="status" className="flex items-center gap-2 text-green"><Check size={18} /> Booked in this browser</p> : <>

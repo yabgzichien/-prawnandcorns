@@ -1,5 +1,6 @@
 "use client";
 
+import { CampusTour } from "@/components/map/CampusTour";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createWorkspaceTask } from "@/lib/workspace-task";
@@ -38,6 +39,7 @@ export function RoomsCard({ card, onNavigate, historical, conversationId }: { ca
                   <span className="inline-block">{SLOTS[o.slot].start} to {SLOTS[o.slot].end}</span>
                 </p>
                 <p className="t-caption mt-1">A3 Library, {whereIs(room)}<br />Up to {room.capacity} people</p>
+                <CampusTour from="booking" room={room.id} />
               </div>
               <div className="flex flex-wrap gap-2 pb-1 [&>.btn]:min-h-11! [&>.btn]:grow [&>.btn]:px-2.5!">
                 {conversationId ? <button type="button" className="press btn btn-sm btn-plain" onClick={() => open(o)}><MapPin size={14} /> Review room</button> : <Link href={link} onClick={onNavigate} className="press btn btn-sm btn-plain"><MapPin size={14} /> Map</Link>}

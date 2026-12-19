@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Compass panorama release candidate
+
+- Integrated campus and silent room previews on d012bd5 in an isolated release directory. next.config.ts checks for complete assets at build time. public/local-tour contains the viewer, 39 JPEGs and the N206 viewer. Updated import scripts, Live protocol, client, agent, booking and library UI and focused tests. Use the selected booking for follow-up previews. Only N206 has an exact silent room photo.
+- Copy check and production build passed with existing xr-overlay CSS warnings. Unit tests passed 820 with 3 skips, enabled Live checks passed 16, lint reported 9 warnings and no errors. 13 targeted Chromium production build tests passed at desktop and mobile sizes with simulated voice tools. No full browser suite, physical phone, human microphone or production verification yet.
+
 ### 2026-12-19 Recognize spoken building codes during Live directions
 
 - Added campus pronunciation hints in live-protocol and mapped spoken codes in navigation/route. LY tree, V6 and V1 resolve to LY3, D6 and B1. D1 remains separate. Raw approval transcripts are unchanged.

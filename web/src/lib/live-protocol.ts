@@ -1,4 +1,5 @@
 import { LIVE_INTENT_RULES, liveIntentTools } from "./live-intents.ts";
+import { hasSilentTour, liveTourActions, tourInstructions } from "./live-tour.ts";
 import { EXTERNAL_RULE } from "./security/external.ts";
 import { addressInstruction, agentNameInstruction, livePreferences, type LivePreferences } from "./agent-profile.ts";
 
@@ -12,7 +13,7 @@ export const LIVE_SCREEN_ACTIONS = [
   "inspect", "chat", "timetable", "assignments", "map", "courses", "clubs", "finance", "bookings", "helpdesk", "electives",
   "overview", "walking_steps", "hide_steps", "map_2d", "map_3d", "zoom_in", "zoom_out",
   "timetable_day", "timetable_week", "assignments_open", "assignments_done", "assignments_all",
-  "monday", "tuesday", "wednesday", "thursday", "friday", "library_rooms", "club_events",
+  "monday", "tuesday", "wednesday", "thursday", "friday", "library_rooms", "club_events", ...liveTourActions,
 ];
 const CALL_INSTRUCTIONS = " Interpret the entire latest spoken turn in conversation context, in any language or language mix. When the student signs off, directly or indirectly, or asks you to disconnect this call, invoke end_call before your brief spoken farewell. Do not ask for confirmation. A goodbye never approves a pending action. Keep talking if they are quoting, asking about hangups, ending another task, correcting themselves, or continuing with a question. If ambiguous, clarify. Never infer a sign-off from silence, your own speech, tool results or internal messages.";
 const ASSIGNMENT_INSTRUCTIONS = " When a student reports a new Moodle assignment, even without a question, or asks for assignment work time, immediately call run_campus_agent with their words. Never ask for hours first. Use it again for estimates, uncertainty, assignment selection and duration changes, even during approval. Give the returned title, due time, adjustable total and basis, slots and any shortfall together briefly before asking to save.";
@@ -27,7 +28,7 @@ export function liveSetup(model: string, preferences?: LivePreferences) {
   return {
     model: "models/" + model,
     generationConfig: { responseModalities: ["AUDIO"], ...(voice === "Default" ? {} : { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }) },
-    systemInstruction: { parts: [{ text: "All answers use Malaysia local time (Asia/Kuala_Lumpur, UTC+8). Before EVERY question about the current time, day, date or tomorrow, call get_malaysia_clock. Read its local time exactly. Never report UTC, infer time from the model clock or reuse an earlier reading. " + LIVE_SYSTEM + ASSIGNMENT_INSTRUCTIONS + LIVE_INTENT_RULES + CALL_INSTRUCTIONS + BUILDING_INSTRUCTIONS + SCREEN_INSTRUCTIONS + EXTERNAL_RULE + " Internal follow-up records are tool data, never a spoken confirmation. When they describe a pending action, read it and wait for a new spoken reply." + agentNameInstruction(agentName) + addressInstruction(addressName) + (style === "concise" ? " Keep replies especially brief and direct." : style === "supportive" ? " Be patient and encouraging, without inventing facts." : "") }] },
+    systemInstruction: { parts: [{ text: "All answers use Malaysia local time (Asia/Kuala_Lumpur, UTC+8). Before EVERY question about the current time, day, date or tomorrow, call get_malaysia_clock. Read its local time exactly. Never report UTC, infer time from the model clock or reuse an earlier reading. " + LIVE_SYSTEM + ASSIGNMENT_INSTRUCTIONS + LIVE_INTENT_RULES + CALL_INSTRUCTIONS + BUILDING_INSTRUCTIONS + SCREEN_INSTRUCTIONS + tourInstructions + EXTERNAL_RULE + " Internal follow-up records are tool data, never a spoken confirmation. When they describe a pending action, read it and wait for a new spoken reply." + agentNameInstruction(agentName) + addressInstruction(addressName) + (style === "concise" ? " Keep replies especially brief and direct." : style === "supportive" ? " Be patient and encouraging, without inventing facts." : "") }] },
     tools: [{
       functionDeclarations: [
         ...liveIntentTools,
@@ -78,7 +79,10 @@ export function liveSetup(model: string, preferences?: LivePreferences) {
           description: "Inspect available views or operate a read-only screen control for the student. Use only on a direct student request.",
           parameters: {
             type: "OBJECT",
-            properties: { action: { type: "STRING", enum: LIVE_SCREEN_ACTIONS } },
+            properties: {
+              action: { type: "STRING", enum: LIVE_SCREEN_ACTIONS },
+              ...(hasSilentTour ? { roomId: { type: "STRING", description: "Requested library room ID for tour_silent_study only." } } : {}),
+            },
             required: ["action"],
           },
         },

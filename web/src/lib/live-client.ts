@@ -1,4 +1,5 @@
 import { repeatsRoomSwap } from "./library/live";
+import { hasSilentTour, silentRoomPreview } from "./live-tour";
 import { modelJSON } from "./security/external.ts";
 import type { RoomOption } from "./library/search";
 import type { LivePreferences } from "./agent-profile";
@@ -41,7 +42,7 @@ export class LiveClient {
   private interrupted = false;
   private messages = Promise.resolve();
   private turn = 0;
-  private activeOffer?: { id: string; turn: number; tool: string; summary: string; repeated?: boolean };
+  private activeOffer?: { roomId?: string; previewing?: boolean; id: string; turn: number; tool: string; summary: string; repeated?: boolean };
   private get offer() { return this.activeOffer; }
   private set offer(next: typeof this.activeOffer) {
     this.activeOffer = next;
@@ -222,11 +223,25 @@ export class LiveClient {
               response = await this.callbacks.onTool?.(call.name, call.args, signal) ?? response;
             }
           } else {
-            const args = call.name === "run_campus_agent" || call.name === "find_live_rooms" ? { ...call.args, transcript: this.user.trim() } : call.args;
+            const screen = call.name === "control_screen" ? call.args?.action : undefined;
+            const preview = hasSilentTour && screen === "tour_silent_study";
+            const roomId = call.args?.roomId ?? offer?.roomId;
+            const args = call.name === "run_campus_agent" || call.name === "find_live_rooms" ? { ...call.args, transcript: this.user.trim() }
+              : preview ? { ...call.args, roomId } : call.args;
             response = await this.callbacks.onTool?.(call.name, args, signal) ?? response;
             const pending = (response as { pendingAction?: { actionId: string; summary: string } }).pendingAction;
             if (pending && !signal.aborted && turn === this.turn && !this.interrupted) {
-              this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary };
+              const bookingRoomId = (response as { bookingRoomId?: string }).bookingRoomId;
+              this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary,
+                roomId: bookingRoomId };
+            } else if (hasSilentTour && offer?.roomId && offer.turn === turn && this.turn === turn &&
+                !signal.aborted && !this.interrupted && !this.cancelledTools.has(offer.tool) &&
+                (response as {ok?: boolean}).ok &&
+                ((preview && silentRoomPreview(roomId)?.id === offer.roomId) ||
+                  (offer.previewing && ["tour_pause", "tour_resume", "tour_close"].includes(String(screen))))) {
+              // Only carry the same room proposal into a new confirmation turn. No booking is made here.
+              this.offer = { ...offer, turn: turn + 1, previewing: screen !== "tour_close", tool: call.id };
+              response = { ...response, pendingAction: { actionId: offer.id, summary: offer.summary } };
             }
           }
         } catch {

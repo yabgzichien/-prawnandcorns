@@ -178,6 +178,22 @@ for (const { width, normal } of [
   }
   expect(await turn("first", "Hello, can you help me to book a 205 for tomorrow?")).toMatch(/N205.*maintenance.*N202.*Sun.*20 Dec.*09:00.*11:00/i);
   await page.screenshot({path:testInfo.outputPath("proposal.png")});
+  if (process.env.TEST_LOCAL_TOUR === "1") {
+    send({ serverContent: { inputTranscription: { text: "Can I see the room before I book it?" } } });
+    send({ toolCall: { functionCalls: [{ id: "preview", name: "control_screen", args: { action: "tour_silent_study" } }] } });
+    await expect.poll(() => responses.preview?.pendingAction).toEqual(responses.first.pendingAction);
+    await expect(dialog.getByText(/N202 preview.*photo of N206/)).toBeVisible();
+    const frame = dialog.frameLocator("iframe");
+    await expect(frame.locator("h1")).toHaveText("N206");
+    await expect(frame.locator("#spin")).toBeHidden();
+    await dialog.getByRole("button", {name:"Resume rotation"}).click();
+    await expect.poll(() => frame.locator("canvas").evaluate("yaw")).not.toBe(90);
+    expect(await bookings()).toHaveLength(0);
+    await page.screenshot({path:testInfo.outputPath("same-type.png")});
+    send({ serverContent: { outputTranscription: { text: "This photo shows N206, the same room type. Book N202 for Sunday from 9 to 11?" }, turnComplete: true } });
+    await dialog.getByRole("button", {name:"Back to call"}).click();
+    await expect(dialog.locator(".live-call-proposal")).toContainText("N202");
+  }
   await turn("unclear", width === 1280 ? "Yashu" : "야수", "first", "approve");
   expect(responses.unclear.pendingAction).toEqual(responses.first.pendingAction);
   expect(await bookings()).toHaveLength(0);
