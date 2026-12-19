@@ -413,6 +413,10 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Enable N205 maintenance in the local demo library to rehearse unavailable rooms. Room changes retain the date and slot, recheck availability on approval and keep the original on failure. The alternative depends on availability.
 - Unit scenarios replay Monday afternoon using tests/fixture-clock.mjs. The clock tests run independently. Browser scenarios cover the eleven-turn call and Sunday rehearsal. Live audio requires an enabled deployment and an isolated browser profile.
 
+### 19 Dec 2026, Keep the workshop name in the Live draft
+
+- A single public Live call with the Running Club example showed a missing title after the model restated the workshop as 'Race Safety'. In events/request.ts and gemini-tools.ts, preserve explicit event names when tool arguments drop them. Recognize paired single quotes without treating a possessive as a title. No submission behavior changed.
+- Added a regression in events.test.ts using the spoken request and a second version without its title. Reproduced the misparsed name, then all 38 event tests passed. Copy checks passed. Full release checks and the public call retest are pending. Microphone input in rehearsals is synthesized.
 
 ### 19 Dec 2026, Integrate campus status, guided recovery and parallel workspace changes
 
