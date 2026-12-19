@@ -124,13 +124,16 @@ export class LiveTasks {
     // Only resolve an explicit, dated reservation. Comparisons keep their choice IDs.
     const spoken = text(a.transcript, 1200);
     const parsed = parseRoomRequest(spoken);
+    // A category search can have a spoken date even without a room number.
+    const relative = spoken.match(/\b(?:today|tomorrow)\b/gi);
+    const dated = parsed.isRoomRequest && relative?.length === 1 && !/\b(?:not|instead|except|or)\b/i.test(spoken);
     const named = parsed.isRoomRequest && parsed.roomId && /\b(book|reserve)\b/i.test(spoken)
       && /\b(today|tomorrow)\b/i.test(spoken) && !/\b(or|compare|list|options|show|instead|another|change|switch)\b/i.test(spoken);
     if (named && parsed.invalidParty) return problem(PARTY_ERROR);
     const { date, people, roomId, category, starts = [] } = named ? {
       ...a, roomId: parsed.roomId, date: parsed.date, people: parsed.people ?? a.people ?? 1,
       starts: parsed.slots.map(index => SLOTS[index].start), category: parsed.category ?? undefined,
-    } : a;
+    } : dated ? { ...a, date: parsed.date } : a;
     if (typeof people !== "number" || !validParty(people)) return problem(PARTY_ERROR);
     if (!isDate(date) || !bookableDates().includes(date))
       return problem("Check the group size and choose a date from " + bookableDates().join(", "));

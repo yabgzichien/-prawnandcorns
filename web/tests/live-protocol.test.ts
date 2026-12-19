@@ -139,3 +139,19 @@ test("the N206 photo is an exact match only for N206 and stays inside the silent
     }
   }
 });
+
+test("spoken save and repeated yes tolerate only complete affirmative variants", () => {
+  const reply = "Yeah, that works for me. Go ahead and save it.";
+  const approve = { decision: "approve", reply };
+  const heard = "Yeah, there that works for me. Go ahead and save it.";
+  assert.equal(spokenDecision(heard, approve), "approve");
+  for (const text of [heard + " Wait.", heard + " But only Monday.", "No. " + heard, "Go ahead and save it."]) {
+    assert.equal(spokenDecision(text, approve), "unclear");
+  }
+  assert.equal(spokenDecision(heard, { ...approve, cancel: true }), "unclear");
+  assert.equal(spokenDecision(heard, { ...approve, decision: "unclear" }), "unclear");
+  const yes = { decision: "approve", reply: "Yes." };
+  assert.equal(roomDecision("Yes, yes.", yes), "approve");
+  assert.equal(roomDecision("Yes, yes?", yes), "unclear");
+  assert.equal(roomDecision("Yes, yes, but later", yes), "unclear");
+});

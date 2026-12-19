@@ -1943,7 +1943,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       return [{ actionId, summary: action.summary }];
     });
     if (replace && proposals.length) voiceActions.current.delete(replace);
-    const pendingAction = proposals.length === 1 && voiceActions.current.size === 1 ? proposals[0] : undefined;
+    const pendingAction = proposals.length === 1 && (voiceActions.current.size === 1 || choice?.selected) ? proposals[0] : undefined;
     const places = actionCards.filter(card => card.kind === "room");
     if (!proposals.length && places.length === 1) {
       const preview = voiceMapPreview(places[0]);

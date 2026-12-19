@@ -1124,3 +1124,67 @@ test.describe("A3 voice panorama", () => {
     await dialog.getByRole("button",{name:"End call"}).click();
   });
 });
+
+for (const room of [false, true]) test("Sunday slides with " + (room ? "a separate room request" : "spoken consent"), async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date("2026-12-20T00:30:00+08:00"));
+  const { responses, ask, send } = await mockLiveTools(page);
+  await openAssistant(page);
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  await expect.poll(() => responses.schedule?.classes).toBeTruthy();
+  const input = (text: string) => send({ serverContent: { inputTranscription: { text } } });
+  const end = (text: string, interrupted = false) => send({ serverContent: { outputTranscription: { text }, interrupted, turnComplete: true } });
+  const call = async (id: string, name: string, args: object) => {
+    send({ toolCall: { functionCalls: [{ id, name, args }] } });
+    await expect.poll(() => responses[id]).toBeTruthy();
+    return responses[id];
+  };
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}"));
+  const request = "Oh, that's tomorrow. Can you find me some time to work on those slides and add it into my schedule?";
+  input(request);
+  ask("slides", request);
+  await expect.poll(() => responses.slides?.pendingAction, { timeout: 15000 }).toBeTruthy();
+  const slides = responses.slides.pendingAction as { actionId: string; summary: string };
+  expect(slides.summary).toMatch(/180 minutes.*09:00 to 11:00.*09:00 to 10:00/);
+  end(slides.summary + " Shall I add that?");
+  if (!room) {
+    input("Yeah, there that works for me. Go ahead and save it.");
+    const result = await call("save", "confirm_campus_action", { actionId: slides.actionId, decision: "approve", reply: "Yeah, that works for me. Go ahead and save it." });
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    end(String(result.feedback));
+    await expect(page.getByLabel("Saved on this day")).toContainText("Group Presentation Slides");
+    await page.screenshot({ path: info.outputPath("slides.png") });
+    expect((await saved()).studySessions).toHaveLength(2);
+    return;
+  }
+  input("It's okay. Actually, I would like to work on my slide in the library. Can you maybe book a silent study room for two people tomorrow at 5:00 p.m.?");
+  const search = await call("search", "find_live_rooms", { people: 2, category: "silent", date: "2026-12-20", starts: ["17:00"] });
+  const [option] = search.availableRooms as { date: string; optionId: string }[];
+  expect(option.date).toBe("2026-12-21");
+  end("Which room?", true);
+  input("Just randomly pick one.");
+  const choice = await call("choice", "choose_live_room", { optionId: option.optionId });
+  await page.screenshot({ path: info.outputPath("choice.png") });
+  expect(choice.pendingAction, JSON.stringify(choice)).toBeTruthy();
+  const { actionId, summary } = choice.pendingAction as { actionId: string; summary: string };
+  end(summary + " Is that okay?", true);
+  input("Yes, please.");
+  const review = await call("reviewInterrupted", "confirm_campus_action", { actionId, decision: "approve", reply: "Yes, please." });
+  expect(review.pendingAction).toEqual(choice.pendingAction);
+  expect((await saved()).bookings ?? []).toHaveLength(0);
+  end(summary + " Shall I book it?");
+  input("Yes, yes.");
+  const booked = await call("book", "confirm_campus_action", { actionId, decision: "approve", reply: "Yes, yes." });
+  expect(booked.ok, JSON.stringify(booked)).toBe(true);
+  expect((await saved()).bookings).toMatchObject([{ date: "2026-12-21", roomId: "N201" }]);
+  expect((await saved()).studySessions ?? []).toHaveLength(0);
+  end(String(booked.feedback));
+  await page.getByRole("button", { name: "Expand voice call" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Room N201 booked" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("booked.png") });
+  input("Yes.");
+  const replay = await call("replay", "confirm_campus_action", { actionId, decision: "approve", reply: "Yes." });
+  expect(replay.ok).toBe(false);
+  expect(replay.pendingAction).toBeUndefined();
+  expect((await saved()).bookings).toHaveLength(1);
+  expect((await saved()).studySessions ?? []).toHaveLength(0);
+});
