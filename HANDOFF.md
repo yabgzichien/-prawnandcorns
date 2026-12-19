@@ -407,6 +407,9 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 2026-12-19 Room confirmation speech checks
+
+- Production audio revealed that a name could be interpreted as consent even when transcribed as an unrelated word. Guard short room confirmations separately and preserve the pending action on uncertainty. Tests include both transcriptions of the unclear second turn and complete polite confirmations.
 ### 19 Dec 2026, Integrate contextual Live actions with main
 
 - Kept saved booking checks for switches, assignment estimates and the Malaysia clock. Live selects returned room options by ID. An assignment revision replaces the matching proposal while other tasks stay pending. The timetable tool uses the dates already shifted by nextWeek.

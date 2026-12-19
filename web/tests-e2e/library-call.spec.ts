@@ -175,7 +175,7 @@ for (const { width, normal } of [
   }
   expect(await turn("first", "Hello, can you help me to book a 205 for tomorrow?")).toMatch(/N205.*maintenance.*N202.*Sun.*20 Dec.*09:00.*11:00/i);
   await page.screenshot({path:testInfo.outputPath("proposal.png")});
-  await turn("unclear", "Yashu", "first", "unclear");
+  await turn("unclear", width === 1280 ? "Yashu" : "야수", "first", "approve");
   expect(responses.unclear.pendingAction).toEqual(responses.first.pendingAction);
   expect(await bookings()).toHaveLength(0);
   await turn("yes", "Yes. Please.", "unclear");
@@ -191,7 +191,8 @@ for (const { width, normal } of [
       text: "Right, should I switch from room N202 to N203 tomorrow at 9 AM?"
     }, turnComplete: true } });
   } else {
-    expect(await turn("again", repeat)).toMatch(/N202.*N203/);
+    await turn("again", repeat, "another", "approve");
+    expect(responses.again.pendingAction).toEqual(responses.another.pendingAction);
   }
   expect(await bookings()).toMatchObject(original);
   await turn("change", "Yeah, sure.", width === 1280 ? "another" : "again");

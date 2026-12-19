@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spokenDecision, appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
+import { roomDecision, spokenDecision, appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
 
 test("Live uses only a direct Gemini credential and leaves OpenRouter independent", () => {
   assert.equal(liveKey({ OPENROUTER_API_KEY: "router" }), "");
@@ -107,4 +107,16 @@ test("Live can inspect and navigate the screen without permission to click arbit
   const actions = properties.action?.enum ?? [];
   for (const action of ["inspect", "overview", "walking_steps", "timetable", "assignments", "map_3d"]) assert.ok(actions.includes(action));
   for (const action of ["click", "submit", "cancel_booking", "save", "location", "camera"]) assert.ok(!actions.includes(action));
+});
+
+test("room consent rejects short names even when the model approves them", () => {
+  for (const reply of ["야수", "Yashu", "Ya shu", "Alex", "Yes?", "Just help me to change to another classroom", "Yes but tomorrow", "换一间吧"]) {
+    assert.equal(roomDecision(reply, { decision: "approve", reply }), "unclear");
+  }
+  const approve = { decision: "approve", reply: "Yes, please." };
+  assert.equal(roomDecision("Yeah. Please.", approve), "approve");
+  assert.equal(roomDecision("Yeah. Please, but later.", approve), "unclear");
+  assert.equal(roomDecision("Yeah. Please.", { ...approve, cancel: true }), "unclear");
+  assert.equal(roomDecision("Yeah. Please.", { ...approve, decision: "unclear" }), "unclear");
+  assert.equal(roomDecision("好的", { decision: "approve", reply: "好的" }), "approve");
 });
