@@ -65,3 +65,26 @@ test("only a question repeating the same swap can retain its proposal", () => {
   assert.equal(repeats(user + " Tomorrow afternoon.", question), false);
   assert.equal(repeats(user + " At 3pm.", question), false);
 });
+
+import { sanitizeBookings } from "../src/lib/library/policy.ts";
+
+test("ordinary reservations retain party and slot through lookup, even with another booking", async () => {
+  const now = new Date("2026-12-19T10:45:00+08:00");
+  const world = buildWorld([], now);
+  const load = async (date: string) => libraryRooms(world, date)!;
+  const bookings = sanitizeBookings([
+    { roomId: "E231", date: "2026-12-20", slot: 2, people: 4 },
+    { roomId: "S221", date: "2026-12-21", slot: 1, people: 2 },
+  ]);
+  const [recent, other] = bookings;
+  const swap = (text: string, id?: string) => roomChange(text, bookings, id, load, now);
+  const result = await swap("Okay, I changed my mind. I want to change to another room. Can you help me with that?", recent.id);
+  assert.equal(result.option?.people, 4);
+  assert.equal(result.option?.slot, 2);
+  assert.notEqual(result.option?.roomId, recent.roomId);
+  assert.equal((await swap("Switch to N201", recent.id)).option, undefined);
+  assert.equal((await swap("Move my booking for the day after tomorrow")).original, other);
+  assert.equal((await swap("Switch from S221", recent.id)).original, other);
+  assert.equal((await swap("Somewhere else please")).option, undefined);
+  assert.equal((await swap("Somewhere else please", "removed")).option, undefined);
+});
