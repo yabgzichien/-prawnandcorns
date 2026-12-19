@@ -51,7 +51,6 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
   useEffect(() => { campusTool.current = onCampusTool; }, [onCampusTool]);
   const [booking, setBooking] = useState<RoomOption>();
   const [proposal, setProposal] = useState("");
-  const [canReply, setCanReply] = useState(false);
   const [receipt, setReceipt] = useState("");
   const client = useRef<LiveClient | null>(null);
   const turns = useRef<LiveTurn[]>([]);
@@ -140,10 +139,7 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
           if (pendingTools.current === 0) setToolBusy(false);
         }
       },
-      onOffer: (summary, ready) => {
-        setProposal(summary);
-        setCanReply(ready);
-      },
+      onOffer: setProposal,
       onResult: (message, room) => {
         setBooking(room);
         setReceipt(message);
@@ -287,7 +283,6 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
         {configured === false && <p className="live-call-notice" role="alert">{deploymentDisabled ? "Voice calling is not enabled on this deployment. You can still use text chat." : "Voice is unavailable. Close this window to continue in text chat."}</p>}
         {proposal && busy ? <div className="live-call-proposal" role="status" aria-atomic="true">
           <strong>{proposal}</strong>
-          <p>{muted ? "Unmute to reply" : canReply ? 'Say “yes” to confirm or “no” to cancel' : "Wait for Compass to finish asking"}</p>
         </div> : booking ? <BookingReceipt booking={booking} /> : receipt && <p className="live-call-notice" role="status">{receipt}</p>}
         {notice && <p className="live-call-notice" role="alert">{notice}</p>}
         {activeQuestion && !editing && <GuidedQuestionCard key={activeQuestion.id} flow={activeQuestion.flow} disabled={toolBusy} onComplete={answers => void submitQuestion(answers)} />}

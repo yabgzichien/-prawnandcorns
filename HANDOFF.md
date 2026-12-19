@@ -412,6 +412,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - MapView.tsx, NavigationPanel.tsx, CampusCanvas.tsx and globals.css keep GPS activation in the route panel until a location is available. The walking view hides unrelated class pins, uses travel-up for orientation and fits the path after measuring the canvas. The wide toolbar uses one row. Short phones can scroll the route panel.
 - Updated docs/ux/DECISIONS.md and walking-navigation.spec.ts. Seven 2D map unit tests and five focused Chromium scenarios passed locally, including the A1 to A3 preview, GPS follow, full screen and travel direction. Tested 320, 390 and 1440 CSS pixels. Two unrelated campus timeouts passed on retry. No physical GPS, Safari, full browser suite or 3D hardware check.
 
+### 19 Dec 2026, Natural confirmation in Live without reply instructions
+
+- Updated live-protocol.ts, live-client.ts and LiveConversation.tsx. Live classifies the complete spoken response to the current proposal. The client checks the quoted transcript, action and turn before execution. Unclear replies get a follow-up. The proposal shows the action summary alone and successful bookings retain a receipt.
+- Updated live-protocol.test.ts and live-conversation.spec.ts for natural consent, refusal, clarification, replay and summary-only display. Copy checks passed, 769 unit tests passed with 3 opt-in cases skipped, and lint had 9 warnings and no errors. Production build and browser checks were pending at branch preparation. Physical microphone and venue audio remain unverified.
+
 ### 19 Dec 2026, Room results in narrow desktop chats
 
 - RoomsCard.tsx uses its own container width to stack actions below the room details in the Bookings split pane and side panel. AgentPanel.tsx keeps room replies beside their cards by moving response controls below the results. The jump button now sits in the avatar gutter. AssistantDock.tsx clears mobile navigation, which intercepted the send button during the review flow.

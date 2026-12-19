@@ -599,11 +599,11 @@ test("voice call minimizes to corner pill on map directions and books a library 
     });
   });
   const ask = (id: string, request: string) => send({ toolCall: { functionCalls: [{ id, name: "run_campus_agent", args: { request } }] } });
-  const reply = (id: string, proposal: string, text: string) => {
+  const reply = (id: string, proposal: string, text: string, decision = "approve") => {
     const { actionId, summary } = responses[proposal].pendingAction as { actionId: string; summary: string };
     if (proposal !== "dir-test") send({ serverContent: { inputTranscription: { text: proposal }, outputTranscription: { text: summary + "?" }, turnComplete: true } });
     send({ serverContent: { inputTranscription: { text } } });
-    send({ toolCall: { functionCalls: [{ id, name: "confirm_campus_action", args: { actionId } }] } });
+    send({ toolCall: { functionCalls: [{ id, name: "confirm_campus_action", args: { actionId, decision, reply: text } }] } });
   };
   await page.setViewportSize({ width: 1280, height: 800 });
   await openAssistant(page);
@@ -622,9 +622,10 @@ test("voice call minimizes to corner pill on map directions and books a library 
   ask("dir-test", directions);
   await expect.poll(() => responses["dir-test"]?.pendingAction, { timeout: 20000 }).toBeTruthy();
   await expect(dialog).not.toHaveAttribute("data-minimized", "true");
-  await expect(dialog.getByText(/Say “yes”/)).toHaveCount(0);
+  const proposalSummary = (responses["dir-test"].pendingAction as { summary: string }).summary;
+  await expect(dialog.locator(".live-call-proposal")).toHaveText(proposalSummary);
   send!({ serverContent: { inputTranscription: { text: directions }, outputTranscription: { text: "I can show you the walk from the library to Block A1. Shall I open the map?" }, turnComplete: true } });
-  await expect(dialog.getByText(/Say “yes”/)).toBeVisible();
+  await expect(dialog.locator(".live-call-proposal")).toHaveText(proposalSummary);
   const caption = dialog.locator(".live-call-captionAnswer");
   for (const [width, height] of [[1920, 1080], [1366, 650], [1280, 800]]) {
     await page.setViewportSize({ width, height });
@@ -651,7 +652,7 @@ test("voice call minimizes to corner pill on map directions and books a library 
   const bookings = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}").bookings ?? []);
   ask("decline", request);
   await expect.poll(() => responses.decline?.pendingAction).toBeTruthy();
-  reply("refused", "decline", "不要");
+  reply("refused", "decline", "不要", "decline");
   await expect.poll(() => responses.refused?.ok).toBe(false);
   expect(await bookings()).toHaveLength(0);
   send!({ serverContent: { outputTranscription: { text: "Nothing changed." }, turnComplete: true } });
@@ -661,13 +662,16 @@ test("voice call minimizes to corner pill on map directions and books a library 
   reply("failed", "unavailable", "yes");
   await expect.poll(() => responses.failed?.ok).toBe(false);
   expect(responses.failed.error).toContain("did not answer");
-  await expect(dialog.getByText(/Say “yes”/)).toHaveCount(0);
+  await expect(dialog.locator(".live-call-proposal")).toHaveCount(0);
   await expect(dialog.getByText(/did not answer/).first()).toBeVisible();
   expect(await bookings()).toHaveLength(0);
   send!({ serverContent: { outputTranscription: { text: responses.failed.error }, turnComplete: true } });
   ask("find", request);
   await expect.poll(() => responses.find?.pendingAction).toBeTruthy();
-  reply("book", "find", "Yes, please.");
+  reply("unsure", "find", "I need to think about it.", "unclear");
+  await expect.poll(() => responses.unsure?.pendingAction).toEqual(responses.find.pendingAction);
+  expect(await bookings()).toHaveLength(0);
+  reply("book", "find", "Yes, sir.");
   await expect.poll(() => responses.book?.ok).toBe(true);
   expect(responses.book.savedInBrowser).toBe(true);
   const first = (responses.find.availableRooms as { roomId: string; date: string; slot: number }[])[0];
