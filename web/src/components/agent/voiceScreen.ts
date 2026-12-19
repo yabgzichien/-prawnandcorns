@@ -41,6 +41,13 @@ export function controlVoiceScreen(
   if (!button) return { ok: false, screen, controls, error: "That control is unavailable on this screen." };
   if (button.getAttribute("aria-selected") !== "true") flushSync(() => button.click());
   if (button.getAttribute("aria-selected") === "false") return { ok: false, screen, error: "This view is unavailable here." };
+  if (action === "map_2d") {
+    const overview = buttons.find(b => b.dataset.liveControl === "overview");
+    if (overview) {
+      overview.click();
+      return { ok: true, screen, feedback: "Showing the full route in 2D." };
+    }
+  }
   if (action === "map_3d" && !page?.querySelector('[data-map-layer="3d"][aria-hidden="false"]')) {
     return { ok: true, screen, feedback: "The 3D map is loading." };
   }
