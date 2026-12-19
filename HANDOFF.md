@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 2026-12-19 Spoken change requests
+
+- Live now has a dedicated Malaysia clock tool. Read it again on each time question, including across midnight.
+- Normalize a spoken zero in library codes, including N2O5. Preserve the last confirmed library reservation as the context for generic classroom changes. A course explicitly named by the student remains a separate request.
+
+
 ### 2026-12-19 Specific spoken library bookings
 
 - Pass the microphone transcript into structured room search. An explicit named booking for today or tomorrow can propose the first same-day option, with a fresh approval required for saving. Comparison searches keep manual choice by ID. Replay an invented prefix and stale tool date in the desktop browser test.
