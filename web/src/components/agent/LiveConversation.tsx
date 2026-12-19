@@ -40,7 +40,7 @@ function BookingReceipt({ booking }: { booking: RoomOption }) {
   );
 }
 
-export function LiveConversation({ callTranscript, callBar, callAudio, temporary, initialProfile, studentFirst, activeQuestion = null, toolOverlay = false, minimized = false, onMinimizedChange, onClose, onCampusTool, onTurnComplete, onAnswerQuestion }: { callTranscript: HTMLDivElement | null; callBar: HTMLDivElement | null; callAudio: AudioContext | null; temporary: boolean; initialProfile: AgentProfile; studentFirst: string; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; toolOverlay?: boolean; minimized?: boolean; onMinimizedChange?: (minimized: boolean) => void; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: () => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | { pendingAction: { actionId: string; summary: string } } | null> }) {
+export function LiveConversation({ callTranscript, callBar, callAudio, temporary, initialProfile, studentFirst, activeQuestion = null, toolOverlay = false, minimized = false, onMinimizedChange, onClose, onCampusTool, onTurnComplete, onAnswerQuestion }: { callTranscript: HTMLDivElement | null; callBar: HTMLDivElement | null; callAudio: AudioContext | null; temporary: boolean; initialProfile: AgentProfile; studentFirst: string; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; toolOverlay?: boolean; minimized?: boolean; onMinimizedChange?: (minimized: boolean) => void; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: (turn: LiveTurn) => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | { pendingAction: { actionId: string; summary: string } } | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const visual = useRef<HTMLDivElement>(null);
   const levelRef = useRef(0);
@@ -144,7 +144,7 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
         setBooking(room);
         setReceipt(message);
       },
-      onTurn: turn => { followCaption.current = true; turns.current.push(turn); setCompleted([...turns.current]); onTurnComplete?.(); },
+      onTurn: turn => { followCaption.current = true; turns.current.push(turn); setCompleted([...turns.current]); onTurnComplete?.(turn); },
       onLevel: level => {
         levelRef.current = level;
         visual.current?.style.setProperty("--live-level", level.toFixed(3));

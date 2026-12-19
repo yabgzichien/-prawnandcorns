@@ -62,6 +62,7 @@ function toClasses(items: ClassItem[], notices: Notice[]): ClassSession[] {
 function toAssignments(items: DeadlineItem[]): Assignment[] {
   return items.map((d) => ({
     id: raw(d.id), courseId: d.courseId, title: d.title, due: d.due, weight: d.weight, type: d.activity,
+    ...(d.publishedAt && { publishedAt: d.publishedAt }),
     status: d.submitted ? "submitted" : d.submission === "draft" ? "progress" : Date.parse(d.due) < DEMO_NOW.getTime() ? "overdue" : "todo",
     ...(Date.parse(d.due) < DEMO_NOW.getTime() && !d.submitted ? { note: ASSIGNMENTS.find((a) => a.id === raw(d.id))?.note } : {}),
   }));

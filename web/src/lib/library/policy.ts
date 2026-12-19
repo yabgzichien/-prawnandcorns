@@ -31,7 +31,7 @@ export const BOOKING_RULES: readonly string[] = [
 ];
 
 /** What Compass keeps for each booking. Everything else is worked out from these facts. */
-export type LibraryBooking = { id: string; roomId: string; date: string; slot: number; bookedAt?: string };
+export type LibraryBooking = { id: string; roomId: string; date: string; slot: number; people?: number; bookedAt?: string };
 export type CancelledLibraryBooking = LibraryBooking & { cancelledAt: string };
 
 const MY = 8 * 3_600_000;
@@ -97,7 +97,8 @@ export function sanitizeBookings(raw: unknown): LibraryBooking[] {
     if (days.has(b.date)) continue; // one slot per day
     days.add(b.date);
     const bookedAt = typeof b.bookedAt === "string" && b.bookedAt.length <= 40 && Number.isFinite(Date.parse(b.bookedAt)) ? b.bookedAt : undefined;
-    out.push({ id: bookingId(b.roomId, b.date, b.slot as number), roomId: b.roomId, date: b.date, slot: b.slot as number, ...(bookedAt ? { bookedAt } : {}) });
+    const people = typeof b.people === "number" && validParty(b.people) ? b.people : undefined;
+    out.push({ ...(people ? { people } : {}), id: bookingId(b.roomId, b.date, b.slot as number), roomId: b.roomId, date: b.date, slot: b.slot as number, ...(bookedAt ? { bookedAt } : {}) });
   }
   return out.slice(0, MAX_SAVED_BOOKINGS);
 }

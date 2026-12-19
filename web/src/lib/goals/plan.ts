@@ -79,7 +79,7 @@ function place(goal: Goal, prefs: Preferences, sources: FitSources, now: Date) {
         // never leave a stub shorter than the shortest useful block
         const left = remaining - block;
         if (left > 0 && left < min) block = remaining <= room && remaining <= max ? remaining : Math.max(need, remaining - min);
-        block = Math.floor(block / STEP) * STEP;
+        if (block !== remaining) block = Math.floor(block / STEP) * STEP;
         if (block < STEP) break;
         chosen.push({ date: d, start, end: start + block });
         intervals.splice(idx, 1, ...(start + block < e ? [[start + block, e] as Interval] : []));

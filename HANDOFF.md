@@ -406,12 +406,27 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 2026-12-19 Same-call library changes without maintenance
+
+Use an explicit Live tool intent and resolve references against saved upcoming bookings. Passing the request through general room search can lose the original date and party. Check a normal booking, unrelated turn, replacement, refusal, availability failure and final saved state with simulated Live frames. Keep the existing confirmation gate and single snapshot write.
+
+- Updated Live protocol, AgentPanel, voiceAction, library live, policy, book-available and state. A proposal now reads persisted bookings, takes the last successful tool receipt as its default reference, filters explicit source details and keeps party size. Confirmation checks availability, original identity and current saved bookings before replacing in one write. Explicit libraryIntent separates replacement, lookup and additional bookings across languages. Older callers can still use the existing English parser. No recording of the reported tool frames was available to establish which branch the remote model chose.
+- Tests in library-clock, library-call and live-conversation cover the reported wording with and without a topic change, alternate wording, multiple bookings, duplicate approval, refusal, stale storage, failed write, conflict, no vacancy and service failure. Removed the November receipt expectation and checked against Malaysia tomorrow and the proposed afternoon slot.
+- npm test passed 804, skipped 3. TypeScript passed before the final receipt test edit. Lint reported 9 warnings and no errors. All 16 live-conversation cases passed across the initial Chromium run and the corrected receipt rerun. Chromium passed all four library calls at 390, 1024 and 1280 across ordinary and maintenance scenarios. Used installed Chromium via a local config because the default headless shell was missing. Evidence under Competition/voice-evidence/swap-final. No live provider, real audio, physical device, build, full unrelated E2E suite or deployment verified.
+
+
+### 2026-12-19 Live assignment estimates and approval
+
+- AgentPanel, LiveConversation, live-protocol and live-assignment use the current fictional snapshot, sync additions and optional publication times. An announcement or planning request can start a plan. An uncertain reply can resume it. Duration estimates are editable assumptions. Only the existing confirmation flow saves checked sessions, up to three per approval.
+- data/academics, connectors/types and normalize, world/payloads and sync/view carry optional publication metadata. No invented dates were added. goals/plan preserves final durations such as 45 minutes. See docs/ux/DECISIONS.md, tests/live-assignment.test.ts and tests-e2e/live-conversation.spec.ts.
+- First npm test ran 807 passing and 3 skipped. Final assignment and Live protocol subset passed 17 tests. TypeScript emitted no diagnostics during development. Changed-file ESLint had three existing AgentPanel warnings and no errors. The targeted Playwright test passed in installed full Chromium using a longer startup timeout and simulated Live tools. The fixed browser clock produced a DailyBriefing hydration warning. No remote Gemini, real Moodle, phone, full browser suite, production build or release verification.
+
 
 ### 19 Dec 2026, Voice and chat calendar confirmation
 
 - AgentPanel, voiceAction, live-protocol, RoomsCard, LibraryView and LibraryWorkspace share timed conflicts from library/overlap and the dashboard timeline. Recheck pending changes before asynchronous room writes. Keep the original reservation if a move fails.
 - ToolPage, MasterCalendar and LiveConversation show the saved day and keep the call active. Plans parsing handles spoken time punctuation. Tests cover conflict disclosure, decline and confirmation, room changes, study plans and map continuity.
-- Copy check passed. After integrating route intent from #59, unit suite passed 805 with 3 skipped. Lint had 9 existing warnings and no errors. Production build passed. Five targeted full Chromium cases passed including desktop and mobile widths with simulated Live tools. Venue microphone, other browsers and production voice remain unverified at commit time.
+- Copy check passed. After integrating #58, #59, #61 and #62, unit suite passed 814 with 3 skipped. Lint had 9 existing warnings and no errors. Production build passed. Eight targeted full Chromium cases passed including desktop and mobile widths with simulated Live tools. Venue microphone, other browsers and production voice remain unverified at commit time.
 
 ### 19 Dec 2026, Resolve spoken directions by route intent
 
