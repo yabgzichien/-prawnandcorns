@@ -8,7 +8,6 @@ import {
   Plus,
   Search,
   SquarePen,
-  UsersRound,
   X,
 } from "lucide-react";
 import { sortedChats, type Workspace, type Chat } from "@/lib/conversations";
@@ -38,6 +37,8 @@ export function Faces({ names }: { names: string[] }) {
 }
 export function ConversationHistoryPanel({
   workspace,
+  directoryOnly,
+  onLeave,
   drawer,
   close,
   select,
@@ -49,6 +50,8 @@ export function ConversationHistoryPanel({
   busy,
   remote,
 }: {
+  directoryOnly?: boolean;
+  onLeave: () => void;
   workspace: Workspace;
   drawer: boolean;
   close: () => void;
@@ -65,29 +68,29 @@ export function ConversationHistoryPanel({
   const list = sortedChats(workspace, query);
   const current = workspace.chats.find((c) => c.id === workspace.active)!;
   return (
-    <aside aria-label="Conversation history" className={drawer ? "open" : ""}>
+    <aside aria-label={directoryOnly ? "Manage agents" : "Conversation history"} className={drawer ? "open" : ""}>
       <div className="row sideTitle">
-        <h2>Chats</h2>
+        <h2>{directoryOnly ? "Manage agents" : "Chats"}</h2>
         <button className="mobile" aria-label="Close chats" onClick={close}>
           <X />
         </button>
       </div>
-      <button className="newChat" onClick={() => configure()}>
+      {!directoryOnly && <button className="newChat" onClick={() => configure()}>
         <SquarePen />
         New chat
-      </button>
+      </button>}
       <div className="chatSearch">
         <Search size={16} />
         <input
           type="search"
-          aria-label="Search chats"
-          placeholder="Search chats"
+          aria-label={directoryOnly ? "Search agents" : "Search chats"}
+          placeholder={directoryOnly ? "Search agents" : "Search chats"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
       <div className="sidebarList">
-        {[true, false].map((pinned) => {
+        {!directoryOnly && [true, false].map((pinned) => {
           const chats = list.filter((c) => c.pinned === pinned);
           return chats.length ? (
             <div key={String(pinned)}>
@@ -134,7 +137,7 @@ export function ConversationHistoryPanel({
             </div>
           ) : null;
         })}
-        {!list.length && <p>No matching chats.</p>}
+        {!directoryOnly && !list.length && <p>No matching chats.</p>}
         <div className="row directory">
           <h3>Agents</h3>
           <button
@@ -190,10 +193,7 @@ export function ConversationHistoryPanel({
             </div>
           ))}
       </div>
-      <footer>
-        <UsersRound size={16} />
-        {remote ? "Temporary session" : "Saved in this browser"}
-      </footer>
+      {remote && directoryOnly && <footer><button onClick={onLeave}>Leave demo</button></footer>}
     </aside>
   );
 }

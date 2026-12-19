@@ -1,6 +1,5 @@
 "use client";
 import {createContext, useContext, useEffect, useState, useRef} from "react";
-import Image from "next/image";
 import {withCommittee} from "@/lib/run-committee";
 import {fresh, readWorkspace, storageKey} from "@/lib/conversations";
 import type {Msg} from "@/lib/team";
@@ -9,18 +8,26 @@ function useSessionState() {
   const [workspace, setWorkspace] = useState(() => withCommittee(fresh()));
   const drafts = useRef(new Map<string, { text: string; reply?: Msg }>());
   const canSave = useRef(true);
-  const [remote, setRemote] = useState(false);
+  const restored = useRef(false);
+  const [remote, setRemote] = useState(true);
   const [loaded, load] = useState(false);
   const [model, setModel] = useState("");
+  const [attempt, retry] = useState(0);
   const [warning, warn] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/teams", { signal: controller.signal, cache: "no-store" })
-      .then((r) => r.json())
+    fetch("/api/teams", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), cache: "no-store" })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
       .then((v) => {
+        if (controller.signal.aborted) return;
+        if (typeof v.remote !== "boolean") throw Error();
         setRemote(v.remote);
         setModel(v.ready ? v.model : "Unavailable");
-        if (!v.remote) {
+        if (!v.remote && !restored.current) {
+          restored.current = true;
           try {
             setWorkspace(withCommittee(readWorkspace(localStorage)));
           } catch {
@@ -35,9 +42,8 @@ function useSessionState() {
       });
     return () => {
       controller.abort();
-
     };
-  }, []);
+  }, [attempt]);
   useEffect(() => {
     if (loaded && !remote && canSave.current)
       try {
@@ -49,7 +55,11 @@ function useSessionState() {
       }
   }, [loaded, workspace, remote]);
 
-  return { workspace, setWorkspace, drafts, remote, model, loaded, warning };
+  function reconnect() {
+    setModel("");
+    retry(n => n + 1);
+  }
+  return { workspace, setWorkspace, drafts, remote, model, loaded, warning, reconnect };
 }
 const Context = createContext<ReturnType<typeof useSessionState> | null>(null);
 export function useTeamSession() {
@@ -59,21 +69,5 @@ export function useTeamSession() {
 }
 export function TeamSession({ children }: {children: React.ReactNode}) {
   const value = useSessionState();
-  const { model, loaded } = value;
-  if (model === "Unavailable" || !loaded)
-    return (
-      <div className="teams-root"><div className="lobby">
-        <form onSubmit={(event) => { event.preventDefault(); location.reload(); }}>
-          <Image src="/brand/icon-192.png" width={60} height={60} unoptimized alt="" />
-          <h1>XMUM Compass</h1>
-          {model === "Unavailable" ? (
-            <>
-              <p role="alert">Can’t connect to the model. Check the server configuration or network.</p>
-              <button type="submit">Reconnect</button>
-            </>
-          ) : <p role="status">Checking connection…</p>}
-        </form>
-      </div></div>
-    );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

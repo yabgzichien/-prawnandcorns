@@ -3,18 +3,19 @@ import {mkdirSync} from "node:fs";
 import assert from "node:assert/strict";
 const hosted=process.argv.includes("--hosted");
 const base=hosted?process.env.TEAMS_URL:"http://127.0.0.1:3788";
-const dir="evidence/integration-"+(hosted?"hosted":"local");
+const dir="evidence/match-"+(hosted?"hosted":"local");
 mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({headless:true});
 let failures=0;
 try {
-for(const width of [1440,390]){
+for(const width of [1440,1280,390]){
  const viewport={width,height:width===390?844:900};
  const page=await browser.newPage({viewport,serviceWorkers:"block",reducedMotion:"reduce",recordVideo:{dir,size:viewport}});
  const errors=[];
  page.on("pageerror",err=>errors.push(err.message));
  page.setDefaultTimeout(9500);
  await page.addInitScript(()=>localStorage.setItem("compass:onboarding:v1","done"));
+ const buttonVisible=name=>page.getByRole("button",{name,exact:true}).first().waitFor();
  const click=name=>page.getByRole("button",{name,exact:true}).first().click();
  const shot=async name=>{await page.waitForTimeout(450);await page.screenshot({path:dir+"/"+width+"-"+name+".png"})};
  const turns=[];
@@ -33,18 +34,21 @@ for(const width of [1440,390]){
 
  if(width>400){await page.getByRole("button",{name:"Ask Compass",exact:true}).waitFor();await shot("home");await click("Ask Compass")}
  const ask=page.getByRole("textbox",{name:"Message Compass"}).first();
+ await ask.waitFor();
+ assert.equal(await page.getByRole("button",{name:"Teams",exact:true}).count(),0);
+ await click("New chat");
+ if(width===1280 && await page.getByRole("button",{name:"Return to side panel"}).count())await click("Return to side panel");
  await ask.fill("Personal draft");
  await shot("ask");
- await click("Teams");
- await page.locator(".teams-main").waitFor();
- if(width===390)await click("Open chats");
- await click("New chat");
+ await click("Toggle conversation history");
+ await shot("new-group");
+ await click("New group chat");
  await page.getByLabel("Chat name").fill("Final pitch");
  for(const name of ["Alex","Maya"])await click("Select "+name);
  await click("Create group");
- if(width===390)await click("Open chats");
+ await click("Toggle conversation history");
  await click("Pin Final pitch");
- if(width===390)await click("Open Final pitch");
+ await click("Final pitch");
  const composer=page.getByLabel("Message",{exact:true});
  await composer.fill("@Alex Check our timing");
  await click("Send");
@@ -53,16 +57,24 @@ for(const width of [1440,390]){
  assert(!JSON.stringify(turns).includes("Personal draft"));
  await composer.fill("Team draft");
  await shot("team");
+ assert.equal(await page.getByText("OpenRouter",{exact:true}).count(),0);
+ assert.equal(await page.getByText("Compass Teams",{exact:true}).count(),0);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await click("Back to Ask Compass");
  await ask.waitFor();
  assert.equal(await ask.inputValue(),"Personal draft");
  await click("Toggle conversation history");
+ assert.equal(await page.getByText(/Saved in this browser|History stays in this browser|Personal chats stay/).filter({visible:true}).count(),0);
  await shot("history");
  await click("Final pitch");
  await composer.waitFor();
  assert.equal(await composer.inputValue(),"Team draft");
  assert.equal(page.url(),base+"/");
+ await click("Manage agents");
+ await buttonVisible("Add agent");
+ await click("Close chats");
+ await click("Back to Ask Compass");
+ assert.equal(await ask.inputValue(),"Personal draft");
  assert.deepEqual(errors,[]);
  console.log("PASS",width,base);
  } catch(e){failures++;await shot("failed");console.log(width,errors,String(e).slice(0,700), (await page.locator("body").innerText()).slice(-370))}

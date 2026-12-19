@@ -13,7 +13,7 @@ import {
   Reply,
   Square,
   X,
-  PanelLeft,
+  History, UsersRound,
   ChevronDown,
   RotateCcw,
   ChevronRight,
@@ -57,8 +57,13 @@ import { committeeId, eventName, kickoff, extraRunners, proposal } from "@/lib/r
 import { VENUE_BY_ID } from "@/lib/events/catalogue";
 import { dateLabel } from "@/lib/events/checks";
 import { useTeamSession } from "./TeamSession";
-export default function TeamChat({ onBack }: {onBack: () => void}) {
-  const {workspace,setWorkspace,drafts,remote,model,loaded,warning}=useTeamSession();
+export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
+  onBack: () => void;
+  onHistory?: () => void;
+  historyOpen?: boolean;
+  actions?: React.ReactNode;
+}) {
+  const {workspace,setWorkspace,drafts,remote,model,loaded,warning,reconnect}=useTeamSession();
   const active = workspace.chats.find((c) => c.id === workspace.active)!;
   const history = active.history;
   const team = members(workspace, active);
@@ -371,7 +376,7 @@ export default function TeamChat({ onBack }: {onBack: () => void}) {
     (m.from + " " + m.text).toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
-    <div className="teams-root" data-assistant-mode="fullscreen"><div className="teams-main"
+    <div className="teams-root" data-assistant-mode="fullscreen"><div className="teams-main" data-embedded={!!onHistory}
       onKeyDown={(e) => {
         if (
           e.key === "Escape" &&
@@ -384,35 +389,6 @@ export default function TeamChat({ onBack }: {onBack: () => void}) {
         }
       }}
     >
-      <header>
-        <button type="button" className="askBack" aria-label="Back to Ask Compass" title="Back to Ask Compass" onClick={onBack}><ArrowLeft size={19}/><span>Ask Compass</span></button>
-        <strong>Compass Teams</strong>
-        <span className="sourceLabel">
-          Simulated campus data. Use fictional details only.
-        </span>
-        <span className="provider">{model || "Checking model…"}</span>
-        {remote && (
-          <button
-            aria-label="Leave demo"
-            title="Leave demo"
-            onClick={() => {
-              if (confirm("Leave and clear this demo session?")) {
-                stop();
-                location.reload();
-              }
-            }}
-          >
-            <LogOut />
-          </button>
-        )}
-        <button
-          className="mobile"
-          aria-label="Open chats"
-          onClick={() => open(!drawer)}
-        >
-          <PanelLeft />
-        </button>
-      </header>
       {drawer && (
         <button
           aria-label="Close agent list"
@@ -421,6 +397,10 @@ export default function TeamChat({ onBack }: {onBack: () => void}) {
         />
       )}
       <ConversationHistoryPanel
+        directoryOnly={!!onHistory}
+        onLeave={() => {
+          if (confirm("Clear all temporary agent chats and reload Compass?")) { stop(); location.reload(); }
+        }}
         workspace={workspace}
         drawer={drawer}
         close={() => open(false)}
@@ -451,22 +431,25 @@ export default function TeamChat({ onBack }: {onBack: () => void}) {
         />
       )}
       <section>
-        <div className="row heading">
+        <div className="row heading agent-identity-header">
+          <button type="button" aria-label="Back to Ask Compass" title="Back to Ask Compass" onClick={onBack}><ArrowLeft size={18}/></button>
+          <button type="button" className={onHistory ? "" : "mobile"} aria-label={onHistory ? "Toggle conversation history" : "Open chats"} aria-expanded={onHistory ? historyOpen : drawer} title="Conversation history" onClick={onHistory ?? (() => open(!drawer))}><History size={17}/></button>
           <button
-            className="group"
+            className="group agent-identity-trigger"
             title="Rename chat or invite agents"
             aria-label="Chat details"
             onClick={() => configure(active)}
           >
             <Faces names={active.members} />
             <span>
-              <strong>{active.title}</strong>
+              <strong className="agent-identity-name">{active.title}</strong>
               <small>
                 {team.length === 1 ? team[0].role : active.members.join(", ")}
               </small>
             </span>
             <ChevronDown size={16} />
           </button>
+          {onHistory && <button aria-label="Manage agents" title="Manage agents" onClick={() => open(!drawer)}><UsersRound size={18}/></button>}
           <button
             aria-label="Search messages"
             title="Search messages"
@@ -495,8 +478,8 @@ export default function TeamChat({ onBack }: {onBack: () => void}) {
             }}
           >
             <RotateCcw />
-            <span className="clearLabel">Clear chat</span>
           </button>
+          {actions}
         </div>
         {search && (
           <div className="find">
@@ -536,10 +519,9 @@ export default function TeamChat({ onBack }: {onBack: () => void}) {
         >
           {!history.length && running && (
             <div className="intro runIntro">
-              <div className="campus" />
               <h2>{eventName}</h2>
-              <p>8 Jan 2027 · 4–5 pm · Demo event</p>
-              <p>110 runners, 8 marshals and 2 staff need one room. Aisha checks classes, Ben finds a room and Mei reviews Moodle deadlines and headcount.</p>
+              <p>Friday, 8 January 2027, 4–5 pm</p>
+              <p>Find a room for 110 runners, 8 marshals and 2 staff. Ask the group to check the timetable, deadlines and available rooms.</p>
               <button className="primary" disabled={!!draft.trim()} onClick={() => prefill(kickoff)}>
                 Prepare team message <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
               </button>
@@ -547,7 +529,6 @@ export default function TeamChat({ onBack }: {onBack: () => void}) {
           )}
           {!history.length && !running && (
             <div className="intro">
-              <div className="campus" />
               <h2>
                 {team.length === 1
                   ? "Chat with " + team[0].name
@@ -771,9 +752,17 @@ export default function TeamChat({ onBack }: {onBack: () => void}) {
               <ArrowDown />
             </button>
           )}
-          <small className="sourceMobile">
-            Simulated campus data. Use fictional details only.
-          </small>
+          {model === "Unavailable" ? (
+            <div className="sourceNote" role="alert">Agent replies unavailable.
+              <button onClick={reconnect}>Reconnect</button>
+            </div>
+          ) : !model ? <div className="sourceNote" role="status">Connecting…</div> : null}
+          <div className="sourceNote">
+            <small>Demo campus data. Use fictional details only.</small>
+            {remote && !onHistory && <button aria-label="Leave demo" title="Clear this group session" onClick={() => {
+              if (confirm("Leave and clear this demo session?")) { stop(); location.reload(); }
+            }}><LogOut size={16}/></button>}
+          </div>
           {warning && <p role="alert">{warning}</p>}
           <div className="status" role="status">
             {busy ? (

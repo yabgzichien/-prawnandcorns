@@ -407,6 +407,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Ask Compass group conversations
+
+- Updated AgentPanel, the two history panels, TeamChat, TeamSession and teams.css in `teams/`. Groups open through the existing History panel and share the assistant layout controls. Ordinary New chat still works in one click. Storage information moved to settings. No login or cloud history was added.
+- Updated integration and Running Club tests and added a Teams outage test. Local production build, 20 unit tests, Chromium integration and Running Club at 1440, 1280 and 390 px, group routing and simulated recovery passed. Targeted lint reported three unused declarations in AgentPanel. Browser tests intercepted model calls. Physical devices, live model replies and the full competition suite were not tested.
+- Keep the original `web/` deployment separate. A local copy of the original competition build was started and checked without Teams. No deployment changes are needed to use the original site.
+
+
 ### 20 Dec 2026, Independent Compass Teams demo
 
 - Added the standalone Next.js app in `teams/` on the Teams branch. The original `web/` app is unchanged. Ask Compass includes multi-agent conversations, Running Club mock timetable, deadline and venue checks, and a reviewable event draft.

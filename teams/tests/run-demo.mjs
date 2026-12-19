@@ -3,7 +3,7 @@ import {mkdirSync} from "node:fs";
 import assert from "node:assert/strict";
 const remote=process.argv.includes("--hosted");
 const base=remote?process.env.TEAMS_URL:"http://127.0.0.1:3788";
-const dir="evidence/open-"+(remote?"hosted":"local");
+const dir="evidence/matched-"+(remote?"hosted":"local");
 mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({headless:true});
 let failed=0;
@@ -35,9 +35,10 @@ for(const [width,path] of [[1440,"/"],[390,"/"],[1280,"/teams"]]){
  try{
  await page.goto(base+path,{waitUntil:"domcontentloaded"});
 
- if(path==="/"){if(width>400)await click("Ask Compass");await click("Teams")}
+ if(path==="/"){if(width>400)await click("Ask Compass");await click("Toggle conversation history");await click("Running Club")}
  await button("Prepare team message").waitFor();
  assert.equal(await page.locator("input[type=password]").count(),0);
+ assert.equal(await page.getByText("OpenRouter", {exact:true}).count(),0);
  await shot("start");
  await click("Prepare team message");
  assert.equal(turns.length,0);

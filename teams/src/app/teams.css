@@ -1,35 +1,4 @@
 .teams-root {
-  color-scheme: light dark;
-
-  --surface: light-dark(#faf7ed, #2b2d26);
-  --surface-2: light-dark(#fffef9, #33362e);
-  --surface-3: light-dark(#f0eee5, #3c4035);
-  --label: light-dark(#24251f, #faf7ed);
-  --label-2: light-dark(#56594e, #d2d5c7);
-  --label-3: light-dark(#6b6f62, #aeb5a1);
-  --sep: light-dark(#c7c7b9, #626957);
-  --accent: light-dark(#08766c, #79d4bd);
-  --accent-soft: light-dark(#bfe0d1, #304e43);
-  --calendar-blue: light-dark(#245b94, #a9d3ff);
-  --calendar-blue-soft: light-dark(#d7e9fb, #29435d);
-  --accent-fg: light-dark(#fffef9, #20211d);
-  --green: light-dark(#386b50, #a5d5ad);
-  --green-soft: light-dark(#bfe0d1, #304936);
-  --orange: light-dark(#80551b, #f2dfa3);
-  --orange-soft: light-dark(#f2dfa3, #51452b);
-  --red: light-dark(#a63234, #f3aaa0);
-  --red-soft: light-dark(#f3c6b9, #533530);
-  --purple: light-dark(#65438b, #d6c8ee);
-  --purple-soft: light-dark(#d6c8ee, #453953);
-  --teal: light-dark(#2e626d, #c3dff0);
-  --teal-soft: light-dark(#c3dff0, #304952);
-  --frame: light-dark(#24251f, #a8b295);
-  --marker: light-dark(#ffd85e, #68551d);
-  --shadow-sm: 2px 3px 0 color-mix(in srgb, var(--frame) 55%, transparent);
-  --shadow-md: 4px 5px 0 var(--frame);
-  --shadow-lg: 6px 7px 0 var(--frame);
-  --glass: var(--surface);
-
   --paper: var(--surface-2);
   --bg: var(--surface);
   --ink: var(--label);
@@ -53,12 +22,7 @@
 .teams-root button,
 .teams-root input,
 .teams-root textarea {
-  font:
-    16px/1.55 "DM Sans",
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font: 1rem/1.5 var(--font-sans);
   color: var(--ink);
 }
 .teams-root {
@@ -67,9 +31,8 @@
 .teams-root .teams-main {
   height: 100dvh;
   display: grid;
-  grid-template: 72px minmax(0, 1fr) / minmax(285px, 23%) minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / 284px minmax(0, 1fr);
 }
-.teams-root header,
 .teams-root .row,
 .teams-root .member,
 .teams-root .by,
@@ -85,17 +48,6 @@
 .teams-root .status {
   justify-content: space-between;
 }
-.teams-root header {
-  grid-column: 1/-1;
-  border-bottom: 1px solid var(--line);
-  padding: 0 28px;
-  font-size: 21px;
-  letter-spacing: -0.5px;
-}
-.teams-root header img {
-  object-fit: contain;
-}
-.teams-root .provider,
 .teams-root small,
 .teams-root aside p,
 .teams-root footer,
@@ -104,9 +56,6 @@
   font-size: 14px;
   letter-spacing: normal;
   color: var(--muted);
-}
-.teams-root .provider {
-  margin-left: auto;
 }
 .teams-root svg {
   flex-shrink: 0;
@@ -226,11 +175,6 @@
   max-width: 540px;
   margin: clamp(12px, 6vh, 70px) auto 12px;
   text-align: center;
-}
-.teams-root .campus {
-  background: url(/brand/campus-watercolor.png) center/contain no-repeat;
-  height: clamp(90px, 20vh, 200px);
-  margin-bottom: 16px;
 }
 .teams-root .intro h2 {
   font-size: clamp(22px, 3vw, 30px);
@@ -375,21 +319,7 @@
 }
 @container teams (max-width: 800px) {
   .teams-root .teams-main {
-    grid-template: 60px minmax(0, 1fr) / minmax(0, 1fr);
-  }
-  .teams-root header {
-    padding: 0 12px;
-    font-size: 17px;
-    gap: 6px;
-  }
-  .teams-root header img {
-    width: 34px;
-    height: 34px;
-  }
-  .teams-root .provider {
-    font-size: 12px;
-    text-align: right;
-    max-width: 98px;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   }
   .teams-root .mobile {
     display: flex;
@@ -435,9 +365,6 @@
   .teams-root .intro {
     margin-top: 12px;
   }
-  .teams-root .campus {
-    height: 13vh;
-  }
   .teams-root .composer {
     padding: 6px;
   }
@@ -446,9 +373,6 @@
   }
 }
 @media (max-height: 650px) {
-  .teams-root .campus {
-    display: none;
-  }
   .teams-root .intro {
     margin-top: 12px;
   }
@@ -478,10 +402,6 @@
 .teams-root .teams-main {
   background: var(--surface);
 }
-.teams-root header {
-  background: var(--surface);
-  font-size: clamp(17px, 2vw, 24px);
-}
 .teams-root aside {
   background: var(--surface-2);
 }
@@ -504,15 +424,7 @@
   box-shadow: var(--shadow-sm);
   border-radius: 14px;
 }
-.teams-root .campus {
-  mix-blend-mode: multiply;
-}
 @media (prefers-color-scheme: dark) {
-  .teams-root .campus {
-    mix-blend-mode: normal;
-    border-radius: 16px;
-    opacity: 0.78;
-  }
 }
 .teams-root .composer {
   background: var(--surface-2);
@@ -645,9 +557,6 @@
   }
   .teams-root article {
     gap: 8px;
-  }
-  .teams-root header {
-    letter-spacing: -0.4px;
   }
 }
 .teams-root .lobby {
@@ -884,40 +793,31 @@
   z-index: 1;
 }
 .teams-root .composer {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  padding: 5px;
+  display: flex;
+  flex-direction: column;
   gap: 4px;
-  border-radius: 26px;
+  padding: 8px;
+  border-radius: 18px;
 }
-.teams-root .composer > .row:last-child {
-  display: contents;
-}
-.teams-root .composer > .row:not(:last-child) {
-  grid-column: 1/-1;
-  padding-inline: 10px;
-}
-.teams-root .composer .mention {
-  grid-column: 1;
-  grid-row: 2;
-  background: none;
-  border: none;
-  padding: 0;
-}
+.teams-root .composer > .row:not(:last-child) { padding-inline: 10px; }
+.teams-root .composer .mention { background: none; border: none; padding: 0; }
 .teams-root .composer textarea,
 .teams-root .composer textarea:focus {
-  grid-row: 2;
-  grid-column: 2;
+  width: 100%;
   height: auto;
   field-sizing: content;
+  min-height: 38px;
   max-height: 120px;
-  min-height: 44px;
-  padding: 10px 2px;
+  padding: 6px 10px;
+  resize: none;
 }
 .teams-root .composer .send {
-  grid-row: 2;
-  grid-column: 3;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--accent);
+  color: var(--accent-fg);
 }
 @media (max-width: 950px), (hover: none) {
   .teams-root .tools,
@@ -955,19 +855,6 @@
     width: 26px;
     height: 26px;
     font-size: 12px;
-  }
-  .teams-root header {
-    gap: 2px;
-  }
-  .teams-root header strong {
-    font-size: 16px;
-  }
-  .teams-root header img {
-    width: 30px;
-    height: 30px;
-  }
-  .teams-root .provider {
-    max-width: 72px;
   }
   .teams-root .bubble {
     padding: 9px 11px 5px;
@@ -1168,18 +1055,6 @@
     display: none;
   }
 }
-.teams-root .sourceLabel,
-.teams-root .sourceMobile {
-  font-size: 13px;
-  letter-spacing: normal;
-  color: var(--muted);
-}
-.teams-root .sourceLabel {
-  margin-left: 16px;
-}
-.teams-root .sourceMobile {
-  display: none;
-}
 .teams-root .status {
   justify-content: flex-start;
   gap: 10px;
@@ -1202,19 +1077,10 @@
   font-size: 14px;
 }
 @container teams (max-width: 800px) {
-  .teams-root .sourceLabel {
-    display: none;
-  }
-  .teams-root .sourceMobile {
-    display: block;
-    text-align: center;
-    font-size: 12px;
-  }
 }
 .teams-root{width:100%;height:100%;min-height:0;min-width:0;position:relative;container:teams / inline-size;flex:1;isolation:isolate}
 .teams-root .teams-main{height:100%;margin:0;border:0;box-shadow:none;border-radius:inherit;min-height:0}
 .teams-root dialog{margin:auto;max-height:90dvh;overflow:auto}
-.teams-root .askBack{width:auto;padding:0 10px;white-space:nowrap;font-weight:600;font-size:14px}
 @container teams (max-width:800px){.teams-root .askBack span{display:none}.teams-root .askBack{padding:0;min-width:40px}}
 
 .teams-root .runIntro h2 {font-weight:700}
@@ -1227,7 +1093,6 @@
 .teams-root :is(.handoff,.runIntro) button {padding:10px 16px}
 .teams-root .handoff button:not(.primary) {color:var(--accent)}
 @container teams (max-width: 520px) {
-  .teams-root .runIntro .campus {height:84px}
   .teams-root .handoff .actions button {width:100%}
 }
 .teams-root .log {overflow-anchor:none}
@@ -1250,4 +1115,84 @@
   border-inline-start: 2px solid var(--sep);
   padding-inline-start: 12px;
   margin: 0 0 10px;
+}
+
+
+.teams-root.group-dialog-host { position: absolute; width: 0; height: 0; }
+.teams-root .teams-main[data-embedded=true] { grid-template-columns: minmax(0, 1fr); }
+.teams-root .teams-main[data-embedded=true] aside { display: none; }
+.teams-root .teams-main[data-embedded=true] aside.open {
+  display: flex;
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(350px, 94%);
+  z-index: 5;
+  box-shadow: var(--shadow-sm);
+  border-left: 1px solid var(--sep);
+  padding: 14px;
+}
+.teams-root .teams-main[data-embedded=true] .shade {
+  position: absolute;
+  display: block;
+  inset: 0;
+  z-index: 4;
+  border-radius: 0;
+  background: var(--dim);
+}
+.teams-root .teams-main[data-embedded=true] aside .mobile { display: flex; }
+.teams-root .heading {
+  padding: 12px 12px 8px;
+  background: var(--surface);
+  gap: 4px;
+  color: var(--label-2);
+}
+.teams-root .heading button { color: inherit; }
+.teams-root .heading .group { gap: 9px; color: var(--label); }
+.teams-root .group strong { font-size: 1.4rem; line-height: 1.18; font-weight: 700; }
+.teams-root .group small { font-size: .8rem; }
+.teams-root .heading button:hover:not(:disabled) { background: var(--surface-2); }
+.teams-root .heading .cluster .avatar { border-color: var(--surface); }
+.teams-root .heading svg { width: 17px; height: 17px; }
+.teams-root .heading .group svg { width: 13px; height: 13px; }
+.teams-root .intro {
+  text-align: left;
+  max-width: 42rem;
+  margin: clamp(20px, 5vh, 52px) auto 16px;
+}
+.teams-root .intro h2 {
+  font-size: clamp(1.75rem, 4.4cqi, 3.5rem);
+  letter-spacing: -.04em;
+  font-weight: 750;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.teams-root .intro p { max-width: 35rem; margin: 12px 0 24px; }
+.teams-root .runIntro p:first-of-type { margin: 16px 0; }
+.teams-root .intro :is(.primary,.example) {
+  margin: 0;
+  background: transparent;
+  border: 1px solid var(--sep);
+  color: var(--label);
+  border-radius: 24px;
+  font-size: .9rem;
+  font-weight: 500;
+  box-shadow: none;
+}
+.teams-root .intro :is(.primary,.example) svg { color: var(--accent); }
+.teams-root .intro button:hover:not(:disabled) { background: var(--accent-soft); }
+.teams-root .sourceNote { display: flex; align-items: center; justify-content: center; color: var(--muted); min-height: 32px; }
+.teams-root .sourceNote small { font-size: .75rem; }
+.teams-root .sourceNote button { color: var(--muted); }
+.teams-root .status:empty { display: none; }
+.teams-root .bottom, .teams-root .log { padding-inline: max(16px, (100% - 56rem) / 2); }
+.teams-root .bottom { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.teams-root .teams-main > section { min-height: 0; container: thread / inline-size; }
+@container thread (max-width: 640px) {
+  .teams-root .heading { gap: 0; padding: 8px 4px; }
+  .teams-root .heading button:not(.group) { min-width: 36px; width: 36px; padding: 0; }
+  .teams-root .heading .group { gap: 4px; }
+  .teams-root .heading .group strong { font-size: 1rem; }
+  .teams-root .heading .group small { font-size: .75rem; }
+  .teams-root .heading .cluster { display: none; }
+  .teams-root .intro h2 { font-size: 1.75rem; }
 }
