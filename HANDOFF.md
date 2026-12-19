@@ -407,6 +407,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 2026-12-19 Live assignment estimates and approval
+
+- AgentPanel, LiveConversation, live-protocol and live-assignment use the current fictional snapshot, sync additions and optional publication times. An announcement or planning request can start a plan. An uncertain reply can resume it. Duration estimates are editable assumptions. Only the existing confirmation flow saves checked sessions, up to three per approval.
+- data/academics, connectors/types and normalize, world/payloads and sync/view carry optional publication metadata. No invented dates were added. goals/plan preserves final durations such as 45 minutes. See docs/ux/DECISIONS.md, tests/live-assignment.test.ts and tests-e2e/live-conversation.spec.ts.
+- First npm test ran 807 passing and 3 skipped. Final assignment and Live protocol subset passed 17 tests. TypeScript emitted no diagnostics during development. Changed-file ESLint had three existing AgentPanel warnings and no errors. The targeted Playwright test passed in installed full Chromium using a longer startup timeout and simulated Live tools. The fixed browser clock produced a DailyBriefing hydration warning. No remote Gemini, real Moodle, phone, full browser suite, production build or release verification.
+
+
 ### 19 Dec 2026, Resolve spoken directions by route intent
 
 - Live correctly transcribed a walking route request but the generic agent classified it a second time and returned help. live-protocol now asks for structured origin and destination in show_walking_route. AgentPanel and voiceAction share the map preview. navigation/route validates the supplied places against the directory. The generic agent also honors already recognized walking endpoints.

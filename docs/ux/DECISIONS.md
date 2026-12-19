@@ -1219,3 +1219,7 @@ A real provider response put the library in the wrong building, and a lunch comp
 ### 19 Dec 2026, Viewing campus tools during a call
 
 This supersedes the earlier confirmation requirement for opening a map. An explicit viewing request opens the requested screen directly. For a named walking route, keep both endpoints in the first frame and defer individual turns until requested. A place lookup alone may still focus that place. Voice controls operate the same enabled viewing buttons as the student. Only the active tool exposes its controls. Never use arbitrary selectors or include permissions, submissions or saved changes. Booking, cancelling and saving still require confirmation.
+
+### 2026-12-19 Live assignment planning
+
+Use the current demo snapshot and the checked goal scheduler. Asking for hours first stalls students who have no estimate. A single starter block also hides any remaining workload. Prefer a revisable estimate with its basis, the verified due time, concrete blocks and any uncovered minutes. Accept a new assignment announcement alone, preserve explicit durations on follow-up, distinguish additions from due order, ask when identity is ambiguous and save only after confirmation.

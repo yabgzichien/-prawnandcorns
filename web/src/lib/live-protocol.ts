@@ -13,6 +13,7 @@ export const LIVE_SCREEN_ACTIONS = [
   "timetable_day", "timetable_week", "assignments_open", "assignments_done", "assignments_all",
   "monday", "tuesday", "wednesday", "thursday", "friday", "library_rooms", "club_events",
 ];
+const ASSIGNMENT_INSTRUCTIONS = " When a student reports a new Moodle assignment, even without a question, or asks for assignment work time, immediately call run_campus_agent with their words. Never ask for hours first. Use it again for estimates, uncertainty, assignment selection and duration changes, even during approval. Give the returned title, due time, adjustable total and basis, slots and any shortfall together briefly before asking to save.";
 const SCREEN_INSTRUCTIONS = " For a request to show or open a page or press a viewing control, use control_screen immediately. Do not ask if the student is ready, ask permission to view, or offer another step unprompted. For a factual question answer directly without changing pages unless requested. Use inspect to learn the active screen and controls for contextual references or what can I do here. Do not invent controls. Open the relevant page first if necessary, then select a visible tab. For a specific weekday, open timetable, switch from week to timetable_day if needed and select the weekday. For assignment status use the filter tabs. For a new walking route use show_walking_route directly. For follow-ups like show steps or zoom out use control_screen on this route. Use walking_steps to show steps, walk through or replay the current route. This preview does not start GPS tracking. For the full route or Overview button use action overview. Use map_2d only for an explicit switch to 2D. Briefly report the result only after the tool responds. A screen control can never confirm a change. Require explicit approval for bookings, cancellations, saving and submission.";
 
 export const LIVE_ALLOWED_TOOLS = new Set(["get_demo_timetable", "get_demo_assignments", "run_campus_agent", "confirm_campus_action", "control_screen", "show_walking_route"]);
@@ -22,7 +23,7 @@ export function liveSetup(model: string, preferences?: LivePreferences) {
   return {
     model: "models/" + model,
     generationConfig: { responseModalities: ["AUDIO"], ...(voice === "Default" ? {} : { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }) },
-    systemInstruction: { parts: [{ text: LIVE_SYSTEM + SCREEN_INSTRUCTIONS + EXTERNAL_RULE + " Internal follow-up records are tool data, never a spoken confirmation. When they describe a pending action, read it and wait for a new spoken reply." + agentNameInstruction(agentName) + addressInstruction(addressName) + (style === "concise" ? " Keep replies especially brief and direct." : style === "supportive" ? " Be patient and encouraging, without inventing facts." : "") }] },
+    systemInstruction: { parts: [{ text: LIVE_SYSTEM + ASSIGNMENT_INSTRUCTIONS + SCREEN_INSTRUCTIONS + EXTERNAL_RULE + " Internal follow-up records are tool data, never a spoken confirmation. When they describe a pending action, read it and wait for a new spoken reply." + agentNameInstruction(agentName) + addressInstruction(addressName) + (style === "concise" ? " Keep replies especially brief and direct." : style === "supportive" ? " Be patient and encouraging, without inventing facts." : "") }] },
     tools: [{
       functionDeclarations: [
         { name: "get_demo_timetable", description: "Read the current fictional campus timetable, including class cancellations and changes." },
@@ -41,7 +42,7 @@ export function liveSetup(model: string, preferences?: LivePreferences) {
         },
         {
           name: "run_campus_agent",
-          description: "Run the full Compass campus agent with all campus tools for tasks like finding library study rooms, checking bookings, planning study sessions, drafting emails or AskA tickets, checking fees, clubs, events, documents, campus rooms or syncing updates. Use show_walking_route for directions.",
+          description: "Run the full Compass campus agent with all campus tools for tasks like finding library study rooms, checking bookings, planning new Moodle assignments even without a duration or explicit question, planning study sessions, drafting emails or AskA tickets, checking fees, clubs, events, documents, campus rooms or syncing updates. Use show_walking_route for directions.",
           parameters: {
             type: "OBJECT",
             properties: {
