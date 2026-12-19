@@ -413,6 +413,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - live-client.ts retains only a review identifier when a proposal lapses. A matching confirmation requests a readback and cannot execute until another reply. live-intents.ts asks for explicit reviews. live-protocol.ts handles the observed affirmative repetitions. Updated live-protocol.test.ts and live-conversation.spec.ts.
 - Copy and production build passed with existing CSS warnings. Unit results were 823 passed and 3 skipped. Lint had 9 warnings and no errors. Four focused production-build Chromium tests passed, including interruption, repeated question, replay and isolation across proposals. No full browser suite, physical microphone or post-release call yet.
 
+### 20 Dec 2026, panorama workspace and compact Live call
+
+- AgentPanel, LiveConversation, LiveTour, CampusTour and globals.css now use the map workspace with Chat, transcript and the compact call bar. live-tour.ts covers all 39 campus scenes and retains the separate N206 photo. tour-theme.ts and public/compass-tour.css share Compass styling across both viewers. Updated UX decisions and the library-call and live-conversation tests.
+- Integrated on 4d43f47 with the latest calendar and booking behavior. Production build passed with xr-overlay warnings. Copy and unit tests passed with 823 passed and 3 skipped. Lint had 9 warnings and no errors. All 16 targeted Chromium checks passed, including the simulated call switching, interrupted confirmations and room proposals.
+- Real Gemini Live on the local development checkout opened LY3, D6, the map and timetable using four synthetic utterances over one connection. Physical microphone and mobile hardware remain unverified. Verify the production alias after deployment.
+
 ### 20 Dec 2026, Recover interrupted Live confirmations and respect spoken booking dates
 
 - In live-client.ts and live-intents.ts, an interrupted proposal can be read back with a fresh question. The first reply cannot execute it. AgentPanel.tsx presents a selected room separately while an unrelated study plan stays pending. live-tasks.ts checks explicit spoken relative dates for category searches. live-protocol.ts accepts narrowly matched save wording and repeated yes.

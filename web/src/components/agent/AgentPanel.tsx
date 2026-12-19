@@ -4,7 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { lookupService, readAfterSync } from "@/lib/sync-read";
 import type { SystemId } from "@/lib/world/types";
-import { CampusTour } from "../map/CampusTour";
+import { LiveTour, useLiveTour } from "./LiveTour";
+import { CallPreview, CampusTour } from "../map/CampusTour";
 import { replyPlaces } from "@/lib/reply-places";
 import { placeLocation } from "@/lib/place-location";
 import { academicAnswer } from "@/lib/academic-answer";
@@ -421,6 +422,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   useEffect(() => () => {
     if (callAudio && callAudio.state !== "closed") void callAudio.close().catch(() => {});
   }, [callAudio]);
+  const { tour, control: tourControl, dismiss: dismissTour, previewInCall } = useLiveTour(() => {
+    setVoiceMinimized(true);
+    setChatHidden(false);
+    setHistoryOpen(false);
+  });
   const [voiceQuestion, setVoiceQuestion] = useState<{ id: string; flow: GuidedQuestionFlow; model?: ReturnType<typeof makeModelGuidedRequest>; guided?: GuidedCommunication } | null>(null);
   const voiceQuestionRef = useRef(voiceQuestion);
   useEffect(() => { voiceQuestionRef.current = voiceQuestion; }, [voiceQuestion]);
@@ -1799,6 +1805,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
   const assignmentTurn = useRef<AssignmentTurn | undefined>(undefined);
   const resetVoiceArtifacts = useCallback(() => {
+    dismissTour();
     voiceActions.current = new Map();
     liveTasks.current = new LiveTasks();
     assignmentTurn.current = undefined;
@@ -1810,7 +1817,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     setVoiceQuestion(null);
     setPreviewId(null);
     setCallAudio(null);
-  }, []);
+  }, [dismissTour]);
 
   const openCall = () => {
     if (liveConversationId) {
@@ -2260,6 +2267,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   // A campus tool is its own page: beside the chat on wide screens, over it on narrow ones. No messages, no model call.
   const openTool = useCallback((section: HubSection, focus?: string, from?: ToolPageState, walk?: { to: string; from?: string }) => {
     if (!SECTIONS.some((s) => s.id === section)) return;
+    dismissTour();
     const conversationId = activeConvRef.current.id;
     const el = scroller.current;
     if (!toolPage && el) {
@@ -2278,7 +2286,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (taskId) setToolTasks((all) => ({ ...all, [key]: taskId }));
     setToolPage({ section, conversationId, taskId, focus, walk, from });
     setHistoryOpen(false);
-  }, [toolPage, toolTasks]);
+  }, [toolPage, toolTasks, dismissTour]);
   const openChatToolLink = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="/hub?"]') : null;
@@ -2409,9 +2417,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
   };
 
-  const split = desktop && !inline ? toolPage : null;
+  const activeTool = (liveConversationId === activeConv.id && tour) || toolPage;
+  const split = desktop && !inline ? activeTool : null;
   const hideSplitChat = Boolean(split && chatHidden);
-  const cover = split ? null : toolPage;
+  const cover = split ? null : activeTool;
+  const panorama = tour && <LiveTour key={tour.request} tour={tour} control={tourControl} onOpen={openTool} />;
   // beside a tool page the chat is a narrow column, so it takes the side panel styling
   const isExpanded = split ? false : inline ? todayFullscreen : layoutMode === "fullscreen";
   const isFullscreenDesktop = desktop && isExpanded;
@@ -2439,6 +2449,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
   const preview = liveConversationId && voiceMinimized ? conversations.find(c => c.id === previewId) : undefined;
   const content = (
+    <CallPreview.Provider value={liveConversationId === activeConv.id ? previewInCall : null}>
       <div
         ref={historyRootRef}
         data-mobile-history={mobileHistory || undefined}
@@ -2448,7 +2459,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         <AnimatePresence initial={false}>
           {split && (
             <motion.div key="tool-split" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              <ToolPage section={split.section} focus={split.focus} walk={split.walk} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} chatHidden={hideSplitChat} onToggleChat={() => setChatHidden((v) => !v)} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => backFromTool(split)} onLeave={dismiss} />
+              {"scene" in split ? panorama : <ToolPage section={split.section} focus={split.focus} walk={split.walk} taskId={split.taskId} conversationId={activeConv.id} backTo={split.from?.section} chatHidden={hideSplitChat} onToggleChat={() => setChatHidden((v) => !v)} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, split)} onBack={() => backFromTool(split)} onLeave={dismiss} />}
             </motion.div>
           )}
         </AnimatePresence>
@@ -2464,11 +2475,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             ref={(el: HTMLDialogElement | null) => { if (el && !el.open) { el.showModal(); el.focus({ preventScroll: true }); } }}
             tabIndex={-1}
             aria-label="Campus tool"
-            onCancel={(event) => { event.preventDefault(); event.stopPropagation(); backFromTool(cover); }}
+            onCancel={(event) => { event.preventDefault(); event.stopPropagation(); if ("scene" in cover) dismissTour(); else backFromTool(cover); }}
             className="m-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-surface p-0 text-label outline-none"
           >
             <div ref={setToolCallBar} data-tool-call-bar className="shrink-0 empty:hidden" />
-            <ToolPage section={cover.section} focus={cover.focus} walk={cover.walk} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => backFromTool(cover)} onLeave={dismiss} />
+            {"scene" in cover ? panorama : <ToolPage section={cover.section} focus={cover.focus} walk={cover.walk} taskId={cover.taskId} conversationId={activeConv.id} backTo={cover.from?.section} onOpen={(section) => openTool(section)} onFollow={(section, focus) => openTool(section, focus, cover)} onBack={() => backFromTool(cover)} onLeave={dismiss} />}
           </motion.dialog>
         )}
         </AnimatePresence>
@@ -3090,6 +3101,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         </div>
         </div>
       </div>
+    </CallPreview.Provider>
   );
 
   return (
@@ -3109,7 +3121,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         onEscape={() => {
           if (!desktop && historyOpen) { setHistoryOpen(false); return true; }
           if (editingMsgId !== null) { setEditingMsgId(null); return true; }
-          if (split) { if (historyOpen) setHistoryOpen(false); else backFromTool(split); return true; }
+          if (split) { if (historyOpen) setHistoryOpen(false); else if ("scene" in split) dismissTour(); else backFromTool(split); return true; }
           return false;
         }}
         label="Compass assistant"
@@ -3123,7 +3135,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         {content}
       </Sheet>}
       {isOpen && profileOpen && <AgentProfileDialog profile={agentProfile} onClose={() => setProfileOpen(false)}/>}
-      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} callBar={cover ? toolCallBar : hideSplitChat ? null : callBar} callTranscript={cover ? null : callTranscript} callAudio={callAudio} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} toolOverlay={Boolean(cover)} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onDiscard={id => voiceActions.current.delete(id)} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} tourControl={tourControl} dismissTour={dismissTour} callBar={cover ? toolCallBar : hideSplitChat ? null : callBar} callTranscript={cover ? null : callTranscript} callAudio={callAudio} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} toolOverlay={Boolean(cover)} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onDiscard={id => voiceActions.current.delete(id)} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
     </>
   );
 }

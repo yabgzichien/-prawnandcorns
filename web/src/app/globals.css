@@ -2336,3 +2336,11 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
   .live-call-footer { gap: 8px; }
   .live-call-startBtn { max-width: 400px; align-self: center; min-height: 52px; }
 }
+.live-call-pill .live-call-proposal {
+  width: auto;
+  margin: 0 8px 8px;
+  padding: 6px 10px;
+  max-height: 16dvh;
+  overflow-y: auto;
+}
+.live-call-pill .live-call-proposal strong { font-size: .875rem; }

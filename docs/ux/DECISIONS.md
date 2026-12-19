@@ -1231,3 +1231,11 @@ Use the Live conversation to interpret references, language changes and correcti
 ### 2026-12-19 Live assignment planning
 
 Use the current demo snapshot and the checked goal scheduler. Asking for hours first stalls students who have no estimate. A single starter block also hides any remaining workload. Prefer a revisable estimate with its basis, the verified due time, concrete blocks and any uncovered minutes. Accept a new assignment announcement alone, preserve explicit durations on follow-up, distinguish additions from due order, ask when identity is ambiguous and save only after confirmation.
+
+## Voice Call campus panoramas, 20 Dec 2026
+
+Keep the active Voice Call in a right column beside the rotating photo for students exploring campus on desktop. A full-screen replacement hides captions and booking proposals. The map's minimized pill alone would also remove captions. Reuse the call shell so microphone, captions and ending the call stay available. Stack controls below the photo on narrow screens. Verify every photo action, reduced motion, hand control, return to the same call and confirmation of the selected booking.
+
+## Shared Voice Call workspace, 20 Dec 2026
+
+The dedicated phone column hid the conversation and duplicated workspace layout. Use the map tool's split and narrow-screen cover with the existing Chat, transcript and minimized call controls. Keep the call mounted outside tool switches. Check a single socket and microphone across tour, timetable, map and Chat, retained mute state and history, and the selected booking after a photo preview.
