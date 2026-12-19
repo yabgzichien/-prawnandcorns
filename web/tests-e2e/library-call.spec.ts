@@ -184,7 +184,8 @@ for (const { width, normal } of [
       text: "Right, should I switch from room N202 to N203 tomorrow at 9 AM?"
     }, turnComplete: true } });
   } else {
-    expect(await turn("again", repeat)).toMatch(/N202.*N203/);
+    await turn("again", repeat, "another", "approve");
+    expect(responses.again.pendingAction).toEqual(responses.another.pendingAction);
   }
   expect(await bookings()).toMatchObject(original);
   await turn("change", "Yeah, sure.", width === 1280 ? "another" : "again");

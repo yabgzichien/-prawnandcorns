@@ -169,6 +169,9 @@ export function roomDecision(transcript: string, args?: Record<string, unknown>)
   const words = (v: string) => v.normalize("NFKC").trim().toLowerCase().replace(/[.,!，。！]/gu, " ").replace(/\s+/g, " ").trim();
   const heard = words(transcript);
   if (/[?？]/u.test(transcript) || transcript.length >= 4000) return "unclear";
+  // Restating an intent or asking for different details is not a decision
+  // about the specific room the app offered.
+  if (/\b(another|different|nothing|instead|not|never|unless|but|if|except|wait|maybe|cancel|no|later|earlier|help me)\b|另一|别的|再换|不要|不确定|如果|但是|换一间|换个/u.test(heard)) return "unclear";
   const affirmative = /^(?:yes|yeah) (please|sure)$/;
   const match = heard.match(affirmative);
   if (match && match[1] === words(args.reply).match(affirmative)?.[1]) return "approve";

@@ -108,7 +108,7 @@ test("Live can inspect and navigate the screen without permission to click arbit
 });
 
 test("room consent rejects short names even when the model approves them", () => {
-  for (const reply of ["야수", "Yashu", "Ya shu", "Alex", "Yes?"]) {
+  for (const reply of ["야수", "Yashu", "Ya shu", "Alex", "Yes?", "Just help me to change to another classroom", "Yes but tomorrow", "换一间吧"]) {
     assert.equal(roomDecision(reply, { decision: "approve", reply }), "unclear");
   }
   const approve = { decision: "approve", reply: "Yes, please." };
