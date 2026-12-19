@@ -407,6 +407,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Independent Compass Teams demo
+
+- Added the standalone Next.js app in `teams/` on the Teams branch. The original `web/` app is unchanged. Ask Compass includes multi-agent conversations, Running Club mock timetable, deadline and venue checks, and a reviewable event draft.
+- The independent site opens without an access code. Configure the deployment hostname on the server. Per-instance request limits do not enforce a global budget. See `teams/README.md`.
+- Teams build, targeted lint and type checks, 20 unit tests, local group tests and hosted Chromium walkthroughs at 390, 1280 and 1440 px passed. Browser tests intercepted AI responses. No real campus connection, paid model test, physical phone check or full competition suite was run for this release.
+
+
 ### 20 Dec 2026, Compact overdue reminder in the demo calendar
 
 - Four fictional submissions in academics.ts leave Vocabulary Quiz 4 overdue on Sunday and Group Presentation Slides due Monday. MasterCalendar.tsx opens a single item directly or expands every overdue item, including fees. Browser records are unchanged.

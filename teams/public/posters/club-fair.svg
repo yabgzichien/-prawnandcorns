@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Club Fair poster at Lakeside Walk">
+  <defs>
+    <pattern id="cf-dots" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.2" fill="#17322e" fill-opacity="0.07" />
+    </pattern>
+    <linearGradient id="cf-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fdf8ec" />
+      <stop offset="100%" stop-color="#f6ebd0" />
+    </linearGradient>
+    <linearGradient id="cf-water" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0e7c7b" />
+      <stop offset="100%" stop-color="#1d9a95" />
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="420" fill="url(#cf-sky)" />
+  <rect width="640" height="420" fill="url(#cf-dots)" />
+
+  <!-- Warm sun disc -->
+  <circle cx="515" cy="96" r="56" fill="#f2b830" />
+  <circle cx="515" cy="96" r="70" fill="none" stroke="#f2b830" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="6 6" />
+
+  <!-- Festive pennant garland -->
+  <path d="M-10 38 Q160 98 330 56 T650 64" fill="none" stroke="#17322e" stroke-width="2.2" />
+  <polygon points="36,53 56,58 43,78" fill="#dc5a3a" />
+  <polygon points="82,65 103,69 91,89" fill="#0d6e6e" />
+  <polygon points="132,74 154,75 142,95" fill="#f2b830" />
+  <polygon points="184,75 206,72 197,94" fill="#dc5a3a" />
+  <polygon points="236,69 258,64 251,87" fill="#0d6e6e" />
+  <polygon points="288,61 310,56 303,79" fill="#f2b830" />
+  <polygon points="354,53 376,51 368,74" fill="#dc5a3a" />
+  <polygon points="408,52 430,54 419,76" fill="#0d6e6e" />
+
+  <!-- Stylized palm silhouettes -->
+  <g fill="#1d6357" fill-opacity="0.88">
+    <path d="M565 280 Q575 215 588 175 L595 178 Q585 218 577 280 Z" />
+    <path d="M590 176 Q550 154 532 174 Q562 172 590 176 Z" />
+    <path d="M590 176 Q565 138 594 134 Q594 154 590 176 Z" />
+    <path d="M590 176 Q622 145 642 166 Q614 168 590 176 Z" />
+    <path d="M590 176 Q626 176 638 202 Q612 190 590 176 Z" />
+  </g>
+
+  <!-- Lakeside water band -->
+  <rect x="0" y="294" width="640" height="126" fill="url(#cf-water)" />
+  <path d="M32 326 H196 M240 326 H356 M410 326 H588 M72 354 H270 M325 354 H512 M130 384 H420" stroke="#faf6ea" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round" />
+
+  <!-- Promenade deck -->
+  <rect x="0" y="274" width="640" height="24" fill="#e7cfa6" />
+  <line x1="0" y1="274" x2="640" y2="274" stroke="#17322e" stroke-width="2.5" />
+
+  <!-- Club Fair booths -->
+  <g stroke="#17322e" stroke-width="2.4" stroke-linejoin="round">
+    <!-- Booth 1 -->
+    <rect x="52" y="218" width="112" height="56" fill="#faf6ea" />
+    <rect x="52" y="250" width="112" height="24" fill="#0d6e6e" />
+    <polygon points="44,218 172,218 162,190 54,190" fill="#dc5a3a" />
+    <line x1="74" y1="190" x2="70" y2="218" stroke="#faf6ea" stroke-width="5" />
+    <line x1="108" y1="190" x2="108" y2="218" stroke="#faf6ea" stroke-width="5" />
+    <line x1="142" y1="190" x2="146" y2="218" stroke="#faf6ea" stroke-width="5" />
+    <polygon points="44,218 172,218 162,190 54,190" fill="none" />
+
+    <!-- Booth 2 (center hero booth) -->
+    <rect x="206" y="208" width="136" height="66" fill="#faf6ea" />
+    <rect x="206" y="246" width="136" height="28" fill="#f2b830" />
+    <polygon points="196,208 352,208 340,176 208,176" fill="#0d6e6e" />
+    <line x1="234" y1="176" x2="229" y2="208" stroke="#faf6ea" stroke-width="6" />
+    <line x1="274" y1="176" x2="274" y2="208" stroke="#faf6ea" stroke-width="6" />
+    <line x1="314" y1="176" x2="319" y2="208" stroke="#faf6ea" stroke-width="6" />
+    <polygon points="196,208 352,208 340,176 208,176" fill="none" />
+
+    <!-- Booth 3 -->
+    <rect x="384" y="220" width="114" height="54" fill="#faf6ea" />
+    <rect x="384" y="250" width="114" height="24" fill="#dc5a3a" />
+    <polygon points="376,220 506,220 496,192 386,192" fill="#f2b830" />
+    <line x1="408" y1="192" x2="404" y2="220" stroke="#faf6ea" stroke-width="5" />
+    <line x1="441" y1="192" x2="441" y2="220" stroke="#faf6ea" stroke-width="5" />
+    <line x1="474" y1="192" x2="478" y2="220" stroke="#faf6ea" stroke-width="5" />
+    <polygon points="376,220 506,220 496,192 386,192" fill="none" />
+  </g>
+
+  <!-- Student silhouettes exploring booths -->
+  <g fill="#17322e">
+    <circle cx="176" cy="242" r="7" />
+    <rect x="169" y="251" width="14" height="26" rx="6" />
+    <circle cx="364" cy="240" r="7.5" />
+    <rect x="357" y="249" width="14" height="28" rx="6" />
+    <circle cx="520" cy="245" r="7" />
+    <rect x="513" y="254" width="14" height="24" rx="6" />
+  </g>
+
+  <!-- Poster headline typography -->
+  <g font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
+    <rect x="36" y="26" width="154" height="28" rx="14" fill="#17322e" />
+    <text x="113" y="45" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.6" fill="#faf6ea">XMUM ECA 2026</text>
+    <text x="36" y="132" font-size="60" font-weight="900" letter-spacing="-2" fill="#17322e">CLUB FAIR</text>
+    <text x="38" y="160" font-size="17" font-weight="700" letter-spacing="0.4" fill="#0d6e6e">MEET 30+ SOCIETIES AT LAKESIDE WALK</text>
+  </g>
+
+  <!-- Bottom date pill on water -->
+  <g font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
+    <rect x="36" y="346" width="246" height="40" rx="20" fill="#faf6ea" stroke="#17322e" stroke-width="2.2" />
+    <text x="159" y="371" text-anchor="middle" font-size="15" font-weight="800" letter-spacing="0.5" fill="#17322e">FRI 27 NOV, 15:00 TO 18:00</text>
+  </g>
+</svg>

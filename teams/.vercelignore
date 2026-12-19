@@ -1,0 +1,17 @@
+.next
+node_modules
+.env*
+*.command
+*.swift
+local-model
+tests
+evidence
+*.tsbuildinfo
+*.md
+*.private
+*.log
+tests-e2e
+test-results
+playwright-report
+playwright.config.ts
+verify-stage.mjs

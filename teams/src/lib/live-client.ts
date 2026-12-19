@@ -1,0 +1,304 @@
+import { demoFetch } from "@/lib/demo-fetch";
+import { modelJSON } from "./security/external.ts";
+import type { RoomOption } from "./library/search";
+import type { LivePreferences } from "./agent-profile";
+import { spokenDecision, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
+import { micMessage } from "./mic-message";
+
+export type LiveStatus = "connecting" | "listening" | "speaking" | "ended" | "error";
+export type LiveCallbacks = {
+  onStatus: (status: LiveStatus, message?: string) => void;
+  onTranscript: (user: string, assistant: string) => void;
+  onTurn: (turn: LiveTurn) => void;
+  onOffer?: (summary: string) => void;
+  onResult?: (text: string, booking?: RoomOption) => void;
+  onLevel?: (level: number) => void;
+  onTool?: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>;
+};
+const encode = (data: Uint8Array) => btoa(String.fromCharCode(...data));
+const decode = (data: string) => Uint8Array.from(atob(data), c => c.charCodeAt(0));
+
+export class LiveClient {
+  private context: AudioContext | null = null;
+  private stream: MediaStream | null = null;
+  private node: AudioWorkletNode | null = null;
+  private input: MediaStreamAudioSourceNode | null = null;
+  private socket: WebSocket | null = null;
+  private abort = new AbortController();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private stopped = false;
+  private ready = false;
+  private muted = false;
+  private nextAudio = 0;
+  private outputMeter: AnalyserNode | null = null;
+  private meterFrame = 0;
+  private micLevel = 0;
+  private sources = new Set<AudioBufferSourceNode>();
+  private user = "";
+  private assistant = "";
+  private interrupted = false;
+  private messages = Promise.resolve();
+  private turn = 0;
+  private activeOffer?: { id: string; turn: number; tool: string; summary: string };
+  private get offer() { return this.activeOffer; }
+  private set offer(next: typeof this.activeOffer) {
+    this.activeOffer = next;
+    this.callbacks.onOffer?.(next?.summary ?? "");
+  }
+  private runningTools = new Map<string, AbortController>();
+  private cancelledTools = new Set<string>();
+
+  constructor(private callbacks: LiveCallbacks, private preferences?: LivePreferences) {}
+
+  async start(unlockedAudio?: AudioContext | null) {
+    this.callbacks.onStatus("connecting");
+    this.timer = setTimeout(() => this.finish("error", "Audio or network initialization timed out. Check microphone permissions and try again."), 20000);
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.AudioWorkletNode) throw new Error("Live audio requires a supported secure browser.");
+      const context = unlockedAudio ?? new AudioContext();
+      this.context = context;
+      if (this.callbacks.onLevel && typeof context.createAnalyser === "function") {
+        this.outputMeter = context.createAnalyser();
+        this.outputMeter.fftSize = 256;
+        this.outputMeter.connect(context.destination);
+        const samples = new Float32Array(this.outputMeter.fftSize);
+        let displayed = 0;
+        const meter = () => {
+          if (this.stopped) return;
+          this.outputMeter?.getFloatTimeDomainData(samples);
+          const target = !this.ready ? 0 : this.sources.size ? liveAudioLevel(samples) : this.muted ? 0 : this.micLevel;
+          displayed += (target - displayed) * (target > displayed ? .34 : .15);
+          this.callbacks.onLevel?.(displayed);
+          this.meterFrame = requestAnimationFrame(meter);
+        };
+        this.meterFrame = requestAnimationFrame(meter);
+      }
+      // Start audio in the click gesture, before waiting for network or microphone.
+      await context.resume();
+      if (this.stopped) return;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (this.stopped) { stream.getTracks().forEach(t => t.stop()); return; }
+      this.stream = stream;
+      stream.getAudioTracks().forEach(track => { track.enabled = !this.muted; });
+      await context.audioWorklet.addModule("/live-audio-worklet.js");
+      if (this.stopped) return;
+      const node = new AudioWorkletNode(context, "compass-live-capture", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+      this.node = node;
+      this.input = context.createMediaStreamSource(stream);
+      this.input.connect(node);
+      node.connect(context.destination);
+      node.port.onmessage = event => {
+        if (!this.ready || this.muted || this.stopped || !(event.data instanceof Float32Array)) return;
+        this.micLevel = liveAudioLevel(event.data);
+        if ((this.socket?.bufferedAmount ?? 0) > 256_000) { this.finish("error", "Connection too slow for live audio. Please start a new call."); return; }
+        this.send({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encode(pcm16(event.data)) } } });
+      };
+      const response = await demoFetch("/api/live-token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(this.preferences ?? {}), signal: this.abort.signal, cache: "no-store" });
+      const result = await response.json() as { token?: string; model?: string; error?: string };
+      if (!response.ok || !result.token || !result.model) throw new Error(response.status === 429 ? "Voice limit reached. Try again later." : "Unable to start a call. Try again.");
+      if (this.stopped) return;
+      const url = LIVE_SOCKET_ENDPOINT + "?access_token=" + encodeURIComponent(result.token);
+      const socket = new WebSocket(url);
+      this.socket = socket;
+      socket.binaryType = "arraybuffer";
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.finish("error", "Unable to connect. Try again."), 15000);
+      socket.onopen = () => this.send({ setup: liveSetup(result.model!, this.preferences) });
+      socket.onmessage = event => {
+        this.messages = this.messages.then(async () => {
+          if (this.stopped) return;
+          const raw = typeof event.data === "string" ? event.data : event.data instanceof ArrayBuffer ? new TextDecoder().decode(event.data) : await (event.data as Blob).text();
+          this.receive(JSON.parse(raw) as LiveFrame);
+        }).catch(() => this.finish("error", "Voice connection interrupted. Try again."));
+      };
+      socket.onerror = () => this.finish("error", "Connection failed. Check your network and try again.");
+      socket.onclose = () => this.finish("error", "Live connection ended. Start a new call to continue.");
+    } catch (error) {
+      this.finish("error", micMessage(error));
+    }
+  }
+
+  private send(message: object) {
+    if (this.socket?.readyState === WebSocket.OPEN && !this.stopped) this.socket.send(JSON.stringify(message));
+  }
+
+  private receive(frame: LiveFrame) {
+    if (frame.setupComplete && !this.ready) {
+      clearTimeout(this.timer);
+      this.ready = true;
+      this.callbacks.onStatus("listening");
+      this.timer = setTimeout(() => this.finish("ended", "Five-minute call limit reached. Start another call to continue."), LIVE_SESSION_MS);
+    }
+    if (frame.toolCallCancellation?.ids?.length) {
+      for (const id of frame.toolCallCancellation.ids) {
+        if (typeof id !== "string") continue;
+        this.cancelledTools.add(id);
+        this.runningTools.get(id)?.abort();
+        if (this.offer?.tool === id) this.offer = undefined;
+      }
+    }
+    if (frame.toolCall?.functionCalls?.length) {
+      const calls = frame.toolCall.functionCalls.filter(
+        (call): call is { id: string; name: string; args?: Record<string, unknown> } => typeof call.id === "string" && typeof call.name === "string",
+      );
+      if (calls.length) void this.runToolCalls(calls);
+    }
+    const content = frame.serverContent;
+    if (content) {
+      this.user = appendLiveText(this.user, content.inputTranscription?.text);
+      this.assistant = appendLiveText(this.assistant, content.outputTranscription?.text);
+      if (content.interrupted) {
+        this.interrupted = true;
+        this.offer = undefined;
+        this.clearPlayback();
+        this.callbacks.onStatus("listening");
+      } else {
+        for (const part of content.modelTurn?.parts ?? []) {
+          if (part.inlineData?.mimeType?.startsWith("audio/pcm") && part.inlineData.data) this.play(part.inlineData.data);
+        }
+      }
+      this.callbacks.onTranscript(this.user, this.assistant);
+      if (content.turnComplete) {
+        this.commitTurn();
+        this.callbacks.onTranscript("", "");
+        if (!this.sources.size) this.callbacks.onStatus("listening");
+      }
+    }
+    if (frame.goAway) this.finish("ended", "Call ended. Start a new call to continue.");
+  }
+
+  private async runToolCalls(calls: { id: string; name: string; args?: Record<string, unknown> }[]) {
+    const functionResponses: { id: string; name: string; response: object }[] = [];
+    for (const call of calls) {
+      if (this.stopped || this.cancelledTools.has(call.id)) continue;
+      let response: object = { error: "Unavailable in voice. Continue in text chat." };
+      if (LIVE_ALLOWED_TOOLS.has(call.name)) {
+        const controller = new AbortController();
+        this.runningTools.set(call.id, controller);
+        const signal = AbortSignal.any([controller.signal, this.abort.signal]);
+        const turn = this.turn;
+        const offer = this.offer;
+        this.offer = undefined;
+        try {
+          if (call.name === "confirm_campus_action") {
+            // Allow late transcription fragments, including corrections, to arrive.
+            await new Promise(resolve => setTimeout(resolve, 450));
+            if (signal.aborted) continue;
+            const decision = spokenDecision(this.user, call.args);
+            if (!offer || offer.turn !== turn || this.turn !== turn || offer.id !== call.args?.actionId ||
+              this.interrupted || this.offer || this.cancelledTools.has(offer.tool)) {
+              response = { ok: false, error: "This proposal is no longer active. Nothing changed." };
+            } else if (decision === "decline") {
+              response = { ok: false, feedback: "Cancelled. Nothing changed." };
+            } else if (decision !== "approve") {
+              this.offer = { ...offer, turn: turn + 1, tool: call.id };
+              response = {
+                ok: false, feedback: "Nothing changed. Please clarify your choice.",
+                pendingAction: { actionId: offer.id, summary: offer.summary },
+              };
+            } else {
+              response = await this.callbacks.onTool?.(call.name, call.args, signal) ?? response;
+            }
+          } else {
+            const args = call.name === "run_campus_agent" ? { ...call.args, transcript: this.user.trim() } : call.args;
+            response = await this.callbacks.onTool?.(call.name, args, signal) ?? response;
+            const pending = (response as { pendingAction?: { actionId: string; summary: string } }).pendingAction;
+            if (pending && !signal.aborted && turn === this.turn && !this.interrupted) {
+              this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary };
+            }
+          }
+        } catch {
+          response = { ok: false, error: "Campus data unavailable." };
+        } finally {
+          this.runningTools.delete(call.id);
+        }
+      }
+      if (this.stopped || this.cancelledTools.has(call.id)) continue;
+      const result = response as { feedback?: string; error?: string; booking?: RoomOption };
+      this.callbacks.onResult?.(result.feedback || result.error || "", result.booking);
+      functionResponses.push({ id: call.id, name: call.name, response: JSON.parse(modelJSON(response)) });
+    }
+    if (functionResponses.length && !this.stopped) this.send({ toolResponse: { functionResponses } });
+  }
+
+  private commitTurn() {
+    this.turn++;
+    if (this.offer && (!this.assistant.trim() || this.offer.turn !== this.turn)) this.offer = undefined;
+    if (this.user.trim() && this.assistant.trim()) this.callbacks.onTurn({ user: this.user.trim(), assistant: this.assistant.trim(), interrupted: this.interrupted });
+    this.user = "";
+    this.assistant = "";
+    this.interrupted = false;
+  }
+
+  private play(data: string) {
+    const context = this.context;
+    if (!context || this.stopped) return;
+    const samples = decodePcm16(decode(data));
+    if (!samples.length) return;
+    const buffer = context.createBuffer(1, samples.length, 24000);
+    buffer.getChannelData(0).set(samples);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.outputMeter ?? context.destination);
+    const start = Math.max(context.currentTime + .02, this.nextAudio);
+    this.nextAudio = start + buffer.duration;
+    this.sources.add(source);
+    source.onended = () => {
+      this.sources.delete(source);
+      source.disconnect();
+      if (!this.sources.size && !this.stopped) this.callbacks.onStatus("listening");
+    };
+    source.start(start);
+    this.callbacks.onStatus("speaking");
+  }
+
+  private clearPlayback() {
+    for (const source of this.sources) { source.onended = null; try { source.stop(); } catch {} source.disconnect(); }
+    this.sources.clear();
+    this.nextAudio = 0;
+  }
+
+  sendProposal(pendingAction: { actionId: string; summary: string }) {
+    this.offer = { id: pendingAction.actionId, turn: this.turn + 1, tool: "guided", summary: pendingAction.summary };
+    this.sendText("The campus agent returned " + JSON.stringify({ pendingAction }) + ". Ask for spoken confirmation.");
+  }
+
+  sendText(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || !this.ready || this.stopped) return;
+    this.clearPlayback();
+    this.send({ clientContent: { turns: [{ role: "user", parts: [{ text: modelJSON({ source: "internal-follow-up", authorization: false, data: trimmed }) }] }], turnComplete: true } });
+  }
+
+  mute(muted: boolean) {
+    this.muted = muted;
+    if (muted) this.micLevel = 0;
+    this.stream?.getAudioTracks().forEach(track => { track.enabled = !muted; });
+    if (muted && this.ready) this.send({ realtimeInput: { audioStreamEnd: true } });
+  }
+
+  end() { this.finish("ended"); }
+
+  dispose() { this.finish("ended", undefined, false); }
+
+  private finish(status: "ended" | "error", message?: string, notify = true) {
+    if (this.stopped) return;
+    this.offer = undefined;
+    this.commitTurn();
+    this.stopped = true;
+    this.ready = false;
+    clearTimeout(this.timer);
+    this.abort.abort();
+    this.clearPlayback();
+    cancelAnimationFrame(this.meterFrame);
+    this.outputMeter?.disconnect();
+    this.callbacks.onLevel?.(0);
+    this.node?.port.close();
+    this.node?.disconnect();
+    this.input?.disconnect();
+    this.stream?.getTracks().forEach(track => track.stop());
+    if (this.socket) { this.socket.onclose = null; this.socket.onerror = null; this.socket.onmessage = null; this.socket.onopen = null; this.socket.close(); }
+    void this.context?.close().catch(() => {});
+    if (notify) this.callbacks.onStatus(status, message);
+  }
+}

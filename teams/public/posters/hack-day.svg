@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Hack-day Build in 6 hours poster by Coding Guild">
+  <defs>
+    <pattern id="hd-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0 H0 V28" fill="none" stroke="#31c4b5" stroke-opacity="0.14" stroke-width="1" />
+    </pattern>
+    <linearGradient id="hd-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10202e" />
+      <stop offset="100%" stop-color="#193446" />
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="420" fill="url(#hd-bg)" />
+  <rect width="640" height="420" fill="url(#hd-grid)" />
+
+  <!-- Circuit trace motifs -->
+  <g fill="none" stroke="#18a999" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.72">
+    <path d="M396 0 V58 L430 92 H520 L554 58 H640" />
+    <path d="M442 420 V346 L486 302 H590 L640 252" />
+    <path d="M0 324 H96 L132 360 V420" />
+  </g>
+  <g fill="#f2b830">
+    <circle cx="430" cy="92" r="5" />
+    <circle cx="520" cy="92" r="5" />
+    <circle cx="486" cy="302" r="5" />
+    <circle cx="96" cy="324" r="5" />
+  </g>
+
+  <!-- Stylized code terminal card on right -->
+  <g transform="translate(362, 118)">
+    <rect x="8" y="8" width="242" height="196" rx="18" fill="#0b151f" />
+    <rect width="242" height="196" rx="18" fill="#172d3e" stroke="#2dd4bf" stroke-width="2.4" />
+    <rect width="242" height="34" rx="18" fill="#204056" />
+    <rect y="18" width="242" height="16" fill="#204056" />
+    <circle cx="22" cy="17" r="5" fill="#dc5a3a" />
+    <circle cx="38" cy="17" r="5" fill="#f2b830" />
+    <circle cx="54" cy="17" r="5" fill="#2dd4bf" />
+
+    <!-- Timer ring inside terminal -->
+    <circle cx="121" cy="112" r="54" fill="none" stroke="#204056" stroke-width="10" />
+    <path d="M121 58 A54 54 0 1 1 68 124" fill="none" stroke="#f2b830" stroke-width="10" stroke-linecap="round" />
+    <text x="121" y="109" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="34" font-weight="900" fill="#faf7ed">06:00</text>
+    <text x="121" y="132" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="700" letter-spacing="1.1" fill="#2dd4bf">SHIP BY 15:00</text>
+  </g>
+
+  <!-- Code brackets graphic accent -->
+  <text x="36" y="294" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="42" font-weight="800" fill="#18a999" fill-opacity="0.32">{ &lt;/&gt; }</text>
+
+  <!-- Main Swiss poster typography -->
+  <g font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
+    <rect x="36" y="34" width="160" height="28" rx="14" fill="#f2b830" />
+    <text x="116" y="53" text-anchor="middle" font-size="12" font-weight="900" letter-spacing="1.5" fill="#10202e">CODING GUILD</text>
+
+    <text x="36" y="136" font-size="58" font-weight="900" letter-spacing="-2" fill="#faf7ed">HACK-DAY</text>
+    <text x="38" y="176" font-size="24" font-weight="800" letter-spacing="-0.4" fill="#2dd4bf">Build in 6 hours</text>
+    <text x="38" y="212" font-size="14" font-weight="600" fill="#cfe4ee">Form a team, prototype fast, demo live.</text>
+
+    <rect x="36" y="342" width="286" height="42" rx="21" fill="#faf7ed" />
+    <text x="179" y="368" text-anchor="middle" font-size="15" font-weight="800" letter-spacing="0.4" fill="#10202e">SAT 28 NOV, 09:00 AT A4-301</text>
+  </g>
+</svg>

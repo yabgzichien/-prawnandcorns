@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Sunrise Lake Run poster by Running Club">
+  <defs>
+    <linearGradient id="sr-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7b267" />
+      <stop offset="52%" stop-color="#f4845f" />
+      <stop offset="100%" stop-color="#fce1a6" />
+    </linearGradient>
+    <linearGradient id="sr-lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#147d82" />
+      <stop offset="100%" stop-color="#0f5c63" />
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="420" fill="url(#sr-sky)" />
+
+  <!-- Large sunrise disc -->
+  <circle cx="468" cy="236" r="108" fill="#ffe27a" />
+  <circle cx="468" cy="236" r="134" fill="none" stroke="#fff6e5" stroke-opacity="0.35" stroke-width="2" />
+
+  <!-- Distant hills -->
+  <path d="M0 246 Q120 198 250 230 T510 218 L640 238 V264 H0 Z" fill="#235c5c" fill-opacity="0.65" />
+
+  <!-- Lake horizon and golden sun shimmer -->
+  <rect x="0" y="246" width="640" height="174" fill="url(#sr-lake)" />
+  <g fill="#ffe27a" fill-opacity="0.72">
+    <rect x="394" y="258" width="148" height="8" rx="4" />
+    <rect x="412" y="274" width="112" height="7" rx="3.5" />
+    <rect x="428" y="290" width="84" height="6" rx="3" />
+    <rect x="444" y="305" width="54" height="5" rx="2.5" />
+  </g>
+
+  <!-- Sweeping lakeside track lanes -->
+  <path d="M-20 420 Q190 318 660 338 L660 420 Z" fill="#d95d39" />
+  <path d="M-20 416 Q190 326 660 348" fill="none" stroke="#fff6e5" stroke-width="3" stroke-dasharray="14 10" />
+  <path d="M-20 434 Q210 346 660 368" fill="none" stroke="#fff6e5" stroke-width="2.5" stroke-opacity="0.75" />
+
+  <!-- Dynamic stylized runners -->
+  <g fill="#163033" stroke="#163033" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Lead runner -->
+    <circle cx="454" cy="284" r="10" stroke="none" />
+    <path d="M448 298 L434 326 L456 348 M434 326 L416 346 M446 306 L468 312 M446 306 L426 300" fill="none" stroke-width="8" />
+    <!-- Second runner -->
+    <circle cx="386" cy="296" r="8.5" stroke="none" />
+    <path d="M381 308 L369 332 L387 351 M369 332 L354 349 M379 315 L398 320 M379 315 L362 310" fill="none" stroke-width="7" />
+  </g>
+
+  <!-- Bold display typography -->
+  <g font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
+    <rect x="36" y="30" width="154" height="28" rx="14" fill="#163033" />
+    <text x="113" y="49" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.6" fill="#fff6e5">RUNNING CLUB</text>
+
+    <text x="36" y="122" font-size="56" font-weight="900" letter-spacing="-2" fill="#163033">SUNRISE</text>
+    <text x="36" y="176" font-size="56" font-weight="900" letter-spacing="-2" fill="#fff6e5">LAKE RUN</text>
+    <text x="38" y="206" font-size="15" font-weight="800" letter-spacing="0.8" fill="#163033">ALL PACES WELCOME</text>
+
+    <rect x="36" y="352" width="268" height="40" rx="20" fill="#fff6e5" stroke="#163033" stroke-width="2.2" />
+    <text x="170" y="377" text-anchor="middle" font-size="14.5" font-weight="800" letter-spacing="0.4" fill="#163033">SAT 28 NOV, 07:00 LAKESIDE</text>
+  </g>
+</svg>

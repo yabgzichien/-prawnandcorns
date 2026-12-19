@@ -1,0 +1,68 @@
+{
+  "ranOn": "2026-12-08",
+  "changed": [],
+  "unchanged": [
+    "school-sem",
+    "school-soc",
+    "school-cams",
+    "school-sass",
+    "school-scds",
+    "school-stcm",
+    "school-sair",
+    "school-somp",
+    "school-sece",
+    "school-sfs",
+    "sece-facilities",
+    "sece-contact",
+    "course-bachelor-economics-finance-honours",
+    "course-bachelor-management-accounting-honours",
+    "course-bachelor-management-e-commerce-honours",
+    "course-bachelor-management-international-business-honours",
+    "course-bachelor-management-hospitality-management-honours",
+    "course-bachelor-arts-advertising-honours",
+    "course-bachelor-arts-communication-honours",
+    "course-bachelor-arts-journalism-honours",
+    "course-bachelor-arts-chinese-studies-honours",
+    "course-bachelor-arts-honours-english-language-and-literature",
+    "course-bachelor-engineering-computer-science-and-technology-honours",
+    "course-bachelor-engineering-cyber-security-honours",
+    "course-bachelor-engineering-digital-media-technology-honours",
+    "course-bachelor-engineering-software-engineering-honours",
+    "course-bachelor-medicine-traditional-chinese-medicine-honours",
+    "course-bachelor-electrical-and-electronics-engineering-hons",
+    "course-bachelor-engineering-artificial-intelligence-honours",
+    "course-bachelor-robotics-and-automation-engineering-honours",
+    "course-bachelor-science-mathematics-and-applied-mathematics-honours",
+    "course-bachelor-science-physics-honours",
+    "course-foundation-arts-and-social-science",
+    "course-foundation-information-technology",
+    "course-foundation-science",
+    "course-bachelor-of-chemical-engineering-with-honours",
+    "course-bachelor-of-engineering-in-new-energy-science-and-engineering",
+    "tuition-fees",
+    "admissions-faq",
+    "student-handbook",
+    "student-helpdesk",
+    "accommodation-services",
+    "accommodation-apply",
+    "accommodation-documents",
+    "accommodation-enquiries",
+    "accommodation-faq"
+  ],
+  "missing": [
+    {
+      "id": "handbook-ug-2027",
+      "reason": "image-only PDF, no text layer"
+    },
+    {
+      "id": "handbook-ug-2026",
+      "reason": "image-only PDF, no text layer"
+    }
+  ],
+  "added": [
+    "handbook-foundation-2026",
+    "handbook-international-2025",
+    "handbook-postgraduate-2026",
+    "handbook-mba-2026"
+  ]
+}

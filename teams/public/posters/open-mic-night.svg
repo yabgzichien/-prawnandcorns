@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Open-mic night poster by Music and Band Club">
+  <defs>
+    <linearGradient id="om-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#191f1e" />
+      <stop offset="100%" stop-color="#252c2a" />
+    </linearGradient>
+    <linearGradient id="om-beam" x1="0.8" y1="0" x2="0.45" y2="1">
+      <stop offset="0%" stop-color="#f4b942" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#f4b942" stop-opacity="0.04" />
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="420" fill="url(#om-bg)" />
+
+  <!-- Stage spotlight cone -->
+  <polygon points="488,0 572,0 620,420 326,420" fill="url(#om-beam)" />
+
+  <!-- Radiating acoustic soundwave rings -->
+  <g fill="none" stroke="#d95338" stroke-opacity="0.48" stroke-width="2">
+    <circle cx="484" cy="214" r="76" />
+    <circle cx="484" cy="214" r="108" stroke-dasharray="10 8" />
+    <circle cx="484" cy="214" r="142" stroke-opacity="0.26" />
+  </g>
+
+  <!-- Stage floor ellipse -->
+  <ellipse cx="484" cy="378" rx="148" ry="26" fill="#f4b942" fill-opacity="0.18" />
+
+  <!-- Classic studio condenser microphone -->
+  <g transform="translate(484, 210)">
+    <!-- Stand -->
+    <rect x="-4" y="42" width="8" height="128" fill="#faf6eb" />
+    <ellipse cx="0" cy="170" rx="40" ry="9" fill="#faf6eb" />
+    <!-- Cradle -->
+    <path d="M-32 10 A32 32 0 0 0 32 10" fill="none" stroke="#f4b942" stroke-width="6" stroke-linecap="round" />
+    <!-- Capsule -->
+    <rect x="-22" y="-44" width="44" height="68" rx="22" fill="#faf6eb" stroke="#191f1e" stroke-width="3" />
+    <line x1="-18" y1="-22" x2="18" y2="-22" stroke="#191f1e" stroke-width="3" />
+    <line x1="-20" y1="-10" x2="20" y2="-10" stroke="#191f1e" stroke-width="3" />
+    <line x1="-18" y1="2" x2="18" y2="2" stroke="#191f1e" stroke-width="3" />
+    <rect x="-12" y="14" width="24" height="12" rx="4" fill="#d95338" />
+  </g>
+
+  <!-- Warm accent musical bars -->
+  <g fill="#f4b942">
+    <rect x="38" y="248" width="8" height="34" rx="4" />
+    <rect x="54" y="232" width="8" height="50" rx="4" fill="#d95338" />
+    <rect x="70" y="256" width="8" height="26" rx="4" />
+    <rect x="86" y="224" width="8" height="58" rx="4" />
+    <rect x="102" y="242" width="8" height="40" rx="4" fill="#d95338" />
+    <rect x="118" y="252" width="8" height="30" rx="4" />
+  </g>
+
+  <!-- Indie gig poster typography -->
+  <g font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">
+    <rect x="36" y="34" width="194" height="28" rx="14" fill="#d95338" />
+    <text x="133" y="53" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.4" fill="#faf6eb">MUSIC &amp; BAND CLUB</text>
+
+    <text x="36" y="128" font-size="54" font-weight="900" letter-spacing="-1.8" fill="#faf6eb">OPEN-MIC</text>
+    <text x="36" y="182" font-size="54" font-weight="900" letter-spacing="-1.8" fill="#f4b942">NIGHT</text>
+    <text x="38" y="210" font-size="15" font-weight="600" fill="#d7dbd9">Acoustic sets, poetry and student bands.</text>
+
+    <rect x="36" y="344" width="268" height="40" rx="20" fill="#faf6eb" />
+    <text x="170" y="369" text-anchor="middle" font-size="15" font-weight="800" letter-spacing="0.4" fill="#191f1e">FRI 4 DEC, 19:30 AT B1 HALL</text>
+  </g>
+</svg>
