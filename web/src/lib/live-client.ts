@@ -222,7 +222,7 @@ export class LiveClient {
               response = await this.callbacks.onTool?.(call.name, call.args, signal) ?? response;
             }
           } else {
-            const args = call.name === "run_campus_agent" ? { ...call.args, transcript: this.user.trim() } : call.args;
+            const args = call.name === "run_campus_agent" || call.name === "find_live_rooms" ? { ...call.args, transcript: this.user.trim() } : call.args;
             response = await this.callbacks.onTool?.(call.name, args, signal) ?? response;
             const pending = (response as { pendingAction?: { actionId: string; summary: string } }).pendingAction;
             if (pending && !signal.aborted && turn === this.turn && !this.interrupted) {
