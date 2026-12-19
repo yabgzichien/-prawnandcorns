@@ -1,6 +1,7 @@
 import { sanitizeAddressName, sanitizeAgentName } from "@/lib/agent-profile";
 import { isSocialReactionCandidate, sanitizeInteractionContext, sanitizeReactionFeedback } from "@/lib/chat-history/interactions";
-import { reactionBudget } from "@/lib/reaction-budget";
+import { reviewOneMail } from "@/lib/security/mail";
+import { createReactionBudget, reactionBudget } from "@/lib/reaction-budget";
 import { runReactionFollowUp } from "@/lib/reaction-follow-up";
 import { runGeminiWithFallback } from "@/lib/gemini-agent";
 import { campusKnowledgeSearch } from "@/lib/knowledge/server";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 // Study sessions, reminders, change ids, event ids and bounded session memory fit inside this.
+const mailBudget = createReactionBudget();
 const MAX_BODY = 48_000;
 
 const headers = { "Cache-Control": "no-store" };
@@ -55,6 +57,14 @@ export async function POST(request: Request) {
     const raw: unknown = await readJsonBodyWithinLimit(request, MAX_BODY);
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return Response.json({ error: "Invalid request." }, { status: 400, headers });
     const body = raw as Record<string, unknown>;
+    if (body.kind === "mail-preview") {
+      const release = mailBudget.acquire();
+      if (!release) return Response.json({ available: false }, { status: 429, headers });
+      try {
+        const result = await reviewOneMail(body, { apiKey: config.apiKey, model: config.model, provider: config.provider, signal: request.signal });
+        return Response.json(result ?? { available: false }, { status: result ? 200 : 400, headers });
+      } finally { release(); }
+    }
     if (body.kind === "reaction-feedback") {
       const feedback = sanitizeReactionFeedback(body.feedback);
       const resolved = resolveRequestModelAndFallback(body.model, config);
@@ -72,6 +82,7 @@ export async function POST(request: Request) {
     const resolved = resolveRequestModelAndFallback(body.model, config);
     if (resolved === null) return Response.json({ error: "Unsupported Gemini model selection." }, { status: 400, headers });
     const { context, memoryContext, discardedMemory } = prepareDemoMemoryContext(body.context);
+    context.campus = { ...context.campus, custom: [] };
     const originalPrompt = typeof body.originalPrompt === "string" ? body.originalPrompt.trim() : "";
     if (discardedMemory && originalPrompt && originalPrompt.length <= 1200) prompt = originalPrompt;
     const interactions = sanitizeInteractionContext(body.interactions);

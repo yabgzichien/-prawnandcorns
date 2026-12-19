@@ -25,13 +25,17 @@ test("unconfigured Live shows setup guidance and does not start a call", async (
   const dialog = page.getByRole("dialog", { name: "Compass Live" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(/Voice is unavailable/)).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Start call" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Back to chat" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close live conversation" }).click();
   await expect(dialog).toHaveCount(0);
 });
 
 test("mocked audio pipeline streams, mutes, interrupts and returns transcript to Chat", async ({ page }) => {
   await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
+  let starts = 0;
+  page.on("request", request => {
+    if (request.url().endsWith("/api/live-token") && request.method() === "POST") starts++;
+  });
   let audioCount = 0;
   let socketClosed = false;
   let streamEnded = false;
@@ -85,12 +89,15 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
       }
     });
   });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await openAssistant(page);
-  const chat = page.getByLabel("Compass assistant", { exact: true });
+  const chat = page.locator("[data-chat-main]:visible").first();
+  await chat.getByRole("textbox", { name: "Message Compass" }).fill("Can I go to D6 for lunch before my next class?");
+  await chat.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(chat.getByLabel("Smart gap planner").last()).toBeVisible({ timeout: 15000 });
+  await chat.getByRole("button", { name: "New chat" }).click();
   await chat.getByRole("button", { name: "Open live conversation" }).click();
   const dialog = page.getByRole("dialog", { name: "Compass Live" });
-  await dialog.getByRole("button", { name: "Start call" }).click();
   await expect(dialog.getByText("Hello, how can I help?")).toBeVisible({ timeout: 20000 });
   await expect.poll(() => toolResult?.source).toBe("fictional_demo");
   expect(Array.isArray(toolResult?.classes)).toBe(true);
@@ -117,12 +124,35 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
   await expect.poll(() => streamEnded).toBe(true);
   await expect(dialog.getByText("Microphone muted", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __playbackStopped: boolean }).__playbackStopped)).toBe(true);
+  await dialog.getByRole("button", { name: "Minimize voice call" }).click();
+  await expect(dialog.getByRole("button", { name: "Expand voice call" })).toBeInViewport();
+  const composer = page.getByRole("textbox", { name: "Message Compass" });
+  await expect(composer).not.toBeFocused();
+  await composer.fill("An unsent draft");
+  await page.getByRole("button", { name: "Toggle conversation history" }).click();
+  const history = page.getByRole("complementary", { name: "Conversation history" });
+  await history.getByRole("button").filter({ hasText: /D6/ }).first().click();
+  const preview = page.getByRole("region", { name: "Chat history preview" });
+  await expect(preview).toContainText("Can I go to D6 for lunch before my next class?");
+  await preview.getByRole("button", { name: "Back to chat" }).click();
+  await expect(composer).toHaveValue("An unsent draft");
+  await expect(composer).not.toBeFocused();
+  await composer.clear();
+  await expect(chat.getByRole("region", { name: "Voice call transcript" })).toContainText("Hello Compass");
+  await page.getByRole("button", { name: "Return to voice call" }).click();
+  await expect(dialog.getByRole("button", { name: "Unmute microphone" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Minimize voice call" }).click();
+  await dialog.getByRole("button", { name: "Expand voice call" }).click();
+  await expect(dialog.getByText("Microphone muted", { exact: true })).toBeVisible();
+  expect(starts).toBe(1);
+  expect(socketClosed).toBe(false);
   const before = audioCount;
   await page.waitForTimeout(300);
   expect(audioCount - before).toBeLessThan(3);
   await dialog.getByRole("button", { name: "End call", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(chat.getByText("Hello Compass", { exact: true })).toBeVisible();
+  await expect(composer).not.toBeFocused();
   await expect(chat.getByText("Hello, how can I help?", { exact: true })).toBeVisible();
   await expect.poll(() => socketClosed).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { __liveTracks: MediaStreamTrack[] }).__liveTracks.every(t => t.readyState === "ended"))).toBe(true);
@@ -131,6 +161,9 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1280, height: 800 }]) {
   test("live call surface fits " + viewport.width + "x" + viewport.height, async ({ page }) => {
     await page.route("**/api/live-token", route => route.fulfill({ json: { configured: true, localOnly: true } }));
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: () => new Promise(() => {}) });
+    });
     await page.setViewportSize(viewport);
     await openAssistant(page);
     const composer = page.getByRole("textbox", { name: "Message Compass" });
@@ -140,6 +173,16 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await composer.clear();
     await page.getByRole("button", { name: "Open live conversation" }).click();
     const dialog = page.getByRole("dialog", { name: "Compass Live" });
+    if (viewport.width <= 600) {
+      const chat = page.locator("[data-chat-main]:visible").first();
+      const shell = dialog.locator(".live-call-shell");
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        await expect(shell).toHaveCSS("background-image", "none");
+        await expect(shell).toHaveCSS("background-color", await chat.evaluate(el => getComputedStyle(el).backgroundColor));
+        await expect(shell).toHaveCSS("color", await chat.evaluate(el => getComputedStyle(el).color));
+      }
+    }
     const rect = await dialog.boundingBox();
     expect(rect!.height).toBeGreaterThan(viewport.height * .75);
     expect(rect!.width).toBeGreaterThanOrEqual(Math.min(viewport.width, 480) - 1);
@@ -147,15 +190,18 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     expect(rect!.y).toBeGreaterThanOrEqual(0);
     expect(rect!.x + rect!.width).toBeLessThanOrEqual(viewport.width + 1);
     expect(rect!.y + rect!.height).toBeLessThanOrEqual(viewport.height + 1);
-    await expect(dialog.getByRole("button", { name: "Start call" })).toBeInViewport();
+    await expect(dialog.getByRole("button", { name: "End call" })).toBeInViewport();
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     expect(await dialog.evaluate(el => getComputedStyle(el).animationName)).toBe("none");
-    await dialog.getByRole("button", { name: "Close live conversation" }).click();
+    await dialog.getByRole("button", { name: "End call" }).click();
     await expect(dialog).toHaveCount(0);
   });
 }
 
 test("animated ring pixels remain centered and undistorted on dark and light surfaces", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: () => new Promise(() => {}) });
+  });
   await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "dark" });
   await page.route("**/api/live-token", route => route.fulfill({ json: { configured: true, localOnly: true } }));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -201,7 +247,7 @@ test("desktop agent personalization persists across calls and reloads", async ({
   await expect(dialog.getByRole("heading", { name: "Milo" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close live conversation" }).click();
   await page.reload();
-  await showAssistant(page);
+  await expect(page.getByRole("button", { name: "Open live conversation" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Customize agent" })).toContainText("Milo");
   await page.getByRole("button", { name: "Open live conversation" }).click();
   await dialog.getByRole("button", { name: "Customize agent" }).click();
@@ -260,7 +306,7 @@ test("custom avatar is cropped locally, shared between chat and calls, and remov
   await expect(identity.locator("img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
   await expect(identity).toContainText("Nova");
   await page.reload();
-  await showAssistant(page);
+  await expect(page.getByRole("button", { name: "Open live conversation" })).toBeVisible();
   await expect(identity).toContainText("Nova");
   await expect(identity.locator("img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
   await page.getByRole("button", { name: "Open live conversation" }).click();
@@ -304,7 +350,7 @@ test("deployed voice disabled state explains that text chat is still available",
   await page.getByRole("button", { name: "Open live conversation" }).click();
   const call = page.getByRole("dialog", { name: "Compass Live" });
   await expect(call.getByRole("alert")).toContainText("You can still use text chat.");
-  await expect(call.getByRole("button", { name: "Start call" })).toBeDisabled();
+  await expect(call.getByRole("button", { name: "Back to chat" })).toBeVisible();
   await call.getByRole("button", { name: "Close live conversation" }).click();
   await expect(page.getByRole("textbox", { name: "Message Compass" })).toBeVisible();
 });
@@ -370,7 +416,6 @@ test("voice run_campus_agent runs full agent tools and surfaces interactive card
   const chat = page.getByLabel("Compass assistant", { exact: true });
   await page.getByRole("button", { name: "Open live conversation" }).click();
   const dialog = page.getByRole("dialog", { name: "Compass Live" });
-  await dialog.getByRole("button", { name: "Start call" }).click();
   await expect.poll(() => toolResult?.source, { timeout: 20000 }).toBe("fictional_demo");
   expect(toolResult?.requiresConfirmationInChat).toBe(false);
   expect(Array.isArray(toolResult?.cardsPrepared) && (toolResult.cardsPrepared as string[]).includes("rooms")).toBe(true);
@@ -480,7 +525,6 @@ test("voice call shows clarifying questions directly in the call and accepts cli
   await openAssistant(page);
   await page.getByRole("button", { name: "Open live conversation" }).click();
   const dialog = page.getByRole("dialog", { name: "Compass Live" });
-  await dialog.getByRole("button", { name: "Start call" }).click();
   await expect.poll(() => toolResult?.shownInCall, { timeout: 20000 }).toBe(true);
   await expect(dialog.getByRole("heading", { name: "Which time slot do you prefer?" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: /review in chat/i })).toHaveCount(0);
@@ -549,7 +593,6 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await openAssistant(page);
   await page.getByRole("button", { name: "Open live conversation" }).click();
   const dialog = page.getByRole("dialog", { name: "Compass Live" });
-  await dialog.getByRole("button", { name: "Start call" }).click();
   await expect.poll(() => responses.schedule?.classes).toEqual(expect.arrayContaining([expect.objectContaining({ day: "Tuesday" })]));
   await expect.poll(() => responses.due?.tasks).toEqual(expect.arrayContaining([expect.objectContaining({ due: expect.any(String) })]));
   await page.setViewportSize({ width: 1440, height: 900 });

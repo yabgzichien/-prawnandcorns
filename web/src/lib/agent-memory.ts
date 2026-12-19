@@ -160,7 +160,7 @@ export function computeScheduleStamp(sources: {
     rows((sources.assignments ?? []).map(a => [a.id, a.title, a.due, a.status, a.weight])),
     [...sources.submitted].sort(),
     rows(sources.studySessions.map(s => [s.id, s.taskId, s.start, s.end])),
-    rows(sources.personalEvents.map(e => [e.id, e.title, e.start, e.end, e.place ?? ""])),
+    rows(sources.personalEvents.map(e => [e.id, e.start, e.end])),
     rows(sources.bookings.map(b => [b.id, b.roomId, b.date, b.slot])),
     rows((sources.cancelledBookings ?? []).map(b => [b.id, b.cancelledAt])),
     Object.entries(sources.asOf ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
@@ -698,8 +698,8 @@ export function updateMemoryFromTurn(
   }
 
   // Capture event-fit card event
-  const eventFitCard = input.cards.find((c) => c.kind === "event-fit") as { kind: "event-fit"; reading?: { fields?: { title?: string; date?: string; start?: string; end?: string; place?: string } } } | undefined;
-  if (eventFitCard?.reading?.fields?.title) {
+  const eventFitCard = input.cards.find((c) => c.kind === "event-fit") as { kind: "event-fit"; picture?: unknown; reading?: { fields?: { title?: string; date?: string; start?: string; end?: string; place?: string } } } | undefined;
+  if (eventFitCard?.reading?.fields?.title && !eventFitCard.picture) {
     const f = eventFitCard.reading.fields;
     next.entities.events = [{ title: f.title!, date: f.date, start: f.start, end: f.end, place: f.place }, ...next.entities.events].slice(0, 4);
     if (f.place) next.entities.locations = uniquePush(next.entities.locations, f.place);

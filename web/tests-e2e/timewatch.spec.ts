@@ -141,12 +141,13 @@ test("a screenshot in Gemini mode is read by the picture route, and the code sti
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = assistant(page);
   await dialog.locator('input[type="file"]').setInputFiles({ name: "poster.png", mimeType: "image/png", buffer: PNG });
-  await expect(dialog.getByLabel("Attached picture")).toContainText("Sent to Gemini only to read the event's date and time. Not saved.");
+  await expect(dialog.getByLabel("Attached picture")).toContainText("The configured AI provider reads this image for event details. Use a fictional poster.");
   await dialog.getByRole("button", { name: "Send", exact: true }).click();
   const card = dialog.getByLabel("Event time check").last();
   await expect(card.getByRole("status")).toContainText("Clashes", { timeout: 15000 });
   await expect(card.getByText(/Read by Gemini\. Check the fields\./)).toBeVisible();
   expect(body.picture?.startsWith("data:image/jpeg;base64,")).toBe(true);
+  expect(Object.keys(body).sort()).toEqual(["model", "picture"]);
   expect(body.model).toBe("gemini-2.5-flash");
   await expect(card.getByRole("textbox", { name: "Event" })).not.toHaveValue(/</);
 });
@@ -182,7 +183,7 @@ test.describe("small screens", () => {
   test("Today and the event check fit 320px, also at 200% text", async ({ page }) => {
     // The Upcoming card was retired from Today; the Daily briefing now carries the day's alerts.
     await page.goto("/today", { waitUntil: "networkidle" });
-    await expect(page.getByRole("region", { name: "Daily briefing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Daily briefing", level: 2 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

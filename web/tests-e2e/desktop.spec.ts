@@ -9,8 +9,10 @@ test("desktop dashboard and keyboard assistant access work", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByRole("textbox", { name: "Message Compass" })).toBeFocused();
+  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await expect(assistant).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("complementary", { name: "Compass assistant" })).toBeVisible();
+  await expect(assistant).toBeHidden();
   const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(scrollWidth).toBeLessThanOrEqual(1280);
   expect(errors).toEqual([]);
@@ -39,8 +41,9 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  await expect(page.getByRole("button", { name: "Ask Compass" })).toHaveCount(0);
-  const assistant = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+  const assistant = page.getByRole("dialog", { name: "Compass assistant" });
+  await expect(assistant).toBeVisible();
   const settings = assistant.getByTitle("Assistant settings", { exact: true });
   const models = assistant.getByRole("combobox", { name: "Model" });
   await expect(models).toBeHidden();

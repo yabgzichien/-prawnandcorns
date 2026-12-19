@@ -108,7 +108,7 @@ export const mailConnector: Connector = {
       }
     }));
     const items = normalizeMail({ list, bodies: bodyCache });
-    // Emails the presenter typed into the console live only in this browser. They arrive as untrusted notices.
+    // Linked demo rooms can mirror custom messages. They arrive as untrusted notices.
     for (const c of env.custom) {
       items.push({ id: `mail:notice:${c.id}`, source: "mail", kind: "notice", sender: c.from, subject: c.subject, date: c.date, text: c.body, custom: true } satisfies NoticeItem);
     }

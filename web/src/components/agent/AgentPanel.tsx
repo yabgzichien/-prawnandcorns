@@ -39,6 +39,7 @@ import {
   type CardResolutionState, type ChatToolRow, type ConversationRecord,
   type PersistedAgentMessage, type PersistedChatMessage,
 } from "@/lib/chat-history/types";
+import { modelJSON } from "@/lib/security/external";
 import { runGeminiAgent } from "@/lib/gemini-client";
 import { buildInteractionContext, buildDirectedReplyContext, validateDirectedReply, findActiveFeedback, markFeedbackAttempted, sanitizeFeedbackDecision, isReactionOnlyMessage, isSocialReactionCandidate, makeReplyReference, sanitizePersistedSegments, toggleMessageReaction, type MessageReaction, type ReplyReference } from "@/lib/chat-history/interactions";
 import { readAutomaticReactionFollowUps, subscribeAutomaticReactionFollowUps, setAutomaticReactionFollowUps, serverAutomaticReactionFollowUps } from "@/lib/chat-history/feedback-setting";
@@ -113,6 +114,12 @@ const serverLocationSearch = () => "";
 // Room left above a long reply when following stops at its start.
 const FOLLOW_CAP_GAP = 12;
 
+// On touch screens only a deliberate tap should bring up the keyboard.
+const COMPOSER_AUTOFOCUS = "(min-width: 1024px) and (pointer: fine)";
+function focusDesktopComposer(input: HTMLTextAreaElement | null) {
+  if (window.matchMedia(COMPOSER_AUTOFOCUS).matches) input?.focus({ preventScroll: true });
+}
+
 function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0) return "";
   if (bytes < 1024) return `${bytes} B`;
@@ -177,6 +184,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const eventDecisions = useDecisions();
   const campus = useCampus();
   const desktop = useMediaQuery("(min-width: 1024px)");
+  const autoFocusComposer = useMediaQuery(COMPOSER_AUTOFOCUS);
   const reduceMotion = useReducedMotion();
 
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
@@ -365,6 +373,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
   const voiceArtifactsRef = useRef<{ pending: { cards: AgentCard[]; tools: ChatToolRow[] }; byTurn: { cards: AgentCard[]; tools: ChatToolRow[] }[] }>({ pending: { cards: [], tools: [] }, byTurn: [] });
   const [voiceCardCount, setVoiceCardCount] = useState(0);
+  const [callTranscript, setCallTranscript] = useState<HTMLDivElement | null>(null);
+  const [callBar, setCallBar] = useState<HTMLDivElement | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [callAudio, setCallAudio] = useState<AudioContext | null>(null);
+  useEffect(() => () => {
+    if (callAudio && callAudio.state !== "closed") void callAudio.close().catch(() => {});
+  }, [callAudio]);
   const [voiceMinimized, setVoiceMinimized] = useState(false);
   const [voiceQuestion, setVoiceQuestion] = useState<{ id: string; flow: GuidedQuestionFlow; model?: ReturnType<typeof makeModelGuidedRequest>; guided?: GuidedCommunication } | null>(null);
   const voiceQuestionRef = useRef(voiceQuestion);
@@ -545,7 +560,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const reference = makeReplyReference(current.messages, id, segment);
     if (!reference) return;
     setReplyDraft({ conversationId: current.id, reference });
-    messageInput.current?.focus({ preventScroll: true });
+    focusDesktopComposer(messageInput.current);
   }, [running, picture, cancelReactionFeedback]);
 
   const reactToMessage = useCallback((id: number, emoji: MessageReaction, segment?: number) => {
@@ -573,7 +588,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         const response = await fetch("/api/agent", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ kind: "reaction-feedback", model: model || undefined, feedback }),
+          redirect: "error", body: modelJSON({ kind: "reaction-feedback", model: model || undefined, feedback }),
           signal: controller.signal, cache: "no-store",
         });
         if (!response.ok) return;
@@ -633,6 +648,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       setSessionNotice(null);
       setStorageNotice(null);
       setConversations([]);
+      setLiveConversationId(null);
+      setCallAudio(null);
       const fresh = createConversation(STUDENT.id);
       activeConvRef.current = fresh;
       setActiveConv(fresh);
@@ -671,6 +688,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       let active = true;
       queueMicrotask(() => {
         if (!active) return;
+        setLiveConversationId(null);
+        setCallAudio(null);
         setDictation("idle");
         setDictationError(null);
         setDictationMessage(null);
@@ -696,7 +715,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         if (speech.current !== session) return;
         cancelDictation();
         setDictationError("Voice transcription timed out. Try again.");
-        messageInput.current?.focus();
+        focusDesktopComposer(messageInput.current);
       }, 40_000);
       session.stop();
       return;
@@ -734,7 +753,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           if (!speechHasFinal.current && !speechHadError.current) {
             setDictationMessage("No speech detected");
           }
-          messageInput.current?.focus();
+          focusDesktopComposer(messageInput.current);
         },
       };
       session = createAudioRecorderSession(callbacks, { model: model || undefined, onAutoStop: () => setDictation("stopping") });
@@ -1196,7 +1215,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (replyReference) { setPictureError("Cancel your reply before attaching a photo."); return; }
     setPictureError(null);
     setPicture((old) => { if (old) URL.revokeObjectURL(old.url); return { file, url: URL.createObjectURL(file) }; });
-    messageInput.current?.focus();
+    focusDesktopComposer(messageInput.current);
   }, [replyReference]);
 
   // The first-run handoff inserts an assistant message, never a synthetic user prompt.
@@ -1297,12 +1316,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       return;
     }
     if (inline && agentOpen) {
-      messageInput.current?.focus();
+      focusDesktopComposer(messageInput.current);
       closeAgent();
     }
   }, [inline, agentOpen, closeAgent, liveConversationId, openAgent]);
 
-  const chatEmpty = msgs.length === 0;
+  const chatEmpty = msgs.length === 0 && !liveConversationId;
   // Scroll to the end, but never past the start of the newest reply: following a long
   // answer to its end hid its first lines and the top of its card. At the cap, stop following.
   const scrollToLatest = useCallback((el: HTMLDivElement) => {
@@ -1357,7 +1376,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       if (followFrame.current !== null) cancelAnimationFrame(followFrame.current);
       followFrame.current = null;
     };
-  }, [isInline, isOpen, activeConv.id, followLatest]);
+  }, [isInline, isOpen, activeConv.id, followLatest, previewId, voiceMinimized]);
 
   const stop = useCallback(() => {
     cancelReactionFeedback();
@@ -1366,6 +1385,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [cancelReactionFeedback]);
 
   const newChat = useCallback((options?: { temporary?: boolean }) => {
+    if (liveConversationId) { showToast("End the call before starting a new chat."); return; }
     setReplyDraft(null);
     if (activeConvRef.current.temporary) deleteConversationTasks(activeConvRef.current.id);
     stop();
@@ -1391,8 +1411,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (!fresh.temporary) {
       chatHistoryStore.setActiveId(STUDENT.id, null);
     }
-    messageInput.current?.focus();
-  }, [cancelDictation, currentScheduleStamp, stop]);
+    focusDesktopComposer(messageInput.current);
+  }, [cancelDictation, currentScheduleStamp, liveConversationId, showToast, stop]);
 
   const selectConversation = useCallback((id: string) => {
     const target = conversations.find((c) => c.id === id);
@@ -1449,6 +1469,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [commitConversation, conversations]);
 
   const toggleArchiveConversation = useCallback((id: string) => {
+    if (id === liveConversationId) { showToast("End the call before changing this chat."); return; }
     const existing = conversations.find((c) => c.id === id);
     if (!existing) return;
     const updated: ConversationRecord = { ...existing, archived: !existing.archived, pinned: existing.archived ? existing.pinned : false };
@@ -1458,9 +1479,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       newChat();
       setSessionNotice(`Archived "${updated.title}".`);
     }
-  }, [conversations, newChat]);
+  }, [conversations, liveConversationId, newChat, showToast]);
 
   const deleteConversationById = useCallback((id: string) => {
+    if (id === liveConversationId) { showToast("End the call before changing this chat."); return; }
     deleteConversationTasks(id);
     setConversations((prev) => prev.filter((c) => c.id !== id));
     void chatHistoryStore.deleteConversation(STUDENT.id, id);
@@ -1468,7 +1490,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       newChat();
     }
     showToast("Chat deleted. Saved campus plans are unchanged.");
-  }, [newChat, showToast]);
+  }, [liveConversationId, newChat, showToast]);
 
   const clearMemoryOnly = useCallback(() => {
     cancelReactionFeedback();
@@ -1642,7 +1664,27 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     setVoiceCardCount(0);
     setVoiceMinimized(false);
     setVoiceQuestion(null);
+    setPreviewId(null);
+    setCallAudio(null);
   }, []);
+
+  const openCall = () => {
+    if (liveConversationId) {
+      setVoiceMinimized(false);
+      return;
+    }
+    cancelReactionFeedback();
+    resetVoiceArtifacts();
+    // Unlock playback in the tap gesture. Microphone access waits for availability.
+    try {
+      const audio = new AudioContext();
+      void audio.resume().catch(() => {});
+      setCallAudio(audio);
+    } catch {
+      // LiveClient reports unsupported browsers with the usual retry controls.
+    }
+    setLiveConversationId(activeConv.id);
+  };
 
   const handleVoiceTurnComplete = useCallback(() => {
     const bucket = voiceArtifactsRef.current;
@@ -1903,8 +1945,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     setPrefillHint(action.prefillHint ?? "Add your details below, then press Enter.");
     requestAnimationFrame(() => {
       const el = messageInput.current;
-      if (!el) return;
-      el.focus();
+      if (!el || !window.matchMedia(COMPOSER_AUTOFOCUS).matches) return;
+      el.focus({ preventScroll: true });
       const end = action.prompt.length;
       el.setSelectionRange(end, end);
     });
@@ -1927,7 +1969,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (finished) {
       toolReturn.current = null;
       returningFromTool.current = false;
-      if (saved.trigger?.isConnected) saved.trigger.focus({ preventScroll: true });
+      if (saved.trigger === messageInput.current) focusDesktopComposer(messageInput.current);
+      else if (saved.trigger?.isConnected) saved.trigger.focus({ preventScroll: true });
     }
   }, []);
   const backFromTool = useCallback((page: ToolPageState) => {
@@ -2133,6 +2176,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       ? "w-[min(840px,calc(100vw-24px))]"
       : "w-[560px]";
 
+  const preview = liveConversationId && voiceMinimized ? conversations.find(c => c.id === previewId) : undefined;
   const content = (
       <div
         ref={historyRootRef}
@@ -2181,12 +2225,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           <motion.div data-history-drawer className="mobile-history-drawer" style={{ x: historyMotion.drawerX, visibility: historyOpen ? "visible" : historyMotion.visibility }} inert={!historyOpen} aria-hidden={!historyOpen}>
           <ConversationHistoryPanel
             conversations={conversations}
-            activeId={activeConv.id}
+            activeId={preview?.id ?? activeConv.id}
             isTemporary={Boolean(activeConv.temporary)}
             mobileOverlay={true}
             animatedDrawer
             wide={isFullscreenDesktop}
-            onSelect={selectConversation}
+            onSelect={liveConversationId ? id => setPreviewId(id === activeConv.id ? null : id) : selectConversation}
             onRename={renameConversation}
             onTogglePin={togglePinConversation}
             onToggleArchive={toggleArchiveConversation}
@@ -2208,11 +2252,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               >
                 <ConversationHistoryPanel
                   conversations={conversations}
-                  activeId={activeConv.id}
+                  activeId={preview?.id ?? activeConv.id}
                   isTemporary={Boolean(activeConv.temporary)}
                   mobileOverlay={isInline || Boolean(split)}
                   wide={isFullscreenDesktop}
-                  onSelect={selectConversation}
+                  onSelect={liveConversationId ? id => setPreviewId(id === activeConv.id ? null : id) : selectConversation}
                   onRename={renameConversation}
                   onTogglePin={togglePinConversation}
                   onToggleArchive={toggleArchiveConversation}
@@ -2376,6 +2420,19 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             </button>}
           </header>
 
+          <div ref={setCallBar} className="shrink-0 empty:hidden" />
+          {preview ? <section key={preview.id} aria-label="Chat history preview" className="flex min-h-0 flex-1 flex-col">
+            <div className="flex items-center gap-2 border-b border-sep px-4 py-1">
+              <h3 className="min-w-0 flex-1 truncate">{preview.title}</h3>
+              <button type="button" className="press min-h-11 text-sm font-semibold text-accent" onClick={() => setPreviewId(null)}>Back to chat</button>
+            </div>
+            <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-4" tabIndex={0}>
+              {preview.messages.map(message => <div key={message.id} className={message.role === "user" ? "max-w-[90%] self-end rounded-2xl bg-accent-soft px-4 py-2" : ""}>
+                <p className="mb-1 text-sm font-semibold">{message.role === "user" ? "You" : agentProfile.name}</p>
+                <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+              </div>)}
+            </div>
+          </section> : <>
           {inline && <p className="mobile-chat-disclosure hidden px-4 pb-1 text-[0.7rem] text-label-2">Demo campus data</p>}
 
           <AnimatePresence initial={false}>
@@ -2435,7 +2492,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 <AbilityIntro heading={false} onRun={(prompt) => { setHelpOpen(false); setInput(prompt); }} />
                 <RoutineEditor />
               </div></Reveal>}</AnimatePresence>
-              {msgs.length === 0 ? (
+              {chatEmpty ? (
                 <div className={`mx-auto w-full ${activeConv.temporary ? "max-w-sm px-2 py-8 text-center" : isInline ? "max-w-lg pt-2" : `pt-8 sm:pt-14 ${isFullscreenDesktop ? "max-w-2xl" : "max-w-lg"}`}`}>
                   {activeConv.temporary && <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full text-label-2" style={{ border: "1.5px dashed var(--label-3)" }}><EyeOff size={24} strokeWidth={1.6} aria-hidden="true" /></div>}
                   <h3
@@ -2595,6 +2652,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                       agentName={agentProfile.name}
                     />
                   )}</Fragment>)}
+                  {liveConversationId && <div ref={setCallTranscript} />}
                 </div>
               )}
               </div>
@@ -2665,7 +2723,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                     {picture.file.name || "Picture"}
                     {picture.file.size ? <span className="ml-1.5 font-normal text-label-3">({formatBytes(picture.file.size)})</span> : null}
                   </p>
-                  <p className="text-[0.74rem] leading-snug text-label-2">{mode === "gemini" && geminiConfigured === "ready" ? "Sent to Gemini only to read the event's date and time. Not saved. Raw image is never saved." : "Stays in this browser. Demo mode cannot read pictures, so you will type the date and time. Raw image is never saved."}</p>
+                  <p className="text-[0.74rem] leading-snug text-label-2">{mode === "gemini" && geminiConfigured === "ready" ? "The configured AI provider reads this image for event details. Use a fictional poster. Not saved. Raw image is never saved." : "Stays in this browser. Demo mode cannot read pictures, so you will type the date and time. Raw image is never saved."}</p>
                 </div>
                 <button type="button" onClick={() => { URL.revokeObjectURL(picture.url); setPicture(null); }} aria-label="Remove picture" className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-label-2"><X size={15} /></button>
               </div>
@@ -2676,7 +2734,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 <span>{prefillHint}</span>
                 <button
                   type="button"
-                  onClick={() => { setInput(""); setPrefillHint(null); messageInput.current?.focus(); }}
+                  onClick={() => { setInput(""); setPrefillHint(null); focusDesktopComposer(messageInput.current); }}
                   className="press shrink-0 text-accent underline"
                 >
                   Clear
@@ -2709,7 +2767,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 readOnly={dictationBusy}
                 placeholder={"Message " + agentProfile.name}
                 aria-label="Message Compass"
-                autoFocus={!isInline}
+                autoFocus={!isInline && autoFocusComposer}
                 className="max-h-36 w-full min-w-0 resize-none bg-transparent px-2 py-2 text-[1rem] leading-snug !outline-none placeholder:text-label-3"
               />
               <div role="group" aria-label="Message actions" className="flex items-center gap-1">
@@ -2745,9 +2803,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               </div>
               <button
                 type={composerAction === "send" ? "submit" : "button"}
-                onClick={composerAction === "stop" ? stop : composerAction === "live" ? () => { cancelReactionFeedback(); resetVoiceArtifacts(); setLiveConversationId(activeConv.id); } : undefined}
-                aria-label={composerAction === "stop" ? "Stop" : composerAction === "live" ? "Open live conversation" : "Send"}
-                title={composerAction === "live" ? "Voice call" : undefined}
+                onClick={composerAction === "stop" ? stop : composerAction === "live" ? openCall : undefined}
+                aria-label={composerAction === "stop" ? "Stop" : composerAction === "live" ? liveConversationId ? "Return to voice call" : "Open live conversation" : "Send"}
+                title={composerAction === "live" ? liveConversationId ? "Return to voice call" : "Start voice call" : undefined}
                 disabled={composerAction === "send" && ((!input.trim() && !picture) || dictationBusy)}
                 data-composer-action={composerAction}
                 className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-30 ${composerAction === "stop" ? "bg-label text-bg" : "bg-accent text-accent-fg"}`}
@@ -2760,6 +2818,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             </div>
             </div>
           </form>
+          </>}
         </div>
         </div>
       </div>
@@ -2796,7 +2855,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         {content}
       </Sheet>}
       {isOpen && profileOpen && <AgentProfileDialog profile={agentProfile} onClose={() => setProfileOpen(false)}/>}
-      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} toolOverlay={Boolean(cover)} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} callBar={callBar} callTranscript={callTranscript} callAudio={callAudio} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} toolOverlay={Boolean(cover)} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
     </>
   );
 }

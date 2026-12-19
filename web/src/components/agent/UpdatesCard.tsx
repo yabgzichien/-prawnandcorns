@@ -477,7 +477,7 @@ function LecturerDraft({ name, email, question, onToast }: { name: string; email
         <span className="mr-auto text-[0.76rem] font-semibold text-orange">{wasSent(draft) ? "Sent in the demo, not delivered anywhere" : "Not sent yet"}</span>
         <SendEmailButton mail={draft} />
         <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`Subject: ${draft.subject}\n\n${draft.body}`); setCopied(true); setTimeout(() => setCopied(false), 1600); onToast("Draft copied"); } catch { onToast("Could not copy. Select the text instead."); } }} className="press btn btn-sm btn-plain">{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}</button>
-        <a href={mailtoHref(draft)} className="press btn btn-sm btn-plain"><ExternalLink size={14} /> Open in mail app</a>
+        {mailtoHref(draft) && <a href={mailtoHref(draft)} className="press btn btn-sm btn-plain"><ExternalLink size={14} /> Open in mail app</a>}
       </div>
     </div>
   );

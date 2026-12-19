@@ -63,7 +63,7 @@ export function resetScenario(storage: StorageLike | null = store()): void {
   announce();
 }
 
-/** A custom email typed into the console. Stored only in this browser, always untrusted. */
+/** A custom email typed into the console. May sync through demo rooms. Always untrusted. */
 export type CustomNotice = { id: string; from: string; subject: string; body: string; date: string };
 export const CUSTOM_LIMITS = { from: 80, subject: 120, body: 1500, count: 5 } as const;
 

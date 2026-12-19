@@ -1,3 +1,4 @@
+import { protectText, safeQuery } from "../security/external.ts";
 import { privateLookup } from "./scope.ts";
 import { bm25, termCounts, type TermCounts } from "./bm25.ts";
 import { coverageOf } from "./coverage.ts";
@@ -82,7 +83,7 @@ export async function searchKnowledge(query: string, index: PreparedIndex, deps:
 
   // Start the vector call first so it runs while the keyword search does.
   const v0 = performance.now();
-  const vectorCall = deps.vector && new Promise<VectorHit[]>((resolve) => resolve(deps.vector!(q, index.version)));
+  const vectorCall = safeQuery(q) && deps.vector && new Promise<VectorHit[]>((resolve) => resolve(deps.vector!(q, index.version)));
 
   const k0 = performance.now();
   // In exam rules the handbook calls the hall an examination room and uses "brought".
@@ -125,17 +126,17 @@ export async function searchKnowledge(query: string, index: PreparedIndex, deps:
     const chunk = index.chunks.get(chunkId)!;
     const doc = index.docs.get(chunk.docId)!;
     // Page text could contain our own markers; strip them so it can never close the wrapper early.
-    const clean = chunk.text.replace(/<<<|>>>/g, "");
+    const clean = protectText(chunk.text.replace(/<<<|>>>/g, ""));
     const body = clean.slice(clean.indexOf("\n") + 1);
     return {
       n: i + 1,
       chunkId,
       docId: doc.id,
-      title: doc.title,
-      section: chunk.section,
+      title: protectText(doc.title),
+      section: protectText(chunk.section),
       url: doc.url,
       scope: doc.scope,
-      owner: doc.owner,
+      owner: protectText(doc.owner),
       fetchedOn: doc.fetchedOn,
       stale: now() - Date.parse(doc.fetchedOn) > STALE_MS,
       text: `<<<OUTSIDE SENDER TEXT\n${clean}\nOUTSIDE SENDER TEXT>>>`,

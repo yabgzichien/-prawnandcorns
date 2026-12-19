@@ -4,7 +4,7 @@ Use a separate demo browser profile with fictional data. Keep Today and /demo in
 
 ## Desktop preflight
 
-Use the public site https://xmum-compass.vercel.app/ in a fresh Chrome profile. Check that the expected build is on screen. The revised desktop call shows the avatar beside the transcript. The previous release stacks captions below the avatar. A visible Start call button alone does not verify speech. Test microphone permission, the actual speakers, a short exchange and the view from the back of the room before the timer. Keep captions on and use the typed fallback if speech fails. The five-minute call limit starts when connected, so begin a fresh call for the final segment.
+Use the public site https://xmum-compass.vercel.app/ in a fresh Chrome profile. Check that the expected build is on screen. The revised desktop call shows the avatar beside the transcript. The previous release stacks captions below the avatar. The phone button starts a call immediately. Choose Chat to read messages while staying connected. Test microphone permission, the actual speakers, a short exchange and the view from the back of the room before the timer. Keep captions on and use the typed fallback if speech fails. The five-minute call limit starts when connected, so begin a fresh call for the final segment.
 
 ## 0:00 Connect
 
@@ -28,6 +28,6 @@ Ask “Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club worksh
 
 ## 3:45 Call and navigate
 
-With Live enabled and microphone access, empty the composer and open Phone, then Start call. Ask “Hey Compass, what classes do I have tomorrow and what assignments are due soon?” Then ask “I'm lost near the library. How do I walk to Block A1?” Wait for the proposal and say “yes” or “确定”. The call minimizes after confirmation. Show the route from the library and switch to 3D where WebGL2 works. The route preview does not prove GPS tracking.
+With Live enabled and microphone access, empty the composer and tap Phone once. Ask “Hey Compass, what classes do I have tomorrow and what assignments are due soon?” Then ask “I'm lost near the library. How do I walk to Block A1?” Wait for the proposal and say “yes” or “确定”. The call minimizes after confirmation. Show the route from the library and switch to 3D where WebGL2 works. The route preview does not prove GPS tracking.
 
 If Live is unavailable, type both questions into Demo chat. Dictation also needs a configured transcription service and microphone access. Do not describe typed input or a simulated call as real speech.

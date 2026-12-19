@@ -1,3 +1,4 @@
+import { modelJSON } from "./security/external.ts";
 import { sanitizeMessageReaction, sanitizeMessageSegments, sanitizeReplyReference, resolveDirectedReply, type ReplyReference, type ConversationInteractionContext } from "./chat-history/interactions";
 import type { AgentContext, AgentEvent, AgentCard } from "./agent";
 import { presentGeminiAnswer } from "./agent-presentation";
@@ -33,9 +34,9 @@ export async function* runGeminiAgent(prompt: string, context: AgentContext, sig
   yield { type: "plan", steps: ["Ask Gemini to choose safe demo-data tools", "Run read-only tools and verify deterministic scheduling", "Present an answer and request approval before saving"] };
   yield { type: "step", index: 0 };
   const response = await fetch("/api/agent", {
-    method: "POST",
+    method: "POST", redirect: "error",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ prompt, originalPrompt, model, stream: true, context: campusRequest(context), interactions, allowSocialReaction, ...(addressName ? { addressName } : {}), ...(agentName ? { agentName } : {}) }),
+    body: modelJSON({ prompt, originalPrompt, model, stream: true, context: campusRequest(context), interactions, allowSocialReaction, ...(addressName ? { addressName } : {}), ...(agentName ? { agentName } : {}) }),
     signal, cache: "no-store",
   });
 

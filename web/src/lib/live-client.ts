@@ -1,3 +1,4 @@
+import { modelJSON } from "./security/external.ts";
 import type { RoomOption } from "./library/search";
 import type { LivePreferences } from "./agent-profile";
 import { isSpokenApproval, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
@@ -48,12 +49,12 @@ export class LiveClient {
 
   constructor(private callbacks: LiveCallbacks, private preferences?: LivePreferences) {}
 
-  async start() {
+  async start(unlockedAudio?: AudioContext | null) {
     this.callbacks.onStatus("connecting");
     this.timer = setTimeout(() => this.finish("error", "Audio or network initialization timed out. Check microphone permissions and try again."), 20000);
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.AudioWorkletNode) throw new Error("Live audio requires a supported secure browser.");
-      const context = new AudioContext();
+      const context = unlockedAudio ?? new AudioContext();
       this.context = context;
       if (this.callbacks.onLevel && typeof context.createAnalyser === "function") {
         this.outputMeter = context.createAnalyser();
@@ -206,7 +207,7 @@ export class LiveClient {
       if (this.stopped || this.cancelledTools.has(call.id)) continue;
       const result = response as { feedback?: string; error?: string; booking?: RoomOption };
       this.callbacks.onResult?.(result.feedback || result.error || "", result.booking);
-      functionResponses.push({ id: call.id, name: call.name, response });
+      functionResponses.push({ id: call.id, name: call.name, response: JSON.parse(modelJSON(response)) });
     }
     if (functionResponses.length && !this.stopped) this.send({ toolResponse: { functionResponses } });
   }
@@ -258,7 +259,7 @@ export class LiveClient {
     const trimmed = text.trim();
     if (!trimmed || !this.ready || this.stopped) return;
     this.clearPlayback();
-    this.send({ clientContent: { turns: [{ role: "user", parts: [{ text: trimmed }] }], turnComplete: true } });
+    this.send({ clientContent: { turns: [{ role: "user", parts: [{ text: modelJSON({ source: "internal-follow-up", authorization: false, data: trimmed }) }] }], turnComplete: true } });
   }
 
   mute(muted: boolean) {
