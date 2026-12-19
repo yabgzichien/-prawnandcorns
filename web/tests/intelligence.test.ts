@@ -6,7 +6,7 @@ import { DEMO_NOW } from "../src/lib/time.ts";
 import { applyFixes } from "../src/lib/updates/apply.ts";
 import { classBlocksFrom, tasksFrom } from "../src/lib/planning-demo.ts";
 const base = { classes: CLASSES, assignments: ASSIGNMENTS, studySessions: [], personalEvents: [], bookings: [], submitted: [], now: DEMO_NOW };
-const iso = (t: string) => `2026-11-23T${t}:00+08:00`;
+const iso = (t: string) => `2026-12-14T${t}:00+08:00`;
 test("gap uses current timetable and caps a requested 45 minutes, with outbound and return travel", () => {
   const r = smartGap("I have 45 minutes, can I eat at D6?", base);
   assert.equal(r.minutes, 45);
@@ -44,7 +44,7 @@ test("recovery proposes only moves for actual conflicts, preserves duration and 
 });
 test("recovery does not touch a conflict-free plan or cancel a booking", () => {
   assert.equal(recoverDay(base).proposal.fixes.length, 0);
-  const booking = { id: "b1", roomId: "N201", date: "2026-11-23", slot: 3 };
+  const booking = { id: "b1", roomId: "N201", date: "2026-12-14", slot: 3 };
   const result = recoverDay({ ...base, bookings: [booking] });
   assert.equal(result.proposal.fixes.length, 0);
 });

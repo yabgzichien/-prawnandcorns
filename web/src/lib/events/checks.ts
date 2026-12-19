@@ -11,7 +11,7 @@ import type { Decisions, EventApplication, EventDraft, Issue, ItemLine, VenueLin
  */
 
 export const LEAD_DAYS = 14;
-export const SEMESTER_END = "2026-12-31";
+export const SEMESTER_END = "2027-01-21";
 export const VENUE_OPEN = "08:00";
 export const VENUE_CLOSE = "22:00";
 export const MAX_PARTICIPANTS = 500;
@@ -31,7 +31,7 @@ export const daysBetween = (from: string, to: string): number => Math.round((day
 
 export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "Thu 10 Dec" */
+/** "Thu 31 Dec" */
 export const dateLabel = (date: string): string => isDate(date) ? `${DAY_NAMES[weekdayOf(date)].slice(0, 3)} ${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}` : date;
 export const timeRange = (start: string, end: string): string => `${start} to ${end}`;
 
@@ -92,7 +92,7 @@ export function checkApplication(draft: EventDraft, others: readonly EventApplic
   if (!dateOk) push({ ...issue("problem", "date", "Choose the event date."), missing: true });
   else if (draft.date <= today) push(issue("problem", "date-past", "That date has already started or passed. Choose a later day."));
   else {
-    if (draft.date > SEMESTER_END) push(issue("problem", "date-late", "Demo policy: events must be inside this semester, which ends on 31 Dec 2026."));
+    if (draft.date > SEMESTER_END) push(issue("problem", "date-late", "Demo policy: events must be inside this semester, which ends on 21 Jan 2027."));
     const lead = daysBetween(today, draft.date);
     if (lead < LEAD_DAYS && draft.date <= SEMESTER_END) push(issue("warning", "lead", `Short notice: the event is in ${lead} day${lead === 1 ? "" : "s"}. Offices ask for ${LEAD_DAYS} days (demo policy), so some lines may be declined.`));
   }

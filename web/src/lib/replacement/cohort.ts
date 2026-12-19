@@ -7,7 +7,7 @@ import { overlaps } from "./time.ts";
 // room use are made up and generated the same way every time.
 // ──────────────────────────────────────────────────────────
 
-/** A stretch of time someone or something is busy this week. `day` is days from Monday 23 Nov 2026. */
+/** A stretch of time someone or something is busy this week. `day` is days from Monday 14 Dec 2026. */
 export type Block = { day: number; start: string; end: string; label: string; room?: string };
 
 export const LECTURER = {

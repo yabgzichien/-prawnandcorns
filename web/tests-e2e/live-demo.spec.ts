@@ -1,9 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Match the browser and GPU backend used by the campus navigation suite.
-test.use({
-  channel: "chromium",
-  launchOptions: process.platform === "darwin" ? { args: ["--use-angle=metal"] } : {},
+test.use({ channel: "chromium", launchOptions: process.platform === "darwin" ? { args: ["--use-angle=metal"] } : {} });
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-20T10:45:00+08:00"));
 });
 
 async function openChat(page: Page) {
@@ -38,22 +38,24 @@ test("rehearsal: closed library room and an editable club application", async ({
   await ask("Book silent study room N205 tomorrow at 3pm");
   const rooms = chat.getByRole("region", { name: "Library rooms you can book" });
   await expect(rooms).toContainText(/N205: Under maintenance/i);
+  await expect(rooms).toContainText(/Mon.*21 Dec/);
   await expect(rooms.getByRole("button", { name: /book/i }).first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("closure.png") });
-  await ask("Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club workshop on 10 December from 4pm to 8pm for 50 people");
+  await ask("Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club workshop on 31 December from 4pm to 8pm for 50 people");
   const event = chat.getByRole("region", { name: "Club event application ready to review" });
   await expect(event).toContainText("Not submitted");
   await event.getByRole("button", { name: "Review and submit" }).click();
   const form = page.getByRole("dialog", { name: "Club event application" });
   await expect(form).toBeVisible();
   await expect(form.getByLabel("Organising club or clubs")).toHaveValue("Cybersecurity Club");
+  await expect(form.locator('input[type="date"]').first()).toHaveValue("2026-12-31");
   await page.screenshot({ path: info.outputPath("application.png") });
 });
 
 test("rehearsal: combined classes and deadlines in typed backup", async ({ page }) => {
   const { chat, ask } = await openChat(page);
   await ask("Hey Compass, what classes do I have tomorrow and what assignments are due soon?");
-  await expect(chat).toContainText(/Tue.* at .* in .*open item/i, { timeout: 15000 });
+  await expect(chat).toContainText(/Monday 21 Dec.*CST1101 at 10:00 in A2-203.*Group Presentation Slides/i, { timeout: 15000 });
 });
 
 test("rehearsal: review a changed class, assignment and ambiguous quiz without saving", async ({ page, context }, info) => {

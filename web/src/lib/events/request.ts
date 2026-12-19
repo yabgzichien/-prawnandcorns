@@ -8,13 +8,13 @@ import { defaultItemDates, nextLineId } from "./application.ts";
 import type { Decisions, EventApplication, EventDraft, EventLine } from "./types.ts";
 
 /**
- * Understanding "book 3 classrooms and 30 chairs for our Demo Night on 10 December from 4pm to 10pm, 80 people",
+ * Understanding "book 3 classrooms and 30 chairs for our Demo Night on 31 December from 4pm to 10pm, 80 people",
  * and preparing the draft application from it. Plain code, so the model never decides a room, a quantity or a
  * date. The student reviews every step of the draft and submits it.
  */
 
 /** The example shown on the Club events page and in the assistant's suggestions. It names a club, so the draft is nearly complete. */
-export const EVENT_EXAMPLE = "Book 3 classrooms, 30 plastic chairs, 10 banquet tables and 2 megaphones for our Robotics Demo Night on 10 December from 4pm to 10pm, 80 people. The Robotics & AI Society is organising it.";
+export const EVENT_EXAMPLE = "Book 3 classrooms, 30 plastic chairs, 10 banquet tables and 2 megaphones for our Robotics Demo Night on 31 December from 4pm to 10pm, 80 people. The Robotics & AI Society is organising it.";
 
 export type EventRequest = {
   /** The message really is asking to book rooms or items for a club event. */
@@ -210,7 +210,7 @@ export function draftFromRequest(req: EventRequest, others: readonly EventApplic
   return { draft, notes };
 }
 
-/** "Thu 10 Dec" for the weekday the date falls on, for prompts. */
+/** "Thu 31 Dec" for the weekday the date falls on, for prompts. */
 export const weekdayName = (date: string): string => (isDate(date) ? DAY_NAMES[weekdayOf(date)] : "");
 
 /** Phrases that ask how an application is going, rather than starting a new one. */

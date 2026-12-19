@@ -14,12 +14,12 @@ import { createDemoExecutor, sanitizeDemoContext } from "../src/lib/gemini-tools
 import { bookingSlipPdf } from "../src/lib/events/slip.ts";
 import type { Decisions, EventDraft } from "../src/lib/events/types.ts";
 
-const DEMO_PROMPT = "Book 3 classrooms and 30 plastic chairs, 10 banquet tables, 2 megaphones and 10 walkie talkies for our Robotics Demo Night on 10 December from 4pm to 10pm, 80 people. The Robotics & AI Society is organising it.";
+const DEMO_PROMPT = "Book 3 classrooms and 30 plastic chairs, 10 banquet tables, 2 megaphones and 10 walkie talkies for our Robotics Demo Night on 31 December from 4pm to 10pm, 80 people. The Robotics & AI Society is organising it.";
 const ADVISER = { name: "Dr. Lim (demo)", email: "lim@demo.invalid" };
 
 const goodDraft = (): EventDraft => ({
-  name: "Demo Night", organisers: "Robotics & AI Society", participants: 80, date: "2026-12-10", start: "16:00", end: "22:00", description: "", adviser: ADVISER,
-  lines: [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-12-10", start: "15:00", end: "22:00" }],
+  name: "Demo Night", organisers: "Robotics & AI Society", participants: 80, date: "2026-12-31", start: "16:00", end: "22:00", description: "", adviser: ADVISER,
+  lines: [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-12-31", start: "15:00", end: "22:00" }],
 });
 
 describe("request parser", () => {
@@ -27,7 +27,7 @@ describe("request parser", () => {
     const r = parseEventRequest(DEMO_PROMPT);
     assert.equal(r.isEventRequest, true);
     assert.equal(r.name, "Robotics Demo Night");
-    assert.equal(r.date, "2026-12-10");
+    assert.equal(r.date, "2026-12-31");
     assert.equal(r.start, "16:00");
     assert.equal(r.end, "22:00");
     assert.equal(r.participants, 80);
@@ -49,10 +49,10 @@ describe("request parser", () => {
 
   it("still accepts the event when a model rewrites the request and drops the ask word or the event word", () => {
     const rewrites = [
-      "3 classrooms, 30 plastic chairs, 10 banquet tables and 2 megaphones for Robotics Demo Night on 10 December, 4pm to 10pm, 80 people",
-      "Book 3 classrooms and 30 plastic chairs for Robotics Night on 10 December",
+      "3 classrooms, 30 plastic chairs, 10 banquet tables and 2 megaphones for Robotics Demo Night on 31 December, 4pm to 10pm, 80 people",
+      "Book 3 classrooms and 30 plastic chairs for Robotics Night on 31 December",
       "Draft an application to book 3 classrooms and 30 chairs for our Robotics Demo Night",
-      "Robotics Demo Night, 10 December, 16:00 to 22:00, 80 people, 3 classrooms, 30 plastic chairs, 10 banquet tables",
+      "Robotics Demo Night, 31 December, 16:00 to 22:00, 80 people, 3 classrooms, 30 plastic chairs, 10 banquet tables",
     ];
     for (const text of rewrites) assert.equal(parseEventRequest(text).looksLikeEvent, true, text);
     // the strict check that routes the offline demo is unchanged
@@ -66,7 +66,7 @@ describe("request parser", () => {
       "What is due this week?",
       "Draft an email to ECA about our venue booking and 30 chairs",
       "Hello, can you help me?",
-      "The Robotics & AI Society is organising it on 10 December from 4pm to 10pm, 80 people.",
+      "The Robotics & AI Society is organising it on 31 December from 4pm to 10pm, 80 people.",
     ];
     for (const text of others) assert.equal(parseEventRequest(text).looksLikeEvent, false, text);
   });
@@ -95,8 +95,8 @@ describe("request parser", () => {
   it("reads named rooms and weekdays", () => {
     const r = parseEventRequest("Reserve B1-B06-2 and A4-G08 for our club event next Saturday for 100 people");
     assert.deepEqual(r.venueIds, ["B1-B06-2", "A4-G08"]);
-    assert.equal(r.date, "2026-12-05", "next Saturday is the Saturday of next week");
-    assert.equal(parseEventRequest("book chairs for our club event this saturday").date, "2026-11-28");
+    assert.equal(r.date, "2026-12-26", "next Saturday is the Saturday of next week");
+    assert.equal(parseEventRequest("book chairs for our club event this saturday").date, "2026-12-19");
   });
 
   it("lists what the message left out", () => {
@@ -114,13 +114,13 @@ describe("draft from a request", () => {
     for (const v of venues) assert.ok(v.kind === "venue" && v.start === "15:00" && v.end === "22:00");
     const chair = draft.lines.find((l) => l.kind === "item" && l.itemId === "plastic-chair");
     const megaphone = draft.lines.find((l) => l.kind === "item" && l.itemId === "megaphone");
-    assert.ok(chair?.kind === "item" && chair.collectDate === "2026-12-10" && chair.returnDate === "2026-12-11");
-    assert.ok(megaphone?.kind === "item" && megaphone.collectDate === "2026-12-09");
+    assert.ok(chair?.kind === "item" && chair.collectDate === "2026-12-31" && chair.returnDate === "2027-01-01");
+    assert.ok(megaphone?.kind === "item" && megaphone.collectDate === "2026-12-30");
     assert.equal(problemsOf(checkApplication(draft, SEEDED_APPLICATIONS, SEEDED_DECISIONS)).length, 0);
   });
 
   it("does not offer a room another club already holds", () => {
-    const free = freeVenues("2026-12-04", "18:00", "22:00", 1, SEEDED_APPLICATIONS, SEEDED_DECISIONS).map((v) => v.id);
+    const free = freeVenues("2026-12-25", "18:00", "22:00", 1, SEEDED_APPLICATIONS, SEEDED_DECISIONS).map((v) => v.id);
     assert.ok(!free.includes("B1-B08"), "B1-B08 is approved for Open Mic Night that evening");
     assert.ok(free.includes("B1-B06-2"));
   });
@@ -133,69 +133,69 @@ describe("checks", () => {
 
   it("blocks a room another club already has approved, and warns about one it has only asked for", () => {
     const taken = goodDraft();
-    taken.date = "2026-12-04"; taken.lines = [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-12-04", start: "18:00", end: "22:00" }];
+    taken.date = "2026-12-25"; taken.lines = [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-12-25", start: "18:00", end: "22:00" }];
     assert.ok(problemsOf(checkApplication(taken, SEEDED_APPLICATIONS, SEEDED_DECISIONS)).some((i) => /already approved for Music/.test(i.message)));
     const asked = goodDraft();
-    asked.date = "2026-12-12"; asked.lines = [{ kind: "venue", id: "v1", venueId: "B1-B06-2", date: "2026-12-12", start: "17:00", end: "22:00" }];
+    asked.date = "2027-01-02"; asked.lines = [{ kind: "venue", id: "v1", venueId: "B1-B06-2", date: "2027-01-02", start: "17:00", end: "22:00" }];
     const issues = checkApplication(asked, SEEDED_APPLICATIONS, SEEDED_DECISIONS);
     assert.equal(problemsOf(issues).length, 0);
     assert.ok(warningsOf(issues).some((i) => /also asked for B1-B06-2/.test(i.message)));
   });
 
   it("frees a room when the other club's line was refused", () => {
-    const decisions: Decisions = { ...SEEDED_DECISIONS, "DEMO-EVT-0105": { ...SEEDED_DECISIONS["DEMO-EVT-0105"], lines: { ...SEEDED_DECISIONS["DEMO-EVT-0105"].lines, v1: { status: "Rejected", updatedAt: "2026-11-19T10:00:00+08:00" } } } };
+    const decisions: Decisions = { ...SEEDED_DECISIONS, "DEMO-EVT-0105": { ...SEEDED_DECISIONS["DEMO-EVT-0105"], lines: { ...SEEDED_DECISIONS["DEMO-EVT-0105"].lines, v1: { status: "Rejected", updatedAt: "2026-12-10T10:00:00+08:00" } } } };
     const d = goodDraft();
-    d.date = "2026-12-04"; d.lines = [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-12-04", start: "18:00", end: "22:00" }];
+    d.date = "2026-12-25"; d.lines = [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-12-25", start: "18:00", end: "22:00" }];
     assert.equal(problemsOf(checkApplication(d, SEEDED_APPLICATIONS, decisions)).length, 0);
   });
 
   it("follows a room swap: the room staff gave is the room that is taken", () => {
-    const decisions: Decisions = { "DEMO-EVT-0102": { eventStatus: "Approve With Condition", sentAt: "2026-11-24T10:00:00+08:00", lines: { v1: { status: "Approve With Condition", assignedVenueId: "A4-G09", updatedAt: "2026-11-24T10:00:00+08:00" } } } };
+    const decisions: Decisions = { "DEMO-EVT-0102": { eventStatus: "Approve With Condition", sentAt: "2026-12-15T10:00:00+08:00", lines: { v1: { status: "Approve With Condition", assignedVenueId: "A4-G09", updatedAt: "2026-12-15T10:00:00+08:00" } } } };
     const d = goodDraft();
-    d.date = "2026-12-09"; d.lines = [{ kind: "venue", id: "v1", venueId: "A4-G09", date: "2026-12-09", start: "16:00", end: "21:00" }];
+    d.date = "2026-12-30"; d.lines = [{ kind: "venue", id: "v1", venueId: "A4-G09", date: "2026-12-30", start: "16:00", end: "21:00" }];
     assert.ok(problemsOf(checkApplication(d, SEEDED_APPLICATIONS, decisions)).some((i) => /A4-G09 is already approved/.test(i.message)));
   });
 
   it("flags dates, times, capacity, maximums, stock and weekends", () => {
     const d = goodDraft();
-    d.date = "2026-11-20"; d.end = "15:00"; d.participants = 0;
+    d.date = "2026-12-11"; d.end = "15:00"; d.participants = 0;
     let msgs = problemsOf(checkApplication(d, [], {})).map((i) => i.message).join("|");
     assert.match(msgs, /passed/); assert.match(msgs, /end after it starts/); assert.match(msgs, /number of participants/);
 
-    const late = goodDraft(); late.date = "2027-01-05";
+    const late = goodDraft(); late.date = "2027-01-26";
     assert.match(problemsOf(checkApplication(late, [], {})).map((i) => i.message).join("|"), /semester/);
 
-    const short = goodDraft(); short.date = "2026-11-30";
-    short.lines = [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-11-30", start: "15:00", end: "22:00" }];
+    const short = goodDraft(); short.date = "2026-12-21";
+    short.lines = [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-12-21", start: "15:00", end: "22:00" }];
     assert.ok(warningsOf(checkApplication(short, [], {})).some((i) => /Short notice/.test(i.message)));
 
-    const small = goodDraft(); small.lines = [{ kind: "venue", id: "v1", venueId: "B1-213", date: "2026-12-10", start: "15:00", end: "22:00" }];
+    const small = goodDraft(); small.lines = [{ kind: "venue", id: "v1", venueId: "B1-213", date: "2026-12-31", start: "15:00", end: "22:00" }];
     assert.ok(warningsOf(checkApplication(small, [], {})).some((i) => /hold about 50 people/.test(i.message)));
 
-    const hours = goodDraft(); hours.lines = [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-12-10", start: "15:00", end: "23:00" }];
+    const hours = goodDraft(); hours.lines = [{ kind: "venue", id: "v1", venueId: "B1-B08", date: "2026-12-31", start: "15:00", end: "23:00" }];
     assert.ok(problemsOf(checkApplication(hours, [], {})).some((i) => /08:00 to 22:00/.test(i.message)));
 
     const items = goodDraft();
     items.lines = [
-      { kind: "item", id: "i1", itemId: "walkie-talkie", qty: 11, collectDate: "2026-12-10", returnDate: "2026-12-11" },
-      { kind: "item", id: "i2", itemId: "megaphone", qty: 2, collectDate: "2026-12-12", returnDate: "2026-12-11" },
+      { kind: "item", id: "i1", itemId: "walkie-talkie", qty: 11, collectDate: "2026-12-31", returnDate: "2027-01-01" },
+      { kind: "item", id: "i2", itemId: "megaphone", qty: 2, collectDate: "2027-01-02", returnDate: "2027-01-01" },
     ];
     msgs = problemsOf(checkApplication(items, [], {})).map((i) => i.message).join("|");
     assert.match(msgs, /at most 10/); assert.match(msgs, /return date cannot be before/);
 
-    const sunday = goodDraft(); sunday.lines = [{ kind: "item", id: "i1", itemId: "megaphone", qty: 1, collectDate: "2026-12-12", returnDate: "2026-12-13" }];
+    const sunday = goodDraft(); sunday.lines = [{ kind: "item", id: "i1", itemId: "megaphone", qty: 1, collectDate: "2027-01-02", returnDate: "2027-01-03" }];
     assert.ok(warningsOf(checkApplication(sunday, [], {})).some((i) => /closed on Sundays/.test(i.message)));
   });
 
   it("warns when the return window closes before the event ends, as on the real PAMO slip", () => {
     const d = goodDraft();
-    d.lines = [{ kind: "item", id: "i1", itemId: "plastic-chair", qty: 30, collectDate: "2026-12-10", returnDate: "2026-12-10" }];
+    d.lines = [{ kind: "item", id: "i1", itemId: "plastic-chair", qty: 30, collectDate: "2026-12-31", returnDate: "2026-12-31" }];
     assert.ok(warningsOf(checkApplication(d, [], {})).some((i) => /closes before your event ends/.test(i.message)));
   });
 
   it("counts stock other clubs have asked for", () => {
-    assert.equal(itemsLeft("walkie-talkie", "2026-12-17", "2026-12-18", SEEDED_APPLICATIONS, SEEDED_DECISIONS), 0);
-    assert.equal(itemsLeft("walkie-talkie", "2026-12-01", "2026-12-02", SEEDED_APPLICATIONS, SEEDED_DECISIONS), 12);
+    assert.equal(itemsLeft("walkie-talkie", "2027-01-07", "2027-01-08", SEEDED_APPLICATIONS, SEEDED_DECISIONS), 0);
+    assert.equal(itemsLeft("walkie-talkie", "2026-12-22", "2026-12-23", SEEDED_APPLICATIONS, SEEDED_DECISIONS), 12);
   });
 
   it("checks every seeded application against the catalogue without throwing, and the seeds hold together", () => {
@@ -211,7 +211,7 @@ describe("checks", () => {
 
 describe("decisions", () => {
   const app = SEEDED_APPLICATIONS.find((a) => a.id === "DEMO-EVT-0101")!;
-  const at = "2026-11-24T09:00:00+08:00";
+  const at = "2026-12-15T09:00:00+08:00";
 
   it("derives the event status from its lines, as the real slips do", () => {
     assert.equal(deriveEventStatus(["Pending", "Approved"]), "Pending");
@@ -240,7 +240,7 @@ describe("decisions", () => {
   });
 
   it("changes the alert stamp for every kind of revision, so the student is told again", () => {
-    const at = "2026-11-24T09:00:00+08:00";
+    const at = "2026-12-15T09:00:00+08:00";
     const base = applyDecisionBatch({}, app, { v1: { status: "Approved", updatedAt: at } }, { sentAt: at });
     const stamps = new Set([
       decisionStamp(app, base),
@@ -273,8 +273,8 @@ describe("decisions", () => {
 describe("saved applications", () => {
   it("round trips a submitted application and drops anything malformed", () => {
     const { draft } = draftFromRequest(parseEventRequest(DEMO_PROMPT), SEEDED_APPLICATIONS, SEEDED_DECISIONS, ADVISER);
-    const app = applicationFrom(draft, "DEMO-EVT-0001", "2026-11-23T13:20:00+08:00");
-    const back = sanitizeApplications(JSON.parse(JSON.stringify([app, { id: "bad" }, 5, null, { ...app, id: "DEMO-EVT-0002", lines: [{ kind: "venue", id: "v1", venueId: "NOPE", date: "2026-12-10", start: "15:00", end: "22:00" }] }])));
+    const app = applicationFrom(draft, "DEMO-EVT-0001", "2026-12-14T13:20:00+08:00");
+    const back = sanitizeApplications(JSON.parse(JSON.stringify([app, { id: "bad" }, 5, null, { ...app, id: "DEMO-EVT-0002", lines: [{ kind: "venue", id: "v1", venueId: "NOPE", date: "2026-12-31", start: "15:00", end: "22:00" }] }])));
     assert.equal(back.length, 1);
     assert.deepEqual(back[0], app);
   });
@@ -282,12 +282,12 @@ describe("saved applications", () => {
   it("numbers applications without reusing one the desk has already answered", () => {
     assert.equal(nextApplicationId([], {}), "DEMO-EVT-0001");
     assert.equal(nextApplicationId([{ id: "DEMO-EVT-0001" }], {}), "DEMO-EVT-0002");
-    assert.equal(nextApplicationId([], { "DEMO-EVT-0001": { eventStatus: "Approved", sentAt: "2026-11-24T09:00:00+08:00", lines: {} } }), "DEMO-EVT-0002");
+    assert.equal(nextApplicationId([], { "DEMO-EVT-0001": { eventStatus: "Approved", sentAt: "2026-12-15T09:00:00+08:00", lines: {} } }), "DEMO-EVT-0002");
   });
 
   it("follows each office's collect and return days", () => {
-    assert.deepEqual(defaultItemDates("plastic-chair", "2026-12-10"), { collectDate: "2026-12-10", returnDate: "2026-12-11" });
-    assert.deepEqual(defaultItemDates("speaker", "2026-12-10"), { collectDate: "2026-12-09", returnDate: "2026-12-11" });
+    assert.deepEqual(defaultItemDates("plastic-chair", "2026-12-31"), { collectDate: "2026-12-31", returnDate: "2027-01-01" });
+    assert.deepEqual(defaultItemDates("speaker", "2026-12-31"), { collectDate: "2026-12-30", returnDate: "2027-01-01" });
   });
 });
 
@@ -302,14 +302,14 @@ describe("catalogue and seeds", () => {
   });
 
   it("formats dates the way the screens do", () => {
-    assert.equal(dateLabel("2026-12-10"), "Thu 10 Dec");
+    assert.equal(dateLabel("2026-12-31"), "Thu 31 Dec");
   });
 });
 
 describe("booking slip", () => {
   it("makes a PDF with every section, the room swap and the fictional notice", () => {
     const app = SEEDED_APPLICATIONS.find((a) => a.id === "DEMO-EVT-0102")!;
-    const at = "2026-11-24T09:00:00+08:00";
+    const at = "2026-12-15T09:00:00+08:00";
     const decisions = applyDecisionBatch({}, app, {
       v1: { status: "Approve With Condition", assignedVenueId: "A4-G09", remark: "Please put all tables and chairs back.", updatedAt: at },
       i1: { status: "Approved", approvedQty: 4, remark: "Collect from LG-B12", updatedAt: at },
@@ -322,7 +322,7 @@ describe("booking slip", () => {
   });
 
   it("flows onto a second page when there are many lines", () => {
-    const app = { ...SEEDED_APPLICATIONS[0], lines: Array.from({ length: 20 }, (_, n) => ({ kind: "item" as const, id: `i${n + 1}`, itemId: "plastic-chair", qty: 5 + n, collectDate: "2026-12-12", returnDate: "2026-12-14" })) };
+    const app = { ...SEEDED_APPLICATIONS[0], lines: Array.from({ length: 20 }, (_, n) => ({ kind: "item" as const, id: `i${n + 1}`, itemId: "plastic-chair", qty: 5 + n, collectDate: "2027-01-02", returnDate: "2027-01-04" })) };
     const text = Buffer.from(bookingSlipPdf(app, {})).toString("latin1");
     assert.ok((text.match(/\/Type \/Page /g) ?? []).length >= 2);
   });
@@ -338,7 +338,7 @@ describe("desk storage", () => {
     const storage = memory();
     assert.deepEqual(readStoredDecisions(storage), {});
     const app = SEEDED_APPLICATIONS.find((a) => a.id === "DEMO-EVT-0102")!;
-    const at = "2026-11-24T09:00:00+08:00";
+    const at = "2026-12-15T09:00:00+08:00";
     const next = applyDecisionBatch({}, app, { v1: { status: "Approved", updatedAt: at } }, { sentAt: at });
     assert.ok(writeStoredDecisions(next, storage));
     assert.equal(readStoredDecisions(storage)[app.id].lines.v1.status, "Approved");
@@ -373,7 +373,7 @@ describe("Gemini tool", () => {
   });
 
   it("reports a clash instead of hiding it", async () => {
-    const r = await exec()("prepare_event_application", { request: "Reserve B1-B08 for our club event on 4 December from 6pm to 10pm for 80 people" });
+    const r = await exec()("prepare_event_application", { request: "Reserve B1-B08 for our club event on 25 December from 6pm to 10pm for 80 people" });
     assert.match((r.value as { problemsToFix: string[] }).problemsToFix.join(" "), /already approved/);
   });
 });

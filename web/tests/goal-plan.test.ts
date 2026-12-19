@@ -12,19 +12,19 @@ import { DEMO_NOW } from "../src/lib/time.ts";
 import { toMinutes } from "../src/lib/events/checks.ts";
 
 const sources = { thisWeek: CLASSES, assignments: ASSIGNMENTS };
-const goal = (over: Partial<Goal> = {}): Goal => ({ id: "g-slides", title: "My part of the group slides", deadline: "2026-11-26T18:00:00+08:00", effortMinutes: 180, createdAt: "2026-11-23T13:20:00+08:00", ...over });
+const goal = (over: Partial<Goal> = {}): Goal => ({ id: "g-slides", title: "My part of the group slides", deadline: "2026-12-17T18:00:00+08:00", effortMinutes: 180, createdAt: "2026-12-14T13:20:00+08:00", ...over });
 const badminton: Preferences = { ...DEFAULT_PREFERENCES, protectedBlocks: [{ id: "p1", label: "Badminton", days: [1, 3], start: "17:00", end: "19:00" }] };
 
 test("free time removes classes and a routine block only on the days it applies", () => {
-  // Tuesday 24 Nov and Wednesday 25 Nov
-  const tueBusy = busyOn("2026-11-24", sources);
+  // Tuesday 15 Dec and Wednesday 16 Dec
+  const tueBusy = busyOn("2026-12-15", sources);
   assert.ok(tueBusy.length > 0, "the demo timetable has classes on Tuesday");
-  for (const [s, e] of freeIntervalsOn("2026-11-24", badminton, sources)) {
+  for (const [s, e] of freeIntervalsOn("2026-12-15", badminton, sources)) {
     for (const b of tueBusy) assert.ok(e <= toMinutes(b.start) || s >= toMinutes(b.end), `free ${s}-${e} overlaps ${b.label}`);
     assert.ok(e <= 17 * 60 || s >= 19 * 60, "badminton Tuesday 17:00 to 19:00 stays free");
   }
-  const wedWith = freeMinutesOn("2026-11-25", badminton, sources);
-  const wedWithout = freeMinutesOn("2026-11-25", DEFAULT_PREFERENCES, sources);
+  const wedWith = freeMinutesOn("2026-12-16", badminton, sources);
+  const wedWithout = freeMinutesOn("2026-12-16", DEFAULT_PREFERENCES, sources);
   assert.equal(wedWith, wedWithout, "Wednesday has no badminton block");
 });
 
@@ -57,14 +57,14 @@ test("the same inputs give the same plan", () => {
 });
 
 test("work is spread over days when there is room", () => {
-  const plan = planGoal({ goal: goal({ deadline: "2026-11-29T18:00:00+08:00", effortMinutes: 240 }), prefs: DEFAULT_PREFERENCES, sources });
+  const plan = planGoal({ goal: goal({ deadline: "2026-12-20T18:00:00+08:00", effortMinutes: 240 }), prefs: DEFAULT_PREFERENCES, sources });
   assert.equal(plan.feasible, true);
   const days = new Set(plan.sessions.map((s) => s.start.slice(0, 10)));
   assert.ok(days.size >= 2, "four hours over six days should not land on one day");
 });
 
 test("a goal that cannot fit says by how much and offers options that really fit", () => {
-  const tight = goal({ deadline: "2026-11-24T12:00:00+08:00", effortMinutes: 600 });
+  const tight = goal({ deadline: "2026-12-15T12:00:00+08:00", effortMinutes: 600 });
   const plan = planGoal({ goal: tight, prefs: badminton, sources });
   assert.equal(plan.feasible, false);
   assert.ok(plan.shortfallMinutes > 0 && plan.shortfallMinutes <= 600);
@@ -75,7 +75,7 @@ test("a goal that cannot fit says by how much and offers options that really fit
 });
 
 test("a plan never removes a routine block on its own", () => {
-  const tight = goal({ deadline: "2026-11-24T12:00:00+08:00", effortMinutes: 600 });
+  const tight = goal({ deadline: "2026-12-15T12:00:00+08:00", effortMinutes: 600 });
   const plan = planGoal({ goal: tight, prefs: badminton, sources });
   assert.equal(plan.options.every((o) => o.id.startsWith("release-") ? true : o.prefs.protectedBlocks.length === 1), true);
   assert.ok(plan.sessions.every((s) => { const a = toMinutes(s.start.slice(11, 16)); const b = toMinutes(s.end.slice(11, 16)); const w = (new Date(`${s.start.slice(0, 10)}T12:00:00+08:00`).getUTCDay() + 6) % 7; return !(w === 1 || w === 3) || b <= 17 * 60 || a >= 19 * 60; }));

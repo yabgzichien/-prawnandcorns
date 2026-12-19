@@ -13,7 +13,7 @@ import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atD
 import { WIDGET_META, type WidgetPref } from "./state";
 import { academicAnswer } from "./academic-answer.ts";
 import { courseLocation, timetableCard, openWeek, rankDeadlines, feeCard } from "./campus-cards.ts";
-import { TODAY_IDX, upcomingClasses } from "./schedule";
+import { TODAY_IDX, upcomingClasses, classesOn } from "./schedule";
 import { emailQuestions } from "./communication";
 import { socialReactionFor, type MessageReaction, type ReplyReference } from "./chat-history/interactions";
 import type { GuidedCommunication } from "./guided-communication";
@@ -623,7 +623,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       }
       case "my-bookings": {
         const filter = detectBookingFilter(prompt);
-        const date = detectBookingDate(prompt, DEMO_NOW);
+        const date = detectBookingDate(prompt);
         yield { type: "plan", steps: ["Read your latest browser bookings", "Check status and room times"] };
         yield { type: "step", index: 0 };
         const toolInput = date ? `filter=${filter}, date=${date}` : `filter=${filter}`;
@@ -635,7 +635,6 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
             filter,
             date,
             query: prompt,
-            now: DEMO_NOW,
           });
           return { output: `${r.activeCount} active, ${r.completedCount} completed, ${r.cancelledCount} cancelled`, value: r };
         }, signal);
@@ -661,7 +660,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield* tool("library.check_rules", "one 2-hour slot a day, 3 days ahead", () => ({ output: taken ? `Already booked ${taken.roomId} that day` : "No rule is in the way", value: !taken }), signal);
         yield { type: "step", index: 3 };
         if (found.reason) {
-          yield* say(found.reason + ". " + (found.options.length ? "Here are the closest available alternatives. Nothing is booked yet." : "No alternative is available."), signal);
+          yield* say(found.reason + ". " + (found.options.length ? "Here are the closest available alternatives. No new booking has been made." : "No new booking has been made."), signal);
         } else if (taken && found.options.length === 0) {
           yield* say(`You already have a booking that day (**${taken.roomId}**, ${SLOTS[taken.slot].start}). The library allows one two-hour slot per person per day, so cancel that one first if you want a different room.`, signal);
         } else if (found.options.length === 0) {
@@ -952,13 +951,13 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
             yield { type: "card", card: schedule };
           }
         }
-        yield { type: "plan", steps: ["Check Moodle sync status", "Read assignments due 23 to 29 Nov", "Rank by urgency and weight"] };
+        yield { type: "plan", steps: ["Check Moodle sync status", "Read assignments due in the next seven days and overdue", "Rank by urgency and weight"] };
         yield { type: "step", index: 0 };
         await sleep(250, signal);
         const moodleConnected = ctx.campus?.data.live.includes("moodle") === true;
         yield* tool("moodle.status", "account: demo", () => ({ output: moodleConnected ? "Connected (demo sync, read-only)" : "Not connected, showing built-in example data", value: moodleConnected }), signal);
         yield { type: "step", index: 1 };
-        const week = yield* tool("moodle.get_assignments", "23 to 29 Nov", () => {
+        const week = yield* tool("moodle.get_assignments", "in the next seven days and overdue", () => {
           const items = openWeek(ASSIGNMENTS, ctx.submitted);
           return { output: `${items.length} open, ${ASSIGNMENTS.length - items.length} done or later`, value: items };
         }, signal);
@@ -973,11 +972,11 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         const overdue = ranked.filter((a) => a.status === "overdue");
         const next = ranked.find((a) => a.status !== "overdue");
         if (!next) {
-          yield* say(classSummary + "Nothing is open this week. Enjoy it.", signal);
+          yield* say(classSummary + "No upcoming deadline is listed in the next seven days.", signal);
           yield { type: "card", card: { kind: "deadlines", items: ranked } };
           break;
         }
-        yield* say(classSummary + `You have **${ranked.length} open item${ranked.length === 1 ? "" : "s"}** this week. Most urgent: **${next.title}** (${COURSE_BY_ID[next.courseId].code}). Due ${dueLabel(new Date(next.due)).toLowerCase()}, ${relative(new Date(next.due))}.${overdue.length ? ` ${overdue[0].title} is overdue: ${overdue[0].note ?? "check whether late attempts are open"}.` : ""} The Reflective Essay carries the most marks (10%), so start it early.${hereOnly.length ? ` **Heads up:** you marked ${hereOnly.map((a) => a.title).join(", ")} as done here, but the simulated Moodle record still shows ${hereOnly.length === 1 ? "it" : "them"} as not submitted. Compass cannot submit for you, so check Moodle.` : ""}${examLine}`, signal);
+        yield* say(classSummary + `You have **${ranked.length} open item${ranked.length === 1 ? "" : "s"}** including overdue work. Next due: **${next.title}** (${COURSE_BY_ID[next.courseId].code}). Due ${dueLabel(new Date(next.due)).toLowerCase()}, ${relative(new Date(next.due))}.${overdue.length ? ` ${overdue[0].title} is overdue: ${overdue[0].note ?? "check whether late attempts are open"}.` : ""} The Reflective Essay carries the most marks (10%), so start it early.${hereOnly.length ? ` **Heads up:** you marked ${hereOnly.map((a) => a.title).join(", ")} as done here, but the simulated Moodle record still shows ${hereOnly.length === 1 ? "it" : "them"} as not submitted. Compass cannot submit for you, so check Moodle.` : ""}${examLine}`, signal);
         yield { type: "card", card: { kind: "deadlines", items: ranked } };
         break;
       }
@@ -1007,9 +1006,9 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "step", index: 0 };
         const hour = parseHour(t);
         const tomorrow = has(t, /\btomorrow\b/);
-        const day = tomorrow ? 1 : todayIdx;
-        const found = yield* tool("timetable.get", `${tomorrow ? "Tue 24" : "Mon 23"} Nov${hour !== null ? `, around ${String(hour).padStart(2, "0")}:00` : ""}`, () => {
-          const list = CLASSES.filter((c) => c.day === day).sort((a, b) => a.start.localeCompare(b.start));
+        const day = tomorrow ? todayIdx + 1 : todayIdx;
+        const found = yield* tool("timetable.get", `${dateShort(atDay(day, "00:00"))}${hour !== null ? `, around ${String(hour).padStart(2, "0")}:00` : ""}`, () => {
+          const list = classesOn(day, CLASSES);
           // if a time was given, only that time counts : never substitute a different class
           const pick = hour !== null ? list.find((c) => parseInt(c.start, 10) === hour) : (list.find((c) => c.status !== "normal") ?? list[0]);
           return { output: pick ? `${COURSE_BY_ID[pick.courseId].code} ${pick.kind}, ${pick.start} to ${pick.end}, ${pick.room}` : "No class found", value: pick };
@@ -1047,7 +1046,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "step", index: 0 };
         await sleep(200, signal);
         yield { type: "step", index: 1 };
-        const cancelled = yield* tool("timetable.get", "Mon 23 Nov", () => {
+        const cancelled = yield* tool("timetable.get", dateShort(atDay(todayIdx, "00:00")), () => {
           const dayCount = CLASSES.filter((x) => x.day === todayIdx).length;
           const c = CLASSES.filter((x) => x.day === todayIdx && x.status === "cancelled");
           return { output: `${dayCount} session${dayCount === 1 ? "" : "s"}, ${c.length} cancelled`, value: c };
@@ -1202,7 +1201,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           break;
         }
         yield* tool("finance.next_due", "Unknown", () => ({ output: `${money(next.amount)}, ${relative(new Date(next.due))}`, value: next }), signal);
-        yield* say(`You've paid **${money(FINANCE.paid)}** of ${money(FINANCE.tuitionTotal)} tuition. The next instalment of **${money(next.amount)}** is due **${dateShort(new Date(next.due))}** (${relative(new Date(next.due))}). ${FINANCE.dues.some((d) => d.id === "f3") ? `A hostel payment of ${money(1200)} follows on 15 Dec. ` : ""}If you need more time, I can draft an email to the Finance Office.`, signal);
+        yield* say(`You've paid **${money(FINANCE.paid)}** of ${money(FINANCE.tuitionTotal)} tuition. The next instalment of **${money(next.amount)}** is due **${dateShort(new Date(next.due))}** (${relative(new Date(next.due))}). ${FINANCE.dues.some((d) => d.id === "f3") ? `A hostel payment of ${money(1200)} follows on 5 Jan 2027. ` : ""}If you need more time, I can draft an email to the Finance Office.`, signal);
         const card = feeCard(FINANCE);
         if (card) yield { type: "card", card };
         yield { type: "card", card: { kind: "suggest", prompts: ["Draft an email to Finance about my fee instalment"] } };
@@ -1217,7 +1216,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         if (events.length) yield { type: "card", card: { kind: "upcoming-events", eventIds: events.map(event => event.id) } };
         yield* say(events.length
           ? "Pick an event below to see if it fits your timetable."
-          : "No upcoming fictional campus events are listed as of the demo date, 23 November 2026.", signal);
+          : "No upcoming fictional campus events are listed.", signal);
         break;
       }
 

@@ -1,3 +1,4 @@
+import { nextWeek } from "../schedule.ts";
 import { COURSE_BY_ID, sessionDate, type Assignment, type ClassSession, type Tone } from "../data/academics.ts";
 import { EVENTS, type Dues, type EventItem } from "../data/life.ts";
 import { addDays, dateLabel, isTime } from "../events/checks.ts";
@@ -185,7 +186,7 @@ const order = (a: TimelineItem, b: TimelineItem) =>
 export function buildTimeline(input: TimelineInput): TimelineItem[] {
   const now = input.now ?? DEMO_NOW;
   return [
-    ...classItems(input.classes),
+    ...classItems([...input.classes, ...nextWeek(input.classes)]),
     ...deadlineItems(input.assignments, input.submitted, now),
     ...examItems(input.exams ?? EXAMS),
     ...feeItems(input.dues, input.currency, now),

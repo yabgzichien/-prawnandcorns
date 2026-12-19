@@ -4,7 +4,7 @@ const DAY_MS = 86_400_000;
 const MY_OFFSET_MS = 8 * 3_600_000;
 
 export const DEMO_TODAY = toYmd(DEMO_NOW.getTime());
-export const DEMO_CLOCK_CONTEXT = "Monday 23 November 2026, 13:20 Malaysia time (2026-11-23)";
+export const DEMO_CLOCK_CONTEXT = DEMO_TODAY + " Malaysia time";
 
 export type RelativeDateOptions = {
   /** Roll a month/day date without an explicit year forward by 1 year if it is already before today. */
@@ -93,7 +93,7 @@ export function parseRelativeDate(
     return { date: iso[1], isRelative: false, rolledYear: false, phrase: iso[1] };
   }
 
-  // 2. Named month dates: "27 Nov", "10 December 2026", "4th of Dec", "Nov 27"
+  // 2. Named month dates: "18 Dec", "31 December 2026", "4th of Dec", "Nov 27"
   const dmy = t.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_PAT})(?:,?\\s+(\\d{4}))?\\b`));
   if (dmy) {
     const explicitYear = dmy[3] ? Number(dmy[3]) : undefined;

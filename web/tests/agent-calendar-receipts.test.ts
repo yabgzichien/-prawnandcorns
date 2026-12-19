@@ -5,7 +5,7 @@ import { eventFromDraft, type EntryDraft } from "../src/lib/plans/entries.ts";
 import type { PersonalEvent } from "../src/lib/updates/types.ts";
 
 const key = "xmum-compass:v1";
-const draft: EntryDraft = { kind: "event", title: " Group meeting ", date: "2026-12-10", start: "14:00", end: "15:00", place: " A3-601 " };
+const draft: EntryDraft = { kind: "event", title: " Group meeting ", date: "2026-12-31", start: "14:00", end: "15:00", place: " A3-601 " };
 const action = "DEMO-0000:conv-1:17:0";
 const initial = { personalEvents: [] as PersonalEvent[], calendarReceipts: [], preferences: { demo: true } };
 function fixture() {

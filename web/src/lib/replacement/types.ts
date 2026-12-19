@@ -4,7 +4,7 @@
 export const REASONS = ["Lecturer on leave", "Public holiday", "Other"] as const;
 export type ReplacementReason = (typeof REASONS)[number];
 
-/** One time the lecturer offers or sets. `day` is days from Monday 23 Nov 2026 (0 = Mon). */
+/** One time the lecturer offers or sets. `day` is days from Monday 14 Dec 2026 (0 = Mon). */
 export type SlotOption = { id: string; day: number; start: string; end: string; room: string };
 
 export type ReplacementStatus = "asking" | "scheduled";

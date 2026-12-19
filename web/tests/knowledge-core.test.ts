@@ -22,7 +22,7 @@ const fixtureDir = fileURLToPath(new URL("../knowledge/eval/fixture/", import.me
 const piiDir = join(fixtureDir, "pii");
 const built = buildIndex(fixtureDir);
 const index = loadIndex(built);
-const DEC_8 = Date.parse("2026-12-08T12:00:00Z");
+const DEC_8 = Date.parse("2026-12-29T12:00:00Z");
 const fixed = { now: () => DEC_8 };
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const topKeyword = (query: string) => bm25(tokenize(query), index.counts, index.df, index.n, index.avgLen)[0];

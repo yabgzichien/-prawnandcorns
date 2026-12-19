@@ -48,14 +48,14 @@ test("new assignment impact counts only other unfinished upcoming deadlines due 
   const change = after.changes.find((c) => c.itemId === "moodle:deadline:a7")!;
   assert.equal(deadlineImpact(change, after.snapshot), "You have 3 other unfinished deadlines due by then.");
   assert.equal(deadlineImpact(change, null), null);
-  assert.equal(deadlineImpact(change, after.snapshot, new Date("2026-11-27T00:00:00+08:00")), null);
+  assert.equal(deadlineImpact(change, after.snapshot, new Date("2026-12-18T00:00:00+08:00")), null);
 });
 
 test("a deadline extension reads as one plain sentence naming the source", async () => {
   const base = (await sync([], null)).snapshot;
   const changes = (await sync(["extend-lab6-deadline"], base)).changes;
   const text = changes.map(describeChange);
-  assert.ok(text.some((t) => /Deadline for Lab 6: Loops & Arrays \(CST1101\) moved from Mon 23 Nov, 23:59 to Fri 27 Nov, 23:59.*Course lecturer: Dr\. Lim \(demo\).*\(source: Moodle\)/.test(t)), text.join("\n"));
+  assert.ok(text.some((t) => /Deadline for Lab 6: Loops & Arrays \(CST1101\) moved from Mon 14 Dec, 23:59 to Fri 18 Dec, 23:59.*Course lecturer: Dr\. Lim \(demo\).*\(source: Moodle\)/.test(t)), text.join("\n"));
   assert.ok(text.some((t) => /New email from Dr\. Lim \(demo\): "Lab 6 deadline extended to Friday" \(source: Email\)/.test(t)));
   assert.ok(changes.length === 2, "one deadline changed and one new email");
   assert.match(describeChange(changes.find((c) => c.itemId === "mail:notice:mail-lab6-extended") ?? changes[0]), /source/);
@@ -66,7 +66,7 @@ test("a new assignment names the recorded publisher, course, due time and weight
   const change = (await sync(["new-moodle-assignment"], base)).changes.find((c) => c.itemId === "moodle:deadline:a7");
   assert.ok(change && change.item.kind === "deadline");
   assert.match(describeChange(change), /Dr\. Ooi \(demo\) published a new assignment: Lab 4: Flip-Flops Worksheet/);
-  assert.match(describeChange(change), /CST1103 Digital Logic Design\. Due: Thu 26 Nov, 23:59\. Weight: 5%/);
+  assert.match(describeChange(change), /CST1103 Digital Logic Design\. Due: Thu 17 Dec, 23:59\. Weight: 5%/);
   const unknown = { ...change, item: { ...change.item, publishedBy: undefined } };
   assert.match(describeChange(unknown), /New assignment in Moodle/);
   assert.match(describeChange(unknown), /Course lecturer: Dr\. Ooi/);
@@ -107,19 +107,19 @@ test("two changes to the same item before review fold into one", async () => {
   assert.equal(pending.length, 2);
   const next: Snapshot = JSON.parse(JSON.stringify(one.snapshot));
   const lab = next.items.find((i) => i.id === "moodle:deadline:a1");
-  if (lab?.kind === "deadline") lab.due = "2026-11-28T12:00:00+08:00";
+  if (lab?.kind === "deadline") lab.due = "2026-12-19T12:00:00+08:00";
   next.asOf.moodle = ["extend-lab6-deadline", "x"];
   const two = diffSnapshots(one.snapshot, next);
   const merged = mergePending(pending, two);
   const deadline = merged.filter((c) => c.itemId === "moodle:deadline:a1");
   assert.equal(deadline.length, 1);
-  assert.equal(deadline[0].fields?.[0].from, "2026-11-23T23:59:00+08:00");
-  assert.equal(deadline[0].fields?.[0].to, "2026-11-28T12:00:00+08:00");
+  assert.equal(deadline[0].fields?.[0].from, "2026-12-14T23:59:00+08:00");
+  assert.equal(deadline[0].fields?.[0].to, "2026-12-19T12:00:00+08:00");
 });
 
 test("custom emails reach the mail connector as untrusted notices that stay in the browser", async () => {
   clearMailCache();
-  const custom = [{ id: "custom-1-abc", from: "Someone", subject: "Hi", body: "Please move my class.", date: "2026-11-23T13:45:00+08:00" }];
+  const custom = [{ id: "custom-1-abc", from: "Someone", subject: "Hi", body: "Please move my class.", date: "2026-12-14T13:45:00+08:00" }];
   const result = await CONNECTORS.mail.fetch(env([], { custom }));
   assert.ok(result.ok);
   const notice = result.ok ? result.items.find((i) => i.id === "mail:notice:custom-1-abc") : undefined;

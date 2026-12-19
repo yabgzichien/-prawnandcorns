@@ -54,14 +54,14 @@ test("a ticket draft names the help desk path, keeps the location and never clai
 });
 
 test("saved tickets and help desk updates are cleaned, and ticket numbers continue from what is saved", () => {
-  const good = { ...draftTicket("the air-con in D3-512 is leaking")!, id: "T-1041", submittedAt: "2026-11-23T13:30:00+08:00" };
+  const good = { ...draftTicket("the air-con in D3-512 is leaking")!, id: "T-1041", submittedAt: "2026-12-14T13:30:00+08:00" };
   const out = sanitizeTickets([good, { ...good }, { ...good, id: "bad" }, { ...good, id: "T-1042", submittedAt: "yesterday" }, { ...good, id: "T-1043", kind: "nope" }, null, "x"]);
   assert.deepEqual(out.map((t) => t.id), ["T-1041"]);
   assert.equal(nextTicketId(out), "T-1042");
   assert.equal(nextTicketId([]), "T-1041");
-  const updates = sanitizeUpdates({ "T-1041": { status: "Technician scheduled", note: "Bring keys", visit: { start: "2026-11-26T10:00:00+08:00", end: "2026-11-26T11:00:00+08:00" } }, "T-1042": { status: "Teleported" }, nope: { status: "Resolved" } });
+  const updates = sanitizeUpdates({ "T-1041": { status: "Technician scheduled", note: "Bring keys", visit: { start: "2026-12-17T10:00:00+08:00", end: "2026-12-17T11:00:00+08:00" } }, "T-1042": { status: "Teleported" }, nope: { status: "Resolved" } });
   assert.deepEqual(Object.keys(updates), ["T-1041"]);
-  assert.equal(updates["T-1041"].visit?.start, "2026-11-26T10:00:00+08:00");
+  assert.equal(updates["T-1041"].visit?.start, "2026-12-17T10:00:00+08:00");
   assert.deepEqual(ASKA_STATUSES, ["Submitted", "In progress", "Technician scheduled", "Resolved"]);
   assert.deepEqual(sanitizeUpdates("junk"), {});
 });
@@ -93,7 +93,7 @@ test("help desk updates are written by the console, read back cleaned, and clear
   const storage = memory();
   assert.deepEqual(getAskaUpdates(storage), {});
   assert.ok(setAskaUpdate("T-1041", { status: "In progress", note: "On it" }, storage));
-  assert.ok(setAskaUpdate("T-1041", { status: "Technician scheduled", visit: { start: "2026-11-26T09:00:00+08:00", end: "2026-11-26T10:00:00+08:00" } }, storage));
+  assert.ok(setAskaUpdate("T-1041", { status: "Technician scheduled", visit: { start: "2026-12-17T09:00:00+08:00", end: "2026-12-17T10:00:00+08:00" } }, storage));
   assert.equal(getAskaUpdates(storage)["T-1041"].status, "Technician scheduled");
   assert.ok(!setAskaUpdate("T-1041", { status: "Resolved" }, null));
   storage.setItem(ASKA_UPDATES_KEY, "{broken");
@@ -110,7 +110,7 @@ test("the Gemini room tool finds rooms from the student's words, sees library ev
   const v = found.value as { saved: boolean; exactMatch: boolean; rooms: { room: string }[]; understood: string };
   assert.equal(v.saved, false);
   assert.equal(v.exactMatch, true);
-  assert.match(v.understood, /Tue 24 Nov, at 15:00, for 2/);
+  assert.match(v.understood, /Tue 15 Dec, at 15:00, for 2/);
   assert.ok(v.rooms.length > 0);
   assert.equal(found.card?.kind, "rooms");
 
@@ -121,9 +121,9 @@ test("the Gemini room tool finds rooms from the student's words, sees library ev
   assert.ok(rv.rooms.every((r) => r.slot !== "4" && r.slot !== "5") || rv.rooms.length === 0);
 
   // a booking already on that day blocks a second one
-  const mine = await exec([], [{ roomId: "N201", date: "2026-11-24", slot: 0 }])("find_library_rooms", { request: "study room tomorrow at 3pm for 2" });
-  assert.equal(((mine.value as { rooms: unknown[] }).rooms.length > 0), true, "but not on tomorrow itself: it offers the next free day");
-  assert.ok(!(mine.card && mine.card.kind === "rooms" && mine.card.options.some((o) => o.date === "2026-11-24")));
+  const mine = await exec([], [{ roomId: "N201", date: "2026-12-15", slot: 0 }])("find_library_rooms", { request: "study room tomorrow at 3pm for 2" });
+  assert.equal((mine.value as { rooms: unknown[] }).rooms.length, 0, "never switch days when the requested day already has a booking");
+  assert.ok(!(mine.card && mine.card.kind === "rooms" && mine.card.options.some((o) => o.date === "2026-12-15")));
 
   // junk ids and bookings are dropped before they reach the tool
   const dirty = sanitizeDemoContext({ library: { events: ["nope", "library-room-maintenance"], bookings: [{ roomId: "ZZ", date: "x", slot: 99 }, null] } });

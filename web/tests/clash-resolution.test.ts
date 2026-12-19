@@ -16,7 +16,7 @@ const why = { reason: "Because.", source: "AC" };
 
 test("a study session that lands on a class gets real free times, each passing the same checks as Approve", () => {
   const plan = EMPTY_PLAN;
-  const onClass: Fix = { id: "f1", type: "add_study_session", sessionId: "s1", taskId: "a5", title: "Lab 4", start: "2026-11-24T14:30:00+08:00", end: "2026-11-24T15:30:00+08:00", ...why };
+  const onClass: Fix = { id: "f1", type: "add_study_session", sessionId: "s1", taskId: "a5", title: "Lab 4", start: "2026-12-15T14:30:00+08:00", end: "2026-12-15T15:30:00+08:00", ...why };
   const ctx = ctxFor(plan);
   assert.ok(!checkFix(onClass, plan, ctx).ok, "the original time overlaps a class");
   const options = alternativeSlots(onClass, plan, ctx);
@@ -32,8 +32,8 @@ test("course codes in clash messages are shown in capitals", () => {
 });
 
 test("a calendar event over a saved study session can keep its time while the session moves", () => {
-  const study = { id: "s1", taskId: "a5", title: "Lab 4", start: "2026-11-24T19:00:00+08:00", end: "2026-11-24T20:00:00+08:00" };
-  const event: Fix = { id: "e", type: "add_calendar_event", title: "Club meeting", start: "2026-11-24T19:00:00+08:00", end: "2026-11-24T21:00:00+08:00", ...why };
+  const study = { id: "s1", taskId: "a5", title: "Lab 4", start: "2026-12-15T19:00:00+08:00", end: "2026-12-15T20:00:00+08:00" };
+  const event: Fix = { id: "e", type: "add_calendar_event", title: "Club meeting", start: "2026-12-15T19:00:00+08:00", end: "2026-12-15T21:00:00+08:00", ...why };
   assert.deepEqual(studyClashes(event, [study]).map((s) => s.id), ["s1"]);
   const plan: PlanState = { ...EMPTY_PLAN, studySessions: [study], personalEvents: [{ id: "p", title: "Club meeting", start: event.start, end: event.end }] };
   const move: Fix = { id: "m", type: "move_study_session", sessionId: "s1", start: study.start, end: study.end, ...why };
@@ -42,8 +42,8 @@ test("a calendar event over a saved study session can keep its time while the se
   assert.ok(Date.parse(slot.end) <= Date.parse(event.start) || Date.parse(slot.start) >= Date.parse(event.end), "never on the event");
 });
 
-const item = (id: string, start: string, end: string): TimelineItem => ({ id, kind: id.startsWith("saved:") ? "saved" : "class", label: "x", title: id, detail: "", start: `2026-11-24T${start}:00+08:00`, end: `2026-11-24T${end}:00+08:00`, allDay: false, date: "2026-11-24", href: "/", tone: "blue" } as TimelineItem);
-const draft = (start: string, end: string): EntryDraft => ({ kind: "event", title: "Club meeting", date: "2026-11-24", start, end, place: "" });
+const item = (id: string, start: string, end: string): TimelineItem => ({ id, kind: id.startsWith("saved:") ? "saved" : "class", label: "x", title: id, detail: "", start: `2026-12-15T${start}:00+08:00`, end: `2026-12-15T${end}:00+08:00`, allDay: false, date: "2026-12-15", href: "/", tone: "blue" } as TimelineItem);
+const draft = (start: string, end: string): EntryDraft => ({ kind: "event", title: "Club meeting", date: "2026-12-15", start, end, place: "" });
 
 test("a manually added event that overlaps gets the nearest free times that day", () => {
   const items = [item("class:a", "14:00", "16:00"), item("class:b", "16:00", "17:00")];
@@ -75,7 +75,7 @@ test("microphone errors read in plain words", async () => {
 test("calendar moves skip late slots and return no move when the earlier slot has passed", () => {
   const study = item("saved:study:s1", "10:00", "11:00");
   const plan = { ...EMPTY_PLAN, studySessions: [{ id: "s1", taskId: "a5", title: "Lab", start: study.start, end: study.end! }] };
-  const ctx = { now: "2026-11-24T08:00:00+08:00", classBlocks: [], changeIds: new Set<string>(),
+  const ctx = { now: "2026-12-15T08:00:00+08:00", classBlocks: [], changeIds: new Set<string>(),
     tasks: [{ id: "a5", title: "Lab", due: study.end!, weight: 1, status: "todo" as const }] };
   const event = draft("10:00", "11:00");
   assert.deepEqual(studyMoveFor([study], event, plan, ctx)?.to, { start: "09:00", end: "10:00" });

@@ -28,7 +28,7 @@ Return JSON only, in the format requested. Rules:
 - type is one of: class_change (a class moves, is cancelled or changes room), deadline (an assignment or quiz date), fee (a payment), event (something to attend), no_action (newsletters, spam, general messages, anything the student does not need to act on).
 - quote must be copied exactly from the text, the shortest sentence or phrase that supports the fact.
 - confidence is high only when the date or room is stated exactly. If it says things like "next week" or "soon" with no exact day, confidence is low and you explain why in reason.
-- Dates are Malaysia time as ISO 8601 with +08:00, for example 2026-11-27T23:59:00+08:00. The semester runs 24 Aug to 31 Dec 2026. Today is Monday 23 Nov 2026.
+- Dates are Malaysia time as ISO 8601 with +08:00, for example 2026-12-18T23:59:00+08:00. The semester runs 14 Sep 2026 to 21 Jan 2027. Resolve relative wording from the date of each email.
 - targetId is the id of the student's class or assignment from the lists below, only when the text clearly refers to it.
 - A message with no useful action is one fact of type no_action.`;
 
@@ -62,7 +62,7 @@ export type ExtractionResult = { facts: ExtractedFact[]; via: "gemini" | "expect
 function studentLists(ctx: CampusToolContext): string {
   const classes = ctx.data.classes.map((c) => `${c.id}: ${c.courseId.toUpperCase()} ${c.kind} day ${c.day} ${c.start}-${c.end} room ${c.room}`).join("\n");
   const work = ctx.data.assignments.map((a) => `${a.id}: ${a.title} (${a.courseId.toUpperCase()}) due ${a.due}`).join("\n");
-  return `The student's classes (day 0 is Monday 23 Nov):\n${classes}\n\nThe student's assignments:\n${work}`;
+  return `The student's classes (day 0 is Monday 14 Dec):\n${classes}\n\nThe student's assignments:\n${work}`;
 }
 
 export async function extractNotice(options: {

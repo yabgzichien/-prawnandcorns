@@ -7,17 +7,17 @@ import { COURSE_BY_ID } from "../data/academics.ts";
 // They are not the university's academic calendar.
 // ──────────────────────────────────────────────────────────
 
-/** Semester 1, demo dates. Week 1 starts Monday 21 September 2026, so the demo's Monday 23 November is week 10. */
+/** Semester 1, demo dates. Week 1 starts Monday 12 October 2026, so the demo's Monday 14 December is week 10. */
 export const SEMESTER_1 = {
   name: "Semester 1",
-  week1: "2026-09-21",
+  week1: "2026-10-12",
   teachingWeeks: 14,
   /** Revision week, Monday to Sunday. */
-  revision: { start: "2026-12-28", end: "2027-01-03" },
+  revision: { start: "2027-01-18", end: "2027-01-24" },
   /** Final exams, Monday of the first exam week to Sunday of the second. */
-  exams: { start: "2027-01-04", end: "2027-01-17" },
+  exams: { start: "2027-01-25", end: "2027-02-07" },
   /** Semester 2 starts here, the date the GE planner uses. */
-  next: "2027-03-01",
+  next: "2027-03-22",
 } as const;
 
 export type Phase = "before" | "teaching" | "revision" | "exams" | "break";
@@ -78,11 +78,11 @@ export type Exam = {
 
 /** Invented exam timetable. It follows each course's assessment: Academic English has no final exam. */
 export const EXAMS: Exam[] = [
-  { id: "x-mat-mid", courseId: "mat1101", kind: "Midterm", start: "2026-12-03T10:00:00+08:00", end: "2026-12-03T11:30:00+08:00", room: "A3-601", weight: 30 },
-  { id: "x-cst1101", courseId: "cst1101", kind: "Final", start: "2027-01-05T09:00:00+08:00", end: "2027-01-05T11:00:00+08:00", room: "B1 Hall", weight: 40 },
-  { id: "x-mat1101", courseId: "mat1101", kind: "Final", start: "2027-01-07T14:00:00+08:00", end: "2027-01-07T16:00:00+08:00", room: "B1 Hall", weight: 50 },
-  { id: "x-cst1103", courseId: "cst1103", kind: "Final", start: "2027-01-11T09:00:00+08:00", end: "2027-01-11T12:00:00+08:00", room: "B1 Hall", weight: 60 },
-  { id: "x-gen1201", courseId: "gen1201", kind: "Final", start: "2027-01-13T14:00:00+08:00", end: "2027-01-13T16:00:00+08:00", room: "A3-601", weight: 60 },
+  { id: "x-mat-mid", courseId: "mat1101", kind: "Midterm", start: "2026-12-24T10:00:00+08:00", end: "2026-12-24T11:30:00+08:00", room: "A3-601", weight: 30 },
+  { id: "x-cst1101", courseId: "cst1101", kind: "Final", start: "2027-01-26T09:00:00+08:00", end: "2027-01-26T11:00:00+08:00", room: "B1 Hall", weight: 40 },
+  { id: "x-mat1101", courseId: "mat1101", kind: "Final", start: "2027-01-28T14:00:00+08:00", end: "2027-01-28T16:00:00+08:00", room: "B1 Hall", weight: 50 },
+  { id: "x-cst1103", courseId: "cst1103", kind: "Final", start: "2027-02-01T09:00:00+08:00", end: "2027-02-01T12:00:00+08:00", room: "B1 Hall", weight: 60 },
+  { id: "x-gen1201", courseId: "gen1201", kind: "Final", start: "2027-02-03T14:00:00+08:00", end: "2027-02-03T16:00:00+08:00", room: "A3-601", weight: 60 },
 ];
 
 /** "MAT1101 Calculus I midterm" */

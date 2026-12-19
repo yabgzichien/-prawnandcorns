@@ -74,10 +74,10 @@ test("cards, untrusted source markers and incomplete pairs cannot survive invali
 
 test("branch rebuild retains explicitly completed Gemini dialogue across schedule revisions", () => {
   const messages: PersistedChatMessage[] = [
-    { id: 1, role: "user", text: "Teach me Calculus", createdAt: "2026-12-03T00:00:00Z" },
-    { id: 2, role: "agent", text: "Start with limits.", createdAt: "2026-12-03T00:00:01Z", done: true, status: "complete", mode: "gemini", snapshotStamp: "old", plan: [], tools: [], cards: [], step: 0 },
-    { id: 3, role: "user", text: "Deadline?", createdAt: "2026-12-03T00:00:02Z" },
-    { id: 4, role: "agent", text: "STALE_EXAM_DATE", createdAt: "2026-12-03T00:00:03Z", done: true, status: "complete", mode: "gemini", snapshotStamp: "old", plan: [], tools: [{ id: "read", tool: "get_demo_assignments", input: "", status: "done" }], cards: [], step: 0 },
+    { id: 1, role: "user", text: "Teach me Calculus", createdAt: "2026-12-24T00:00:00Z" },
+    { id: 2, role: "agent", text: "Start with limits.", createdAt: "2026-12-24T00:00:01Z", done: true, status: "complete", mode: "gemini", snapshotStamp: "old", plan: [], tools: [], cards: [], step: 0 },
+    { id: 3, role: "user", text: "Deadline?", createdAt: "2026-12-24T00:00:02Z" },
+    { id: 4, role: "agent", text: "STALE_EXAM_DATE", createdAt: "2026-12-24T00:00:03Z", done: true, status: "complete", mode: "gemini", snapshotStamp: "old", plan: [], tools: [{ id: "read", tool: "get_demo_assignments", input: "", status: "done" }], cards: [], step: 0 },
   ];
   const memory = rebuildMemoryForMessages(messages, profile, stamp);
   assert.deepEqual(memory.recentTurns.map(t => t.text), ["Teach me Calculus", "Start with limits."]);

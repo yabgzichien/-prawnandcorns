@@ -11,13 +11,13 @@ import { EMPTY_PLAN } from "../src/lib/updates/types.ts";
 import { campusRequest } from "../src/lib/agent-tools/request.ts";
 import { clientRequest, contextAfter } from "./campus-helpers.ts";
 
-const goal: Goal = { id: "g-slides-1130", title: "My part of the slides", deadline: "2026-11-27T18:00:00+08:00", effortMinutes: 60, createdAt: "2026-11-23T13:20:00+08:00" };
-// Thursday 26 Nov, 12:30 to 13:30: free in the normal timetable, taken by the make-up lecture the console can announce (12:00 to 14:00).
-const session = { id: "g-slides-1130-2026-11-26-1230", taskId: goal.id, title: goal.title, start: "2026-11-26T12:30:00+08:00", end: "2026-11-26T13:30:00+08:00" };
+const goal: Goal = { id: "g-slides-1130", title: "My part of the slides", deadline: "2026-12-18T18:00:00+08:00", effortMinutes: 60, createdAt: "2026-12-14T13:20:00+08:00" };
+// Thursday 17 Dec, 12:30 to 13:30: free in the normal timetable, taken by the make-up lecture the console can announce (12:00 to 14:00).
+const session = { id: "g-slides-1130-2026-12-17-1230", taskId: goal.id, title: goal.title, start: "2026-12-17T12:30:00+08:00", end: "2026-12-17T13:30:00+08:00" };
 const plan = { ...EMPTY_PLAN, studySessions: [session] };
 
 test("a goal session is checked against its deadline like an assignment session (S14)", async () => {
-  const late = { ...session, id: "late", start: "2026-11-27T17:00:00+08:00", end: "2026-11-27T19:00:00+08:00" };
+  const late = { ...session, id: "late", start: "2026-12-18T17:00:00+08:00", end: "2026-12-18T19:00:00+08:00" };
   const ctx = { ...(await contextAfter([], { ...EMPTY_PLAN, studySessions: [late] })), goals: [goal] };
   assert.ok(conflictsFor(ctx).some((c) => c.kind === "after-deadline" && c.refs.includes("late")), "the goal deadline is known");
   assert.ok(!conflictsFor({ ...ctx, goals: undefined }).some((c) => c.kind === "after-deadline"), "without the goal list the deadline was invisible, which is the bug this guards");
@@ -57,7 +57,7 @@ test("without the goal list a goal session was never repaired", async () => {
 });
 
 test("a session of a goal nobody asked about is never touched", async () => {
-  const other = { ...session, id: "other", taskId: "g-other", start: "2026-11-25T15:00:00+08:00", end: "2026-11-25T16:00:00+08:00" };
+  const other = { ...session, id: "other", taskId: "g-other", start: "2026-12-16T15:00:00+08:00", end: "2026-12-16T16:00:00+08:00" };
   const ctx = { ...(await contextAfter(["cancel-lecture-makeup"], { ...EMPTY_PLAN, studySessions: [session, other] })), goals: [goal, { ...goal, id: "g-other" }] } as CampusToolContext;
   const proposal = planFixes({ ctx, facts: new Map(), conflicts: conflictsFor(ctx) });
   assert.ok(proposal.fixes.every((f) => !("sessionId" in f) || f.sessionId !== "other"));

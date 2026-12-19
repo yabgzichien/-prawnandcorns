@@ -101,7 +101,7 @@ export function addCustomNotice(input: { from: string; subject: string; body: st
   const body = input.body.trim().slice(0, CUSTOM_LIMITS.body);
   if (!body) return null;
   const existing = getCustomNotices(storage);
-  const notice: CustomNotice = { id: `custom-${existing.length + 1}-${Date.now().toString(36)}`, from, subject, body, date: "2026-11-23T13:45:00+08:00" };
+  const notice: CustomNotice = { id: `custom-${existing.length + 1}-${Date.now().toString(36)}`, from, subject, body, date: "2026-12-14T13:45:00+08:00" };
   const next = [...existing, notice].slice(-CUSTOM_LIMITS.count);
   try { storage.setItem(CUSTOM_MAIL_KEY, JSON.stringify(next)); } catch { return null; }
   announce();

@@ -6,26 +6,26 @@ import { DEFAULT_PREFERENCES } from "../src/lib/goals/types.ts";
 import type { Fix } from "../src/lib/updates/types.ts";
 import { ALL, contextAfter, sync } from "./campus-helpers.ts";
 
-const AT = "2026-11-23T10:00:00Z";
-const starter: Fix = { id: "proactive-study", type: "add_study_session", sessionId: "s1", taskId: "a7", title: "Lab 4", start: "2026-11-23T13:30:00+08:00", end: "2026-11-23T14:30:00+08:00", reason: "", source: "" };
+const AT = "2026-12-14T10:00:00Z";
+const starter: Fix = { id: "proactive-study", type: "add_study_session", sessionId: "s1", taskId: "a7", title: "Lab 4", start: "2026-12-14T13:30:00+08:00", end: "2026-12-14T14:30:00+08:00", reason: "", source: "" };
 
 test("bands follow Malaysia local time", () => {
-  assert.equal(bandOf("2026-11-23T09:00:00+08:00"), "morning");
-  assert.equal(bandOf("2026-11-23T13:30:00+08:00"), "afternoon");
-  assert.equal(bandOf("2026-11-23T19:00:00+08:00"), "evening");
+  assert.equal(bandOf("2026-12-14T09:00:00+08:00"), "morning");
+  assert.equal(bandOf("2026-12-14T13:30:00+08:00"), "afternoon");
+  assert.equal(bandOf("2026-12-14T19:00:00+08:00"), "evening");
   assert.equal(bandOf("nonsense"), null);
 });
 
 test("an edit to the evening is learned; untouched or same-band edits teach nothing new", () => {
-  const evening = { ...starter, start: "2026-11-23T19:00:00+08:00", end: "2026-11-23T20:00:00+08:00" } as Fix;
+  const evening = { ...starter, start: "2026-12-14T19:00:00+08:00", end: "2026-12-14T20:00:00+08:00" } as Fix;
   assert.deepEqual(habitSignalsFromReview({ proposed: [starter], effective: [evening], chosen: new Set(["proactive-study"]), rejectedAll: false, at: AT }),
     [{ kind: "accepted", at: AT }, { kind: "moved", from: "afternoon", to: "evening", at: AT }]);
-  const later = { ...starter, start: "2026-11-23T15:00:00+08:00", end: "2026-11-23T16:00:00+08:00" } as Fix;
+  const later = { ...starter, start: "2026-12-14T15:00:00+08:00", end: "2026-12-14T16:00:00+08:00" } as Fix;
   assert.deepEqual(habitSignalsFromReview({ proposed: [starter], effective: [later], chosen: new Set(["proactive-study"]), rejectedAll: false, at: AT }), [{ kind: "accepted", at: AT }]);
 });
 
 test("unticking or rejecting a starter session counts as declined; other fix types teach nothing", () => {
-  const reminder: Fix = { id: "r", type: "add_reminder", title: "Pay", at: "2026-11-24T09:00:00+08:00", reason: "", source: "" };
+  const reminder: Fix = { id: "r", type: "add_reminder", title: "Pay", at: "2026-12-15T09:00:00+08:00", reason: "", source: "" };
   assert.deepEqual(habitSignalsFromReview({ proposed: [starter, reminder], effective: [starter, reminder], chosen: new Set(["r"]), rejectedAll: false, at: AT }), [{ kind: "declined", at: AT }]);
   assert.deepEqual(habitSignalsFromReview({ proposed: [starter], effective: [starter], chosen: new Set(["proactive-study"]), rejectedAll: true, at: AT }), [{ kind: "declined", at: AT }]);
 });

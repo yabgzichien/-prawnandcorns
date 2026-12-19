@@ -107,7 +107,7 @@ const AC_STATUS = { normal: "normal", cancelled: "cancelled", "room-changed": "m
 
 export function acTimetable(world: World) {
   return {
-    weekStart: "2026-11-23",
+    weekStart: "2026-12-14",
     timeZone: "Asia/Kuala_Lumpur",
     classes: world.classes.map((c) => ({
       id: c.id,

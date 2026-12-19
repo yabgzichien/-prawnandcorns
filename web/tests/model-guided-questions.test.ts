@@ -49,8 +49,8 @@ test("a single useful typed clarification is allowed and retains the control typ
   const request = makeModelGuidedRequest("Help me choose a meeting day", [{ prompt: "Which date?", inputType: "date", required: true }]);
   assert.ok(request);
   assert.equal(request.flow.questions[0].inputType, "date");
-  const answers = [{ questionId: "q1", prompt: "Which date?", answer: "2026-12-10" }];
-  assert.match(formatModelContinuation(request, answers) ?? "", /2026-12-10/);
+  const answers = [{ questionId: "q1", prompt: "Which date?", answer: "2026-12-31" }];
+  assert.match(formatModelContinuation(request, answers) ?? "", /2026-12-31/);
   assert.equal(formatModelContinuation(request, [{ ...answers[0], answer: "2026-02-30" }]), null);
   assert.equal(makeModelGuidedRequest("test", [{ prompt: "Which date?", inputType: "arbitrary-html" }]), null);
 });

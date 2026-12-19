@@ -7,24 +7,24 @@ import { createDemoExecutor, sanitizeDemoContext } from "../src/lib/gemini-tools
 
 const b = (roomId: string, date: string, slot: number): LibraryBooking => ({ id: bookingId(roomId, date, slot), roomId, date, slot });
 
-test("each saved booking says when, where and whether it can still be cancelled (demo clock is Mon 23 Nov 13:20)", () => {
-  const views = describeBookings([b("N205", "2026-11-24", 1), b("E231", "2026-11-23", 3), b("S222", "2026-11-22", 0)]);
+test("each saved booking says when, where and whether it can still be cancelled (demo clock is Mon 14 Dec 13:20)", () => {
+  const views = describeBookings([b("N205", "2026-12-15", 1), b("E231", "2026-12-14", 3), b("S222", "2026-12-13", 0)]);
   assert.deepEqual(views.map((v) => v.roomId), ["S222", "E231", "N205"], "earliest first, history included");
   const [past, soon, later] = views;
   assert.equal(past.status, "past");
   assert.equal(past.canCancel, false);
   assert.match(past.cancelNote ?? "", /15 minutes after they start/);
   assert.equal(soon.status, "upcoming");
-  assert.equal(soon.dateLabel, "Mon 23 Nov");
+  assert.equal(soon.dateLabel, "Mon 14 Dec");
   assert.equal(`${soon.start} to ${soon.end}`, "15:00 to 17:00");
   assert.equal(soon.cancelUntil, "15:15");
   assert.match(soon.where, /^Floor \d, \w+ wing$/, "location comes from the room list");
-  assert.equal(later.dateLabel, "Tue 24 Nov");
+  assert.equal(later.dateLabel, "Tue 15 Dec");
   assert.ok(later.canCancel);
 });
 
 test("a slot that has started but not ended is happening now, and is past the 15 minute cancel window", () => {
-  const [v] = describeBookings([b("N205", "2026-11-23", 2)]);
+  const [v] = describeBookings([b("N205", "2026-12-14", 2)]);
   assert.equal(v.status, "in_progress");
   assert.equal(v.canCancel, false);
 });
@@ -57,8 +57,8 @@ test("the plain answer names the room and time, says what it cannot see, and nev
   const none = bookingsAnswer([], false);
   assert.match(none, /no library room bookings/);
   assert.match(none, /can't see it/);
-  const one = bookingsAnswer(describeBookings([b("N205", "2026-11-24", 1)]), true);
-  assert.match(one, /\*\*N205\*\*, Tue 24 Nov, 11:00 to 13:00/);
+  const one = bookingsAnswer(describeBookings([b("N205", "2026-12-15", 1)]), true);
+  assert.match(one, /\*\*N205\*\*, Tue 15 Dec, 11:00 to 13:00/);
   assert.match(one, /I never cancel anything for you/);
   assert.doesNotMatch(one, new RegExp(`[${[0xb7, 0x2022, 0x2013, 0x2014].map((c) => String.fromCharCode(c)).join("")}]`), "copy rules: no middle dots, bullets or long dashes");
 });
@@ -76,12 +76,12 @@ test("the Gemini bookings tool reads only what the student saved, changes nothin
   assert.equal((none.value as { activeCount: number }).activeCount, 0);
   assert.equal(none.card?.kind, "bookings");
   if (none.card?.kind === "bookings") assert.equal(none.card.result.items.length, 0);
-  const out = await exec([{ roomId: "N205", date: "2026-11-24", slot: 1 }, { roomId: "ZZ", date: "bad", slot: 9 }], "cancel my booking")("get_my_library_bookings", {});
+  const out = await exec([{ roomId: "N205", date: "2026-12-15", slot: 1 }, { roomId: "ZZ", date: "bad", slot: 9 }], "cancel my booking")("get_my_library_bookings", {});
   const v = out.value as { activeCount: number; saved: boolean; bookings: { roomId: string; startTime: string; endTime: string; status: string; canCancel: boolean }[] };
   assert.equal(v.activeCount, 1, "junk is dropped");
   assert.equal(v.saved, false);
   assert.deepEqual(v.bookings.map((x) => [x.roomId, x.startTime, x.endTime, x.status, x.canCancel]), [["N205", "11:00", "13:00", "upcoming", true]]);
   assert.equal(out.card?.kind, "bookings");
-  if (out.card?.kind === "bookings") assert.deepEqual(out.card.result.items.map((b) => b.id), ["lb-N205-2026-11-24-1"]);
+  if (out.card?.kind === "bookings") assert.deepEqual(out.card.result.items.map((b) => b.id), ["lb-N205-2026-12-15-1"]);
   assert.match((out.value as { note: string }).note, /Nothing was modified/);
 });

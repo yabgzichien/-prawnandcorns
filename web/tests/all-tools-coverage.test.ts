@@ -13,7 +13,7 @@ test("every registered tool in TOOL_EFFECTS executes cleanly via createDemoExecu
     joined: ["robo"],
     campus: {
       connected: ["moodle", "ac", "finance", "mail"],
-      asOf: "2026-11-23T13:20:00+08:00",
+      asOf: "2026-12-14T13:20:00+08:00",
     },
   });
 
@@ -42,7 +42,7 @@ test("every registered tool in TOOL_EFFECTS executes cleanly via createDemoExecu
     extract_notice: { noticeId: "n1" },
     detect_conflicts: {},
     propose_updates: {
-      items: [{ kind: "reschedule", sessionId: "s1", newDate: "2026-11-24", newStart: "10:00", newEnd: "11:00", reason: "avoid clash" }],
+      items: [{ kind: "reschedule", sessionId: "s1", newDate: "2026-12-15", newStart: "10:00", newEnd: "11:00", reason: "avoid clash" }],
     },
     plan_goal: { request: "finish my slides by Thursday, 2 hours" },
     assess_commitment: { request: "is it a good idea to join Robotics Night committee for 3 hours a week?" },
@@ -54,7 +54,7 @@ test("every registered tool in TOOL_EFFECTS executes cleanly via createDemoExecu
     get_event_applications: {},
     assess_reported_lecturer_absence: { request: "my CST1101 lecturer will be absent this week" },
     find_library_rooms: { request: "book a study room for 2 tomorrow at 3pm" },
-    prepare_event_application: { request: "3 classrooms and 30 chairs for Robotics Demo Night on 10 December, 4pm to 8pm, 50 people" },
+    prepare_event_application: { request: "3 classrooms and 30 chairs for Robotics Demo Night on 31 December, 4pm to 8pm, 50 people" },
     find_finance_documents: { request: "my tuition invoice for instalment 2" },
     prepare_aska_ticket: { problem: "air-conditioner leaking in D3-402 since morning" },
     suggest_general_electives: { request: "I need 4 credits of GE and I like languages and film" },

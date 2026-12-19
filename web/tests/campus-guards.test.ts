@@ -35,7 +35,7 @@ test("official service requests never invoke a model, a demo lookup or an author
 });
 
 test("booking rechecks the selected room limits without changing any bookings", () => {
-  const check = (roomId: string, people: number) => checkBooking({roomId, people, date:"2026-11-24", slot:1}, []).ok;
+  const check = (roomId: string, people: number) => checkBooking({roomId, people, date:"2026-12-15", slot:1}, []).ok;
   for (const value of [0, -1, 1.5, 3]) assert.equal(check("N201", value), false);
   assert.equal(check("N201", 2), true);
   assert.equal(check("SSR3", 4), false);

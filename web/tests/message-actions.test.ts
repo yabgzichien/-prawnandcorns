@@ -8,27 +8,27 @@ import { validateDraft } from "../src/lib/plans/entries.ts";
 const at = (iso: string) => new Date(iso);
 
 test("remind me offers an hour from now, tonight and tomorrow in campus time", () => {
-  const options = remindOptions(at("2026-11-23T13:20:00+08:00"));
+  const options = remindOptions(at("2026-12-14T13:20:00+08:00"));
   assert.deepEqual(options.map(o => [o.id, o.date, o.start]), [
-    ["hour", "2026-11-23", "14:20"],
-    ["tonight", "2026-11-23", "20:00"],
-    ["tomorrow", "2026-11-24", "09:00"],
+    ["hour", "2026-12-14", "14:20"],
+    ["tonight", "2026-12-14", "20:00"],
+    ["tomorrow", "2026-12-15", "09:00"],
   ]);
   assert.equal(options[0].label, "In 1 hour (14:20)");
 });
 
 test("remind me rounds up to five minutes and drops choices that are no longer ahead", () => {
-  const evening = remindOptions(at("2026-11-23T19:42:00+08:00"));
+  const evening = remindOptions(at("2026-12-14T19:42:00+08:00"));
   assert.deepEqual(evening.map(o => [o.id, o.start]), [["hour", "20:45"], ["tomorrow", "09:00"]]);
-  const late = remindOptions(at("2026-11-23T23:30:00+08:00"));
-  assert.deepEqual(late.map(o => [o.id, o.date, o.start]), [["tomorrow", "2026-11-24", "09:00"]]);
+  const late = remindOptions(at("2026-12-14T23:30:00+08:00"));
+  assert.deepEqual(late.map(o => [o.id, o.date, o.start]), [["tomorrow", "2026-12-15", "09:00"]]);
 });
 
 test("remind me reads campus time even when the instant is given in UTC", () => {
-  const options = remindOptions(at("2026-11-30T17:10:00Z")); // 01:10 on 1 Dec in Malaysia
-  assert.equal(options[0].date, "2026-12-01");
+  const options = remindOptions(at("2026-12-21T17:10:00Z")); // 01:10 on 22 Dec in Malaysia
+  assert.equal(options[0].date, "2026-12-22");
   assert.equal(options[0].start, "02:10");
-  assert.equal(options.at(-1)?.date, "2026-12-02");
+  assert.equal(options.at(-1)?.date, "2026-12-23");
 });
 
 test("a reminder title is the first readable line of the message, without markdown", () => {
@@ -41,11 +41,11 @@ test("a reminder title is the first readable line of the message, without markdo
 });
 
 test("a reminder draft from a message passes the same checks as one typed in My plans", () => {
-  const option = remindOptions(at("2026-11-23T13:20:00+08:00"))[2];
+  const option = remindOptions(at("2026-12-14T13:20:00+08:00"))[2];
   const draft = reminderDraftFor("Check the fee notice", option);
   assert.ok(draft);
   assert.equal(validateDraft(draft), null);
-  assert.deepEqual([draft.kind, draft.title, draft.date, draft.start], ["reminder", "Chat: Check the fee notice", "2026-11-24", "09:00"]);
+  assert.deepEqual([draft.kind, draft.title, draft.date, draft.start], ["reminder", "Chat: Check the fee notice", "2026-12-15", "09:00"]);
   assert.equal(reminderDraftFor("", option), null);
 });
 
@@ -119,20 +119,20 @@ test("Seen shows only under the newest student message, once Compass has picked 
 
 test("a light time label opens the chat and any pause of fifteen minutes or more", () => {
   const msgs = [
-    { createdAt: "2026-12-11T09:00:00+08:00" },
-    { createdAt: "2026-12-11T09:02:00+08:00" },
-    { createdAt: "2026-12-11T09:20:00+08:00" },
+    { createdAt: "2027-01-01T09:00:00+08:00" },
+    { createdAt: "2027-01-01T09:02:00+08:00" },
+    { createdAt: "2027-01-01T09:20:00+08:00" },
     { createdAt: "not a date" },
   ];
   assert.deepEqual(msgs.map((_, i) => needsTimeDivider(msgs, i)), [true, false, true, false]);
 });
 
 test("time labels read Today, Yesterday or the date, in campus time", () => {
-  const now = at("2026-12-12T02:30:00+08:00");
+  const now = at("2027-01-02T02:30:00+08:00");
   const tz = "Asia/Kuala_Lumpur";
-  assert.equal(timeDividerLabel("2026-12-12T01:05:00+08:00", now, tz), "Today 01:05");
-  assert.equal(timeDividerLabel("2026-12-11T18:30:00+08:00", now, tz), "Yesterday 18:30");
-  assert.equal(timeDividerLabel("2026-11-23T13:20:00+08:00", now, tz), "Mon 23 Nov 13:20");
+  assert.equal(timeDividerLabel("2027-01-02T01:05:00+08:00", now, tz), "Today 01:05");
+  assert.equal(timeDividerLabel("2027-01-01T18:30:00+08:00", now, tz), "Yesterday 18:30");
+  assert.equal(timeDividerLabel("2026-12-14T13:20:00+08:00", now, tz), "Mon 14 Dec 13:20");
   assert.equal(timeDividerLabel("nope", now, tz), "");
 });
 

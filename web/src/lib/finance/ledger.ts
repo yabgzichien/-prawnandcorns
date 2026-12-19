@@ -35,20 +35,20 @@ const T1_INVOICE = "DEMO-IV-200102";
 
 export function buildLedger(world: Pick<World, "fees">): LedgerEntry[] {
   const drafts: Draft[] = [
-    { id: REG_INVOICE, kind: "invoice", date: "2026-08-20T00:00:00+08:00", description: "REGISTRATION FEE - (Initial)", debit: 300, credit: 0, status: "Paid", relatedDoc: "DEMO-OR-100231" },
-    { id: "DEMO-OR-100231", kind: "receipt", date: "2026-08-28T00:00:00+08:00", description: "Payment", debit: 0, credit: 300, relatedDoc: REG_INVOICE, method: "Card" },
+    { id: REG_INVOICE, kind: "invoice", date: "2026-09-10T00:00:00+08:00", description: "REGISTRATION FEE - (Initial)", debit: 300, credit: 0, status: "Paid", relatedDoc: "DEMO-OR-100231" },
+    { id: "DEMO-OR-100231", kind: "receipt", date: "2026-09-18T00:00:00+08:00", description: "Payment", debit: 0, credit: 300, relatedDoc: REG_INVOICE, method: "Card" },
   ];
   const fees = new Map(world.fees.filter((f) => f.posted).map((f) => [f.id, f]));
 
   const f1 = fees.get("f1");
   if (f1) {
-    drafts.push({ id: T1_INVOICE, kind: "invoice", date: "2026-08-20T00:00:00+08:00", description: "TUITION FEE - (Semester 1), instalment 1", debit: f1.amount, credit: 0, status: f1.status === "paid" ? "Paid" : "Unpaid", dueDate: f1.due, ...(f1.status === "paid" ? { relatedDoc: "DEMO-OR-100307" } : {}) });
-    if (f1.status === "paid") drafts.push({ id: "DEMO-OR-100307", kind: "receipt", date: f1.paidOn ?? "2026-09-12T00:00:00+08:00", description: "E-Payment", debit: 0, credit: f1.amount, relatedDoc: T1_INVOICE, method: "Online banking" });
+    drafts.push({ id: T1_INVOICE, kind: "invoice", date: "2026-09-10T00:00:00+08:00", description: "TUITION FEE - (Semester 1), instalment 1", debit: f1.amount, credit: 0, status: f1.status === "paid" ? "Paid" : "Unpaid", dueDate: f1.due, ...(f1.status === "paid" ? { relatedDoc: "DEMO-OR-100307" } : {}) });
+    if (f1.status === "paid") drafts.push({ id: "DEMO-OR-100307", kind: "receipt", date: f1.paidOn ?? "2026-10-03T00:00:00+08:00", description: "E-Payment", debit: 0, credit: f1.amount, relatedDoc: T1_INVOICE, method: "Online banking" });
   }
   const f2 = fees.get("f2");
-  if (f2) drafts.push({ id: "DEMO-IV-200188", kind: "invoice", date: "2026-11-23T00:00:00+08:00", description: "TUITION FEE - (Semester 1), instalment 2", debit: f2.amount, credit: 0, status: "Unpaid", dueDate: f2.due });
+  if (f2) drafts.push({ id: "DEMO-IV-200188", kind: "invoice", date: "2026-12-14T00:00:00+08:00", description: "TUITION FEE - (Semester 1), instalment 2", debit: f2.amount, credit: 0, status: "Unpaid", dueDate: f2.due });
   const f3 = fees.get("f3");
-  if (f3) drafts.push({ id: "DEMO-IV-200190", kind: "invoice", date: "2026-11-23T00:00:00+08:00", description: "RESIDENCE RENTAL - (Semester 1)", debit: f3.amount, credit: 0, status: "Unpaid", dueDate: f3.due });
+  if (f3) drafts.push({ id: "DEMO-IV-200190", kind: "invoice", date: "2026-12-14T00:00:00+08:00", description: "RESIDENCE RENTAL - (Semester 1)", debit: f3.amount, credit: 0, status: "Unpaid", dueDate: f3.due });
 
   // oldest first, an invoice before the payment that settles it on the same day
   drafts.sort((a, b) => Date.parse(a.date) - Date.parse(b.date) || (a.kind === b.kind ? a.id.localeCompare(b.id) : a.kind === "invoice" ? -1 : 1));

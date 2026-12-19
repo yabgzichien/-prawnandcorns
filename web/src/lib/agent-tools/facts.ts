@@ -10,7 +10,7 @@ import type { Confidence, ExtractedFact } from "../world/types.ts";
  * is shown to the student as a question, never as a change.
  */
 
-export const SEMESTER = { start: Date.parse("2026-08-24T00:00:00+08:00"), end: Date.parse("2026-12-31T23:59:00+08:00") };
+export const SEMESTER = { start: Date.parse("2026-09-14T00:00:00+08:00"), end: Date.parse("2027-01-21T23:59:00+08:00") };
 const COURSE_CODES = new Set(COURSES.map((c) => c.code));
 const rank: Record<Confidence, number> = { low: 0, medium: 1, high: 2 };
 const squash = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();

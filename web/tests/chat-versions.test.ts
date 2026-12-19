@@ -6,7 +6,7 @@ import type { ConversationRecord, PersistedChatMessage } from "../src/lib/chat-h
 
 const profile = "DEMO-0000";
 function pair(id: number, text: string): PersistedChatMessage[] {
-  const createdAt = "2026-12-03T10:00:00Z";
+  const createdAt = "2026-12-24T10:00:00Z";
   return [{ id, role: "user", text, createdAt }, { id: id + 1, role: "agent", text: "Reply to " + text, plan: [], step: -1, tools: [], cards: [], done: true, createdAt }];
 }
 function fork(conv: ConversationRecord, id: number, text: string): ConversationRecord {

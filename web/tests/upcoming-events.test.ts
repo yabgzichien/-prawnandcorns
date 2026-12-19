@@ -6,8 +6,8 @@ import { isUpcomingCampusEventsQuery, upcomingCampusEvents } from "../src/lib/ev
 
 test("upcoming events use the demo clock and start-time order", () => {
   assert.deepEqual(upcomingCampusEvents().map(event => event.id), ["e1", "e4", "e2", "e3"]);
-  assert.deepEqual(upcomingCampusEvents(new Date("2026-11-28T08:00:00+08:00")).map(event => event.id), ["e4", "e2", "e3"]);
-  assert.deepEqual(upcomingCampusEvents(new Date("2026-12-09T00:00:00+08:00")), []);
+  assert.deepEqual(upcomingCampusEvents(new Date("2026-12-19T08:00:00+08:00")).map(event => event.id), ["e4", "e2", "e3"]);
+  assert.deepEqual(upcomingCampusEvents(new Date("2026-12-30T00:00:00+08:00")), []);
   assert.ok(EVENTS.every(event => Date.parse(`${event.date}T${event.end}:00+08:00`) > DEMO_NOW.getTime()));
 });
 

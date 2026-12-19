@@ -21,7 +21,7 @@ export type DayOffBooking = { id: string; label: string; canCancel: boolean; not
 export type DayOffPlan = {
   leave: LeaveDraft;
   datesAssumed: boolean;
-  /** For example "Tue 24 Nov". */
+  /** For example "Tue 15 Dec". */
   days: string;
   classCount: number;
   mails: DayOffMail[];

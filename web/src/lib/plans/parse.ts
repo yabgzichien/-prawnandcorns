@@ -141,7 +141,7 @@ export function readingFromArgs(args: Record<string, unknown>, request: string, 
     nextWeekdayAlwaysNextWeek: true,
   });
   const kind: "event" | "todo" = args.kind === "todo" ? "todo" : args.kind === "event" ? "event" : fromWords.isRequest ? fromWords.kind : "event";
-  // Anchor date strictly to the student's words + DEMO_NOW so model system-clock drift (e.g. 2026-11-30 for "later") is rejected.
+  // Anchor date strictly to the student's words + DEMO_NOW so model system-clock drift (e.g. 2026-12-21 for "later") is rejected.
   const date = relDate?.date ?? (fromWords.draft.date || "");
   const explicitTime = hasExplicitClockTime(request) || Boolean(fromWords.draft.start);
   const start = explicitTime

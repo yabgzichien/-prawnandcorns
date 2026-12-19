@@ -10,14 +10,14 @@ test("the blank chat picks a single open deadline in Malaysia's demo day", () =>
   assert.equal(hint?.time, "23:59");
   assert.equal(chatDeadlineNudge(ASSIGNMENTS, ["a1"], [], true, DEMO_NOW), null);
   assert.equal(chatDeadlineNudge(ASSIGNMENTS, [], [], false, DEMO_NOW), null);
-  assert.equal(chatDeadlineNudge(ASSIGNMENTS, [], [], true, new Date("2026-11-23T23:59:00+08:00")), null);
+  assert.equal(chatDeadlineNudge(ASSIGNMENTS, [], [], true, new Date("2026-12-14T23:59:00+08:00")), null);
 });
 
 test("dismissal does not rotate in another task or hide a changed deadline", () => {
   const first = ASSIGNMENTS.find(a => a.id === "a1")!;
-  const later = { ...first, id: "later", due: "2026-11-23T23:59:59+08:00" };
+  const later = { ...first, id: "later", due: "2026-12-14T23:59:59+08:00" };
   const hint = chatDeadlineNudge([first, later], [], [], true, DEMO_NOW)!;
   assert.equal(chatDeadlineNudge([first, later], [], [hint.key], true, DEMO_NOW), null);
-  const edited = { ...first, due: "2026-11-23T18:00:00+08:00" };
+  const edited = { ...first, due: "2026-12-14T18:00:00+08:00" };
   assert.equal(chatDeadlineNudge([edited, later], [], [hint.key], true, DEMO_NOW)?.time, "18:00");
 });

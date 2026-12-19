@@ -17,7 +17,7 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
     summary: "A fictional make-up lecture runs 14:00 to 15:00 in A1-210. It may clash with a previously confirmed study plan.",
     effects: [
       { op: "addClass", session: { id: "c-recovery-demo", courseId: "eng1101", day: 0, start: "14:00", end: "15:00", kind: "Lecture", room: "A1-210", status: "makeup", noticeId: "ac-n-recovery" } },
-      { op: "addAnnouncement", notice: { id: "ac-n-recovery", system: "ac", kind: "cancellation", courseId: "eng1101", title: "Monday make-up lecture announced", body: "A make-up ENG1101 lecture is on Monday 23 Nov, 14:00 to 15:00 in A1-210.", posted: "2026-11-23T13:28:00+08:00", source: "Academic Centre (demo)" } },
+      { op: "addAnnouncement", notice: { id: "ac-n-recovery", system: "ac", kind: "cancellation", courseId: "eng1101", title: "Monday make-up lecture announced", body: "A make-up ENG1101 lecture is on Monday 14 Dec, 14:00 to 15:00 in A1-210.", posted: "2026-12-14T13:28:00+08:00", source: "Academic Centre (demo)" } },
     ],
   },
   {
@@ -34,7 +34,7 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
           id: "ac-n-room-tue", system: "ac", kind: "room", courseId: "cst1103",
           title: "CST1103 Tuesday lecture moved to A1-210",
           body: "Tuesday's 14:00 CST1103 lecture moves from A4-301 to A1-210. The time is unchanged.",
-          posted: "2026-11-23T13:24:00+08:00", source: "Academic Centre (demo)",
+          posted: "2026-12-14T13:24:00+08:00", source: "Academic Centre (demo)",
         },
       },
     ],
@@ -46,7 +46,7 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
     system: "moodle",
     summary: "Moodle shows a new due date and Dr. Lim sends an email about it.",
     effects: [
-      { op: "setDue", assignmentId: "a1", due: "2026-11-27T23:59:00+08:00" },
+      { op: "setDue", assignmentId: "a1", due: "2026-12-18T23:59:00+08:00" },
       { op: "addEmail", message: EMAIL_LAB6_EXTENDED },
     ],
   },
@@ -56,7 +56,7 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
     group: "Lecturer",
     system: "moodle",
     summary: "The fictional MAT1101 problem set is now due Tuesday at 20:00. A study session booked for Wednesday may need to move.",
-    effects: [{ op: "setDue", assignmentId: "a3", due: "2026-11-24T20:00:00+08:00" }],
+    effects: [{ op: "setDue", assignmentId: "a3", due: "2026-12-15T20:00:00+08:00" }],
   },
   {
     id: "cancel-lecture-makeup",
@@ -75,15 +75,15 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
         notice: {
           id: "ac-n-makeup", system: "ac", kind: "cancellation", courseId: "eng1101",
           title: "ENG1101 Friday lecture cancelled, make-up on Thursday",
-          body: "The Fri 27 Nov 09:00 ENG1101 lecture is cancelled. A make-up lecture is on Thu 26 Nov, 12:00 in A3-501.",
-          posted: "2026-11-23T13:26:00+08:00", source: "Academic Centre (demo)",
+          body: "The Fri 18 Dec 09:00 ENG1101 lecture is cancelled. A make-up lecture is on Thu 17 Dec, 12:00 in A3-501.",
+          posted: "2026-12-14T13:26:00+08:00", source: "Academic Centre (demo)",
         },
       },
     ],
   },
   {
     id: "finance-instalment-2",
-    title: "Post tuition instalment 2, due 30 Nov",
+    title: "Post tuition instalment 2, due 21 Dec",
     group: "Finance Office",
     system: "finance",
     summary: "Finance posts the second tuition instalment.",
@@ -98,7 +98,7 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
     effects: [
       {
         op: "addAssignment",
-        assignment: { id: "a7", courseId: "cst1103", title: "Lab 4: Flip-Flops Worksheet", due: "2026-11-26T23:59:00+08:00", weight: 5, type: "Submission", status: "todo", publishedBy: "Dr. Ooi (demo)" },
+        assignment: { id: "a7", courseId: "cst1103", title: "Lab 4: Flip-Flops Worksheet", due: "2026-12-17T23:59:00+08:00", weight: 5, type: "Submission", status: "todo", publishedBy: "Dr. Ooi (demo)" },
       },
     ],
   },
@@ -147,7 +147,7 @@ export const SCENARIO_EVENTS: ScenarioEvent[] = [
   },
 ];
 
-const TOMORROW = "2026-11-24";
+const TOMORROW = 1;
 
 /** Library events. They change who else has booked rooms, so the booking page and the agent see the new picture. */
 SCENARIO_EVENTS.push(
@@ -157,7 +157,7 @@ SCENARIO_EVENTS.push(
     group: "Library",
     system: "library",
     summary: "All twelve group rooms are reserved from 13:00 to 19:00 tomorrow. Single-person rooms are still open.",
-    effects: [{ op: "libraryBlock", block: { categories: ["group"], dates: [TOMORROW], slots: [2, 3, 4], status: "reserved" } }],
+    effects: [{ op: "libraryBlock", block: { categories: ["group"], dayOffsets: [TOMORROW], slots: [2, 3, 4], status: "reserved" } }],
   },
   {
     id: "library-room-maintenance",
@@ -165,7 +165,7 @@ SCENARIO_EVENTS.push(
     group: "Library",
     system: "library",
     summary: "N205 shows an Under maintenance note and cannot be booked today, tomorrow or the day after.",
-    effects: [{ op: "libraryBlock", block: { rooms: ["N205"], dates: ["2026-11-23", TOMORROW, "2026-11-25"], slots: [0, 1, 2, 3, 4, 5], status: "closed", remark: "Under maintenance" } }],
+    effects: [{ op: "libraryBlock", block: { rooms: ["N205"], dayOffsets: [0, TOMORROW, 2], slots: [0, 1, 2, 3, 4, 5], status: "closed", remark: "Under maintenance" } }],
   },
   {
     id: "library-evening-rush",
@@ -173,7 +173,7 @@ SCENARIO_EVENTS.push(
     group: "Library",
     system: "library",
     summary: "Every room is reserved from 17:00 to 21:00 tomorrow, so a request for an evening room has to suggest another time.",
-    effects: [{ op: "libraryBlock", block: { categories: ["silent", "study", "group", "success"], dates: [TOMORROW], slots: [4, 5], status: "reserved" } }],
+    effects: [{ op: "libraryBlock", block: { categories: ["silent", "study", "group", "success"], dayOffsets: [TOMORROW], slots: [4, 5], status: "reserved" } }],
   },
 );
 

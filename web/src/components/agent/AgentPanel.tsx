@@ -25,6 +25,10 @@ import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
 import { handbookQuestion } from "@/lib/knowledge/scope";
 import { walkingEndpoints } from "@/lib/navigation/route";
+import { clockAnswer, isRoomChange, roomChange } from "@/lib/library/live";
+import { fetchLibraryDay } from "@/lib/library/client";
+import { bookAvailableRoom } from "@/lib/library/book-available";
+import { bookingId } from "@/lib/library/policy";
 import { parseRoomRequest } from "@/lib/library/search";
 import { isSyncReviewPrompt } from "@/lib/sync/review";
 import { isDueTodayQuery } from "@/lib/calendar/due-today";
@@ -187,6 +191,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const latestApp = useRef(app);
   useEffect(() => { latestApp.current = app; }, [app]);
   const voiceSources = useAgentSources();
+  const lastVoiceBooking = useRef<string | undefined>(undefined);
   const voiceAction = useRef<{ actionId: string; action: VoiceAction } | null>(null);
   const voiceSaved = useRef(new Map<AgentCard, CardResolutionState>());
   const {
@@ -1772,6 +1777,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat]);
 
   const resetVoiceArtifacts = useCallback(() => {
+    lastVoiceBooking.current = undefined;
     voiceAction.current = null;
     voiceSaved.current = new Map();
     voiceArtifactsRef.current = { pending: { cards: [], tools: [] }, byTurn: [] };
@@ -1948,6 +1954,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         voiceSaved.current.set(action.card, { status: "saved", summary, savedId: result.id, at: new Date().toISOString() });
       }
       const booking = action.card.kind === "rooms" ? action.card.options[0] : undefined;
+      if (booking) lastVoiceBooking.current = bookingId(booking.roomId, booking.date, booking.slot);
       return { ok: true, source: "fictional_demo", savedInBrowser: true, minimizedInCorner: false,
         ...(booking ? { booking } : {}),
         feedback: action.card.kind === "study-plan" ? summary : "Saved in this browser only. " + summary };
@@ -1955,9 +1962,34 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (name !== "run_campus_agent") {
       return readVoiceCampusTool(name, ctxRef.current);
     }
-    const request = typeof args?.request === "string" ? args.request.trim() : "";
+    const supplied = typeof args?.request === "string" ? args.request.trim() : "";
+    const heard = typeof args?.transcript === "string" ? args.transcript : "";
+    // A model paraphrase can turn "tomorrow" into an unrelated fixture date.
+    const request = heard && (clockAnswer(heard) || isRoomChange(heard) || parseRoomRequest(heard).isRoomRequest) ? heard : supplied;
     if (!request || request.length > 1200) {
       return { error: "Provide a student request between 1 and 1200 characters." };
+    }
+    const answer = clockAnswer(request);
+    if (answer) return { source: "Asia/Kuala_Lumpur", answer };
+    if (isRoomChange(request)) {
+      const change = await roomChange(request, latestApp.current.bookings, lastVoiceBooking.current,
+        date => fetchLibraryDay(date, getTriggeredEvents(), signal)).catch(() => ({ answer: "Availability check failed. No bookings changed." }));
+      if (!("option" in change) || !change.option || signal?.aborted) return { answer: change.answer, saved: false };
+      const { option, original, answer: summary } = change;
+      const actionId = crypto.randomUUID();
+      const action: VoiceAction = {
+        card: { kind: "rooms", summary, options: [option], alternatives: false },
+        summary,
+        execute: async ({ app, signal }) => {
+          const result = await bookAvailableRoom(option, (...args) => app().bookLibraryRoom(...args, original.id), signal);
+          if (!result.ok) return { ok: false, error: result.error + " No booking was changed." };
+          const time = SLOTS[option.slot];
+          return { ok: true, summary: "Changed " + original.roomId + " to " + option.roomId + " on " + option.date + " from " + time.start + " to " + time.end + "." };
+        },
+      };
+      voiceAction.current = { actionId, action };
+      setVoiceMinimized(false);
+      return { source: "fictional_demo", answer: summary, pendingAction: { actionId, summary }, saved: false };
     }
     const result = await runVoiceAgentRequest(request, request, signal);
     if (!result || signal?.aborted) return { error: "Voice request cancelled." };

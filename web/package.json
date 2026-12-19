@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "npm run check:copy && node --experimental-strip-types --test tests/*.test.ts",
+    "test": "npm run check:copy && node --experimental-strip-types --import ./tests/fixture-clock.mjs --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "check:copy": "node scripts/check-copy-style.mjs",
     "lint": "eslint",

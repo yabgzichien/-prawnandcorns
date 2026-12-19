@@ -97,7 +97,7 @@ export function buildNotifications(i: NotifInput): Notification[] {
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, NOTIF_CAP);
 }
 
-/** "Just now", "50m ago", "00:27", "Yesterday, 20:23", "21 Nov, 09:05". */
+/** "Just now", "50m ago", "00:27", "Yesterday, 20:23", "12 Dec, 09:05". */
 export function relTime(iso: string, now: Date): string {
   const t = new Date(iso);
   const mins = Math.round((now.getTime() - t.getTime()) / 60000);

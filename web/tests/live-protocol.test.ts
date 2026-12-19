@@ -10,7 +10,7 @@ test("Live uses only a direct Gemini credential and leaves OpenRouter independen
 });
 
 test("token is bounded, single-use and locked to voice setup", () => {
-  const now = Date.parse("2026-12-03T00:00:00Z");
+  const now = Date.parse("2026-12-24T00:00:00Z");
   const request = tokenRequest("gemini-test", now);
   assert.equal(request.uses, 1);
   assert.equal(Date.parse(request.newSessionExpireTime) - now, 60_000);

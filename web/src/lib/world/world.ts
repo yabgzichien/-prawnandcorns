@@ -1,3 +1,4 @@
+import { bookableDates } from "../library/policy.ts";
 import { ASSIGNMENTS, CLASSES, COURSES, NOTICES } from "../data/academics.ts";
 import { BASE_FEES, FEE_CURRENCY, FEE_TOTAL } from "../data/finance.ts";
 import { BASE_INBOX } from "../data/inbox.ts";
@@ -23,7 +24,7 @@ export function baseWorld(): World {
   });
 }
 
-function applyEffect(world: World, effect: Effect, eventId: string): void {
+function applyEffect(world: World, effect: Effect, eventId: string, now: Date): void {
   switch (effect.op) {
     case "moveClass": {
       const item = world.classes.find((c) => c.id === effect.classId);
@@ -70,16 +71,18 @@ function applyEffect(world: World, effect: Effect, eventId: string): void {
       return;
     }
     case "libraryBlock": {
-      world.library.blocks.push(structuredClone(effect.block));
+      const dates = bookableDates(now);
+      const { dayOffsets, ...block } = structuredClone(effect.block);
+      world.library.blocks.push({ ...block, dates: dayOffsets.map(offset => dates[offset]) });
       return;
     }
   }
 }
 
 /** Returns a new world. The world passed in is never edited. */
-export function applyEvent(world: World, event: ScenarioEvent): World {
+export function applyEvent(world: World, event: ScenarioEvent, now = new Date()): World {
   const next = structuredClone<World>(world);
-  for (const effect of event.effects) applyEffect(next, effect, event.id);
+  for (const effect of event.effects) applyEffect(next, effect, event.id, now);
   next.applied.push(event.id);
   return next;
 }
@@ -100,9 +103,9 @@ export function cleanEventIds(ids: readonly unknown[]): string[] {
   return clean;
 }
 
-/** The same ids always give the same world. Unknown ids are ignored, never trusted. */
-export function buildWorld(eventIds: readonly unknown[] = []): World {
+/** Library scenarios follow the current Malaysia booking window. Unknown ids are ignored, never trusted. */
+export function buildWorld(eventIds: readonly unknown[] = [], now = new Date()): World {
   let world = baseWorld();
-  for (const id of cleanEventIds(eventIds)) world = applyEvent(world, EVENT_BY_ID[id]);
+  for (const id of cleanEventIds(eventIds)) world = applyEvent(world, EVENT_BY_ID[id], now);
   return world;
 }

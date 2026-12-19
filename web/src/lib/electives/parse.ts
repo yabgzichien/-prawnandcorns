@@ -7,7 +7,7 @@ import type { Meeting, ParsedSchedule } from "./types.ts";
  * Anything it cannot read is returned as unreadable, never guessed.
  */
 
-export const SEMESTER = { name: "Semester 2", weeks: 14, week1: "2027-03-01" } as const; // demo dates: week 1 starts Monday 1 March 2027
+export const SEMESTER = { name: "Semester 2", weeks: 14, week1: "2027-03-22" } as const; // demo dates: week 1 starts Monday 1 March 2027
 const DAY_MS = 86_400_000;
 const WEEK1 = Date.UTC(2027, 2, 1);
 const ALL_WEEKS = Array.from({ length: SEMESTER.weeks }, (_, i) => i + 1);

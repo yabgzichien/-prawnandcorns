@@ -1,5 +1,7 @@
 "use client";
 
+import { useBookingClock } from "@/lib/library/useBookingClock";
+
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { MapPin, X } from "lucide-react";
@@ -26,11 +28,12 @@ const STATE: Record<BookingView["status"], { label: string; tone: "blue" | "gree
  * The assistant never cancels: tapping Cancel booking, then Yes, cancel, is the student's own decision.
  */
 export function MyBookingsCard({ card, onNavigate }: { card: { ids: string[]; wantsCancel: boolean }; onNavigate: () => void }) {
+  const now = useBookingClock();
   const { bookings, cancelLibraryBooking } = useApp();
   const [asking, setAsking] = useState<string | null>(null);
   const [error, setError] = useState("");
   // the card remembers which bookings it was about, so one that was just cancelled stays on it, marked
-  const views = useMemo(() => describeBookings(card.ids.map(parse).filter((b): b is LibraryBooking => b !== null)), [card.ids]);
+  const views = useMemo(() => describeBookings(card.ids.map(parse).filter((b): b is LibraryBooking => b !== null), now), [card.ids, now]);
   const saved = new Set(bookings.map((b) => b.id));
 
   return (

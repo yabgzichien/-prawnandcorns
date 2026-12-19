@@ -8,7 +8,7 @@ test("extension request asks only for missing information", () => {
   assert.equal(request.kind, "email");
   assert.ok(request.flow.questions.some(q => q.id === "course"));
   assert.equal(request.flow.questions.find(q => q.id === "deadline")?.inputType, "date");
-  const complete = prepareGuidedCommunication("Email Academic Affairs to request an extension for CST1101 assignment until December 10, 2026 because of overlapping deadlines");
+  const complete = prepareGuidedCommunication("Email Academic Affairs to request an extension for CST1101 assignment until December 31, 2026 because of overlapping deadlines");
   assert.equal(complete?.flow.questions.length ?? 0, 0);
 });
 
@@ -29,12 +29,12 @@ test("AskA answers produce the actual ticket with confirmed room and symptoms", 
 test("email continuation produces a reviewable draft without asking for the same deadline again", () => {
   const request = prepareGuidedCommunication("Help me write an email to Academic Affairs asking for an assignment extension");
   assert.ok(request);
-  const answers = request.flow.questions.map(q => ({ questionId: q.id, prompt: q.prompt, answer: q.id === "course" ? "CST1101 Assignment 1" : q.id === "deadline" ? "2026-12-10" : q.id === "reason" ? "Overlapping deadlines" : "Academic Affairs Office" }));
+  const answers = request.flow.questions.map(q => ({ questionId: q.id, prompt: q.prompt, answer: q.id === "course" ? "CST1101 Assignment 1" : q.id === "deadline" ? "2026-12-31" : q.id === "reason" ? "Overlapping deadlines" : "Academic Affairs Office" }));
   const result = finishGuidedCommunication(request, answers);
   assert.equal(result?.kind, "email");
   if (result?.kind !== "email") assert.fail("Expected email");
   assert.equal(result.draft.to.id, "aao");
   assert.match(result.draft.body, /CST1101 Assignment 1/);
-  assert.match(result.draft.body, /December 10, 2026/);
+  assert.match(result.draft.body, /December 31, 2026/);
   assert.equal(prepareGuidedCommunication("Show my classes today"), null);
 });

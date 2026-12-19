@@ -1,9 +1,8 @@
-import { DEMO_NOW } from "../time.ts";
 import { PARTY_ERROR, validParty } from "./party-size.ts";
 import { LIBRARY_ROOM_BY_ID } from "./rooms.ts";
 
 /**
- * The booking rules, in plain code. Times are Malaysian wall clock (UTC+8) and "now" is the demo clock.
+ * The booking rules, in plain code. Times are Malaysian wall clock (UTC+8) using the current clock.
  * Rules: campus users only; two-hour slots; book up to three days ahead counting today; one slot per person
  * per day; cancel any time until 15 minutes after the start; slots cannot be handed to someone else.
  */
@@ -42,7 +41,7 @@ export const ymd = (ms: number) => new Date(ms + MY).toISOString().slice(0, 10);
 export const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(`${v}T00:00:00+08:00`));
 
 /** Today and the next two days. */
-export function bookableDates(now: Date = DEMO_NOW): string[] {
+export function bookableDates(now: Date = new Date()): string[] {
   return Array.from({ length: MAX_DAYS_AHEAD }, (_, i) => ymd(now.getTime() + i * DAY));
 }
 
@@ -53,12 +52,12 @@ export function slotWindow(date: string, slot: number): { start: string; end: st
 
 export const bookingId = (roomId: string, date: string, slot: number) => `lb-${roomId}-${date}-${slot}`;
 
-export const hasStarted = (date: string, slot: number, now: Date = DEMO_NOW) => Date.parse(slotWindow(date, slot).start) <= now.getTime();
+export const hasStarted = (date: string, slot: number, now: Date = new Date()) => Date.parse(slotWindow(date, slot).start) <= now.getTime();
 
 export type Check = { ok: true } | { ok: false; error: string };
 
 /** Everything the rules say about a new booking. The booking page and the agent both ask this. */
-export function checkBooking(request: { roomId: string; date: string; slot: number; people?: number }, existing: readonly LibraryBooking[], now: Date = DEMO_NOW): Check {
+export function checkBooking(request: { roomId: string; date: string; slot: number; people?: number }, existing: readonly LibraryBooking[], now: Date = new Date()): Check {
   if (!LIBRARY_ROOM_BY_ID[request.roomId]) return { ok: false, error: "That room does not exist." };
   if (request.people !== undefined) {
     if (!Number.isInteger(request.people) || !validParty(request.people)) return { ok: false, error: PARTY_ERROR };
@@ -80,7 +79,7 @@ export function cancelDeadline(booking: LibraryBooking): Date {
   return new Date(Date.parse(slotWindow(booking.date, booking.slot).start) + CANCEL_GRACE_MINUTES * 60_000);
 }
 
-export function checkCancel(booking: LibraryBooking, now: Date = DEMO_NOW): Check {
+export function checkCancel(booking: LibraryBooking, now: Date = new Date()): Check {
   return now.getTime() <= cancelDeadline(booking).getTime()
     ? { ok: true }
     : { ok: false, error: `Bookings can only be cancelled until ${CANCEL_GRACE_MINUTES} minutes after they start.` };

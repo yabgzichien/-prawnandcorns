@@ -1,5 +1,5 @@
 import { COURSE_BY_ID, type ClassSession } from "./data/academics.ts";
-import { classesOn, upcomingClasses } from "./schedule.ts";
+import { classesOn, upcomingClasses, TODAY_IDX } from "./schedule.ts";
 import { atDay, dateShort, dayLong, timeOf } from "./time.ts";
 import { parseRelativeDate } from "./relative-date.ts";
 import { DEMO_NOW, WEEK_START } from "./time.ts";
@@ -105,7 +105,7 @@ export function academicAnswer(prompt: string, data: CampusData, local: readonly
     if (!session) return {tool, text: zh ? "本周课表没有更多课程。" : "No upcoming classes in this week's timetable."};
     const title = COURSE_BY_ID[session.courseId]?.title ?? session.courseId;
     return {tool, card:{kind:"class", session}, text: zh
-      ? `下一堂课在 **${session.room}**。周${"一二三四五六日"[session.day]} ${session.start} 上 ${title}。`
+      ? `下一堂课在 **${session.room}**。周${"一二三四五六日"[session.day % 7]} ${session.start} 上 ${title}。`
       : `Your next class is in **${session.room}**. ${title} starts at ${session.start} on ${dayLabel(session.day)}.`};
   }
   const prior = turns.filter(t => t.role === "user").reduce<Topic | undefined>((prev, t) => topic(t.text, data, prev), undefined);
@@ -131,12 +131,12 @@ export function academicAnswer(prompt: string, data: CampusData, local: readonly
   if (!time) return;
   const tool = "get_demo_timetable";
   if (day === undefined) return {tool, text: zh ? "要查哪一天的课？" : "Which day should I check?"};
-  if (day < 0 || day > 6 || time === "invalid") return {tool, text: zh ? "日期或时间不匹配，请核对本周课表范围。" : "Check the time and date against the current timetable week."};
+  if (day < 0 || day > Math.max(6, TODAY_IDX + 1) || time === "invalid") return {tool, text: zh ? "日期或时间不匹配，请核对本周课表范围。" : "Check the time and date against the current timetable week."};
   const items = classesOn(day, data.classes);
   const matches = items.filter(c => c.start <= time && time < c.end);
   const active = matches.filter(c => c.status !== "cancelled");
   const cancelled = matches.filter(c => c.status === "cancelled");
-  const label = (d:number) => zh ? "周" + "一二三四五六日"[d] + " " + dateShort(atDay(d,"00:00")) : dayLabel(d);
+  const label = (d:number) => zh ? "周" + "一二三四五六日"[d % 7] + " " + dateShort(atDay(d,"00:00")) : dayLabel(d);
   const lines = [label(day) + " " + time];
   if (!active.length) lines.push(zh ? "这个时段没有要上的课。" : "No active class at this time.");
   for (const c of active) lines.push((zh ? active.length === 1 ? "应上：" : "有课：" : active.length === 1 ? "Attend " : "Scheduled: ") + describe(c) + ".");

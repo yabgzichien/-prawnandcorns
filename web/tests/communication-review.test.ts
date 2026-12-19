@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { localCommunicationReview, parseCommunicationReview, type ReviewInput, parseReviewInput } from "../src/lib/communication-review.ts";
 
-const input: ReviewInput = { kind: "email", recipient: "Finance Office", subject: "Fee extension", body: "I would like to request a payment extension until 31 December 2026.", context: "Request an extension until 31 December 2026", answers: [] };
+const input: ReviewInput = { kind: "email", recipient: "Finance Office", subject: "Fee extension", body: "I would like to request a payment extension until 21 January 2026.", context: "Request an extension until 21 January 2026", answers: [] };
 
 test("offline review distinguishes uncertainty from an error and never invents a deadline", () => {
   const result = localCommunicationReview({ ...input, body: "Please reply ASAP about this issue. I have attached the receipt." });
@@ -13,9 +13,9 @@ test("offline review distinguishes uncertainty from an error and never invents a
 });
 test("model output is untrusted: reject a rewrite that changes numerical facts or includes placeholders", () => {
   const model = (body: string) => ({ issues: [], suggestion: { subject: "Payment extension", body }, questions: [] });
-  assert.equal(parseCommunicationReview(model("I request an extension until 30 December 2026."), input)?.suggestion, null);
+  assert.equal(parseCommunicationReview(model("I request an extension until 20 January 2026."), input)?.suggestion, null);
   assert.equal(parseCommunicationReview(model("I request an extension until [date]."), input)?.suggestion, null);
-  assert.ok(parseCommunicationReview(model("Could you please extend my payment deadline to 31 December 2026?"), input)?.suggestion);
+  assert.ok(parseCommunicationReview(model("Could you please extend my payment deadline to 21 January 2026?"), input)?.suggestion);
   assert.equal(parseCommunicationReview({ issues: "looks fine" }, input), null);
 });
 test("AI questions are bounded and use application-owned IDs", () => {

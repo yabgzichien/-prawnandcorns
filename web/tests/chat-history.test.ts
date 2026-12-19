@@ -48,14 +48,14 @@ test("generateConversationTitle creates clean concise titles without decorative 
 });
 
 test("groupConversationsByDate buckets Pinned, Today, Yesterday, Previous 7 days, and Older", () => {
-  const nowMs = Date.parse("2026-11-30T10:00:00+08:00");
-  const pinnedOld = { ...createConversation("DEMO-0000", { id: "c-pin", nowIso: "2026-11-01T10:00:00+08:00", title: "Pinned plan" }), pinned: true };
-  const today = createConversation("DEMO-0000", { id: "c-today", nowIso: "2026-11-30T08:30:00+08:00", title: "Today lunch" });
-  const yesterday = createConversation("DEMO-0000", { id: "c-yest", nowIso: "2026-11-29T18:00:00+08:00", title: "Yesterday clubs" });
-  const weekAgo = createConversation("DEMO-0000", { id: "c-week", nowIso: "2026-11-25T14:00:00+08:00", title: "Wed study" });
-  const older = createConversation("DEMO-0000", { id: "c-old", nowIso: "2026-11-10T09:00:00+08:00", title: "Old fees" });
-  const archived = { ...createConversation("DEMO-0000", { id: "c-arch", nowIso: "2026-11-30T09:00:00+08:00", title: "Archived" }), archived: true };
-  const temp = createConversation("DEMO-0000", { id: "c-temp", temporary: true, nowIso: "2026-11-30T09:00:00+08:00" });
+  const nowMs = Date.parse("2026-12-21T10:00:00+08:00");
+  const pinnedOld = { ...createConversation("DEMO-0000", { id: "c-pin", nowIso: "2026-11-22T10:00:00+08:00", title: "Pinned plan" }), pinned: true };
+  const today = createConversation("DEMO-0000", { id: "c-today", nowIso: "2026-12-21T08:30:00+08:00", title: "Today lunch" });
+  const yesterday = createConversation("DEMO-0000", { id: "c-yest", nowIso: "2026-12-20T18:00:00+08:00", title: "Yesterday clubs" });
+  const weekAgo = createConversation("DEMO-0000", { id: "c-week", nowIso: "2026-12-16T14:00:00+08:00", title: "Wed study" });
+  const older = createConversation("DEMO-0000", { id: "c-old", nowIso: "2026-12-01T09:00:00+08:00", title: "Old fees" });
+  const archived = { ...createConversation("DEMO-0000", { id: "c-arch", nowIso: "2026-12-21T09:00:00+08:00", title: "Archived" }), archived: true };
+  const temp = createConversation("DEMO-0000", { id: "c-temp", temporary: true, nowIso: "2026-12-21T09:00:00+08:00" });
 
   const grouped = groupConversationsByDate([older, archived, weekAgo, temp, yesterday, pinnedOld, today], nowMs);
   assert.deepEqual(
@@ -102,8 +102,8 @@ test("sanitizeConversationRecord enforces profile isolation, attachment metadata
       profileId: "DEMO-0000",
       title: "Event poster\u2014check",
       titleSource: "user",
-      createdAt: "2026-11-30T10:00:00.000Z",
-      updatedAt: "2026-11-30T10:05:00.000Z",
+      createdAt: "2026-12-21T10:00:00.000Z",
+      updatedAt: "2026-12-21T10:05:00.000Z",
       pinned: true,
       archived: false,
       messages: [
@@ -111,7 +111,7 @@ test("sanitizeConversationRecord enforces profile isolation, attachment metadata
           id: 1,
           role: "user",
           text: "Can I go?",
-          createdAt: "2026-11-30T10:00:00.000Z",
+          createdAt: "2026-12-21T10:00:00.000Z",
           attachmentMeta: { kind: "image", name: "poster.png", sizeBytes: 4200, rawBase64: "SHOULD_BE_STRIPPED" },
         },
         {
@@ -123,11 +123,11 @@ test("sanitizeConversationRecord enforces profile isolation, attachment metadata
           text: "Fits cleanly.",
           cards: [{ kind: "plan-entry" }],
           cardStates: {
-            0: { status: "saved", summary: "Added to calendar", at: "2026-11-30T10:01:00.000Z", savedId: "ev-1" },
+            0: { status: "saved", summary: "Added to calendar", at: "2026-12-21T10:01:00.000Z", savedId: "ev-1" },
             bad: { status: "saved" },
           },
           done: false,
-          createdAt: "2026-11-30T10:00:30.000Z",
+          createdAt: "2026-12-21T10:00:30.000Z",
         },
       ],
     },
@@ -149,10 +149,10 @@ test("sanitizeConversationRecord enforces profile isolation, attachment metadata
 
 test("pruneConversations protects pinned chats and drops oldest unpinned archived first", () => {
   const list = [
-    { ...createConversation("DEMO-0000", { id: "pin-oldest", nowIso: "2026-11-01T00:00:00Z" }), pinned: true },
-    { ...createConversation("DEMO-0000", { id: "arch-old", nowIso: "2026-11-05T00:00:00Z" }), archived: true },
-    createConversation("DEMO-0000", { id: "act-old", nowIso: "2026-11-10T00:00:00Z" }),
-    createConversation("DEMO-0000", { id: "act-new", nowIso: "2026-11-29T00:00:00Z" }),
+    { ...createConversation("DEMO-0000", { id: "pin-oldest", nowIso: "2026-11-22T00:00:00Z" }), pinned: true },
+    { ...createConversation("DEMO-0000", { id: "arch-old", nowIso: "2026-11-26T00:00:00Z" }), archived: true },
+    createConversation("DEMO-0000", { id: "act-old", nowIso: "2026-12-01T00:00:00Z" }),
+    createConversation("DEMO-0000", { id: "act-new", nowIso: "2026-12-20T00:00:00Z" }),
   ];
   const pruned = pruneConversations(list, 3);
   assert.deepEqual(new Set(pruned.map((c) => c.id)), new Set(["pin-oldest", "act-new", "act-old"]));
@@ -160,7 +160,7 @@ test("pruneConversations protects pinned chats and drops oldest unpinned archive
 
 test("rebuildMemoryForMessages isolates branched conversations from pruned future turns", () => {
   const messages = [
-    { id: 1, role: "user" as const, text: "Can I go to D6 for lunch?", createdAt: "2026-11-30T09:00:00Z" },
+    { id: 1, role: "user" as const, text: "Can I go to D6 for lunch?", createdAt: "2026-12-21T09:00:00Z" },
     {
       id: 2,
       role: "agent" as const,
@@ -172,7 +172,7 @@ test("rebuildMemoryForMessages isolates branched conversations from pruned futur
         {
           kind: "smart-gap" as const,
           result: {
-            until: "2026-11-23T16:00:00+08:00",
+            until: "2026-12-14T16:00:00+08:00",
             minutes: 45,
             availableMinutes: 160,
             origin: "A2-203",
@@ -185,9 +185,9 @@ test("rebuildMemoryForMessages isolates branched conversations from pruned futur
         },
       ],
       done: true,
-      createdAt: "2026-11-30T09:00:01Z",
+      createdAt: "2026-12-21T09:00:01Z",
     },
-    { id: 3, role: "user" as const, text: "What if I go to LY3 instead?", createdAt: "2026-11-30T09:01:00Z" },
+    { id: 3, role: "user" as const, text: "What if I go to LY3 instead?", createdAt: "2026-12-21T09:01:00Z" },
     {
       id: 4,
       role: "agent" as const,
@@ -199,7 +199,7 @@ test("rebuildMemoryForMessages isolates branched conversations from pruned futur
         {
           kind: "smart-gap" as const,
           result: {
-            until: "2026-11-23T16:00:00+08:00",
+            until: "2026-12-14T16:00:00+08:00",
             minutes: 30,
             availableMinutes: 160,
             origin: "A2-203",
@@ -212,7 +212,7 @@ test("rebuildMemoryForMessages isolates branched conversations from pruned futur
         },
       ],
       done: true,
-      createdAt: "2026-11-30T09:01:01Z",
+      createdAt: "2026-12-21T09:01:01Z",
     },
   ];
 
@@ -347,7 +347,7 @@ test("deriveFollowUpSuggestions provides contextual next questions when no expli
       text: "Here is your booking.",
       cards: [{ kind: "bookings", result: { filter: "all", activeCount: 1, upcomingCount: 1, recentCount: 1, completedCount: 0, cancelledCount: 0, mostRecentBooking: null, nextScheduledBooking: null, ambiguous: false, items: [], message: "1 booking" } }],
       done: true,
-      createdAt: "2026-11-30T10:00:00Z",
+      createdAt: "2026-12-21T10:00:00Z",
     },
     mem,
   );

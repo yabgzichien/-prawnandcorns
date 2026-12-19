@@ -32,8 +32,8 @@ test("schedule fingerprint is bounded, stable through storage and independent of
 test("class end, assignment deadline and event changes invalidate the fingerprint", () => {
   const stamp = computeScheduleStamp(base);
   assert.notEqual(computeScheduleStamp({ ...base, classes: CLASSES.map((c, i) => i === 0 ? { ...c, end: "23:59" } : c) }), stamp);
-  assert.notEqual(computeScheduleStamp({ ...base, assignments: ASSIGNMENTS.map((a, i) => i === 0 ? { ...a, due: "2026-12-31T23:59:00+08:00" } : a) }), stamp);
-  assert.notEqual(computeScheduleStamp({ ...base, personalEvents: [{ id: "new", title: "Study", start: "2026-12-01T09:00:00+08:00", end: "2026-12-01T10:00:00+08:00" }] }), stamp);
+  assert.notEqual(computeScheduleStamp({ ...base, assignments: ASSIGNMENTS.map((a, i) => i === 0 ? { ...a, due: "2027-01-21T23:59:00+08:00" } : a) }), stamp);
+  assert.notEqual(computeScheduleStamp({ ...base, personalEvents: [{ id: "new", title: "Study", start: "2026-12-22T09:00:00+08:00", end: "2026-12-22T10:00:00+08:00" }] }), stamp);
 });
 
 test("fresh scoped memory is available to both model and tools", () => {
@@ -106,8 +106,8 @@ test("updating the memory after a schedule change does not relabel stale derived
 test("rebuilding a conversation ignores incomplete, stopped and outdated assistant replies", () => {
   const messages: PersistedChatMessage[] = [];
   for (const [i, status, done, stamp] of [[0, "complete", true, "old"], [1, "stopped", true, current], [2, "complete", false, current], [3, "complete", true, current]] as const) {
-    messages.push({ id: i * 2, role: "user", text: "Question " + i, createdAt: "2026-12-03T00:00:00Z" });
-    messages.push({ id: i * 2 + 1, role: "agent", text: "Answer " + i, plan: [], tools: [], cards: [], step: 0, done, status, snapshotStamp: stamp, createdAt: "2026-12-03T00:00:01Z" });
+    messages.push({ id: i * 2, role: "user", text: "Question " + i, createdAt: "2026-12-24T00:00:00Z" });
+    messages.push({ id: i * 2 + 1, role: "agent", text: "Answer " + i, plan: [], tools: [], cards: [], step: 0, done, status, snapshotStamp: stamp, createdAt: "2026-12-24T00:00:01Z" });
   }
   const memory = rebuildMemoryForMessages(messages, profile, current);
   assert.deepEqual(memory.recentTurns.map(t => t.text), ["Question 3", "Answer 3"]);
