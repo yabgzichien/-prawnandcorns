@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Competition release verification (PR #48)
+
+- Rebased the isolated release snapshot on the phone QR sync fix a21af69. Updated desktop Playwright coverage for the existing on-demand assistant, keyboard-accessible calendar, Smart Breaks and Campus tools. The retired inline desktop divider is no longer mounted. This follow-up changes tests and notes only.
+- Copy checks, unit tests (768 passed, 3 live checks skipped), lint (9 warnings), production build and targeted desktop lint passed. Chromium reproduced stale desktop selectors and a 3D load timeout under concurrent load. Run desktop.spec.ts and live-demo.spec.ts serially for verification. Real Gemini, microphones, linked accounts and phone pairing remain untested.
+
 ### 19 Dec 2026, Local competition security integration
 
 - Integrated the security changes for the agent, mailbox, calendar, poster reader and knowledge search. Preserved the concurrent call audio, transcript, phone keyboard and chat work. Updated the Gemini model chooser test in web/tests-e2e/desktop.spec.ts to open the current assistant dialog. Both selected model IDs are still asserted.

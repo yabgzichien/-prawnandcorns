@@ -67,63 +67,53 @@ test("Gemini model chooser sends only the selected allowlisted model", async ({ 
   expect(requested).toEqual(["gemini-4-hydrogen", "gemini-2.5-flash"]);
 });
 
-test("desktop Today puts the briefing beside the assistant and the calendar below it", async ({ page }) => {
-  // Today is the Daily briefing and the Master calendar beside the inline assistant (the summary cards were retired).
+test("desktop Today shows the briefing above the expandable calendar and opens chat on demand", async ({ page }) => {
   await page.goto("/");
-  const chat = (await page.getByRole("complementary", { name: "Compass assistant" }).boundingBox())!;
-  const briefing = (await page.getByRole("region", { name: "Daily briefing" }).boundingBox())!;
-  const calendar = (await page.getByRole("region", { name: "Master calendar" }).boundingBox())!;
-  expect(chat.x + chat.width).toBeLessThan(briefing.x);
-  expect(calendar.y).toBeGreaterThanOrEqual(briefing.y + briefing.height);
+  const briefing = page.getByRole("heading", { name: "Daily briefing" });
+  const calendar = page.locator('[data-widget="calendar"]');
+  await expect(briefing).toBeVisible();
+  await expect(calendar).toBeVisible();
+  expect((await calendar.boundingBox())!.y).toBeGreaterThan((await briefing.boundingBox())!.y);
+  await expect(calendar).toHaveJSProperty("open", false);
+  await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Compass assistant" })).toBeVisible();
 });
 
-test("Today reflows during dragging and supports keyboard resize and reset", async ({ page }) => {
+test("Today reflows across desktop widths and the calendar toggles by keyboard", async ({ page }) => {
   await page.goto("/");
-  const divider = page.getByRole("separator", { name: "Ask Compass width" });
-  const chat = page.locator("#today-chat");
-  const dashboard = page.locator(".home-view");
   const calendar = page.locator('[data-widget="calendar"]');
+  const toggle = calendar.locator(":scope > summary");
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(calendar).toHaveJSProperty("open", true);
   for (const width of [1024, 1280, 1600]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(divider).toBeVisible();
-    const initial = (await chat.boundingBox())!.width;
-    const handle = (await divider.boundingBox())!;
-    await page.mouse.move(handle.x + handle.width / 2, handle.y + 80);
-    await page.mouse.down();
-    for (const x of [width / 2, width - 5]) {
-      await page.mouse.move(x, handle.y + 80, { steps: 8 });
-      expect((await chat.boundingBox())!.width).toBeGreaterThan(initial);
-      expect((await dashboard.boundingBox())!.width).toBeGreaterThanOrEqual(479);
-      await expect.poll(() => calendar.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-      await expect.poll(() => calendar.locator("[data-duration]").evaluateAll(labels =>
-        labels.every(label => label.getBoundingClientRect().bottom <= label.parentElement!.getBoundingClientRect().bottom + 1)
-      )).toBe(true);
-    }
-    await page.mouse.up();
-    await divider.focus();
-    await page.keyboard.press("Home");
-    await expect.poll(async () => (await chat.boundingBox())!.width).toBe(304);
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(async () => (await chat.boundingBox())!.width).toBe(320);
-    await page.keyboard.press("Enter");
-    await expect.poll(async () => (await chat.boundingBox())!.width).toBe(initial);
+    await expect(calendar.getByText("Month", { exact: true })).toBeVisible();
+    await expect.poll(() => calendar.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect.poll(() => calendar.locator("[data-duration]").evaluateAll(labels =>
+      labels.every(label => label.getBoundingClientRect().bottom <= label.parentElement!.getBoundingClientRect().bottom + 1)
+    )).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+  await toggle.press("Space");
+  await expect(calendar).toHaveJSProperty("open", false);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(divider).toBeHidden(); // on phones the root is the chat alone; Today is its own tab
+  await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Message Compass" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("calendar, chat and navigation", async ({page}) => {
+test("calendar, chat and navigation", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button",{name:"Plan a break",exact:true}).click();
-  await expect(page.getByLabel("Smart gap planner")).toBeVisible();
-  await page.getByText("Month",{exact:true}).first().click();
-  await expect(page.getByRole("button",{name:"Next month"})).toBeVisible();
-  await expect(page.getByRole("link",{name:"Student hub",exact:true})).toHaveCount(0);
-  // mid-conversation, the campus tools are in Explore tools
-  await page.getByRole("button",{name:"Add attachments or tools"}).click();
-  await page.getByRole("button",{name:"Explore tools",exact:true}).click();
-  await page.getByRole("region",{name:"Explore tools"}).getByRole("button",{name:/^Timetable/}).click();
+  await page.getByRole("button", { name: /^Smart Breaks/ }).click();
+  await expect(page.getByRole("dialog", { name: "Smart Breaks" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const calendar = page.locator('[data-widget="calendar"]');
+  await calendar.locator(":scope > summary").click();
+  await calendar.getByText("Month", { exact: true }).click();
+  await expect(calendar.getByRole("button", { name: "Next month" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Student hub", exact: true })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Campus tools" }).getByRole("button", { name: "Timetable" }).click();
   await expect(page.locator('[data-tool-page="timetable"]')).toBeVisible();
   await expect(page).toHaveURL(new URL("/", page.url()).href);
 });
