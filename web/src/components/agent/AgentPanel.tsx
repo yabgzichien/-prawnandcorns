@@ -1863,7 +1863,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const openVoiceMap = useCallback((preview: ReturnType<typeof voiceMapPreview>) => {
     if (!preview) return { ok: false, error: "No mapped route found. Ask for another nearby landmark." };
     if (!openToolRef.current) return { ok: false, error: "The map could not open." };
-    openToolRef.current("map", preview.to, undefined, preview.walk);
+    openToolRef.current("map", preview.to, undefined, "walk" in preview ? preview.walk : undefined);
     setVoiceMinimized(true);
     return { ok: true, source: "fictional_demo", savedInBrowser: false, minimizedInCorner: true, feedback: preview.feedback };
   }, []);
