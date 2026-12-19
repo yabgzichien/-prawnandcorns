@@ -67,6 +67,7 @@ import { SPRING, SPRING_FAST, useMediaQuery, useStudentName } from "@/lib/hooks"
 import { useDecisions } from "@/components/events/useEventData";
 import { AgentCardView } from "./Cards";
 import { GuidedQuestionCard } from "./GuidedQuestionCard";
+import { DictationWaveform } from "./AudioWaveform";
 import { LiveConversation } from "./LiveConversation";
 import { AGENT_PROFILE_KEY, avatarSource, parseAgentProfile, sanitizeAddressName } from "@/lib/agent-profile";
 import Image from "next/image";
@@ -393,6 +394,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const lastCopyAnnounce = useRef("");
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [meter, setMeter] = useState<AnalyserNode | null>(null);
   const [dictationState, setDictation] = useState<DictationState>("idle");
   const supportsRecorder = useSyncExternalStore(noSpeechSubscription, browserHasAudioRecording, serverHasAudioRecording);
   const [dictationMessage, setDictationMessage] = useState<string | null>(null);
@@ -734,6 +736,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     let session: DictationSession;
     try {
       const callbacks = {
+        onMeter: setMeter,
         onStart: () => setDictation((current) => current === "stopping" ? current : "listening"),
         onFinal: (spoken: string) => {
           speechHasFinal.current = true;
@@ -2660,7 +2663,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
           <AnimatePresence>
           {showJumpLatest && (
-            <motion.div key="latest" initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 8, scale: 0.9 }} transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }} className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-end px-3">
+            <motion.div key="latest" initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 8, scale: 0.9 }} transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }} className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-start px-1">
               <button
                 type="button"
                 onClick={() => {
@@ -2742,7 +2745,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               </div>
             )}
             <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { attachPicture(e.target.files?.[0]); e.target.value = ""; }} />
-            <div ref={composerRef} style={activeConv.temporary ? { borderStyle: "dashed", backgroundColor: "var(--surface)", borderColor: "var(--sep)" } : undefined} className="chat-composer flex flex-col gap-1 rounded-[24px] border border-sep bg-surface p-2 focus-within:border-label-3">
+            <div ref={composerRef} style={activeConv.temporary ? { borderStyle: "dashed", backgroundColor: "var(--surface)", borderColor: "var(--sep)" } : undefined} className="chat-composer relative flex flex-col gap-1 rounded-[24px] border border-sep bg-surface p-2 focus-within:border-label-3">
               {replyReference && <ReplyPreview reference={replyReference} onCancel={() => { setReplyDraft(null); setPictureError(null); }} />}
               <textarea
                 ref={messageInput}
@@ -2771,6 +2774,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 className="max-h-36 w-full min-w-0 resize-none bg-transparent px-2 py-2 text-[1rem] leading-snug !outline-none placeholder:text-label-3"
               />
               <div role="group" aria-label="Message actions" className="flex items-center gap-1">
+                {dictation === "listening" ? <DictationWaveform analyser={meter} /> : <>
                 <button type="button" popoverTarget={composerMenuId} aria-label="Add attachments or tools" title="Add attachments or tools" disabled={running} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full text-label hover:bg-surface-2 disabled:opacity-40"><Plus size={21} strokeWidth={1.8} /></button>
                 <div id={composerMenuId} popover="auto" aria-label="Attachments" className="composer-menu-popover compass-assistant-surface">
                   <button type="button" onClick={() => { document.getElementById(composerMenuId)?.hidePopover(); fileInput.current?.click(); }} aria-label="Attach an event poster or screenshot" className="press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-surface-2"><ImagePlus size={18} /> Add photo</button>
@@ -2778,7 +2782,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 {/* once the chat has started, the campus tools stay in reach beside the add button */}
                 {msgs.length > 0 && !split && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
                 <span className="flex-1" />
-              <div className="relative shrink-0" data-mic-anchor>
+                </>}
+              <div className="shrink-0" data-mic-anchor>
               <button
                 type="button"
                 onClick={toggleDictation}
@@ -2788,13 +2793,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 aria-describedby={useRecorder ? "voice-dictation-description" : undefined}
                 className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-40 ${dictation === "listening" || dictation === "starting" || dictation === "stopping" ? "bg-red-soft text-red" : "text-label-2 hover:bg-surface-2 hover:text-label"}`}
               >
-                {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <AgentOrb state="composing" /> : dictation === "starting" || dictation === "listening" ? <AgentOrb state="listening" tone="danger" /> : <Mic size={19} />}
+                {dictation === "unsupported" ? <MicOff size={19} /> : dictation === "stopping" ? <AgentOrb state="composing" /> : dictation === "starting" || dictation === "listening" ? <Square size={20} strokeWidth={1.75} fill="currentColor" aria-hidden="true" /> : <Mic size={19} />}
               </button>
                 <span id="voice-dictation-description" className="sr-only">Audio is sent to the configured AI provider for transcription.</span>
                 <div
                   id="voice-dictation-hint"
                   role={dictationError ? "alert" : "status"}
-                  className={showDictationStatus
+                  className={showDictationStatus && dictation !== "listening"
                     ? `pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[min(240px,calc(100vw-6rem))] rounded-full border border-sep bg-surface px-3 py-1 text-[0.76rem] font-medium shadow-md ${dictationError ? "text-red" : "text-label"}`
                     : "sr-only"}
                 >
@@ -2948,6 +2953,7 @@ function AgentBubble({
   const suggestions = rawSuggestions.map((p) => formatFollowUpAction(p));
 
   const showTextBubble = Boolean(m.text && (!m.cards.some(c => c.kind === "smart-gap" || c.kind === "day-recovery") || /Offline demo mode|Model fallback/i.test(m.text)));
+  const actionsAfterCards = !showTextBubble || m.cards.some(c => c.kind === "rooms");
   const inlineDeadline = showTextBubble && !m.segments?.length ? m.cards.find(c => c.kind === "due-today") : undefined;
   const renderActions = (text: string, reaction: MessageReaction | undefined, attached: boolean, segment?: number) => {
     const reply = () => onReply(segment);
@@ -3045,7 +3051,7 @@ function AgentBubble({
             </MessageGestureSurface>
             {inlineDeadline && <AgentCardView card={inlineDeadline} onNavigate={onNavigate} />}
           </div>
-          {m.done && m.text.trim() && renderActions(m.text, m.reaction, true)}
+          {m.done && !actionsAfterCards && m.text.trim() && renderActions(m.text, m.reaction, true)}
         </div>
       )}
 
@@ -3095,10 +3101,10 @@ function AgentBubble({
         </div>
       )}
 
-      {m.done && (traceDisclosure || (!showTextBubble && m.text.trim() && !m.segments?.length)) && (
+      {m.done && (traceDisclosure || (actionsAfterCards && m.text.trim() && !m.segments?.length)) && (
         <div className="flex flex-wrap items-start gap-x-2">
           {traceDisclosure}
-          {!showTextBubble && m.text.trim() && !m.segments?.length && renderActions(m.text, m.reaction, false)}
+          {actionsAfterCards && m.text.trim() && !m.segments?.length && renderActions(m.text, m.reaction, false)}
         </div>
       )}
 

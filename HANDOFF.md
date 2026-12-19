@@ -407,6 +407,16 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Room results in narrow desktop chats
+
+- RoomsCard.tsx uses its own container width to stack actions below the room details in the Bookings split pane and side panel. AgentPanel.tsx keeps room replies beside their cards by moving response controls below the results. The jump button now sits in the avatar gutter. AssistantDock.tsx clears mobile navigation, which intercepted the send button during the review flow.
+- Updated library-workspace.spec.ts for the desktop Ask Compass entry point and regression coverage. All five targeted Chromium cases passed, including Bookings split view at 1280 and 1440, narrow viewports at 320, 356 and 390, approval, reload and reservation conflict. No Safari, physical device, production build or full suite check for this change.
+
+### 19 Dec 2026, Audio feedback for voice dictation and calls
+
+- Updated voice-dictation.ts, AudioWaveform.tsx and AgentPanel.tsx to meter the existing microphone stream and show recording history in the composer. LiveConversation.tsx and globals.css now use the avatar ring and minimized avatar glow for call audio. Removed the separate row of call meters.
+- Updated live-conversation.spec.ts, voice-dictation.spec.ts and desktop-voice-recovery.spec.ts. All 23 targeted Chromium tests and 3 dictation unit tests passed with simulated inputs. Copy and whitespace checks passed. Physical microphones, Safari, live provider calls and production build remain unverified.
+
 ### 19 Dec 2026, Competition release verification (PR #48)
 
 - Rebased the isolated release snapshot on the phone QR sync fix a21af69. Updated desktop Playwright coverage for the existing on-demand assistant, keyboard-accessible calendar, Smart Breaks and Campus tools. The retired inline desktop divider is no longer mounted. This follow-up changes tests and notes only.

@@ -82,7 +82,7 @@ test("mic button records and transcribes via Gemini without auto-sending", async
   await startMic.tap();
   const stopMicButton = dialog.getByRole("button", { name: "Stop voice dictation" });
   await expect(stopMicButton).toHaveAttribute("aria-pressed", "true");
-  await expect(stopMicButton.locator("canvas[aria-hidden='true']")).toBeVisible();
+  await expect(dialog.locator("[data-dictation-meter]")).toContainText("Listening");
   await expect(input).toHaveAttribute("readonly");
   await expect(dialog.getByRole("status").last()).toContainText("Listening");
   await expect(dialog.locator("[data-mic-anchor] #voice-dictation-hint")).toHaveCount(1);
@@ -179,4 +179,58 @@ test("unconfigured Gemini keeps mic disabled and typing available", async ({ pag
   await expect(dialog.getByRole("status").last()).toContainText("Voice input unavailable");
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Hello from my keyboard");
   await expect(dialog.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
+});
+
+test("the dictation waveform follows the recorded stream and settles in silence", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/agent", route => route.fulfill({ json: { configured: true, model: "gemini-2.5-flash" } }));
+  await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false } }));
+  await page.route("**/api/transcribe", route => route.fulfill({ json: { transcript: "Voice test" } }));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => {
+      const audio = new AudioContext();
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      const out = audio.createMediaStreamDestination();
+      gain.gain.value = 0;
+      tone.connect(gain).connect(out);
+      tone.start();
+      await audio.resume();
+      document.addEventListener("volume", event => { gain.gain.value = (event as CustomEvent).detail; });
+      return out.stream;
+    } });
+  });
+  await page.goto("/");
+  const mic = page.getByRole("button", { name: "Start voice dictation" });
+  await mic.tap();
+  const canvas = page.locator("[data-dictation-meter] canvas");
+  await expect(canvas).toBeVisible();
+  const height = () => canvas.evaluate(el => {
+    const c = el as HTMLCanvasElement;
+    const pixels = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let rows = 0;
+    for (let y = 0; y < c.height; y++) {
+      for (let x = 0; x < c.width; x++) {
+        if (pixels[4 * (c.width * y + x) + 3]) { rows++; break; }
+      }
+    }
+    return rows / c.height;
+  });
+  const volume = (detail: number) => page.evaluate(value => document.dispatchEvent(new CustomEvent("volume", { detail: value })), detail);
+  await expect.poll(height).toBeLessThan(.2);
+  await volume(.04);
+  await expect.poll(height).toBeGreaterThan(.25);
+  expect(await height()).toBeLessThan(.65);
+  await volume(.28);
+  await expect.poll(height).toBeGreaterThan(.8);
+  await volume(0);
+  await expect.poll(height).toBeLessThan(.2);
+  await page.getByRole("button", { name: "Stop voice dictation" }).tap();
+  await expect(canvas).toHaveCount(0);
+  const input = page.getByRole("textbox", { name: "Message Compass" });
+  await expect(input).toHaveValue("Voice test");
+  const hint = page.locator("#voice-dictation-hint");
+  await expect(hint).toHaveText("Transcript added");
+  const box = (await hint.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual((await input.boundingBox())!.y);
 });

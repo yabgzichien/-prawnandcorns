@@ -82,8 +82,8 @@ test("configured transcription bypasses broken browser speech and preserves the 
   await expect(chat.locator("#voice-dictation-hint")).toContainText("Listening");
   await expect(hint).toHaveCSS("position", "absolute");
   const mic = await chat.getByRole("button", { name: "Stop voice dictation" }).boundingBox();
-  const status = await hint.boundingBox();
-  expect(status!.y + status!.height).toBeLessThanOrEqual(mic!.y);
+  const status = await chat.locator("[data-dictation-meter]").boundingBox();
+  expect(status!.x + status!.width).toBeLessThanOrEqual(mic!.x);
   expect(Math.abs((await form.boundingBox())!.height - initialHeight)).toBeLessThan(2);
   await chat.getByRole("button", { name: "Stop voice dictation" }).click();
   await expect(input).toHaveValue("Please check my timetable");

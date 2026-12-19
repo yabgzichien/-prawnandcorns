@@ -23,6 +23,7 @@ export function dictationErrorMessage(error: string): string | null {
 
 export interface DictationCallbacks {
   onStart(): void;
+  onMeter?(analyser: AnalyserNode | null): void;
   onFinal(text: string): void;
   onError(message: string): void;
   onEnd(): void;
@@ -71,7 +72,20 @@ export function createAudioRecorderSession(
   let abortController: AbortController | null = null;
   const chunks: BlobPart[] = [];
 
+  let context: AudioContext | undefined;
+  let source: MediaStreamAudioSourceNode | undefined;
+
+  const stopMeter = () => {
+    if (!context) return;
+    source?.disconnect();
+    source = undefined;
+    void context.close().catch(() => {});
+    context = undefined;
+    callbacks.onMeter?.(null);
+  };
+
   const stopTracks = () => {
+    stopMeter();
     if (!stream) return;
     for (const track of stream.getTracks()) {
       try { track.stop(); } catch { /* Ignore cleanup failure. */ }
@@ -151,6 +165,13 @@ export function createAudioRecorderSession(
         finish();
         return;
       }
+      // Unlock playback during the gesture, but never route the mic to speakers.
+      if (callbacks.onMeter && typeof AudioContext !== "undefined") {
+        try {
+          context = new AudioContext();
+          void context.resume().catch(stopMeter);
+        } catch { stopMeter(); }
+      }
       navigator.mediaDevices.getUserMedia({ audio: true })
         .then((mediaStream) => {
           if (!active) {
@@ -180,6 +201,15 @@ export function createAudioRecorderSession(
             void uploadAudio(blob);
           };
           mediaRecorder.start();
+          if (context) {
+            try {
+              const analyser = context.createAnalyser();
+              analyser.fftSize = 1024;
+              source = context.createMediaStreamSource(mediaStream);
+              source.connect(analyser);
+              callbacks.onMeter?.(analyser);
+            } catch { stopMeter(); } // Metering is optional. Keep recording.
+          }
           callbacks.onStart();
           autoStopTimer = setTimeout(() => {
             if (!active || stopping) return;
@@ -203,6 +233,7 @@ export function createAudioRecorderSession(
     stop() {
       if (!active || !started || stopping) return;
       stopping = true;
+      stopMeter();
       clearTimer();
       if (recorder && recorder.state !== "inactive") {
         try {

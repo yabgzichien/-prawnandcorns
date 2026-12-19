@@ -1470,6 +1470,15 @@ button:disabled,
 .live-call-status { min-height: 44px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
 .live-call-status h3 { font-size: clamp(1.25rem, 3.4vw, 1.55rem); font-weight: 650; letter-spacing: -.035em; line-height: 1.25; }
 .live-call-status p { font-size: .82rem; line-height: 1.45; color: var(--label-2); }
+@media (prefers-reduced-motion: no-preference) {
+  .live-call-visual:is([data-phase="listening"], [data-phase="speaking"]) .live-call-voiceRing {
+    scale: calc(1 + var(--live-level) * .08);
+  }
+  .live-call-pillInner:is([data-phase="listening"], [data-phase="speaking"]) .live-call-pillAvatar {
+    box-shadow: 0 0 0 calc(4px * var(--live-level, 0)) var(--accent-soft);
+    outline: 1px solid var(--accent);
+  }
+}
 .live-call-statusChange { animation: live-call-reveal 150ms ease-out both; }
 @keyframes live-call-reveal { from { opacity: .4; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .live-call-captionRegion { min-height: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 4px; }
