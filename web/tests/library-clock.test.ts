@@ -93,3 +93,15 @@ test("ordinary reservations retain party and slot through lookup, even with anot
   assert.equal((await swap("Somewhere else please")).option, undefined);
   assert.equal((await swap("Somewhere else please", "removed")).option, undefined);
 });
+
+import { readVoiceCampusTool } from "../src/lib/voice-campus-tools.ts";
+
+test("Live clock reads Malaysia midnight on every invocation without timetable access", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-19T15:59:00Z") });
+  const read = () => readVoiceCampusTool("get_malaysia_clock", {} as Parameters<typeof readVoiceCampusTool>[1]) as { localTime: string; tomorrowWeekday: string };
+  assert.equal(read().localTime, "23:59 Malaysia time");
+  assert.equal(read().tomorrowWeekday, "Sunday");
+  t.mock.timers.setTime(Date.parse("2026-12-19T16:00:00Z"));
+  assert.equal(read().localTime, "00:00 Malaysia time");
+  assert.equal(read().tomorrowWeekday, "Monday");
+});

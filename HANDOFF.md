@@ -409,6 +409,7 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ### 2026-12-19 Spoken change requests
 
+- Live now has a dedicated Malaysia clock tool. Read it again on each time question, including across midnight.
 - Normalize a spoken zero in library codes, including N2O5. Preserve the last confirmed library reservation as the context for generic classroom changes. A course explicitly named by the student remains a separate request.
 
 
