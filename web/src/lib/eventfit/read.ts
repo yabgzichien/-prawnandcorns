@@ -1,3 +1,4 @@
+import { protectText } from "../security/external.ts";
 import { DEMO_EVENT_HOST, EVENTS } from "../data/life.ts";
 import { addDays, isTime } from "../events/checks.ts";
 import { parseDate, parseTimes } from "../events/request.ts";
@@ -121,7 +122,7 @@ export function sanitizeFields(raw: unknown, source: FieldSource): EventReading 
   const date = typeof r.date === "string" && isDate(r.date) ? r.date : "";
   const start = typeof r.start === "string" && isTime(r.start) ? r.start : "";
   const end = typeof r.end === "string" && isTime(r.end) ? r.end : "";
-  return finish({ title: cleanText(r.title, LIMITS.title), date, start, end, place: cleanText(r.place, LIMITS.place) }, source, []);
+  return finish({ title: protectText(cleanText(r.title, LIMITS.title)), date, start, end, place: protectText(cleanText(r.place, LIMITS.place)) }, source, []);
 }
 
 const EVENT_WORD = /\b(events?|talks?|workshops?|fair|night|competition|hack-?day|hackathon|seminar|concert|party|fun run|show|festival|meet-?up|open day|ceremony|match|screening|exhibition|webinar|gig)\b/;

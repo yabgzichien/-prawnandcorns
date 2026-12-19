@@ -1,3 +1,4 @@
+import { modelJSON } from "@/lib/security/external";
 import { allowedReviewOrigin, reserveReviewCall, resolveReviewAccess, reviewErrorResponse } from "@/lib/communication-review-access";
 import { extractJsonPayload, extractOpenRouterText, isValidModelId, OPENROUTER_API_URL, openRouterHeaders, resolveAiProviderConfig, resolveRequestModelAndFallback } from "@/lib/ai-provider";
 import { parseCommunicationReview, parseReviewInput } from "@/lib/communication-review";
@@ -34,9 +35,9 @@ export async function POST(request: Request) {
     const call = (model: string) => {
       if (!isValidModelId(model, config.provider)) throw new Error("Invalid model");
       const open = config.provider === "openrouter";
-      const payload = JSON.stringify(input);
+      const payload = modelJSON(input);
       return fetch(open ? OPENROUTER_API_URL : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST", signal, cache: "no-store",
+        method: "POST", redirect: "error", signal, cache: "no-store",
         headers: open ? openRouterHeaders(config.apiKey) : { "x-goog-api-key": config.apiKey, "content-type": "application/json" },
         body: JSON.stringify(open ? {
           model, messages: [{ role: "system", content: SYSTEM }, { role: "user", content: payload }],

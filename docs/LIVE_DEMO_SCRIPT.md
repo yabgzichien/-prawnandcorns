@@ -14,7 +14,7 @@
    - *Fallback if Supabase room sync is unavailable:* Keep `/demo` open in a second tab on the same browser origin (`localhost:3457` or your deployment URL) and switch tabs cleanly.
 2. **Verify AI and Voice Call readiness (15 minutes before pitching):**
    - Open Compass (`Ctrl/Cmd + K`), open **Assistant settings** (gear icon), and confirm **AI** mode is selected (with **Demo** mode available as an offline fallback).
-   - Clear the message box so the blue **Phone** icon appears, click it, and verify **Start call** is enabled (not disabled by `deployment_disabled` or missing `/api/live-token`). Run one quick test sentence on the venue Wi-Fi to confirm microphone permissions and speaker volume.
+   - Clear the message box and tap **Phone** once. Check that the call connects. Run one quick test sentence on the venue Wi-Fi to confirm microphone permissions and speaker volume.
    - Keep a short pre-recorded backup video in your slide deck in case venue Wi-Fi or audio fails.
 
 ---
@@ -108,14 +108,14 @@
 
 - **Controls:**
   1. Clear the text box so the blue **Phone** icon appears at the bottom right of the assistant panel.
-  2. Click the **Phone** icon to open **Voice call** (`Compass Live`), then click **Start call**.
+  2. Tap **Phone** to call Compass directly. Choose **Chat** to read messages without hanging up. Expand the call from the call bar.
   3. Point out the animated **VoiceRing**, live **Captions** below, and **Mute** / **End call** controls.
 - **Spoken Prompt 1 (Fast schedule and deadline lookup):**
   > `Hey Compass, what classes do I have tomorrow and what assignments are due soon?`
   - *What happens:* Compass calls `get_demo_timetable` and `get_demo_assignments` directly inside the live session and answers aloud naturally.
 - **Spoken Prompt 2 (Action tool inside the call -> auto-minimizing map handoff):**
   > `I'm lost near the library. How do I walk to Block A1?`
-  - *What happens:* Compass calls `run_campus_agent` (routing to `find_demo_room` with `navigate: true`), opens the **Campus Map** focused on **Block A1**, and **automatically minimizes the Voice Call into a floating corner pill** while explaining the route aloud.
+  - *What happens:* Compass calls `run_campus_agent` (routing to `find_demo_room` with `navigate: true`), opens the **Campus Map** focused on **Block A1**, and **automatically minimizes the voice call** while explaining the route aloud.
 - **Final payoff:**
   - Show the walking route to **Block A1** on the map and briefly toggle **3D** (or **View inside**) for a strong visual finish.
 

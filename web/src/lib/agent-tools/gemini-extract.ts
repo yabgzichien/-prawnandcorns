@@ -1,3 +1,4 @@
+import { protectText, EXTERNAL_RULE } from "../security/external.ts";
 import type { NoticeItem } from "../connectors/types.ts";
 import type { ExtractedFact } from "../world/types.ts";
 import { expectedFacts } from "./expected.ts";
@@ -88,14 +89,14 @@ export async function extractNotice(options: {
 
   const deadline = AbortSignal.timeout(options.timeoutMs ?? 12_000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
-  const systemText = `${INSTRUCTIONS}\n\n${studentLists(ctx)}`;
-  const userText = `From: ${notice.sender}\nSubject: ${notice.subject}\nSent: ${notice.date}\n\n<<<EMAIL TEXT\n${notice.text.slice(0, 2000)}\nEMAIL TEXT>>>`;
+  const systemText = `${INSTRUCTIONS}${EXTERNAL_RULE}\n\n${notice.custom ? "" : protectText(studentLists(ctx))}`;
+  const userText = `From: ${protectText(notice.sender)}\nSubject: ${protectText(notice.subject)}\nSent: ${notice.date}\n\n<<<EMAIL TEXT\n${protectText(notice.text.slice(0, 2000).replace(/<<<|>>>/g, ""))}\nEMAIL TEXT>>>`;
 
   try {
     let text = "";
     if (provider === "openrouter") {
       const response = await fetcher(OPENROUTER_API_URL, {
-        method: "POST",
+        method: "POST", redirect: "error",
         headers: openRouterHeaders(apiKey),
         body: JSON.stringify({
           model,
@@ -127,7 +128,7 @@ export async function extractNotice(options: {
         ...(model.startsWith("gemini-2.5-") ? {} : { thinkingConfig: { thinkingLevel: "LOW" } }),
       };
       const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST",
+        method: "POST", redirect: "error",
         headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemText }] },

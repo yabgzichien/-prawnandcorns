@@ -111,7 +111,10 @@ export function sanitizePlanExtras(raw: Record<string, unknown>): Pick<PlanState
     ? raw.reminders.filter((r): r is Reminder => !!r && typeof r === "object" && !tooLong((r as Reminder).id, 150) && !tooLong((r as Reminder).title, 120) && isMyIso((r as Reminder).at)).slice(0, 30) : [];
   const personalEvents = Array.isArray(raw.personalEvents)
     ? raw.personalEvents.filter((e): e is PersonalEvent => !!e && typeof e === "object" && !tooLong((e as PersonalEvent).id, 150) && !tooLong((e as PersonalEvent).title, 120) && isMyIso((e as PersonalEvent).start) && isMyIso((e as PersonalEvent).end)).slice(0, 30) : [];
-  return { reminders, personalEvents };
+  return {
+    reminders: reminders.map(({ id, at }) => ({ id, at, title: "Reminder" })),
+    personalEvents: personalEvents.map(({ id, start, end }) => ({ id, start, end, title: "Personal event" })),
+  };
 }
 
 export function buildCampusContext(context: DemoAgentContext): CampusToolContext {

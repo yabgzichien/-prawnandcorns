@@ -1,4 +1,6 @@
 "use client";
+import { safeSource } from "@/lib/security/external";
+
 
 import Link from "next/link";
 import { useState } from "react";
@@ -45,7 +47,7 @@ export function SourcesCard({ card, onNavigate }: { card: { search: SearchRespon
                   <button type="button" onClick={() => setOpen(open === r.n ? null : r.n)} aria-expanded={open === r.n} className={`mt-1 block text-left text-[0.9375rem] lg:text-base text-label-2 ${open === r.n ? "" : "line-clamp-2"}`}>
                     {r.excerpt}
                   </button>
-                  <a href={r.url} target="_blank" rel="noreferrer" className="press btn btn-sm btn-plain mt-2"><ExternalLink size={16} strokeWidth={1.75} /> Open the page</a>
+                  {safeSource(r.url) && <a href={r.url} target="_blank" rel="noreferrer" className="press btn btn-sm btn-plain mt-2"><ExternalLink size={16} strokeWidth={1.75} /> Open the page</a>}
                 </div>
               </div>
             </li>

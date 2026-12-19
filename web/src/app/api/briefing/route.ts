@@ -1,3 +1,4 @@
+import { EXTERNAL_RULE, modelJSON } from "@/lib/security/external";
 import { isAllowedAgentOrigin } from "@/lib/agent-origin";
 import { normalizeGeneratedCopy } from "@/lib/agent-presentation";
 import {
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
     const model = resolved.model;
     const fallback = resolved.fallbackModel;
     const systemText = [
+      EXTERNAL_RULE,
       "You are XMUM Compass writing a brief 1 to 2 sentence daily briefing insight for a university student.",
       "Use ONLY the provided deterministic JSON facts. Never invent classes, deadlines, times, rooms, or risks.",
       "Highlight what matters most today and one practical next step without changing their schedule automatically.",
@@ -95,14 +97,14 @@ export async function POST(request: Request) {
             model: targetModel,
             messages: [
               { role: "system", content: systemText },
-              { role: "user", content: JSON.stringify(factsPayload) },
+              { role: "user", content: modelJSON(factsPayload) },
             ],
             temperature: 0.2,
             max_tokens: 2048,
           })
         : JSON.stringify({
             systemInstruction: { parts: [{ text: systemText }] },
-            contents: [{ role: "user", parts: [{ text: JSON.stringify(factsPayload) }] }],
+            contents: [{ role: "user", parts: [{ text: modelJSON(factsPayload) }] }],
             generationConfig: targetModel.startsWith("gemini-2.5-")
               ? { temperature: 0.2, maxOutputTokens: 2048 }
               : { temperature: 0.2, thinkingConfig: { thinkingLevel: "LOW" }, maxOutputTokens: 2048 },
@@ -112,7 +114,7 @@ export async function POST(request: Request) {
       for (let attempt = 0; attempt < 3; attempt++) {
         if (signal.aborted) throw signal.reason ?? new DOMException("Request cancelled", "AbortError");
         res = await fetch(url, {
-          method: "POST",
+          method: "POST", redirect: "error",
           headers: reqHeaders,
           body: reqBody,
           signal,

@@ -20,7 +20,7 @@ export function normalise(values: number[]): number[] {
 
 export async function embedTexts(texts: string[], apiKey: string, fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<number[][]> {
   const res = await fetcher("https://openrouter.ai/api/v1/embeddings", {
-    method: "POST",
+    method: "POST", redirect: "error",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({ model: EMBED_MODEL, input: texts, dimensions: EMBED_DIMS }),
     signal,
@@ -49,7 +49,7 @@ export function vectorSearchFromEnv(env: Record<string, string | undefined> = pr
       cache.set(cacheKey, vec);
     }
     const res = await fetcher(`${url}/rest/v1/rpc/match_kb_chunks`, {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: { "content-type": "application/json", apikey: key, authorization: `Bearer ${key}` },
       body: JSON.stringify({ query_embedding: `[${vec.join(",")}]`, match_version: version, match_count: 20 }),
     });

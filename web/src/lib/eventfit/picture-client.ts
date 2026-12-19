@@ -29,7 +29,7 @@ export async function* runPictureCheck(file: File, ctx: AgentContext, signal: Ab
   yield { type: "step", index: 0 };
   yield { type: "tool", id: "pic-read", tool: "gemini.read_picture", input: file.name, status: "running" };
   const picture = await shrinkPicture(file);
-  const res = await fetch("/api/event-picture", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ picture, model }), signal });
+  const res = await fetch("/api/event-picture", { method: "POST", redirect: "error", headers: { "content-type": "application/json" }, body: JSON.stringify({ picture, model }), signal });
   const body = (await res.json().catch(() => ({}))) as { reading?: unknown; error?: string };
   if (!res.ok) throw new Error(body.error ?? `Picture request failed (HTTP ${res.status}).`);
   const raw = (body.reading && typeof body.reading === "object" ? (body.reading as { fields?: unknown }).fields : null);

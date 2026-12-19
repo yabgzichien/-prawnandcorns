@@ -1,4 +1,6 @@
 "use client";
+import { modelJSON } from "@/lib/security/external";
+
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
@@ -54,8 +56,8 @@ function ReviewPanel({ input, onApply }: {
     setResult(null);
     try {
       const response = await fetch("/api/communication-review", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...input, answers: confirmed, consent: true }),
+        method: "POST", redirect: "error", headers: { "Content-Type": "application/json" },
+        body: modelJSON({ ...input, answers: confirmed, consent: true }),
         signal: controller.signal,
       });
       if (!response.ok) {

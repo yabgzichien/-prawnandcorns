@@ -1514,25 +1514,6 @@ button:disabled,
 .live-call-pillBtnEnd { background: var(--red); color: white; }
 @media (max-width: 600px) {
   .live-call-pill { bottom: max(76px, calc(64px + env(safe-area-inset-bottom))); }
-  .live-call-dialog { width: 100%; height: 100dvh; border-radius: 0; border: 0; max-width: none; max-height: none; background: #0b1320; color: #eef4fc; }
-  .live-call-shell {
-    --surface: #121d30;
-    --surface-3: rgb(255 255 255 / 0.14);
-    --label: #eef4fc;
-    --label-2: rgb(238 244 252 / 0.74);
-    --label-3: rgb(238 244 252 / 0.45);
-    --sep: rgb(255 255 255 / 0.14);
-    background:
-      radial-gradient(circle at 50% 30%, rgb(82 135 215 / 0.22), transparent 60%),
-      linear-gradient(180deg, #0b1320 0%, #101b2e 55%, #09101c 100%);
-    color: #eef4fc;
-    padding: max(20px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom));
-  }
-  .live-call-controlCircle { width: 60px; height: 60px; background: rgb(255 255 255 / 0.14); color: #eef4fc; }
-  .live-call-control[aria-pressed="true"] .live-call-controlCircle { background: #eef4fc; color: #0b1320; }
-  .live-call-controlEnd .live-call-controlCircle { background: #e53935; color: #ffffff; }
-  .live-call-startBtn { min-height: 54px; background: #2e9d63; color: #ffffff; font-size: 1rem; }
-  .live-call-controls { gap: 22px; }
 }
 @media (max-height: 520px) {
   .live-call-shell { padding: 10px 16px; overflow-y: auto; grid-template-rows: auto minmax(190px, 1fr) auto; }
@@ -1708,7 +1689,22 @@ button:disabled,
 .agent-profile-dialog header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
 .agent-profile-dialog h2 { font-size: 1.35rem; font-weight: 650; }
 .agent-profile-dialog header p { font-size: .85rem; color: var(--label-2); }
-.live-call-greeting { margin-top: 4px; }
+[data-chat-main] .live-call-pill {
+  position: static;
+  width: 100%;
+  max-width: none;
+  border: 0;
+  border-bottom: 1px solid var(--sep);
+  border-radius: 0;
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.live-call-minimize { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; font-weight: 650; color: var(--accent); }
+.live-call-pillTitle { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.live-call-pillBtn { flex: none; }
+.live-call-pillMeta { flex: 1; }
+.live-call-pillInner { gap: 6px; }
+.live-call-pillSub { font-size: .8125rem; }
 @media (min-width: 900px) {
   .live-call-shell { background: radial-gradient(ellipse at 50% 36%, var(--surface-2), var(--surface) 68%); }
   .live-call-avatar { width: 66%; height: 66%; background: var(--surface); }
@@ -2224,6 +2220,42 @@ h3, h4, h5, h6 { font-weight: 700; letter-spacing: -.015em; }
 }
 .live-call-shell:has(.live-call-proposal) { overflow-y: auto; }
 .live-call-pillBtn { width: 40px; height: 40px; }
+@media (max-width: 600px) {
+  .live-call-dialog { width: 100%; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
+  .live-call-shell {
+    padding: env(safe-area-inset-top) 16px max(24px, env(safe-area-inset-bottom));
+    grid-template-rows: auto minmax(180px, 1fr) auto;
+    overflow-y: auto;
+  }
+  .live-call-header { margin-inline: -16px; padding: 10px 8px 10px 20px; border-bottom: 1px solid var(--sep); }
+  .live-call-headerTitle { font-size: 1.25rem; font-weight: 800; }
+  .live-call-dot.is-live { background: var(--green); box-shadow: 0 0 0 4px var(--green-soft); }
+  .live-call-shell .live-call-stage, .live-call-shell[data-booked] .live-call-stage {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-call-identity {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    justify-items: center;
+    height: min(100%, 340px);
+    width: 100%;
+  }
+  .live-call-identity .live-call-visual { height: min(100%, 80vw); width: auto; align-self: end; }
+  .live-call-status h3 { font-size: 1.75rem; font-weight: 800; overflow-wrap: anywhere; }
+  .live-call-status p, .live-call-notice, .live-call-captionScroll { font-size: 1rem; }
+  .live-call-stage:not([data-transcript]) .live-call-captionRegion { display: none; }
+  .live-call-shell .live-call-stage[data-transcript] { grid-template-rows: minmax(96px, 1fr) minmax(64px, .85fr); }
+  .live-call-captionScroll { gap: 16px; }
+  .live-call-captionName { font-size: .875rem; color: var(--accent); }
+  .live-call-captionUser .live-call-captionName { color: inherit; }
+  .live-call-captionUser { color: var(--label); background: var(--accent-soft); border-radius: 16px; padding: 10px 14px; align-self: end; max-width: 90%; }
+  .live-call-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .live-call-control { font-size: .875rem; font-weight: 600; color: var(--label); }
+  .live-call-controlCircle { border: 1.5px solid var(--frame); box-shadow: var(--shadow-sm); }
+  .live-call-controlEnd .live-call-controlCircle, .live-call-pillBtnEnd { color: var(--accent-fg); }
+  .live-call-startBtn { min-height: 54px; font-size: 1rem; }
+}
 @media (min-width: 900px) {
   .live-call-dialog { border-radius: 26px; width: min(880px, calc(100% - 48px)); height: min(680px, calc(100dvh - 40px)); }
   .live-call-shell { overflow-y: auto; grid-template-rows: auto minmax(160px, 1fr) auto; padding: 20px 32px; }

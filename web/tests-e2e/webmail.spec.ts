@@ -70,7 +70,7 @@ test("a message written in New message lands in the inbox, opens, and Compass ca
   const pane = page.getByRole("region", { name: "Message" });
   await expect(pane.getByRole("heading", { name: "Quiz moved" })).toBeVisible();
   await expect(pane.getByText(/quiz is now on Friday 27 Nov/)).toBeVisible();
-  await expect(pane.getByText(/Typed in the console, kept in this browser/)).toBeVisible();
+  await expect(pane.getByText(/Typed in the console. Linked demo devices/)).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("compass:custom-mail:v1") ?? "[]"));
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ from: "Dr. Ooi (demo)", subject: "Quiz moved" });

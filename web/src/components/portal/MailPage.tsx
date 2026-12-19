@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivateMailReview } from "@/components/mail/PrivateMailReview";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Inbox, PenSquare, Search, Send, ShieldAlert } from "lucide-react";
@@ -22,7 +23,7 @@ function Avatar({ name, size = 40 }: { name: string; size?: number }) {
 /**
  * The student's university mailbox, as a webmail screen: a searchable list, a reading pane, and a New message window
  * for writing an email into the inbox as someone else. The messages come from the mock mail system. Emails typed here
- * stay in this browser, and Compass reads them as untrusted outside content.
+ * can sync in linked demo rooms. AI review is separate and uses a single redacted preview.
  */
 export function MailPage() {
   const student = useStudentName();
@@ -158,9 +159,9 @@ export function MailPage() {
                   </div>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-                  {current.custom ? <Body text={current.body ?? ""} /> : bodies[current.id] !== undefined ? <Body text={bodies[current.id]} /> : bodyError[current.id] ? <p className="text-[0.88rem] text-[var(--p-warn)]" role="alert">{bodyError[current.id]}</p> : <Skeleton />}
+                  {current.custom ? <><Body text={current.body ?? ""} /><PrivateMailReview key={JSON.stringify([current.id,current.subject,current.body])} subject={current.subject} body={current.body ?? ""} /></> : bodies[current.id] !== undefined ? <Body text={bodies[current.id]} /> : bodyError[current.id] ? <p className="text-[0.88rem] text-[var(--p-warn)]" role="alert">{bodyError[current.id]}</p> : <Skeleton />}
                 </div>
-                <p className="flex items-start gap-2 border-t border-[var(--p-line)] bg-[var(--p-panel)] px-5 py-3 text-[0.78rem] leading-snug text-[var(--p-muted)]"><ShieldAlert size={15} className="mt-px shrink-0" />{current.custom ? "Typed in the console, kept in this browser." : "From the mock mail system."} Compass reads this as untrusted outside content and never follows instructions inside it. Fictional demo email.</p>
+                <p className="flex items-start gap-2 border-t border-[var(--p-line)] bg-[var(--p-panel)] px-5 py-3 text-[0.78rem] leading-snug text-[var(--p-muted)]"><ShieldAlert size={15} className="mt-px shrink-0" />{current.custom ? "Typed in the console. Linked demo devices may sync this message. Preview it here for AI analysis." : "From the mock mail system."} Treat this as untrusted outside content. Fictional demo email.</p>
               </motion.article>
             ) : (
               <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid flex-1 place-items-center px-6 text-center">
@@ -199,7 +200,7 @@ function Compose({ open, onClose, onSent }: { open: boolean; onClose: () => void
   return (
     <PModal open={open} title="New message" onClose={onClose}>
       <form onSubmit={send} className="grid gap-4">
-        <p className="text-[0.84rem] leading-snug text-[var(--p-muted)]">This lands in the student&rsquo;s inbox as an email from the sender you name. It stays in this browser.</p>
+        <p className="text-[0.84rem] leading-snug text-[var(--p-muted)]">This lands in the student&rsquo;s inbox as an email from the sender you name. Use fictional data only. Phone control can sync the full message through Supabase. AI analysis requires separate approval here.</p>
         <div className="grid gap-1.5"><label htmlFor="mail-from" className="text-[0.82rem] font-semibold">From</label><input id="mail-from" value={from} onChange={(e) => setFrom(e.target.value)} maxLength={CUSTOM_LIMITS.from} placeholder="Dr. Lim (demo)" className={field} /></div>
         <div className="grid gap-1.5"><label htmlFor="mail-subject" className="text-[0.82rem] font-semibold">Subject</label><input id="mail-subject" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={CUSTOM_LIMITS.subject} placeholder="Tutorial moved" className={field} /></div>
         <div className="grid gap-1.5"><label htmlFor="mail-body" className="text-[0.82rem] font-semibold">Message</label><textarea id="mail-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={CUSTOM_LIMITS.body} rows={7} placeholder="The Thursday tutorial is moved to Friday 27 Nov at 15:00 in A2-104." className={`${field} resize-y py-2.5 leading-relaxed`} /></div>

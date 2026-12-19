@@ -1,3 +1,4 @@
+import { modelJSON } from "./security/external.ts";
 import { extractJsonPayload, extractOpenRouterText, isValidModelId, openRouterHeaders, OPENROUTER_API_URL, type AiProvider } from "./ai-provider.ts";
 import { sanitizeReactionFeedback, sanitizeFeedbackDecision, type ReactionFeedback } from "./chat-history/interactions.ts";
 
@@ -15,10 +16,10 @@ export async function runReactionFollowUp(options: {
   if (!feedback || !options.apiKey.trim() || !isValidModelId(options.model, options.provider)) throw new Error("Invalid reaction request.");
   const deadline = AbortSignal.timeout(12_000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
-  const user = JSON.stringify(feedback);
+  const user = modelJSON(feedback);
   const openRouter = options.provider === "openrouter";
   const response = await (options.fetcher ?? fetch)(openRouter ? OPENROUTER_API_URL : `https://generativelanguage.googleapis.com/v1beta/models/${options.model}:generateContent`, {
-    method: "POST",
+    method: "POST", redirect: "error",
     headers: openRouter ? openRouterHeaders(options.apiKey) : { "x-goog-api-key": options.apiKey, "content-type": "application/json" },
     body: JSON.stringify(openRouter
       ? { model: options.model, messages: [{ role: "system", content: INSTRUCTIONS }, { role: "user", content: user }], max_tokens: 1024, stream: false }

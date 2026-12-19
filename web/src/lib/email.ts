@@ -62,4 +62,7 @@ export function composeLecturerEmail(name: string, address: string, question: st
   return { to: person, subject: `Question about your recent message (${STUDENT.id})`, body, tone: "formal" };
 }
 
-export const mailtoHref = (d: Draft) => `mailto:${d.to.email}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
+export function mailtoHref(d: Draft) {
+  if (!DEPARTMENTS.some(office => office.email === d.to.email) && !/^[a-z0-9._+-]+@demo\.invalid$/i.test(d.to.email)) return undefined;
+  return `mailto:${d.to.email}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
+}

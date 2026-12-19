@@ -103,7 +103,7 @@ Presenter console (a separate window, no student navigation, never linked from t
 | `/demo/library` | Library desk: the same availability Compass reads, laid out like a booking page, plus buttons to fill or close rooms |
 | `/demo/aska` | AskA desk: tickets the student submitted; mark in progress, schedule technician, resolve |
 | `/demo/eca` | ECA event applications desk: one card per club event, checks done for you, an answer for each room and item, one Send. See 6.4 |
-| `/demo/mail` | Webmail screen: inbox list with search and an Unread filter, reading pane, New message window (custom emails are treated as untrusted). Read state lives in `compass:mail-read:v1` (console-owned, cleared by Reset scenario). Helpers in `web/src/lib/mail/` |
+| `/demo/mail` | Webmail screen: inbox list with search and an Unread filter, reading pane, New message window and one-time AI preview for a selected custom email. Read state lives in `compass:mail-read:v1` (console-owned, cleared by Reset scenario). Helpers in `web/src/lib/mail/` |
 | `/demo/student-portal`, `/demo/student-portal/account-status`, `/demo/student-portal/files`, `/demo/student-portal/documents/[id]` | Mock student portal: Dashboard, Account Status ledger, Download File, a printable document page. Read the fictional ledger |
 
 The console is styled as a pseudo university e-services portal (pale blue top navigation, presenter controls, breadcrumbs, white cards) at the user's request. It uses **no real logo, crest, name or link** and says "Demo console, fictional data" on every page. The original spec said it must not resemble a real site; a revision note in the spec records the change. Keep both properties: layout feel yes, impersonation no.
@@ -406,6 +406,35 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+
+### 19 Dec 2026, Competition release verification (PR #48)
+
+- Rebased the isolated release snapshot on the phone QR sync fix a21af69. Updated desktop Playwright coverage for the existing on-demand assistant, keyboard-accessible calendar, Smart Breaks and Campus tools. The retired inline desktop divider is no longer mounted. This follow-up changes tests and notes only.
+- Copy checks, unit tests (768 passed, 3 live checks skipped), lint (9 warnings), production build and targeted desktop lint passed. Chromium reproduced stale desktop selectors and a 3D load timeout under concurrent load. Run desktop.spec.ts and live-demo.spec.ts serially for verification. Real Gemini, microphones, linked accounts and phone pairing remain untested.
+
+### 19 Dec 2026, Local competition security integration
+
+- Integrated the security changes for the agent, mailbox, calendar, poster reader and knowledge search. Preserved the concurrent call audio, transcript, phone keyboard and chat work. Updated the Gemini model chooser test in web/tests-e2e/desktop.spec.ts to open the current assistant dialog. Both selected model IDs are still asserted.
+- Normal AI requests omit custom mail and use generic personal calendar labels. In /demo/mail, use Preview for AI, review the masked subject and body, then Allow one AI analysis. This isolated extraction has no tools. The chat loop restricts subsequent tools after notice and knowledge reads. External content and model inputs have additional masking and link checks. Linked rooms can still mirror full messages. Use fictional data only.
+- In web, npm test passed 768 with 3 live opt-ins skipped. Lint had 0 errors and 9 warnings. Isolated builds passed with existing CSS warnings. Local Chromium passed 47 tests including 5 rehearsals. After parallel focus changes, stale test locators were updated and all 12 focused cases passed including simulated Gemini text, image extraction, call booking and phone focus.
+- No real provider calls, accounts, physical devices, Safari or Firefox verified. No change to environment settings, Supabase, git staging or deployment.
+
+
+### 19 Dec 2026, Keep the phone keyboard closed until the composer is tapped
+
+- web/src/components/agent/AgentPanel.tsx now limits automatic composer focus to fine pointers at desktop widths. New chats, returning from Live, opening the assistant, prefills and dictation no longer request keyboard focus on phones.
+- Updated web/tests-e2e/mobile-focus.spec.ts, live-conversation.spec.ts and desktop.spec.ts. Corrected the briefing heading and assistant dialog selectors, checked Escape dismissal and excluded the overlapping Next.js development badge from the attachment test. The final five targeted Chromium cases passed. A 390px touch run recorded one unwanted focus on New chat before the change, then zero through New chat and returning from Today, and one after tapping the composer. Screenshots, recording and focus.log are in ../mobile-live-review. TypeScript and diff checks passed. Targeted ESLint had three existing unused declarations in AgentPanel and no errors. Native keyboard display, Safari, real devices, full suite and build were not tested. Local only.
+
+### 19 Dec 2026, Place a call from the composer and read chats while connected
+
+- Updated web/src/components/agent/AgentPanel.tsx, LiveConversation.tsx, web/src/lib/live-client.ts and web/src/app/globals.css. The phone tap unlocks audio and starts one call after availability checks. Browser microphone permission still applies. Chat minimizes into a bar above the transcript without covering the composer. The call stays with its original conversation. Older chats have a read-only text preview so voice tools cannot act on another thread. Return through the bar or phone button without restarting. Start a new chat, archive or delete the calling thread after hanging up.
+- Updated docs/LIVE_DEMO_SCRIPT.md, docs/LIVE_DEMO_REHEARSAL.md and web/tests-e2e/live-conversation.spec.ts. All 15 Chromium Live tests passed including mobile history, draft retention, mute, restore, single token request and hangup. npm test passed 768 with 3 skipped. Targeted ESLint found no errors and three existing unused declarations in AgentPanel. Concurrent security changes in the working tree were retained. See ../mobile-live-review for screenshots, recording and logs. No production build, full browser suite, real provider, physical microphone, Safari or phone verification. No deployment.
+
+### 19 Dec 2026, Mobile Compass Live matches chat
+
+- In web/src/app/globals.css, removed the phone-only navy gradient and local palette. Reused the chat surface, text, button and message colors. Grouped avatar and status, reserved transcript space only when needed and kept the existing call actions and voice ring. Desktop styling and audio logic are unchanged.
+- In web/tests-e2e/live-conversation.spec.ts, compare mobile call and chat colors in both themes. Two reload tests now wait for the restored assistant directly because the launcher can disappear during hydration.
+- Ran npm run test:e2e for live-conversation and live-demo in local Chromium. All 15 call and 5 demo cases passed across runs, not in one run. Reload timeouts passed after the two test changes. Exam source and 3D map timeouts passed on isolated retries. Checked 320x568, 390x844, 844x390 and desktop, with mocked audio. Targeted ESLint, copy check and git diff --check passed. Evidence is in the sibling mobile-live-review folder. No physical phone, Safari, real voice provider, full suite, build or deployment.
 
 ### 19 Dec 2026, Fix QR code phone demo triggers staying disabled on mobile
 
