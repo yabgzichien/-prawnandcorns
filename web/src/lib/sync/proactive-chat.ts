@@ -6,7 +6,7 @@ import { validateFacts } from "../agent-tools/facts.ts";
 import type { ExtractedFact } from "../world/types.ts";
 import type { Notification } from "../notifications.ts";
 import { describeChange } from "./describe.ts";
-import { deadlineImpact } from "./deadline-impact.ts";
+import { deadlineImpact, deadlineImpactCount } from "./deadline-impact.ts";
 import { emailInsight } from "./email-intelligence.ts";
 import { assignmentSuggestion, proactiveActions, type ProactiveContext } from "./proactive-engine.ts";
 import { bandOf, habitSentence, learnedHabit, preferencesForHabit, SKIP_STARTER_SENTENCE } from "../habits.ts";
@@ -146,20 +146,52 @@ export function buildProactiveChat(ctx: CampusToolContext, proactive: ProactiveC
   const nextStep = proactiveNextStep(proposal.fixes);
   const reasoning = proactiveReasoning({ live: proactive.live, failed: proactive.failed, changes: ctx.changes.length, conflicts, ripple, proposal,
     ownIds: new Set([...(proactive.plan.studySessions ?? []), ...(proactive.plan.personalEvents ?? []), ...(proactive.plan.bookings ?? [])].map(item => item.id)) });
+  const onlyChange = ctx.changes.length === 1 ? ctx.changes[0] : null;
+  const singleNewAssignment = Boolean(
+    onlyChange &&
+    onlyChange.type === "added" &&
+    onlyChange.item.kind === "deadline" &&
+    !onlyChange.item.submitted &&
+    followUps.length === 0 &&
+    !hasRepair &&
+    !conflicts.some(c => c.kind !== "fee-no-plan") &&
+    proposal.notes.length === 0 &&
+    proposal.fixes.every(f => f.type === "add_study_session" || f.type === "acknowledge") &&
+    ripple.length === 1 &&
+    ripple[0].kind === "deadline"
+  );
+  if (singleNewAssignment && onlyChange && onlyChange.item.kind === "deadline") {
+    const item = onlyChange.item;
+    const otherDeadlines = deadlineImpactCount(onlyChange, snapshot);
+    proposal.assignmentMeta = {
+      course: [item.courseCode, item.courseTitle].filter(Boolean).join(" "),
+      title: item.title,
+      due: item.due,
+      ...(item.publishedBy?.trim() || item.lecturer?.trim() ? { publishedBy: (item.publishedBy ?? item.lecturer)!.trim() } : {}),
+      ...(Number.isFinite(item.weight) && item.weight > 0 && item.weight <= 100 ? { weight: item.weight } : {}),
+      ...(otherDeadlines > 0 ? { otherDeadlines } : {}),
+    };
+  }
+  const text = singleNewAssignment
+    ? [
+        "**New assignment on Moodle.** " + (session ? "Check the suggested time below." : "Review the details below."),
+        habitLine,
+      ].filter(Boolean).join("\n\n")
+    : [
+        ripple.some(i => i.attention) ? "**A campus update affects your plans.**" : ctx.changes.length ? "**I noticed a new campus update.**" : "**A quick follow-up from Compass.**",
+        nextStep ? "**Next step:** " + nextStep : "",
+        ctx.changes.length || hasAction ? reasoning.line : "",
+        lines.filter((entry, index) => !ripple.length || index < 2 || entry.important).map(entry => entry.line).join("\n"),
+        ripple.length && lines.filter((entry, index) => index >= 2 && !entry.important).length ? "Other campus updates are included in the review." : "",
+        ripple.length ? "I checked the related commitments. You can review the impact below." : "",
+        ...followUps.map(n => n.text),
+        habitLine,
+        ...(!ripple.length ? conflicts.filter(c => c.kind !== "fee-no-plan").slice(0, 2).map(c => c.message) : []),
+        hasAction ? "Nothing is saved until you approve." : "",
+      ].filter(Boolean).join("\n\n");
   return {
     reasoning,
-    text: [
-      ripple.some(i => i.attention) ? "**A campus update affects your plans.**" : ctx.changes.length ? "**I noticed a new campus update.**" : "**A quick follow-up from Compass.**",
-      nextStep ? "**Next step:** " + nextStep : "",
-      ctx.changes.length || hasAction ? reasoning.line : "",
-      lines.filter((entry, index) => !ripple.length || index < 2 || entry.important).map(entry => entry.line).join("\n"),
-      ripple.length && lines.filter((entry, index) => index >= 2 && !entry.important).length ? "Other campus updates are included in the review." : "",
-      ripple.length ? "I checked the related commitments. You can review the impact below." : "",
-      ...followUps.map(n => n.text),
-      habitLine,
-      ...(!ripple.length ? conflicts.filter(c => c.kind !== "fee-no-plan").slice(0, 2).map(c => c.message) : []),
-      hasAction ? "Nothing is saved until you approve." : "",
-    ].filter(Boolean).join("\n\n"),
+    text,
     proposal,
   };
 }

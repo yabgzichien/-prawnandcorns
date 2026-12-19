@@ -407,6 +407,16 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Minimize proactive new-assignment card and chat message
+
+- Files: `web/src/lib/updates/types.ts`, `web/src/lib/sync/deadline-impact.ts`, `web/src/lib/sync/proactive-chat.ts`, `web/src/components/agent/AssignmentFollowThrough.tsx`, `web/src/components/agent/UpdatesCard.tsx`, `web/tests/proactive-reasoning.test.ts`, `web/tests-e2e/proactive-chat.spec.ts`, `web/tests-e2e/console-replay.spec.ts`, and this handoff.
+- Added optional `assignmentMeta` (`course`, `title`, `due`, `publishedBy`, `weight`, `otherDeadlines`) on `UpdatesProposal` and extracted `deadlineImpactCount` in `deadline-impact.ts`.
+- For a single new Moodle assignment with no conflicts, questions, or follow-ups, `proactive-chat.ts` now sends one short lead line (`New assignment on Moodle. Check the suggested time below.`) while keeping learned habit explanations and the 3-step `reasoning.steps` audit intact. All other scenarios retain their existing text.
+- Added a `compact` mode to `AssignmentFollowThrough.tsx` that renders a standalone full-width `Follow until done` / `Stop following` button without repeating the title or helper sentence.
+- Added a minimized single new-assignment layout in `UpdatesCard.tsx`: `New assignment` header (without the `Not saved` pill), course, assignment title, red due date with days left (`Due Thu 26 Nov, 23:59 (3 days left)`), highlighted `You can study at this time` box with checkbox, free-slot duration, `Edit`, and deterministic conflict resolution, standalone `Follow until done` button, collapsible `Details` (publisher, workload, source, and notice toggle), one browser-only trust line with undo, and `Approve 1 change` / `Reject all`.
+- Verified: `cd web && npm run check:copy` passed; `npm test` passed (757 tests: 754 pass, 0 fail, 3 skipped); `npm run lint` passed (0 errors); `npm run build` passed (TypeScript and 32 static pages; 3 pre-existing `xr-overlay` CSS warnings). Against `next start` on Chromium headless, 13 of 18 targeted e2e tests passed (`auto-sync`, `assignment-followup`, all 7 `campus`, `console-replay` 2/2, `proactive-chat` 1/1, and `assistant-intelligence` 320 px dark mode).
+- Not passing / unverified: 5 targeted e2e tests (`assistant-intelligence.spec.ts` lines 3 and 38; `competition-mvp.spec.ts` lines 17, 50, and 71) timed out waiting for the assistant panel without pressing `ControlOrMeta+k` (unchanged from prior suite behavior where the panel starts collapsed on those routes). Physical mobile devices, Safari, Firefox, and live Gemini round-trips were not exercised.
+
 ### 19 Dec 2026, Optimize mobile 2D and 3D campus map performance
 
 - Files: `web/src/components/map/NavigationPanel.tsx`, `web/src/components/map/CampusCanvas.tsx`, `web/src/components/map/MapView.tsx`, `web/src/components/map3d/CampusScene.tsx`, `web/src/components/map3d/atmosphere.tsx`, `web/src/components/map3d/ground.tsx`, `web/src/components/map3d/vegetation.tsx`, `web/src/app/globals.css`, `web/tests-e2e/walking-navigation.spec.ts`, and this handoff.

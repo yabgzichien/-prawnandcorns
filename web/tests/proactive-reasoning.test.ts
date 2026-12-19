@@ -59,10 +59,15 @@ test("guidance gives one next step and does not prompt for an automatic acknowle
   assert.equal(proactiveNextStep([{ type: "move_study_session" }, { type: "ask_question" }]), "Check the question below before making changes.");
 });
 
-test("a new assignment leads with a concrete next step before the tool reasoning", async () => {
+test("a single new assignment uses a minimized message and keeps details in assignmentMeta", async () => {
   const out = await deliver(["new-moodle-assignment"]);
-  const next = proactiveNextStep(out.proposal.fixes);
-  assert.ok(next);
-  assert.ok(out.text.indexOf("**Next step:** " + next) < out.text.indexOf(out.reasoning.line));
-  assert.match(out.text, /I have not changed anything yet/);
+  assert.match(out.text, /^\*\*New assignment on Moodle\.\*\* Check the suggested time below\./);
+  assert.ok(out.proposal.assignmentMeta);
+  assert.equal(out.proposal.assignmentMeta.title, "Lab 4: Flip-Flops Worksheet");
+  assert.equal(out.proposal.assignmentMeta.course, "CST1103 Digital Logic Design");
+  assert.equal(out.proposal.assignmentMeta.publishedBy, "Dr. Ooi (demo)");
+  assert.equal(out.proposal.assignmentMeta.weight, 5);
+  assert.equal(out.proposal.assignmentMeta.otherDeadlines, 3);
+  assert.deepEqual(out.reasoning.steps.map(s => s.tool), ["check_campus_systems", "detect_conflicts", "prepare_suggestions"]);
+  assert.ok(!new RegExp("[\u00b7\u2014\u2013]").test(out.text), "no middle dots or long dashes");
 });

@@ -7,7 +7,7 @@ import { ASSIGNMENT_WATCH_KEY, assignmentOutcome, parseWatches } from "@/lib/ass
 import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 
-export function AssignmentFollowThrough({ assignmentId }: { assignmentId: string }) {
+export function AssignmentFollowThrough({ assignmentId, compact = false }: { assignmentId: string; compact?: boolean }) {
   const raw = useStored(ASSIGNMENT_WATCH_KEY);
   const watches = useMemo(() => parseWatches(raw), [raw]);
   const { data, failed } = useCampus();
@@ -28,6 +28,14 @@ export function AssignmentFollowThrough({ assignmentId }: { assignmentId: string
       window.dispatchEvent(new Event("compass:scenario-changed"));
     } catch { setError("Couldn't save this follow-up in your browser."); }
   };
+  if (compact) {
+    return <div className="space-y-1.5">
+      <button type="button" className={`press btn min-h-11 w-full justify-center gap-1.5 ${watched ? "btn-plain" : "btn-tint"}`} aria-pressed={watched} onClick={changeWatch}>
+        {watched ? <><BellOff size={15} aria-hidden/> Stop following</> : <><Bell size={15} aria-hidden/> Follow until done</>}
+      </button>
+      {error && <p role="alert" className="text-xs text-red">{error}</p>}
+    </div>;
+  }
   return <div className="flex flex-col gap-1.5 border-t border-sep py-3">
     <div className="flex items-center gap-2">
       {outcome.state === "submitted" ? <CheckCircle2 size={17} className="shrink-0 text-green" aria-hidden/> : <Bell size={17} className="shrink-0 text-accent" aria-hidden/>}

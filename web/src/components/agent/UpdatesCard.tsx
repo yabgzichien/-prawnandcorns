@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, Copy, ExternalLink, Mail, Pencil, Sparkles, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, ChevronRight, Clock, Copy, ExternalLink, Mail, Pencil, Sparkles, Undo2 } from "lucide-react";
 import { extraHardBlocks } from "@/lib/intelligence";
 import { checkFix, type FixCheck } from "@/lib/updates/validate";
 import { alternativeSlots, studyClashes } from "@/lib/updates/resolve";
@@ -15,11 +15,29 @@ import { useApp } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { Pill } from "@/components/ui/kit";
 import { RippleSummary, RippleFollowThrough } from "./RippleSummary";
+import { AssignmentFollowThrough } from "./AssignmentFollowThrough";
 import { SendEmailButton, useSentMail } from "@/components/mail/SendEmail";
 import { habitSignalsFromReview, recordHabits } from "@/lib/habits";
 
 const when = (iso: string) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${dayShort(d)} ${dateShort(d)}, ${timeOf(d)}` : "invalid time"; };
 const range = (a: string, b: string) => `${when(a)} to ${timeOf(new Date(b))}`;
+const dayIndexMY = (ms: number) => Math.floor((ms + 8 * 3600_000) / 86400_000);
+function formatDaysLeft(dueIso: string, nowMs: number): string {
+  const dueMs = Date.parse(dueIso);
+  if (!Number.isFinite(dueMs)) return "";
+  const days = dayIndexMY(dueMs) - dayIndexMY(nowMs);
+  if (days < 0) return "";
+  if (days === 0) return " (due today)";
+  if (days === 1) return " (1 day left)";
+  return ` (${days} days left)`;
+}
+function formatDuration(startIso: string, endIso: string): string {
+  const mins = Math.round((Date.parse(endIso) - Date.parse(startIso)) / 60_000);
+  if (!Number.isFinite(mins) || mins <= 0) return "";
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return hrs && rem ? `${hrs} hr ${rem} min` : hrs ? `${hrs} hr` : `${rem} min`;
+}
 const isChange = (f: Fix) => f.type === "add_study_session" || f.type === "move_study_session" || f.type === "remove_study_session" || f.type === "add_reminder" || f.type === "add_calendar_event";
 const editable = (f: Fix) => f.type === "add_study_session" || f.type === "move_study_session" || f.type === "add_reminder" || f.type === "add_calendar_event";
 
@@ -118,8 +136,19 @@ export function UpdatesCard({
     });
   });
 
+  const singleNewAssignment = Boolean(
+    proposal.assignmentMeta &&
+    !historical &&
+    proposal.ripple?.length === 1 &&
+    proposal.ripple[0].kind === "deadline" &&
+    proposal.notes.length === 0 &&
+    proposal.fixes.every((f) => f.type === "add_study_session" || f.type === "acknowledge") &&
+    proposal.fixes.filter((f) => f.type === "add_study_session").length <= 1
+  );
+  const assignmentId = proposal.ripple?.find((i) => i.assignmentId)?.assignmentId;
+
   if (effectiveStatus.kind === "rejected") {
-    return <div className="rounded-2xl border border-sep bg-surface p-4"><p className="text-[0.9rem] font-medium" role="status">Rejected. Nothing was saved, and these updates are still waiting for review.</p><RippleFollowThrough impacts={proposal.ripple}/></div>;
+    return <div className="rounded-2xl border border-sep bg-surface p-4"><p className="text-[0.9rem] font-medium" role="status">Rejected. Nothing was saved, and these updates are still waiting for review.</p>{singleNewAssignment && assignmentId ? <div className="mt-3"><AssignmentFollowThrough assignmentId={assignmentId} compact /></div> : <RippleFollowThrough impacts={proposal.ripple}/>}</div>;
   }
   if (effectiveStatus.kind === "saved") {
     const canUndo = effectiveStatus.applyId > 0 && lastApply?.id === effectiveStatus.applyId;
@@ -130,7 +159,7 @@ export function UpdatesCard({
           {effectiveStatus.applyId < 0 ? `Previously approved: ${effectiveStatus.summary}` : effectiveStatus.summary}
         </p>
         {canUndo && <button onClick={() => { if (undoLastApply()) { setStatus({ kind: "review" }); onCardStateChange?.(null); } }} className="press btn btn-sm btn-tint"><Undo2 size={14} /> Undo</button>}
-      </div>{proposal.ripple?.some(i => i.kind === "booking" || i.kind === "event" || i.kind === "travel") && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-accent">Other impacts to review</summary><RippleSummary impacts={proposal.ripple.filter(i => i.kind === "booking" || i.kind === "event" || i.kind === "travel")}/></details>}<RippleFollowThrough impacts={proposal.ripple}/></div>
+      </div>{singleNewAssignment && assignmentId ? <div className="mt-3 border-t border-sep pt-3"><AssignmentFollowThrough assignmentId={assignmentId} compact /></div> : <>{proposal.ripple?.some(i => i.kind === "booking" || i.kind === "event" || i.kind === "travel") && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-accent">Other impacts to review</summary><RippleSummary impacts={proposal.ripple.filter(i => i.kind === "booking" || i.kind === "event" || i.kind === "travel")}/></details>}<RippleFollowThrough impacts={proposal.ripple}/></>}</div>
     );
   }
 
@@ -230,6 +259,121 @@ export function UpdatesCard({
       onCardStateChange?.({ status: "saved", summary: result.summary, at: new Date().toISOString() });
     } else setError(result.error);
   };
+
+  if (singleNewAssignment && proposal.assignmentMeta) {
+    const meta = proposal.assignmentMeta;
+    const studyFix = changesList[0];
+    const studyCheck = studyFix ? checks.get(studyFix.id) : undefined;
+    const studyBad = studyCheck && !studyCheck.ok ? studyCheck.error : "";
+    const studySelected = studyFix ? selected.has(studyFix.id) : false;
+    const studyConflict = Boolean(studyBad && studySelected);
+    const studyDuration = studyFix && studyFix.type === "add_study_session" ? formatDuration(studyFix.start, studyFix.end) : "";
+    const sources = [...new Set([...changesList, ...notedList].map((f) => f.source).filter(Boolean))];
+    const workloadParts = [
+      meta.weight ? `${meta.weight}% weight` : "",
+      meta.otherDeadlines ? `${meta.otherDeadlines} other ${meta.otherDeadlines === 1 ? "deadline" : "deadlines"} before then` : "",
+    ].filter(Boolean);
+
+    return (
+      <section className="overflow-hidden rounded-2xl border border-sep bg-surface shadow-[var(--shadow-sm)]" aria-label="Review proposed updates">
+        <div className="px-3.5 pt-3">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-label-2">New assignment</h3>
+        </div>
+
+        <div className="space-y-1 px-3.5 pb-3 pt-2">
+          {meta.course && <p className="text-xs font-semibold text-accent">{meta.course}</p>}
+          <p className="break-words text-[1rem] font-extrabold leading-snug tracking-tight text-label">{meta.title}</p>
+          <p className="inline-flex items-center gap-1.5 pt-0.5 text-xs font-semibold text-red">
+            <Clock size={13} className="shrink-0" aria-hidden />
+            <span>Due {when(meta.due)}{formatDaysLeft(meta.due, DEMO_NOW.getTime())}</span>
+          </p>
+        </div>
+
+        {studyFix && studyFix.type === "add_study_session" && (
+          <div className={`mx-3 space-y-2 rounded-xl border p-3 ${studyConflict ? "border-red/50 bg-red-soft/45" : "border-accent bg-accent-soft/35"}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-xs font-bold ${studyConflict ? "text-red" : "text-accent"}`}>You can study at this time</span>
+              <button
+                type="button"
+                onClick={() => setEditing(editing === studyFix.id ? null : studyFix.id)}
+                aria-expanded={editing === studyFix.id}
+                aria-label={`Edit: ${title(studyFix, studySessions)}`}
+                className="press inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-sep bg-surface-2 px-2 py-1 text-xs font-semibold text-accent"
+              >
+                <Pencil size={12} aria-hidden /> {editing === studyFix.id ? "Done" : "Edit"}
+              </button>
+            </div>
+            <label className={`flex cursor-pointer items-start gap-2.5 transition-opacity ${studySelected ? "" : "opacity-55"}`}>
+              <input
+                type="checkbox"
+                checked={studySelected}
+                onChange={() => toggle(studyFix.id)}
+                aria-label={title(studyFix, studySessions)}
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-[0.88rem] font-bold leading-snug tabular-nums text-label">{range(studyFix.start, studyFix.end)}</p>
+                <p className="mt-0.5 text-xs text-label-2">{studyConflict ? "Conflict detected." : `${studyDuration ? `${studyDuration} free slot. ` : ""}Untick to skip.`}</p>
+              </div>
+            </label>
+            {editing === studyFix.id && (
+              <div className="grid gap-2 pt-1 sm:grid-cols-2">
+                <label className="text-xs font-medium text-label-2">Start
+                  <input type="datetime-local" step={300} value={local(studyFix.start)} onChange={(e) => set(studyFix.id, { start: fromLocal(e.target.value) })} className="mt-1 block w-full min-w-0 rounded-lg border border-sep bg-surface-2 px-2 py-2 text-xs text-label" />
+                </label>
+                <label className="text-xs font-medium text-label-2">End
+                  <input type="datetime-local" step={300} value={local(studyFix.end)} onChange={(e) => set(studyFix.id, { end: fromLocal(e.target.value) })} className="mt-1 block w-full min-w-0 rounded-lg border border-sep bg-surface-2 px-2 py-2 text-xs text-label" />
+                </label>
+              </div>
+            )}
+            {studyBad && studySelected && <p className="text-xs text-red" role="alert">{studyBad}</p>}
+            {studyBad && studySelected && reviewing && <Resolution options={alternativeSlots(studyFix, plan, ctx).map((o) => ({ key: o.start, label: `Move to ${range(o.start, o.end)}`, apply: () => set(studyFix.id, { start: o.start, end: o.end }) }))} />}
+          </div>
+        )}
+
+        <div className="space-y-2 px-3.5 pb-2 pt-3">
+          {assignmentId && <AssignmentFollowThrough assignmentId={assignmentId} compact />}
+          <details className="group border-t border-sep pt-2">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 py-1 text-xs font-semibold text-label-2">
+              <ChevronRight size={14} className="shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+              Details
+            </summary>
+            <div className="mt-1.5 space-y-1.5 rounded-lg bg-surface-3 p-2.5 text-xs text-label-2">
+              {meta.publishedBy && <p><strong className="text-label">Published by:</strong> {meta.publishedBy}</p>}
+              {workloadParts.length > 0 && <p><strong className="text-label">Workload:</strong> {workloadParts.join(", ")}</p>}
+              {sources.length > 0 && <p><strong className="text-label">Source:</strong> {sources.join(", ")}</p>}
+              {notedList.length > 0 && (
+                <div className="space-y-1 border-t border-sep pt-1.5">
+                  {notedList.map((n) => (
+                    <label key={n.id} className="flex items-start gap-2">
+                      <input type="checkbox" checked={selected.has(n.id)} onChange={() => toggle(n.id)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+                      <span className="min-w-0 flex-1">{n.type === "acknowledge" ? n.summary : n.reason}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          </details>
+          {error && <p className="rounded-lg bg-red-soft px-3 py-2 text-xs text-red" role="alert">{error}</p>}
+        </div>
+
+        <div className="border-t border-sep bg-surface px-3.5 py-2.5" aria-label="Updates review actions">
+          <p className="mb-2 text-xs text-label-3">Fictional data. Saved in this browser, with undo.</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button type="button" onClick={approve} disabled={(chosen.length === 0 && answered.length === 0) || blocked.length > 0} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40">
+              <Check size={16} /> {selectedChanges > 0 ? `Approve ${selectedChanges} ${selectedChanges === 1 ? "change" : "changes"}` : "Mark reviewed"}
+            </button>
+            <button type="button" onClick={() => {
+              learn(true);
+              setStatus({ kind: "rejected" });
+              onCardStateChange?.({ status: "rejected", summary: "Rejected. Nothing was saved.", at: new Date().toISOString() });
+            }} className="press btn btn-plain min-h-11 flex-1 justify-center">Reject all</button>
+          </div>
+          {blocked.length > 0 && <p className="mt-2 text-xs text-red" role="status">Pick one of the free times Compass found, edit the time, or untick the highlighted row before approving.</p>}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="overflow-hidden rounded-2xl border border-sep bg-surface shadow-[var(--shadow-sm)]" aria-label="Review proposed updates">

@@ -40,6 +40,15 @@ export type UpdatesProposal = {
   /** Notes that are not fixes, for example "Moodle was unavailable at the last sync". */
   notes: string[];
   ripple?: RippleImpact[];
+  /** Compact metadata shown inside Details on a single new-assignment card. */
+  assignmentMeta?: {
+    course: string;
+    title: string;
+    due: string;
+    publishedBy?: string;
+    weight?: number;
+    otherDeadlines?: number;
+  };
 };
 
 export const EMPTY_PLAN: PlanState = { studySessions: [], reminders: [], personalEvents: [] };

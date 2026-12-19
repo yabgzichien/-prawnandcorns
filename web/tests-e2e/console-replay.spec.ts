@@ -17,9 +17,13 @@ test("a console reset while Compass is closed delivers the same assignment again
   await expect.poll(async () => (await first.boundingBox())?.y).toBeGreaterThanOrEqual(header!.y + header!.height);
   await first.getByRole("button", { name: "Review with Compass", exact: true }).click();
   const reply = page.locator("[data-agent-response]").last();
-  await expect(reply).toContainText("Dr. Ooi (demo) published a new assignment: Lab 4: Flip-Flops Worksheet");
-  await expect(reply).toContainText("Weight: 5%");
-  await expect(reply).toContainText("3 other unfinished deadlines due by then");
+  await expect(reply).toContainText("Lab 4: Flip-Flops Worksheet");
+  await expect(reply).toContainText("CST1103 Digital Logic Design");
+  await expect(reply).toContainText("Due Thu 26 Nov, 23:59 (3 days left)");
+  await reply.locator("summary", { hasText: "Details" }).click();
+  await expect(reply).toContainText("Dr. Ooi (demo)");
+  await expect(reply).toContainText("5% weight");
+  await expect(reply).toContainText("3 other deadlines before then");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("compass:proactive-chat-delivered:v1"))).toContain("chg:");
   await page.close();
   await demo.getByRole("button", { name: "Reset scenario", exact: true }).click();
