@@ -575,7 +575,7 @@ test("voice call minimizes to corner pill on map directions and books a library 
     await page.screenshot({ path: testInfo.outputPath("proposal-" + width + ".png") });
   }
   await page.screenshot({ path: testInfo.outputPath("proposal.png") });
-  reply("directions", "dir-test", "确定。");
+  reply("directions", "dir-test", "确 定");
   await expect.poll(() => responses.directions?.minimizedInCorner).toBe(true);
   expect(responses.directions.feedback).toMatch(/A3.*to .*A1.*Head /);
   await expect(dialog).toHaveAttribute("data-minimized", "true");

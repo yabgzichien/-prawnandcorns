@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Spoken Chinese confirmation on production
+
+- After PR #46 the live service transcribed a synthetic Mandarin confirmation as two space-separated Han characters. The app correctly left the map closed for an unrecognised response. Normalise spaces between Han characters in web/src/lib/live-protocol.ts while keeping the whole-response allowlist and all proposal checks. Added real transcription examples and negative tests in web/tests/live-protocol.test.ts and web/tests-e2e/live-conversation.spec.ts.
+- The new regression failed before the change and passed after it. Local build and 760 unit tests passed, 3 provider tests skipped. Production on 0708d30 returned live schedule and assignment tool results, a hybrid handbook match, a safe Wi-Fi response, all three campus updates, alternative rooms and an unsubmitted editable club form. A separate browser received the phone-control assignment trigger. English confirmation had one missing transcript in rehearsal. Recheck both languages after deployment. No physical microphone or phone used.
+
+
 ### 19 Dec 2026, Desktop demo release checks
 
 - Merged the CST student ID update from main and aligned docs/LIVE_DEMO_REHEARSAL.md. Preserved both sets of change notes. Updated desktop-voice-recovery, voice-dictation and onboarding browser tests to open the assistant, check the current named greeting and preserve draft, permission, keyboard and reset assertions.

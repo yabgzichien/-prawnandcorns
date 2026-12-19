@@ -74,6 +74,6 @@ test("visual amplitude remains bounded and quiet for silence", () => {
 });
 
 test("spoken approval accepts standalone replies only", () => {
-  for (const text of ["确定。", "確認", "好的！", "Yes, please.", "go ahead"]) assert.ok(isSpokenApproval(text));
-  for (const text of ["", "yes?", "yes but change the room", "不要", "不确定", "确定吗", "no", "yes no"]) assert.equal(isSpokenApproval(text), false);
+  for (const text of ["确定。", "确 定", "確 定。", "确 认", "沒 問 題", "Yes,  please.", "確認", "好的！", "Yes, please.", "go ahead"]) assert.ok(isSpokenApproval(text));
+  for (const text of ["", "yes?", "yes but change the room", "不要", "不确定", "不 确 定", "确 定 吗", "确 定？", "确定吗", "no", "yes no"]) assert.equal(isSpokenApproval(text), false);
 });
