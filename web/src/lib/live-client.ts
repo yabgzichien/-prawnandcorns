@@ -1,3 +1,4 @@
+import { repeatsRoomSwap } from "./library/live";
 import { modelJSON } from "./security/external.ts";
 import type { RoomOption } from "./library/search";
 import type { LivePreferences } from "./agent-profile";
@@ -38,7 +39,7 @@ export class LiveClient {
   private interrupted = false;
   private messages = Promise.resolve();
   private turn = 0;
-  private activeOffer?: { id: string; turn: number; tool: string; summary: string };
+  private activeOffer?: { id: string; turn: number; tool: string; summary: string; repeated?: boolean };
   private get offer() { return this.activeOffer; }
   private set offer(next: typeof this.activeOffer) {
     this.activeOffer = next;
@@ -222,7 +223,13 @@ export class LiveClient {
 
   private commitTurn() {
     this.turn++;
-    if (this.offer && (!this.assistant.trim() || this.offer.turn !== this.turn)) this.offer = undefined;
+    const pending = this.offer;
+    if (pending && !pending.repeated && !this.interrupted && pending.turn === this.turn - 1 &&
+        repeatsRoomSwap(pending.summary, this.user, this.assistant)) {
+      this.offer = { ...pending, turn: this.turn, repeated: true };
+    } else if (pending && (!this.assistant.trim() || pending.turn !== this.turn)) {
+      this.offer = undefined;
+    }
     if (this.user.trim() && this.assistant.trim()) this.callbacks.onTurn({ user: this.user.trim(), assistant: this.assistant.trim(), interrupted: this.interrupted });
     this.user = "";
     this.assistant = "";

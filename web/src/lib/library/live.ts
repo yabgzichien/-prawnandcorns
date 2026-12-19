@@ -49,3 +49,20 @@ export async function roomChange(text: string, bookings: readonly LibraryBooking
   if (!option) return { answer: (target ?? "Another matching room") + " is unavailable at that time." + unchanged };
   return { original, option, answer: "Switch the local demo booking from " + current + " to " + option.roomId + " at the same time?" };
 }
+
+// A model may repeat a question without calling a tool. Only a generic
+// room-change restatement and an explicit question about the same swap qualify.
+export function repeatsRoomSwap(summary: string, user: string, assistant: string, now = new Date()) {
+  const swap = summary.match(/^Switch the local demo booking from (\w+) on ([\d-]+) from (\d\d):00 to (\d\d):00 to (\w+) at the same time\?$/);
+  if (!swap || !isRoomChange(user) || !/\b(another|different)\s+(classroom|room)\b/i.test(user)) return false;
+  if (/\d|\b(no|not|don't|later|earlier|instead|except|if|unless|morning|afternoon|evening)\b/i.test(user) || parseRelativeDate(user, now, {includeLaterAsToday:false})) return false;
+  const [, from, date, start, end, to] = swap;
+  const question = assistant.toLowerCase().replace(/([nsew])\s+(?=\d{3})/g, "$1").replace(/\broom\s+/g, "").replace(/\./g, "").trim();
+  const match = question.match(/^(?:right,? |okay,? |so,? )?(?:should i|shall i|would you like (?:me )?to|do you want (?:me )?to|want to) (?:switch|change|move|swap) (?:your booking )?(?:from )?(\w+) to (\w+)(.*?)\?$/);
+  if (!match || match[1].toUpperCase() !== from || match[2].toUpperCase() !== to) return false;
+  const [, tomorrow] = bookableDates(now);
+  const day = date === tomorrow ? " tomorrow" : "";
+  const hour = (h: string) => String(+h % 12 || 12) + (+h < 12 ? " am" : " pm");
+  const tail = match[3].replace(/:00/g, "").replace(/(\d)(am|pm)/g, "$1 $2");
+  return ["", day].some(d => ["", " at the same time", " at " + hour(start), " from " + hour(start) + " to " + hour(end)].some(t => tail === d + t));
+}
