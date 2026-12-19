@@ -737,9 +737,11 @@ test("Live shows a fitted A3 to LY3 route and guides each walking step", async (
   await expect(dot).toBeVisible();
   await page.getByRole("button", { name: "Walking steps" }).click();
   await expect(dot).toBeHidden();
-  send({ toolCall: { functionCalls: [{ id: "reverse", name: "show_walking_route", args: { from: "LY3", to: "A3" } }] } });
+  send({ toolCall: { functionCalls: [{ id: "reverse", name: "show_walking_route", args: { from: "LY tree", to: "A 三" } }] } });
   await expect.poll(() => responses.reverse?.feedback).toMatch(/LY3.*A3.*359 m/i);
   await expect(page.locator("[data-live-destination]")).toHaveAttribute("data-live-destination", /A3/);
+  send({ toolCall: { functionCalls: [{ id: "misheard", name: "show_walking_route", args: { from: "V6", to: "V1" } }] } });
+  await expect.poll(() => responses.misheard?.feedback).toMatch(/D6.*B1/i);
 });
 
 test("voice call minimizes to corner pill on map directions and books a library room by voice", async ({ page }, testInfo) => {

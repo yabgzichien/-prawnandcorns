@@ -203,3 +203,20 @@ test("spoken route stops resolve directory codes without guessing ambiguous or m
     assert.equal(resolveSpokenStop(value), null);
   }
 });
+
+test("Live accepts a single spoken building code and rejects uncertain endpoints", () => {
+  for (const [building, names] of Object.entries({
+    LY3: ["LY tree", "L Y tree cafeteria", "el why tree", "LY 3", "L Y three", "el why three", "L why 3", "LY三", "L.Y. 3", "L Y three cafeteria"],
+    CANTEEN: ["V6", "V six", "vee six canteen", "D six", "dee six", "D六", "D-6", "D six canteen"],
+    A3: ["A three", "block A 三", "ay three"],
+    B1: ["V1", "V one", "vee one", "B one", "bee one", "B一"],
+    LY9: ["L Y nine"],
+    D4: ["D four"],
+  })) {
+    for (const name of names) assert.equal(resolveSpokenStop(name)?.stop.building, building, name);
+  }
+  for (const name of ["D1", "D one"] as const) assert.equal(resolveSpokenStop(name)?.stop.building, "D1", name);
+  for (const name of ["tree", "V3", "V10", "V1 cafeteria", "V6 or V1", "why three", "LY ten", "A six", "B two", "D seven", "LY three D six", "A three 601", "D six cafeteria LY3", "be one", "A three cafeteria"]) {
+    assert.equal(resolveSpokenStop(name), null, name);
+  }
+});
