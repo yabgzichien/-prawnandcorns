@@ -201,8 +201,12 @@ export class LiveClient {
         // Only review a lapsed offer. Its first reply can never execute it.
         const review = call.name === "confirm_campus_action" && !offer && !this.interrupted &&
           this.reviewableOfferId !== undefined && this.reviewableOfferId === call.args?.actionId;
-        this.reviewableOfferId = undefined;
-        this.offer = undefined;
+        // The clock is a read-only helper Gemini may call during confirmation.
+        // Leave the original turn, id, interruption and cancellation checks intact.
+        if (call.name !== "get_malaysia_clock") {
+          this.reviewableOfferId = undefined;
+          this.offer = undefined;
+        }
         try {
           if (call.name === "end_call") {
             this.hangup = { id: call.id, turnComplete: false };
@@ -212,8 +216,10 @@ export class LiveClient {
             await new Promise(resolve => setTimeout(resolve, 450));
             if (signal.aborted) continue;
             const decide = /demo (?:library room|booking from)/i.test(offer?.summary ?? "") ? roomDecision : spokenDecision;
-            const decision = decide(this.user, call.args);
-            if (!offer || offer.turn !== turn || this.turn !== turn || offer.id !== call.args?.actionId ||
+            // A misquoted ID cannot approve or decline any queued action.
+            const matches = offer?.id === call.args?.actionId;
+            const decision = matches ? decide(this.user, call.args) : "unclear";
+            if (!offer || offer.turn !== turn || this.turn !== turn ||
               this.interrupted || this.offer || this.cancelledTools.has(offer.tool)) {
               response = { ok: false, error: "This proposal is no longer active. Nothing changed." };
             } else if (decision === "decline") {
@@ -222,7 +228,8 @@ export class LiveClient {
             } else if (decision !== "approve") {
               this.offer = { ...offer, turn: turn + 1, tool: call.id };
               response = {
-                ok: false, feedback: "Nothing changed. Please clarify your choice.",
+                ok: false, feedback: matches ? "Nothing changed. Please clarify your choice."
+                  : "Nothing changed. Read this proposal back with any conflict and ask for fresh confirmation.",
                 pendingAction: { actionId: offer.id, summary: offer.summary },
               };
             } else {

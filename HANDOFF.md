@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Real Gemini Live confirmation follow-up after PR 68
+
+- Real production calls using the ten synthesized English inputs exposed incomplete speech, a clock lookup clearing the study proposal, and a misquoted booking action ID. One production call saved only the room, another saved neither. Production is not verified for both saves together on fcc7c0f.
+- In live-client.ts, a read-only clock lookup leaves the current turn intact. A mismatched ID cannot execute or reject a proposal and requires fresh confirmation. AgentPanel.tsx and live-tasks.ts use short call-local references for study plans, rooms and search options. live-protocol.ts accepts complete yes/yeah okay variants and rejects question marks for approval. Updated live-protocol.test.ts, live-tasks.test.ts and live-conversation.spec.ts.
+- Copy, lint (9 existing warnings), production build (existing CSS warnings), 825 unit tests (3 skipped), and 5 focused Chromium replays passed. The local development server with real Gemini 3.1 Flash Live Preview received all ten spoken inputs in one call. After reload, two slide sessions totaling 180 minutes and a single two-person N201 booking on Monday at 17:00 remained. The booking overlapped ENG1101 and the caller confirmed after the warning. See Competition/voice-evidence/real-67/1797701261608. No hardware microphone or full browser suite. Release authorized for the tested patch on fcc7c0f. Verify the production alias with a new Gemini Live call after deployment.
+
 ### 20 Dec 2026, Recover a repeated Live question without assuming consent
 
 - Real Gemini Live with synthesized microphone audio on the previous release produced a repeated word in the save instruction and a spoken booking question without a matching review call. Both failed in deterministic replays before this patch.

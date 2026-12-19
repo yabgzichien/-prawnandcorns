@@ -76,6 +76,12 @@ function eventState(a: Args, previous?: EventState): EventState | string {
 
 /** Session-local references. The model can select candidates, never execute them here. */
 export class LiveTasks {
+  // Short, distinct references for speech tools. Never recycle one in this call.
+  private sequence = 0;
+  nextReference(kind: "option" | "action") {
+    return kind + "-" + ++this.sequence;
+  }
+
   private drafts = new Map<string, EventState & { card: AgentCard }>();
   private options = new Map<string, { option: RoomOption; card: RoomCard }>();
   private cancellable = new Set<string>();
@@ -158,7 +164,7 @@ export class LiveTasks {
   rememberRooms(card: RoomCard, slots: number[] = []) {
     this.options.clear();
     const availableRooms = card.options.map(option => {
-      const optionId = crypto.randomUUID();
+      const optionId = this.nextReference("option");
       const room = LIBRARY_ROOM_BY_ID[option.roomId];
       const alternative = card.alternatives || (slots.length > 0 && !slots.includes(option.slot));
       this.options.set(optionId, { option, card: { ...card, alternatives: alternative } });
