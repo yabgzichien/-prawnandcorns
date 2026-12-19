@@ -46,7 +46,7 @@ for (const width of [1280, 390]) test("Live replays all eleven room and Malaysia
     Object.defineProperty(window, "AudioContext", { value: FakeContext, configurable: true });
     Object.defineProperty(window, "AudioWorkletNode", { value: FakeWorklet, configurable: true });
   });
-  let send: (frame: object) => void;
+  let send: (frame: object) => void = () => { throw Error("Live socket has not connected"); };
   await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
     send = frame => ws.send(JSON.stringify(frame));
     ws.onMessage(raw => {
