@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Desktop demo release checks
+
+- Merged the CST student ID update from main and aligned docs/LIVE_DEMO_REHEARSAL.md. Preserved both sets of change notes. Updated desktop-voice-recovery, voice-dictation and onboarding browser tests to open the assistant, check the current named greeting and preserve draft, permission, keyboard and reset assertions.
+- The app built with existing CSS warnings. Copy check passed, 760 unit tests passed with 3 provider skips and lint reported 9 warnings, no errors. Full Chromium ran 47 focused cases. The 5 failures were outdated locators or greeting expectations and passed after correction. Real voice and phone integration require the production rehearsal.
+
+
 ### 19 Dec 2026, Projected desktop call and answer readability
 
 - Changed globals.css, LiveConversation, AgentPanel, SourcesCard, voiceAction, live-client and live-protocol. Desktop uses larger captions beside the mascot. The live client signals when a spoken reply is valid. The chat review link names the hangup. The minimized call clears the composer. The unavailable state avoids a false greeting.
@@ -419,7 +425,7 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 - Updated AgentPanel, voiceAction, live-protocol, agent, gemini-tools, knowledge scope/search/offline, library search, event request parsing and navigation route parsing. Preserve public source details, room maintenance warnings, named organisers, route endpoints and combined schedule queries. Read walking steps after approval. See docs/LIVE_DEMO_REHEARSAL.md and docs/ux/DECISIONS.md.
 - Updated knowledge-core and live-conversation tests, added live-demo unit and browser specs. Production build passed with existing CSS warnings. Unit suite passed 760, skipped 3 opt-in provider tests. Full Chromium exercised 9 distinct passing flows including onboarding, updates in two tabs, two public information prompts, booking alternatives, editable ECA form, combined questions, map and 3D, mock Live confirmation, and mock dictation. Phone linking skipped without configuration. Use the proactive message when chat is open and the banner when closed.
-- Local only. No live provider audio, arbitrary email extraction, remote vector database, phone or field navigation verification. The WhatsApp script was used for scenarios only.
+- Local only. No live provider audio, arbitrary email extraction, remote vector database, phone or field navigation verification. The supplied script was used for scenarios only.
 
 
 ### 19 Dec 2026, Library receipt during a call
