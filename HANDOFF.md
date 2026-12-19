@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Trace walking steps in a fitted route overview
+
+- MapView and CampusCanvas now fit each axis of the available map independently and reserve space for the destination. NavigationPanel uses the unrounded legs from navigation/route to time a silent 2D preview on the actual path. The steps highlight in sequence. Overview and collapsing the list stop playback. GPS, road previews and reduced motion do not simulate movement.
+- Updated agent, live-protocol and voiceScreen for LY walking requests and replay through the same view controls. Added a mock Live test in live-conversation.spec for the 359 m A3 to LY3 cafeteria route, checking fit, step changes, endpoint alignment, replay and dismissal.
+- npm test passed 771 with 3 skipped, including copy checks. Full Chromium with mocked Live tools showed a 50 m scale at 1440 x 900. The first video run was interrupted during WebM encoding. Kept the MP4 from the browser trace and reran without video. All four targeted Playwright tests passed, including reduced motion and mobile layout. TypeScript and ESLint on touched files passed. No production deployment, remote model, physical GPS or Safari checks.
+
 ### 19 Dec 2026, Integrate campus status, guided recovery and parallel workspace changes
 
 - Integrated parallel web changes in an isolated release copy. AgentPanel, academic-answer, sync-read and CampusProvider use the current simulated snapshot for class changes and coursework. Compass distinguishes device progress from a submission and offers reminders, deferred connections and recovery without claiming official access.
