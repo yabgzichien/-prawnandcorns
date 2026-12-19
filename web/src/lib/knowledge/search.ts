@@ -1,3 +1,4 @@
+import { privateLookup } from "./scope.ts";
 import { bm25, termCounts, type TermCounts } from "./bm25.ts";
 import { coverageOf } from "./coverage.ts";
 import { fuse } from "./fuse.ts";
@@ -74,6 +75,9 @@ export function loadIndex(index: KnowledgeIndex): PreparedIndex {
 
 export async function searchKnowledge(query: string, index: PreparedIndex, deps: SearchDeps = {}): Promise<SearchResponse> {
   const q = query.slice(0, 300);
+  const restricted = privateLookup(q);
+  if (restricted) return { mode: "keyword", coverage: "none", results: [], timings: { keywordMs: 0 },
+    ...(restricted === "wifi" ? { suggestedOffice: "it" } : {}) };
   const now = deps.now ?? Date.now;
 
   // Start the vector call first so it runs while the keyword search does.
@@ -81,7 +85,9 @@ export async function searchKnowledge(query: string, index: PreparedIndex, deps:
   const vectorCall = deps.vector && new Promise<VectorHit[]>((resolve) => resolve(deps.vector!(q, index.version)));
 
   const k0 = performance.now();
-  const keyword = bm25(tokenize(q), index.counts, index.df, index.n, index.avgLen, 20);
+  // In exam rules the handbook calls the hall an examination room and uses "brought".
+  const terms = q.replace(/\bexam(?:ination)? (hall|venue)\b/gi, "examination room");
+  const keyword = bm25(tokenize(/\bexamination room\b/i.test(terms) ? terms.replace(/\bbring\b/gi, "brought") : terms), index.counts, index.df, index.n, index.avgLen, 20);
   const keywordMs = performance.now() - k0;
 
   let vector: VectorHit[] = [];
@@ -103,6 +109,14 @@ export async function searchKnowledge(query: string, index: PreparedIndex, deps:
   // The passage covering most of the question decides coverage, not the one with the highest raw score.
   const coverage = coverageOf([...keyword].sort((a, b) => b.share - a.share)[0], vector.length ? Math.max(...vector.map((h) => h.similarity)) : undefined);
   const ids = mode === "hybrid" ? fuse([keyword.map((r) => r.id), [...vector].sort((a, b) => b.similarity - a.similarity).map((h) => h.id)]) : keyword.map((r) => r.id);
+  // Alex is an undergraduate. An MBA rule is not interchangeable with an undergraduate rule.
+  if (/\bdefer(?:ment)?\b/i.test(q) && !/\b(mba|postgraduate|foundation|master|phd)\b/i.test(q)) {
+    const match = ids.findIndex(id => {
+      const chunk = index.chunks.get(id);
+      return chunk?.docId === "handbook-ug-2026" && /deferment of study/i.test(chunk.section);
+    });
+    if (match > 0) ids.unshift(...ids.splice(match, 1));
+  }
   // Under none the top keyword hit is a stray word match, so its page's office would be a guess.
   const topDoc = coverage !== "none" && keyword[0] ? index.docs.get(index.chunks.get(keyword[0].id)!.docId) : undefined;
   const suggestedOffice = topDoc?.office || OFFICE_WORDS.find(([re]) => re.test(q))?.[1];

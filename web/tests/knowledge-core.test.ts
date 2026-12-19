@@ -144,7 +144,7 @@ test("an out-of-scope question returns no results, with an office only when the 
   const wifi = await searchKnowledge("what is the wifi password", index, fixed);
   assert.equal(wifi.coverage, "none");
   assert.deepEqual(wifi.results, []);
-  assert.equal(wifi.suggestedOffice, undefined);
+  assert.equal(wifi.suggestedOffice, "it");
   const exam = await searchKnowledge("when is the exam", index, fixed);
   assert.equal(exam.coverage, "none");
   assert.equal(exam.suggestedOffice, "exam");

@@ -15,6 +15,10 @@ import {
 } from "lucide-react";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
+import { handbookQuestion } from "@/lib/knowledge/scope";
+import { walkingEndpoints } from "@/lib/navigation/route";
+import { parseRoomRequest } from "@/lib/library/search";
+import { isSyncReviewPrompt } from "@/lib/sync/review";
 import { isDueTodayQuery } from "@/lib/calendar/due-today";
 import { isEventStatusQuestion } from "@/lib/events/request";
 import { chatDeadlineNudge } from "@/lib/calendar/chat-deadline";
@@ -52,8 +56,10 @@ import { dismissAction, parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sy
 import type { Notification } from "@/lib/notifications";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
-import { fetchLibraryDay } from "@/lib/library/client";
-import { isDate, SLOTS } from "@/lib/library/policy";
+import { prepareVoiceAction, type VoiceAction } from "./voiceAction";
+import { useSentMail } from "@/components/mail/SendEmail";
+import { useAgentSources } from "./useAgentSources";
+import { SLOTS } from "@/lib/library/policy";
 import { LIBRARY_ROOM_BY_ID } from "@/lib/library/rooms";
 import { Sheet } from "@/components/ui/Sheet";
 import { SPRING, SPRING_FAST, useMediaQuery, useStudentName } from "@/lib/hooks";
@@ -88,6 +94,12 @@ import { sanitizeBookings, sanitizeCancelledBookings } from "@/lib/library/polic
 import { appendTranscript, createAudioRecorderSession, supportsAudioRecording, type DictationSession } from "@/lib/voice-dictation";
 
 type DictationState = "idle" | "starting" | "listening" | "stopping";
+
+function needsCampusLookup(text: string) {
+  if (handbookQuestion(text) || walkingEndpoints(text)) return true;
+  const room = parseRoomRequest(text);
+  return Boolean(room.isRoomRequest && room.roomId);
+}
 
 const noSpeechSubscription = () => () => {};
 const browserHasAudioRecording = () => supportsAudioRecording(window);
@@ -132,7 +144,7 @@ function rich(text: string): ReactNode {
 }
 
 function AgentText({ value }: { value: string }) {
-  return <div className="max-w-[66ch] space-y-3 break-words text-[0.97rem] leading-relaxed">
+  return <div className="max-w-[66ch] space-y-3 break-words text-base lg:text-lg leading-relaxed">
     {parseAgentText(value).map((block, i) => {
       if (block.kind === "heading") return <h3 key={i} className="pt-2 text-base font-semibold first:pt-0">{rich(block.text)}</h3>;
       if (block.kind === "list") return <ul key={i} className="list-outside list-disc space-y-1.5 pl-5">
@@ -149,10 +161,19 @@ type ToolPageState = { section: HubSection; conversationId: string; taskId?: str
 
 export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolean; followUps?: readonly Notification[] }) {
   const { first: studentFirst } = useStudentName();
+  const app = useApp();
+  const mail = useSentMail();
+  const latestMail = useRef(mail);
+  useEffect(() => { latestMail.current = mail; }, [mail]);
+  const latestApp = useRef(app);
+  useEffect(() => { latestApp.current = app; }, [app]);
+  const voiceSources = useAgentSources();
+  const voiceAction = useRef<{ actionId: string; action: VoiceAction } | null>(null);
+  const voiceSaved = useRef(new Map<AgentCard, CardResolutionState>());
   const {
-    hydrated, agentOpen, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
-    personalEvents, bookings, cancelledBookings, bookLibraryRoom, eventApplications, goals, preferences, setWidgets, showToast, saveEntry,
-  } = useApp();
+    hydrated, agentOpen, openAgent, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
+    personalEvents, bookings, cancelledBookings, eventApplications, goals, preferences, setWidgets, showToast, saveEntry,
+  } = app;
   const eventDecisions = useDecisions();
   const campus = useCampus();
   const desktop = useMediaQuery("(min-width: 1024px)");
@@ -795,10 +816,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const repairTask = workspace?.kind === "aska" && isRepairEditRequest(text) ? workspace : null;
     const paymentAction = workspace?.kind === "finance" && /^(?:please\s+)?(?:pay|make (?:a |the )?payment|submit payment|confirm payment|transfer)\b/i.test(text);
     const contextReply = workspaceContextReply(workspace, targetConv.id, text, { ...campus.data, submitted });
-    const guidedRequest = !reply && !contextReply && !repairTask && !paymentAction && !mailTask && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
+    const lookup = !reply && !attachFile && !modelContinuation && needsCampusLookup(text);
+    const guidedRequest = !lookup && !isSyncReviewPrompt(text) && !reply && !contextReply && !repairTask && !paymentAction && !mailTask && !attachFile && !guidedCompletion && !modelContinuation ? prepareGuidedCommunication(text) : null;
     const eventListing = !reply && !attachFile && !modelContinuation && (isUpcomingCampusEventsQuery(text) || isEventStatusQuestion(text));
     const dueToday = !reply && !attachFile && !modelContinuation && isDueTodayQuery(text);
-    const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion || eventListing || dueToday);
+    const localGuided = Boolean(contextReply || repairTask || paymentAction || mailTask || guidedRequest || guidedCompletion || lookup || eventListing || dueToday);
     const effectiveMode = mailTask && hasMailTaskConsent(mailTask.id) && geminiConfigured === "ready" && mode === "gemini" ? "gemini" : localGuided ? "demo" : forcedMode ?? (mode === "gemini" && geminiConfigured === "ready" ? "gemini" : "demo");
 
     let liveBookings = ctxRef.current.library?.bookings ?? [];
@@ -1028,7 +1050,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             streamedCards.push(card);
             patchCurrentAgent(m => ({ ...m, text: streamedText, cards: [card], done: true }));
           }
-        } else if (eventListing || dueToday || (!reply && !attachFile && /\b(road ?block|road closure|construction|detour)\b/i.test(text))) {
+        } else if (lookup || eventListing || dueToday || (!reply && !attachFile && /\b(road ?block|road closure|construction|detour)\b/i.test(text))) {
           await consume(runAgent(text, { ...ctx, intentOverride: undefined }, ac.signal));
         } else if (resolution.intentOverride === "clarify" && !modelContinuation && !reply && !socialEligible) {
           await consume(runAgent(contextualPrompt, { ...ctx, attachment }, ac.signal));
@@ -1269,11 +1291,16 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [agentOpen, agentSeed, run]);
 
   useEffect(() => {
+    // Keep the call mounted when switching between inline and desktop chat.
+    if (inline && liveConversationId) {
+      if (!agentOpen) openAgent();
+      return;
+    }
     if (inline && agentOpen) {
       messageInput.current?.focus();
       closeAgent();
     }
-  }, [inline, agentOpen, closeAgent]);
+  }, [inline, agentOpen, closeAgent, liveConversationId, openAgent]);
 
   const chatEmpty = msgs.length === 0;
   // Scroll to the end, but never past the start of the newest reply: following a long
@@ -1609,6 +1636,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat]);
 
   const resetVoiceArtifacts = useCallback(() => {
+    voiceAction.current = null;
+    voiceSaved.current = new Map();
     voiceArtifactsRef.current = { pending: { cards: [], tools: [] }, byTurn: [] };
     setVoiceCardCount(0);
     setVoiceMinimized(false);
@@ -1625,6 +1654,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const current = activeConvRef.current;
     const voiceCtx: AgentContext = {
       ...ctxRef.current,
+      library: { bookings: latestApp.current.bookings, cancelledBookings: latestApp.current.cancelledBookings, events: getTriggeredEvents() },
       memory: current.memory,
       memoryScope: { conversationId: current.id, temporary: Boolean(current.temporary) },
     };
@@ -1646,11 +1676,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
             setWidgets(ev.card.after);
             setVoiceMinimized(true);
           }
-          if (ev.card.kind === "room" && ev.card.navigate) {
-            const dest = ev.card.room.code || ev.card.place.id;
-            openToolRef.current?.("map", dest, undefined, { to: dest, from: ev.card.from });
-            setVoiceMinimized(true);
-          }
         } else if (ev.type === "tool") {
           const row: ChatToolRow = { id: ev.id, tool: ev.tool, input: ev.input, status: ev.status, output: ev.output, elapsedMs: ev.elapsedMs };
           tools = tools.some(t => t.id === ev.id)
@@ -1660,7 +1685,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       }
       return { text, cards, tools };
     };
-    const useGemini = mode === "gemini" && geminiConfigured === "ready";
+    const useGemini = mode === "gemini" && geminiConfigured === "ready" && !needsCampusLookup(request);
     try {
       return await collect(
         useGemini
@@ -1673,7 +1698,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
   }, [agentProfile.name, geminiConfigured, mode, model, setWidgets, studentFirst]);
 
-  const applyVoiceResult = useCallback((result: { text: string; cards: AgentCard[]; tools: ChatToolRow[] }) => {
+  const applyVoiceResult = useCallback((result: { text: string; cards: AgentCard[]; tools: ChatToolRow[] }, request = "") => {
     const guidedCard = result.cards.find((c): c is Extract<AgentCard, { kind: "guided-questions" }> => c.kind === "guided-questions");
     const guided = guidedCard && typeof guidedCard.request?.original === "string" ? prepareGuidedCommunication(guidedCard.request.original) : null;
     const modelCard = result.cards.find((c): c is Extract<AgentCard, { kind: "model-questions" }> => c.kind === "model-questions");
@@ -1709,52 +1734,53 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       slot: o.slot,
       time: SLOTS[o.slot] ? `${SLOTS[o.slot].start} to ${SLOTS[o.slot].end}` : "",
     }));
-    const openedMap = actionCards.some(c => c.kind === "room" && c.navigate);
+    const actionId = crypto.randomUUID();
+    const candidates = actionCards.map(card => prepareVoiceAction(card, voiceSources, actionId, request)).filter(a => a !== null);
+    const action = candidates.length === 1 ? candidates[0] : null;
+    voiceAction.current = action ? { actionId, action } : null;
+    if (action) setVoiceMinimized(false);
+    const search = actionCards.find(c => c.kind === "sources")?.search;
     return {
-      source: "fictional_demo",
-      answer: result.text.slice(0, 2000),
+      source: search ? "public_xmum_pages" : "fictional_demo",
+      ...(search && { coverage: search.coverage, suggestedOffice: search.suggestedOffice,
+        citations: search.results.map(({ title, fetchedOn }) => ({ title, fetchedOn })) }),
+      answer: action ? action.summary : result.text.slice(0, 2000),
       cardsPrepared: actionCards.map(c => c.kind),
       ...(availableRooms?.length ? { availableRooms } : {}),
-      ...(openedMap ? { minimizedInCorner: true } : {}),
-      requiresConfirmationInChat: actionCards.length > 0 && !openedMap,
+      ...(action ? { pendingAction: { actionId, summary: action.summary } } : {}),
+      requiresConfirmationInChat: !action && actionCards.some(c => ["rooms", "plan-entry", "updates", "study-plan", "goal-plan", "preference", "event-fit", "what-if", "day-off", "leave", "email", "aska", "event"].includes(c.kind)),
     };
-  }, []);
+  }, [voiceSources]);
 
   const handleVoiceTool = useCallback(async (name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<object> => {
-    if (name === "get_demo_timetable" || name === "get_demo_assignments") {
-      return readVoiceCampusTool(name, ctxRef.current);
-    }
-    if (name === "book_demo_library_room") {
-      const roomId = typeof args?.roomId === "string" ? args.roomId.trim() : "";
-      const date = typeof args?.date === "string" ? args.date.trim() : "";
-      const slot = typeof args?.slot === "number" && Number.isInteger(args.slot) ? args.slot : -1;
-      if (!roomId || !isDate(date) || slot < 0 || slot >= SLOTS.length) {
-        return { ok: false, error: "Provide a valid roomId, YYYY-MM-DD date, and time slot index from availableRooms." };
+    const pending = voiceAction.current;
+    voiceAction.current = null;
+    if (name === "confirm_campus_action") {
+      if (!pending || pending.actionId !== args?.actionId || signal?.aborted) {
+        return { ok: false, error: "This proposal is no longer active. Nothing changed." };
       }
-      try {
-        const day = await fetchLibraryDay(date, getTriggeredEvents());
-        if (signal?.aborted) return { ok: false, error: "Voice request cancelled." };
-        const room = day.rooms.find(r => r.id.toLowerCase() === roomId.toLowerCase());
-        if (!room) return { ok: false, error: `Library room ${roomId} was not found.` };
-        if (room.slots[slot]?.status !== "available") {
-          return { ok: false, error: `${room.id} at ${SLOTS[slot].start} to ${SLOTS[slot].end} is no longer available.` };
-        }
-        const booked = bookLibraryRoom(room.id, date, slot);
-        if (!booked.ok) return { ok: false, error: booked.error };
-        return {
-          ok: true,
-          source: "fictional_demo",
-          savedInBrowser: true,
-          roomId: room.id,
-          roomName: LIBRARY_ROOM_BY_ID[room.id]?.name ?? room.id,
-          date,
-          slot,
-          time: `${SLOTS[slot].start} to ${SLOTS[slot].end}`,
-          note: "Booked in this browser with Undo available.",
-        };
-      } catch {
-        return { ok: false, error: "The library booking system did not answer. Try again in a moment." };
+      const { action } = pending;
+      const result = await action.execute({
+        mail: () => latestMail.current,
+        app: () => latestApp.current,
+        signal,
+        directions: (to, from) => {
+          if (!openToolRef.current) return false;
+          openToolRef.current("map", to, undefined, { to, from });
+          setVoiceMinimized(true);
+          return true;
+        },
+      });
+      if (!result.ok) return { ok: false, error: result.error || "Could not save this change." };
+      const map = action.card.kind === "room";
+      const summary = result.summary || (action.card.kind === "study-plan" ? "Study sessions confirmed and saved in this browser." : "Completed. " + action.summary);
+      if (!map && action.card.kind !== "rooms") {
+        voiceSaved.current.set(action.card, { status: "saved", summary, savedId: result.id, at: new Date().toISOString() });
       }
+      const booking = action.card.kind === "rooms" ? action.card.options[0] : undefined;
+      return { ok: true, source: "fictional_demo", savedInBrowser: !map, minimizedInCorner: map,
+        ...(booking ? { booking } : {}),
+        feedback: map || action.card.kind === "study-plan" ? summary : "Saved in this browser only. " + summary };
     }
     if (name !== "run_campus_agent") {
       return readVoiceCampusTool(name, ctxRef.current);
@@ -1765,10 +1791,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
     const result = await runVoiceAgentRequest(request, request, signal);
     if (!result || signal?.aborted) return { error: "Voice request cancelled." };
-    return applyVoiceResult(result);
-  }, [applyVoiceResult, bookLibraryRoom, runVoiceAgentRequest]);
+    return applyVoiceResult(result, request);
+  }, [applyVoiceResult, runVoiceAgentRequest]);
 
-  const handleVoiceAnswerQuestion = useCallback(async (answers: GuidedAnswer[]): Promise<string | null> => {
+  const handleVoiceAnswerQuestion = useCallback(async (answers: GuidedAnswer[]) => {
     const active = voiceQuestionRef.current;
     if (!active) return null;
     setVoiceQuestion(null);
@@ -1779,7 +1805,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const text = card.kind === "aska"
         ? "Prepared your AskA ticket draft. Review it in chat before submitting."
         : "Prepared your email draft. Review it in chat before sending.";
-      applyVoiceResult({ text, cards: [card], tools: [] });
+      const applied = applyVoiceResult({ text, cards: [card], tools: [] });
+      if ("pendingAction" in applied && applied.pendingAction) return { pendingAction: applied.pendingAction };
       return `I answered the questions in the call (${summary}). The draft is ready: ${text} Briefly confirm this aloud without calling run_campus_agent again.`;
     }
     if (active.model) {
@@ -1788,6 +1815,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const result = await runVoiceAgentRequest(continuation, summary || active.model.original);
       if (!result) return null;
       const applied = applyVoiceResult(result);
+      if ("pendingAction" in applied && applied.pendingAction) return { pendingAction: applied.pendingAction };
       if ("questions" in applied && applied.shownInCall) {
         return `I answered the questions (${summary}). There are follow-up questions now shown in the call: ${result.text.slice(0, 600)}. Ask them briefly aloud without calling run_campus_agent again.`;
       }
@@ -1798,6 +1826,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
   const finishLiveConversation = (turns: LiveTurn[]) => {
     const artifacts = voiceArtifactsRef.current;
+    const saved = voiceSaved.current;
+    const resolutions = (cards: AgentCard[]) => Object.fromEntries(cards.flatMap((card, index) => {
+      const state = saved.get(card);
+      return state ? [[index, state]] : [];
+    }));
     const byTurn = artifacts.byTurn.slice();
     const leftover = artifacts.pending;
     resetVoiceArtifacts();
@@ -1808,7 +1841,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     let memory = bindConversationMemory(current.memory, STUDENT.id, current.id, Boolean(current.temporary));
     if (!turns.length && (leftover.cards.length || leftover.tools.length)) {
       const createdAt = new Date().toISOString();
-      messages.push({ id: ++idRef.current, role: "agent", text: "Prepared from your voice call. Review and confirm below.", createdAt, plan: [], step: -1, tools: leftover.tools, cards: leftover.cards, done: true, status: "complete", mode: "gemini", model: "Gemini Live" });
+      messages.push({ id: ++idRef.current, role: "agent", text: "From your voice call.", createdAt, plan: [], step: -1, tools: leftover.tools, cards: leftover.cards, cardStates: resolutions(leftover.cards), done: true, status: "complete", mode: "gemini", model: "Gemini Live" });
     }
     for (let i = 0; i < turns.length; i++) {
       const turn = turns[i];
@@ -1818,7 +1851,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const tools = isLast ? [...turnArt.tools, ...leftover.tools] : turnArt.tools;
       const createdAt = new Date().toISOString();
       messages.push({ id: ++idRef.current, role: "user", text: turn.user, createdAt });
-      messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools, cards, done: true, status: turn.interrupted ? "stopped" : "complete", mode: "gemini", model: "Gemini Live" });
+      messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools, cards, cardStates: resolutions(cards), done: true, status: turn.interrupted ? "stopped" : "complete", mode: "gemini", model: "Gemini Live" });
       if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, toolFree: !tools.length && !cards.length, cards, scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
     }
     commitConversation({ ...current, messages, memory, updatedAt: new Date().toISOString(), title: current.titleSource === "auto" && !current.messages.length && !current.branchedFromId && turns[0] ? generateConversationTitle(turns[0].user) : current.title }, true);
@@ -2497,7 +2530,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                             initial={reduceMotion || restoredIds.has(`${activeConv.id}:${m.id}`) ? false : { opacity: 0, y: 5, scale: 0.99 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             transition={SPRING_FAST}
-                            className="ml-6 max-w-[90%] min-w-0 break-words whitespace-pre-wrap rounded-[20px] rounded-br-md bg-accent px-4 py-2.5 text-[0.95rem] text-accent-fg"
+                            className="ml-6 max-w-[90%] min-w-0 break-words whitespace-pre-wrap rounded-[20px] rounded-br-md bg-accent px-4 py-2.5 text-base lg:text-lg text-accent-fg"
                           >
                             {m.replyTo && <ReplyQuote tone="outgoing" reference={m.replyTo} onJump={makeReplyReference(msgs, m.replyTo.messageId, m.replyTo.segment) ? () => jumpToMessage(m.replyTo!.messageId, m.replyTo!.segment) : undefined} />}
                             <MessageGestureSurface disabled={running || Boolean(picture)} onReply={() => selectReply(m.id)} onCopy={() => void copyResponse(m.text)}>{m.text}</MessageGestureSurface>
@@ -2763,7 +2796,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         {content}
       </Sheet>}
       {isOpen && profileOpen && <AgentProfileDialog profile={agentProfile} onClose={() => setProfileOpen(false)}/>}
-      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} toolOverlay={Boolean(cover)} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
     </>
   );
 }

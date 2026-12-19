@@ -16,10 +16,10 @@ export function useSentMail() {
   const { showToast } = useApp();
   const send = useCallback((mail: Mail) => {
     const issue = reviewMessage(mail.subject, mail.body)[0];
-    if (issue) { showToast(issue); return; }
+    if (issue) { showToast(issue); return { ok: false, error: issue }; }
     const next = addSent(sent, { to: { name: mail.to.name, email: mail.to.email }, subject: mail.subject, body: mail.body }, new Date().toISOString());
-    try { localStorage.setItem(SENT_MAIL_KEY, JSON.stringify(next)); window.dispatchEvent(new Event("compass:scenario-changed")); showToast(`Sent to ${mail.to.name} (demo)`); }
-    catch { showToast("Couldn't save in this browser. Check that site storage is enabled."); }
+    try { localStorage.setItem(SENT_MAIL_KEY, JSON.stringify(next)); window.dispatchEvent(new Event("compass:scenario-changed")); showToast(`Sent to ${mail.to.name} (demo)`); return { ok: true, summary: "Email saved to demo Sent. Nothing was delivered externally." }; }
+    catch { const error = "Couldn't save in this browser. Check that site storage is enabled."; showToast(error); return { ok: false, error }; }
   }, [sent, showToast]);
   const wasSent = useCallback((mail: Mail): SentMail | undefined => sent.find((m) => mailFingerprint(m) === mailFingerprint(mail)), [sent]);
   return { sent, send, wasSent };

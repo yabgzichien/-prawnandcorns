@@ -13,6 +13,7 @@ import { LIBRARY_ROOM_BY_ID, type RoomCategory } from "./rooms.ts";
 export type RoomRequest = {
   /** The message really is asking for a library room. */
   isRoomRequest: boolean;
+  roomId?: string;
   date: string;
   /** Slots the student asked for. Empty means any time. */
   slots: number[];
@@ -26,6 +27,7 @@ const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4
 
 export function parseRoomRequest(text: string, now: Date = DEMO_NOW): RoomRequest {
   const t = text.toLowerCase();
+  const roomId = text.match(/\b[NSEW]\d{3}\b/i)?.[0].toUpperCase();
   const isRoomRequest = !isMyBookingsQuery(text) && /\b(study|library|silent|quiet|discussion|group|success|meeting)\s+rooms?\b/.test(t) && /\b(book|reserve|find|need|get|any|available|free|want|looking|show|can i|could i)\b/.test(t);
 
   // which day (restricted to the 3-day new-reservation creation window)
@@ -66,7 +68,7 @@ export function parseRoomRequest(text: string, now: Date = DEMO_NOW): RoomReques
 
   const when = `${new Date(`${date}T12:00:00+08:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" })}`;
   const at = slots.length === 1 ? `at ${SLOTS[slots[0]].start}` : slots.length > 1 ? `between ${SLOTS[slots[0]].start} and ${SLOTS[slots[slots.length - 1]].end}` : "at any time";
-  return { isRoomRequest, date, slots, people, category, summary: `${when}, ${at}${people ? `, for ${people}` : ""}${category ? `, ${category} room` : ""}` };
+  return { isRoomRequest, ...(roomId ? { roomId } : {}), date, slots, people, category, summary: `${when}, ${at}${people ? `, for ${people}` : ""}${category ? `, ${category} room` : ""}` };
 }
 
 export type RoomOption = { roomId: string; date: string; slot: number };
@@ -106,11 +108,20 @@ export function searchRooms(day: LibraryDay, query: { slots: number[]; people: n
  */
 export async function findRooms(
   getDay: (date: string) => Promise<LibraryDay>,
-  request: Pick<RoomRequest, "date" | "slots" | "people" | "category">,
+  request: Pick<RoomRequest, "roomId" | "date" | "slots" | "people" | "category">,
   bookings: readonly LibraryBooking[],
   now: Date = DEMO_NOW,
-): Promise<{ options: RoomOption[]; alternatives: boolean }> {
+): Promise<{ options: RoomOption[]; alternatives: boolean; reason?: string }> {
   const first = await getDay(request.date);
+  if (request.roomId) {
+    const room = first.rooms.find(r => r.id === request.roomId);
+    const matches = searchRooms({ ...first, rooms: room ? [room] : [] }, request, bookings, now);
+    const match = matches.find(o => !request.slots.length || request.slots.includes(o.slot));
+    if (match) return { options: [match], alternatives: false };
+    const reason = !room ? "Unknown library room" : room.remark || "No matching slot for this request";
+    const other = await findRooms(date => date === first.date ? Promise.resolve(first) : getDay(date), { ...request, roomId: undefined }, bookings, now);
+    return { ...other, alternatives: true, reason: request.roomId + ": " + reason };
+  }
   const exact = searchRooms(first, request, bookings, now);
   if (exact.length) {
     // rooms one slot either side of the time asked for are allowed, but only a room at that time counts as an exact match

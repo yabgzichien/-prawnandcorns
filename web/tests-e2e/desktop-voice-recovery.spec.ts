@@ -107,7 +107,8 @@ test("API-only voice disables the mic without a configured provider even when br
   await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
   await page.route("**/api/transcribe", route => { uploads++; return route.fulfill({ status: 503 }); });
   await page.goto("/");
-  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.keyboard.press("ControlOrMeta+k");
+  const chat = page.getByLabel("Compass assistant", { exact: true });
   const input = chat.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Existing draft");
   await expect(chat.getByRole("button", { name: "Voice dictation unavailable" })).toBeDisabled();
@@ -130,7 +131,8 @@ test("API transcription failure keeps draft and never switches to native speech"
   await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false } }));
   await page.route("**/api/transcribe", route => route.fulfill({ status: 502, json: { error: "Voice transcription is unavailable right now." } }));
   await page.goto("/");
-  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.keyboard.press("ControlOrMeta+k");
+  const chat = page.getByLabel("Compass assistant", { exact: true });
   const input = chat.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Existing draft");
   await chat.getByRole("button", { name: "Start voice dictation" }).click();

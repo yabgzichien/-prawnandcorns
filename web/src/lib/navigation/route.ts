@@ -140,6 +140,14 @@ export const WALK_STOPS = mappedStops.filter((entry) => isOutdoorPosition(entry.
 
 export type WalkDestination = { label: string; code: string; stop: Waypoint; room?: string; floor?: string };
 
+/** Separate a spoken starting landmark from a later destination. */
+export function walkingEndpoints(prompt: string) {
+  const match = prompt.match(/\b(?:from|near|beside|outside|at)\s+(?:the\s+)?(library|canteen|cafeteria|(?:block\s+)?[a-d]\d(?:-[a-z0-9]+)?)\b[^?]{0,70}?\bto\s+(?:the\s+)?(?:block\s+)?([a-d]\d(?:-[a-z0-9]+)?|library|canteen|cafeteria)\b/i);
+  if (!match || !isDirectionsRequest(prompt)) return null;
+  const origin = resolveWalkStop(match[1].replace(/^block\s+/i, ""));
+  return origin ? { from: origin.code, to: match[2].toUpperCase() } : null;
+}
+
 export function isDirectionsRequest(prompt: string): boolean {
   return /\b(directions?|how (do|can|to) (i )?get|navigate|guide me|take me|walk(ing)? (to|from|route|path)|way to|route to|path to)\b/i.test(prompt);
 }

@@ -114,7 +114,8 @@ test("permission denial is explained without losing the typed prompt", async ({ 
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  const dialog = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   const input = dialog.getByRole("textbox", { name: "Message Compass" });
   await input.fill("Please check");
   await dialog.getByRole("button", { name: "Start voice dictation" }).click();
@@ -147,7 +148,8 @@ test("starting a new chat stops microphone tracks and does not transcribe", asyn
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  const dialog = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   await dialog.getByRole("button", { name: "Start voice dictation" }).click();
   await expect(dialog.getByRole("status").last()).toContainText("Listening");
   await dialog.getByRole("button", { name: "New chat", exact: true }).click();
@@ -171,7 +173,8 @@ test("unconfigured Gemini keeps mic disabled and typing available", async ({ pag
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  const dialog = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByLabel("Compass assistant", { exact: true });
   await expect(dialog.getByRole("button", { name: "Voice dictation unavailable" })).toBeDisabled();
   await expect(dialog.getByRole("status").last()).toContainText("Voice input unavailable");
   await dialog.getByRole("textbox", { name: "Message Compass" }).fill("Hello from my keyboard");

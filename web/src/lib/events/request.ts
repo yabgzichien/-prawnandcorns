@@ -138,7 +138,8 @@ export function parseEventRequest(text: string, now: Date = DEMO_NOW): EventRequ
   const date = parseDate(t, now);
   const { start, end } = parseTimes(t);
   const name = parseName(text);
-  const organisers = parseOrganisers(t);
+  const namedClub = text.match(/\b(?:our|the)\s+([\w&-]+(?:\s+[\w&-]+){0,4}\s+(?:club|society|guild|corps))\b/i);
+  const organisers = parseOrganisers(t) || namedClub?.[1] || "";
   const participants = people ? Number(people[1]) : 0;
 
   const asksForSomething = codes.length > 0 || roomCount > 0 || items.length > 0 || (VENUE_WORD.test(t) && ASK_WORD.test(t));

@@ -62,9 +62,9 @@ test("the typed name reaches Today and survives a reload", async ({ page }) => {
   await next(page, "Allow and connect all four");
   await next(page, "Done");
   await expect(flow(page)).toBeHidden();
-  await expect(page.getByRole("heading", { name: /, Sam\.$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What.s next, Sam\?$/ })).toBeVisible();
   await page.reload({ waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: /, Sam\.$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What.s next, Sam\?$/ })).toBeVisible();
 });
 
 test("the demo name option keeps Alex", async ({ page }) => {
@@ -146,11 +146,11 @@ test("Reset demo brings it back and forgets the name, and other pages never show
   await walkToConnect(page);
   await next(page, "Skip for now");
   await expect(flow(page)).toBeHidden();
-  await expect(page.getByRole("heading", { name: /, Sam\.$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What.s next, Sam\?$/ })).toBeVisible();
   await page.getByRole("button", { name: "Reset demo" }).first().click();
   await expect(flow(page)).toBeVisible();
   await next(page, "Skip for now");
-  await expect(page.getByRole("heading", { name: /, Alex\.$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What.s next, Alex\?$/ })).toBeVisible();
   await page.goto("/demo", { waitUntil: "networkidle" });
   await expect(flow(page)).toHaveCount(0);
 
@@ -167,7 +167,7 @@ test("Meet Compass opens the assistant with a personalized first message", async
   await next(page, "Meet Compass");
   await expect(page.locator('[aria-label="Compass assistant"]')).toBeVisible();
   const chat = page.locator('[aria-label="Compass assistant"]');
-  await expect(chat.getByText(/Hey, Sam/)).toBeVisible();
+  await expect(chat.getByText(/Hi Sam, I.m Compass/)).toBeVisible();
   await expect(chat.getByText(/Needs attention:/)).toBeVisible();
   await expect(chat.getByText(/Next class:/)).toBeVisible();
   await expect(chat.getByRole("button", { name: "Plan my week", exact: true })).toBeVisible();
@@ -179,7 +179,7 @@ test("Meet Compass opens the assistant with a personalized first message", async
   await expect.poll(() => page.evaluate(() => localStorage.getItem("compass:welcome-briefing:v1"))).toBe("delivered");
   await page.reload({ waitUntil: "networkidle" });
   await expect(chat.locator("[data-agent-response]")).toHaveCount(1);
-  await expect(chat.getByText(/Hey, Sam/)).toBeVisible();
+  await expect(chat.getByText(/Hi Sam, I.m Compass/)).toBeVisible();
 
 });
 

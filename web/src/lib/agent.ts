@@ -7,7 +7,7 @@ import { isUpcomingCampusEventsQuery, upcomingCampusEvents } from "./events/upco
 import { findClubs, getMyClubs, isMyClubsQuery, type MyClubsResult } from "./clubs";
 import { analyzeReportedAbsence, isLecturerAbsenceQuery } from "./lecturer-absence";
 import { PLACE_BY_ID, ROOM_BY_CODE, searchCampus, type Place, type Room } from "./data/campus";
-import { isDirectionsRequest, resolveWalkStop } from "./navigation/route";
+import { walkingEndpoints, isDirectionsRequest, resolveWalkStop } from "./navigation/route";
 import { CONSTRUCTION_ZONES } from "./data/construction.ts";
 import { DEMO_NOW, dateShort, dayLong, dayShort, dueLabel, relative, timeOf, atDay } from "./time";
 import { WIDGET_META, type WidgetPref } from "./state";
@@ -52,6 +52,7 @@ import { expectedFacts } from "./agent-tools/expected";
 import { validateFacts } from "./agent-tools/facts";
 import { planFixes } from "./agent-tools/review";
 import { baseCampusData, markedHereOnly } from "./sync/view";
+import { privateLookup } from "./knowledge/scope.ts";
 import { isSyncReviewPrompt } from "./sync/review";
 import type { ExtractedFact } from "./world/types";
 import { CORE_CREDITS, DEFAULT_TARGET, GE_BY_CODE, GE_CATALOGUE, STUDENT_STREAM } from "./electives/catalogue";
@@ -516,6 +517,7 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
           lines,
           recent.changes.length > 6 ? `- and ${recent.changes.length - 6} more` : "",
           clash ? `**Worth a look:**\n${clash}` : "",
+          ...proposal.fixes.flatMap(f => f.type === "ask_question" ? [f.question] : []),
           proposal.notes.length ? proposal.notes.map((n) => `**Note:** ${n}`).join("\n") : "",
           `I suggest ${act} change${act === 1 ? "" : "s"} to your plan${marks ? `, mark ${marks} as reviewed` : ""}${asks ? ` and I have ${asks} question${asks === 1 ? "" : "s"} for you` : ""}. **Nothing is saved until you approve.**`,
         ].filter(Boolean).join("\n\n"), signal);
@@ -647,14 +649,16 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         const taken = mine.find((b) => b.date === req.date);
         yield* tool("library.check_rules", "one 2-hour slot a day, 3 days ahead", () => ({ output: taken ? `Already booked ${taken.roomId} that day` : "No rule is in the way", value: !taken }), signal);
         yield { type: "step", index: 3 };
-        if (taken && found.options.length === 0) {
+        if (found.reason) {
+          yield* say(found.reason + ". " + (found.options.length ? "Here are the closest available alternatives. Nothing is booked yet." : "No alternative is available."), signal);
+        } else if (taken && found.options.length === 0) {
           yield* say(`You already have a booking that day (**${taken.roomId}**, ${SLOTS[taken.slot].start}). The library allows one two-hour slot per person per day, so cancel that one first if you want a different room.`, signal);
         } else if (found.options.length === 0) {
           yield* say(`I understood **${req.summary}**, but no library room is free that fits, now or over the next two days. Try a different time, or open **Library rooms** to look yourself.`, signal);
         } else {
           yield* say(`I understood **${req.summary}**. ${found.alternatives ? "Nothing matched exactly, so these are the closest free rooms." : "These rooms are free and fit the library's rules."} Tap **Book** on one to reserve it, or **Review room** to see where it is on the map. **Nothing is booked until you tap.**${req.people === null ? " I didn't hear how many people, so I looked for any size." : ""}`, signal);
         }
-        yield { type: "card", card: { kind: "rooms", summary: req.summary, options: found.options, alternatives: found.alternatives } };
+        yield { type: "card", card: { kind: "rooms", summary: found.reason ?? (req.roomId ? req.roomId + ", " + req.summary : req.summary), options: found.options, alternatives: found.alternatives } };
         break;
       }
       case "invoice": {
@@ -924,6 +928,19 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
       }
 
       case "deadlines": {
+        let classSummary = "";
+        if (/\b(classes|lectures|timetable)\b/i.test(prompt) && /\b(today|tomorrow)\b/i.test(prompt)) {
+          const schedule = yield* tool("timetable.get", "Requested classes", () => {
+            const card = timetableCard(prompt, CLASSES);
+            return { output: card?.kind === "schedule" ? card.label : "Check the day", value: card };
+          }, signal);
+          if (schedule?.kind === "schedule") {
+            const sessions = schedule.items.filter(c => c.status !== "cancelled");
+            const details = sessions.map(c => c.courseId.toUpperCase() + " at " + c.start + " in " + c.room);
+            classSummary = schedule.label + ": " + (details.join(", ") || "No active classes") + ". ";
+            yield { type: "card", card: schedule };
+          }
+        }
         yield { type: "plan", steps: ["Check Moodle sync status", "Read assignments due 23 to 29 Nov", "Rank by urgency and weight"] };
         yield { type: "step", index: 0 };
         await sleep(250, signal);
@@ -945,11 +962,11 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         const overdue = ranked.filter((a) => a.status === "overdue");
         const next = ranked.find((a) => a.status !== "overdue");
         if (!next) {
-          yield* say("Nothing is open this week. Enjoy it.", signal);
+          yield* say(classSummary + "Nothing is open this week. Enjoy it.", signal);
           yield { type: "card", card: { kind: "deadlines", items: ranked } };
           break;
         }
-        yield* say(`You have **${ranked.length} open item${ranked.length === 1 ? "" : "s"}** this week. Most urgent: **${next.title}** (${COURSE_BY_ID[next.courseId].code}). Due ${dueLabel(new Date(next.due)).toLowerCase()}, ${relative(new Date(next.due))}.${overdue.length ? ` ${overdue[0].title} is overdue: ${overdue[0].note ?? "check whether late attempts are open"}.` : ""} The Reflective Essay carries the most marks (10%), so start it early.${hereOnly.length ? ` **Heads up:** you marked ${hereOnly.map((a) => a.title).join(", ")} as done here, but Moodle still shows ${hereOnly.length === 1 ? "it" : "them"} as not submitted. Compass cannot submit for you, so check Moodle.` : ""}${examLine}`, signal);
+        yield* say(classSummary + `You have **${ranked.length} open item${ranked.length === 1 ? "" : "s"}** this week. Most urgent: **${next.title}** (${COURSE_BY_ID[next.courseId].code}). Due ${dueLabel(new Date(next.due)).toLowerCase()}, ${relative(new Date(next.due))}.${overdue.length ? ` ${overdue[0].title} is overdue: ${overdue[0].note ?? "check whether late attempts are open"}.` : ""} The Reflective Essay carries the most marks (10%), so start it early.${hereOnly.length ? ` **Heads up:** you marked ${hereOnly.map((a) => a.title).join(", ")} as done here, but Moodle still shows ${hereOnly.length === 1 ? "it" : "them"} as not submitted. Compass cannot submit for you, so check Moodle.` : ""}${examLine}`, signal);
         yield { type: "card", card: { kind: "deadlines", items: ranked } };
         break;
       }
@@ -1075,10 +1092,11 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
         yield { type: "plan", steps: ["Work out which place you mean", "Look it up in the campus directory", wantsDirections ? "Open walking directions on the map" : "Prepare a map link"] };
         yield { type: "step", index: 0 };
         let query = prompt;
-        let fromCode: string | undefined;
+        const endpoints = walkingEndpoints(prompt);
+        let fromCode = endpoints?.from;
         const fromTo = prompt.match(/\bfrom\s+([a-z0-9\s&-]{2,30}?)\s+to\s+([a-z0-9\s&-]{2,30})/i);
-        const targetText = fromTo ? fromTo[2] : prompt;
-        if (fromTo) {
+        const targetText = endpoints?.to ?? fromTo?.[2] ?? prompt;
+        if (fromTo && !endpoints) {
           const origin = resolveWalkStop(fromTo[1].replace(/\b(the|block)\b/gi, "").trim()) ?? resolveWalkStop(fromTo[1].trim());
           if (origin) fromCode = origin.code;
         }
@@ -1258,7 +1276,12 @@ export async function* runAgent(prompt: string, ctx: AgentContext, signal?: Abor
             break;
           }
           if (found && intent === "campus-info") {
-            yield* say("I could not find that in the public XMUM pages I have.", signal);
+            const restricted = privateLookup(prompt);
+            yield* say(restricted === "wifi"
+              ? "I can’t verify the campus Wi-Fi password. I can help you ask the IT Office how to connect."
+              : restricted === "contact"
+                ? "I can’t provide private contact details. Try your lecturer’s university email."
+                : "I could not find that in the public XMUM pages I have.", signal);
             yield { type: "card", card: { kind: "sources", search: found, query: prompt } };
             break;
           }
