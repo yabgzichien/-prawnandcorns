@@ -60,5 +60,8 @@ test("only a question repeating the same swap can retain its proposal", () => {
   for (const changed of ["10 AM", "9 PM", "3 PM"]) assert.equal(repeats(user, question.replace("9 AM", changed)), false);
   assert.equal(repeats(user, question.replace("tomorrow", "Monday")), false);
   assert.equal(repeats("What day is today?", question), false);
+  assert.equal(repeats(user, "Should I switch from N202 to N201 tomorrow at 9 AM?"), false);
+  assert.equal(repeats(user, "I have switched from N201 to N202."), false);
+  assert.equal(repeats(user + " Tomorrow afternoon.", question), false);
   assert.equal(repeats(user + " At 3pm.", question), false);
 });
