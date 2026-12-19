@@ -95,3 +95,19 @@ test("rehearsal: typed backup opens the library to A1 route and 3D", async ({ pa
   await expect(page.locator('[data-map-layer="3d"][aria-hidden="false"] canvas')).toBeVisible({ timeout: 35000 });
   await page.screenshot({ path: info.outputPath("map-3d.png") });
 });
+
+test("rehearsal: class overlap needs a separate choice before a room is saved", async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date("2026-12-14T13:20:00+08:00"));
+  const { chat, ask } = await openChat(page);
+  await ask("Book a library study room for 2 people tomorrow at 3pm");
+  const room = chat.getByRole("region", { name: "Library rooms you can book" }).getByRole("listitem").first();
+  await expect(room).toContainText(/Overlaps CST1103.*14:00 to 16:00/);
+  const book = room.getByRole("button", { name: "Book", exact: true });
+  await book.click();
+  await room.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByLabel("Updated dashboard")).toHaveCount(0);
+  await book.click();
+  await page.screenshot({ path: info.outputPath("conflict.png") });
+  await room.getByRole("button", { name: "Book anyway" }).click();
+  await expect(page.getByLabel("Saved on this day")).toContainText("15:00 to 17:00");
+});

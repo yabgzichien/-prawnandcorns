@@ -745,6 +745,7 @@ test("Live shows a fitted A3 to LY3 route and guides each walking step", async (
 });
 
 test("voice call minimizes to corner pill on map directions and books a library room by voice", async ({ page }, testInfo) => {
+  await page.clock.setFixedTime(new Date("2026-12-14T13:20:00+08:00"));
   test.setTimeout(90000);
   const { responses, ask, reply, send } = await mockLiveTools(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -872,6 +873,7 @@ test("voice call minimizes to corner pill on map directions and books a library 
   const bookings = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}").bookings ?? []);
   await choose("decline");
   await expect.poll(() => responses.decline?.pendingAction).toBeTruthy();
+  expect((responses.decline.pendingAction as {summary: string}).summary).toMatch(/Overlaps CST1103.*14:00 to 16:00.*Book anyway/);
   reply("refused", "decline", "不要", "decline");
   await expect.poll(() => responses.refused?.ok).toBe(false);
   expect(await bookings()).toHaveLength(0);
@@ -906,6 +908,10 @@ test("voice call minimizes to corner pill on map directions and books a library 
   expect(responses.book.savedInBrowser).toBe(true);
   const selected = (responses["find-search"].availableRooms as { roomId: string; date: string; slot: number }[])[1];
   expect(await bookings()).toMatchObject([{ roomId: selected.roomId, date: selected.date, slot: selected.slot }]);
+  await expect(page.getByLabel("Saved on this day")).toContainText(selected.roomId);
+  await expect(dialog).toHaveAttribute("data-minimized", "true");
+  await page.screenshot({ path: testInfo.outputPath("room-dashboard.png") });
+  await page.getByRole("button", { name: "Expand voice call" }).click();
   await expect(dialog.getByRole("status").filter({ hasText: selected.roomId })).toBeVisible();
   const receipt = dialog.getByRole("status").filter({ hasText: selected.roomId });
   await expect(receipt).toContainText("Room " + selected.roomId + " booked");
@@ -955,6 +961,10 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect.poll(() => responses.save?.ok).toBe(true);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}").studySessions.length)).toBeGreaterThan(0);
   send!({ serverContent: { outputTranscription: { text: responses.save.feedback }, turnComplete: true } });
+  await expect(page.getByLabel("Updated dashboard")).toBeVisible();
+  await expect(page.getByLabel("Saved on this day")).toContainText(/Lab|Quiz|Worksheet|Assignment|essay|report/i);
+  await page.screenshot({ path: testInfo.outputPath("plan-dashboard.png") });
+  await page.getByRole("button", { name: "Expand voice call" }).click();
   await expect(dialog.getByRole("status").filter({ hasText: "Study sessions confirmed" })).toBeVisible();
   await dialog.getByRole("button", { name: "End call", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -1050,6 +1060,8 @@ test("Live plans a new Moodle assignment and revises before saving", async ({ pa
   expect(sessions).toHaveLength(1);
   expect(Date.parse(sessions[0].end) - Date.parse(sessions[0].start)).toBe(45 * 60000);
   send({ serverContent: { outputTranscription: { text: responses.approved.feedback }, turnComplete: true } });
+  await expect(page.getByLabel("Saved on this day")).toContainText("Group Presentation Slides");
+  await page.getByRole("button", { name: "Expand voice call" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Study sessions confirmed" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("confirmed.png") });
 });

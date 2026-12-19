@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Resolve calendar and room preview conflicts against 66fa7a8
+
+- AgentPanel.tsx keeps the room replacement follow-up and the saved calendar state. RoomsCard.tsx offers the 360 preview alongside the overlap warning.
+- Copy check and production build passed. Unit tests passed 822 with 3 skipped. Lint had zero errors and nine warnings. All 15 focused Chromium tests passed, including returning to the same simulated call on desktop and mobile, room previews and calendar confirmation. Physical microphone and production were not tested.
+
 ### 19 Dec 2026, Compass panorama release candidate
 
 - Integrated campus and silent room previews on d012bd5 in an isolated release directory. next.config.ts checks for complete assets at build time. public/local-tour contains the viewer, 39 JPEGs and the N206 viewer. Updated import scripts, Live protocol, client, agent, booking and library UI and focused tests. Use the selected booking for follow-up previews. Only N206 has an exact silent room photo.
@@ -464,6 +469,12 @@ Use an explicit Live tool intent and resolve references against saved upcoming b
 
 - In web/src/lib/live-protocol.ts, live-client.ts and web/src/components/agent/LiveConversation.tsx, Live now requests end_call from conversational intent across languages. No phrase matching. Wait for student transcription, completed turn and playback, cancel on interruption and return the transcript to chat. Bound availability checks to eight seconds with retry. Load capture code alongside mic access and token setup while retaining the permission gate.
 - Updated docs/ux/DECISIONS.md, web/tests/live-protocol.test.ts and web/tests-e2e/live-conversation.spec.ts. npm test passed 771, skipped 3, including the copy check. TypeScript noEmit passed. ESLint reported zero errors and ten warnings, including one in the temporary runner moved outside the repo. Four targeted local Chromium tests passed with simulated Live and audio, including retry, delayed capture, interruption, transcript and mic release. Evidence in ../voice-evidence/context-end. No live model, physical phone, other browser, full E2E, production build, deployment or production timing validation.
+
+### 19 Dec 2026, Voice and chat calendar confirmation
+
+- AgentPanel, voiceAction, live-protocol, RoomsCard, LibraryView and LibraryWorkspace share timed conflicts from library/overlap and the dashboard timeline. Recheck pending changes before asynchronous room writes. Keep the original reservation if a move fails.
+- ToolPage, MasterCalendar and LiveConversation show the saved day and keep the call active. Plans parsing handles spoken time punctuation. Tests cover conflict disclosure, decline and confirmation, room changes, study plans and map continuity.
+- Copy check passed. With main through 1bd3304, unit suite passed 818 with 3 skipped. Lint had 9 existing warnings and no errors. Production build passed. Ten targeted full Chromium cases passed including desktop and mobile widths with simulated Live tools. Venue microphone, other browsers and production voice remain unverified at commit time.
 
 ### 19 Dec 2026, Resolve spoken directions by route intent
 

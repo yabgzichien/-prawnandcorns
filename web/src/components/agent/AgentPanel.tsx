@@ -27,6 +27,7 @@ import { handbookQuestion } from "@/lib/knowledge/scope";
 import { resolveSpokenStop, walkingEndpoints } from "@/lib/navigation/route";
 import { clockAnswer, isRoomChange, roomChange } from "@/lib/library/live";
 import { fetchLibraryDay } from "@/lib/library/client";
+import { roomConflicts, scheduleChanged } from "@/lib/library/overlap";
 import { bookAvailableRoom } from "@/lib/library/book-available";
 import { SLOTS, type LibraryBooking } from "@/lib/library/policy";
 import { parseRoomRequest } from "@/lib/library/search";
@@ -74,6 +75,7 @@ import { getTriggeredEvents } from "@/lib/world/storage";
 import { controlVoiceScreen } from "./voiceScreen";
 import { prepareVoiceAction, voiceMapPreview, walkingPreview, type VoiceAction } from "./voiceAction";
 import { useSentMail } from "@/components/mail/SendEmail";
+import { useTimeline } from "../home/useTimeline";
 import { useAgentSources } from "./useAgentSources";
 import { LiveTasks, type LiveResult } from "@/lib/live-tasks";
 import { Sheet } from "@/components/ui/Sheet";
@@ -194,6 +196,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const voiceActions = useRef(new Map<string, VoiceAction>());
   const liveTasks = useRef(new LiveTasks());
   const lastVoiceBooking = useRef<LibraryBooking | undefined>(undefined);
+  const timeline = useTimeline();
+  const currentCalendar = useRef(timeline);
+  useLayoutEffect(() => { currentCalendar.current = timeline; }, [timeline]);
   const voiceSaved = useRef(new Map<AgentCard, CardResolutionState>());
   const {
     hydrated, agentOpen, openAgent, closeAgent, agentSeed, widgets, joined, submitted, studySessions, reminders,
@@ -390,6 +395,22 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const fileInput = useRef<HTMLInputElement>(null);
   const [running, setRunning] = useState(false);
   const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
+  const [voiceMinimized, setVoiceMinimized] = useState(false);
+  const previousSaved = useRef<typeof timeline | null>(null);
+  useEffect(() => {
+    const previous = previousSaved.current;
+    const saved = timeline.filter(i => i.saved);
+    previousSaved.current = hydrated && isOpen ? saved : null;
+    if (!previous || !isOpen || !hydrated) return;
+    const changed = saved.find(i => !previous.some(old => old.id === i.id && old.start === i.start && old.end === i.end && old.title === i.title))
+      ?? previous.find(i => !saved.some(next => next.id === i.id));
+    if (!changed) return;
+    queueMicrotask(() => {
+      openToolRef.current?.("timetable", "calendar:" + changed.date);
+      setChatHidden(false);
+      if (liveConversationId) setVoiceMinimized(true);
+    });
+  }, [timeline, hydrated, isOpen, liveConversationId]);
   const voiceArtifactsRef = useRef<{ pending: { cards: AgentCard[]; tools: ChatToolRow[] }; byTurn: { cards: AgentCard[]; tools: ChatToolRow[] }[] }>({ pending: { cards: [], tools: [] }, byTurn: [] });
   const [voiceEvent, setVoiceEvent] = useState<Extract<AgentCard, { kind: "event" }>>();
   const [callTranscript, setCallTranscript] = useState<HTMLDivElement | null>(null);
@@ -400,7 +421,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   useEffect(() => () => {
     if (callAudio && callAudio.state !== "closed") void callAudio.close().catch(() => {});
   }, [callAudio]);
-  const [voiceMinimized, setVoiceMinimized] = useState(false);
   const [voiceQuestion, setVoiceQuestion] = useState<{ id: string; flow: GuidedQuestionFlow; model?: ReturnType<typeof makeModelGuidedRequest>; guided?: GuidedCommunication } | null>(null);
   const voiceQuestionRef = useRef(voiceQuestion);
   useEffect(() => { voiceQuestionRef.current = voiceQuestion; }, [voiceQuestion]);
@@ -1916,7 +1936,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const rooms = roomsCard && !choice ? liveTasks.current.rememberRooms(roomsCard) : undefined;
     const proposals = actionCards.flatMap(card => {
       const actionId = crypto.randomUUID();
-      const action = prepareVoiceAction(card, voiceSources, actionId, choice);
+      const action = prepareVoiceAction(card, voiceSources, actionId, () => currentCalendar.current, choice);
       if (!action) return [];
       if (action.card.kind === "study-plan" && studySummary) action.summary = studySummary;
       voiceActions.current.set(actionId, action);
@@ -1989,7 +2009,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       }
       const booking = result.booking;
       if (booking) lastVoiceBooking.current = booking;
-      return { ok: true, source: "fictional_demo", savedInBrowser: true, minimizedInCorner: false,
+      return { ok: true, source: "fictional_demo", savedInBrowser: true, minimizedInCorner: ["rooms", "bookings", "study-plan", "goal-plan", "plan-entry", "event-fit", "updates", "what-if"].includes(action.card.kind),
         ...(booking ? { booking, followUp: "Use run_campus_agent with libraryIntent replace_room for another classroom or another room. Keep this reservation time." } : {}), pendingActions: pendingActions(),
         feedback: action.card.kind === "study-plan" ? summary : "Saved in this browser only. " + summary };
     }
@@ -2044,13 +2064,18 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const change = await roomChange(request, saved, lastVoiceBooking.current?.id,
         date => fetchLibraryDay(date, getTriggeredEvents(), signal)).catch(() => ({ answer: "Availability check failed. No bookings changed." }));
       if (!("option" in change) || !change.option || signal?.aborted) return { answer: change.answer, saved: false };
-      const { option, original, answer: summary } = change;
+      const { option, original, answer: question } = change;
+      const conflict = roomConflicts(option.date, option.slot, currentCalendar.current);
+      const summary = conflict ? "Overlaps " + conflict + ". " + question : question;
       const actionId = crypto.randomUUID();
       const action: VoiceAction = {
         card: { kind: "rooms", summary, options: [option], alternatives: false }, booking: option,
         summary,
         execute: async ({ app, signal }) => {
-          const result = await bookAvailableRoom(option, (...args) => app().bookLibraryRoom(...args, original), signal);
+          const result = await bookAvailableRoom(option, (...args) =>
+            roomConflicts(option.date, option.slot, currentCalendar.current) !== conflict
+              ? { ok: false, error: scheduleChanged }
+              : app().bookLibraryRoom(...args, original), signal);
           if (!result.ok) return { ok: false, error: result.error + " No booking was changed." };
           const time = SLOTS[option.slot];
           return { ...result, summary: "Changed " + original.roomId + " to " + option.roomId + " on " + option.date + " from " + time.start + " to " + time.end + "." };

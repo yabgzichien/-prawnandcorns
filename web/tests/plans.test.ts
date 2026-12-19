@@ -125,3 +125,8 @@ test("fields from a model are checked, and anything malformed falls back to the 
   const gap = readingFromArgs({ kind: "event", title: "Talk" }, "talk");
   assert.deepEqual(gap.missing, ["date", "start"]);
 });
+
+test("spoken clock punctuation stays out of a saved meeting title", () => {
+  const { title, start, end } = read("Add team meeting tomorrow from 5:00 p.m. to 6:00 p.m. to my calendar").draft;
+  assert.deepEqual([title, start, end], ["Team meeting", "17:00", "18:00"]);
+});
