@@ -815,7 +815,11 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect(dialog.getByRole("status").filter({ hasText: first.roomId })).toBeVisible();
   const receipt = dialog.getByRole("status").filter({ hasText: first.roomId });
   await expect(receipt).toContainText("Room " + first.roomId + " booked");
-  await expect(receipt).toContainText("Tue, 24 Nov");
+  const tomorrow = new Date(Date.now() + 86400000);
+  const malaysia = { timeZone: "Asia/Kuala_Lumpur" };
+  const day = tomorrow.toLocaleDateString("en-GB", { ...malaysia, weekday: "short" });
+  const date = tomorrow.toLocaleDateString("en-GB", { ...malaysia, day: "numeric", month: "short" });
+  await expect(receipt).toContainText(day + ", " + date);
   await expect(receipt).toContainText("13:00 to 15:00");
   await expect(receipt).toContainText("saved in this browser only");
   await expect(dialog.getByRole("button", { name: /Review .*chat/ })).toHaveCount(0);
