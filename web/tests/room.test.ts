@@ -114,5 +114,6 @@ test("the phone sees what Compass connected and synced, and the follow-up trigge
   assert.equal(student.storage.getItem(DEMO_FOLLOWUP_KEY), '"moodle:a7"');
   phone.storage.setItem(CONNECTIONS_KEY, "{}"); // the phone cannot overwrite what Compass owns
   phone.mirror.scan();
+  assert.equal(rows[CONNECTIONS_KEY], '{"moodle":true}');
   assert.equal(student.storage.getItem(CONNECTIONS_KEY), '{"moodle":true}');
 });

@@ -39,19 +39,20 @@ export function RoomLink() {
     saveRoom({ room: code, role: pageRole(url.pathname) });
   }, []);
 
-  const active = ROOMS_ENABLED && saved?.role === role ? saved.room : null;
+  const active = ROOMS_ENABLED && saved ? saved.room : null;
+  const activeRole = saved?.role ?? null;
   useEffect(() => {
-    if (!active) return;
-    return startRoom(active, role, (status) => setState({ room: active, status }));
-  }, [active, role]);
+    if (!active || !activeRole) return;
+    return startRoom(active, activeRole, (status) => setState({ room: active, status }));
+  }, [active, activeRole]);
 
-  if (!active) return null;
+  if (!active || !activeRole) return null;
   const status: RoomStatus = state?.room === active ? state.status : "connecting";
   const dot = status === "live" ? "bg-green" : status === "offline" ? "bg-red" : "bg-orange";
   return (
-    <div role="status" className={`fixed left-3 z-[80] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[0.78rem] text-label shadow-lg ring-1 ring-black/10 lg:bottom-4 ${role === "student" ? "bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]" : "bottom-4"}`}>
+    <div role="status" className={`fixed left-3 z-[80] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[0.78rem] text-label shadow-lg ring-1 ring-black/10 lg:bottom-4 ${role === "student" ? "bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]" : "bottom-[calc(env(safe-area-inset-bottom)+1rem)]"}`}>
       <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden />
-      <span className="min-w-0 truncate">{role === "student" ? "Phone control" : "Laptop link"}<span className="hidden sm:inline">, room {active}</span>: {LABEL[status]}</span>
+      <span className="min-w-0 truncate">{activeRole === "student" ? "Phone control" : "Laptop link"}<span className="hidden sm:inline">, room {active}</span>: {LABEL[status]}</span>
       <button type="button" onClick={() => saveRoom(null)} className="press min-h-[28px] shrink-0 rounded-full px-2 font-semibold text-accent">Leave</button>
     </div>
   );

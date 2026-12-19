@@ -8,6 +8,7 @@ import { DEMO_FOLLOWUP_KEY, parseDemoFollowup } from "@/lib/sync/assignment-foll
 import { SYNC_KEY, sanitizeSyncState } from "@/lib/sync/store";
 import { SCENARIO_CHANGED, triggerEvent } from "@/lib/world/storage";
 import type { SystemId } from "@/lib/world/types";
+import { useSavedRoom } from "@/components/shell/RoomLink";
 import { PButton, PCard } from "./ui";
 import { useStored, useTriggered } from "./useScenario";
 
@@ -23,6 +24,8 @@ const labels: Partial<Record<SystemId, string>> = { moodle: "Moodle", ac: "Acade
 function json(raw: string): unknown { try { return JSON.parse(raw); } catch { return null; } }
 
 export function ProactiveAgentDemo() {
+  const saved = useSavedRoom();
+  const isPhoneConsole = saved?.role === "console";
   const triggered = useTriggered();
   const connections = sanitizeConnections(json(useStored(CONNECTIONS_KEY)));
   const sync = sanitizeSyncState(json(useStored(SYNC_KEY)));
@@ -44,10 +47,14 @@ export function ProactiveAgentDemo() {
   return (
     <section className="mb-5" aria-label="Proactive Agent demo">
       <PCard title={<span className="inline-flex items-center gap-2"><Sparkles size={18} aria-hidden />Proactive Agent walkthrough</span>} subtitle="Fictional inputs, actual Compass decisions" bodyClass="p-4">
-        <p className="mb-3 text-sm text-[var(--p-muted)]">Open Compass in another tab on the same browser. Connect the required systems and wait for their first read before triggering events. Return to Compass to see each suggestion.</p>
+        <p className="mb-3 text-sm text-[var(--p-muted)]">
+          {isPhoneConsole
+            ? `Linked to laptop room ${saved.room}. Connect Moodle, Academic Centre and University email in Compass on the laptop and wait for their first read before triggering events here.`
+            : "Open Compass in another tab on the same browser. Connect the required systems and wait for their first read before triggering events. Return to Compass to see each suggestion."}
+        </p>
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
           {(["moodle", "ac", "mail"] as const).map(s => <span key={s} className="rounded-full bg-[var(--p-panel)] px-3 py-1.5">{labels[s]}: {ready(s) ? "Ready" : "Connect and sync first"}</span>)}
-          <a href="/connections" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--p-primary)]">Open Compass <ArrowUpRight size={13}/></a>
+          {!isPhoneConsole && <a href="/connections" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--p-primary)]">Open Compass <ArrowUpRight size={13}/></a>}
         </div>
         <div className="divide-y divide-[var(--p-line)]">
           {scenarios.map(s => {
@@ -58,7 +65,13 @@ export function ProactiveAgentDemo() {
                 <h3 className="text-sm font-semibold">{s.title}</h3>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--p-muted)]">{s.expected}</p>
                 {s.note && <p className="mt-1 text-xs text-[var(--p-muted)]">{s.note}</p>}
-                {missing.length > 0 && !done && <p className="mt-1 text-xs text-[var(--p-muted)]">Requires {missing.map(x => labels[x]).join(" and ")}</p>}
+                {missing.length > 0 && !done && (
+                  <p className="mt-1 text-xs text-[var(--p-muted)]">
+                    {isPhoneConsole
+                      ? `Connect ${missing.map(x => labels[x]).join(" and ")} in Compass on the laptop first`
+                      : `Requires ${missing.map(x => labels[x]).join(" and ")}`}
+                  </p>
+                )}
               </div>
               <PButton small disabled={done || missing.length > 0} onClick={() => setError(triggerEvent(s.id) ? "" : "Could not save the demo trigger.")}>{done ? <><Check size={14}/> Triggered</> : <><Play size={13}/> Trigger {s.title.toLowerCase()}</>}</PButton>
             </div>;

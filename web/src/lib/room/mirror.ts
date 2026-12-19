@@ -104,6 +104,7 @@ export function createMirror(opts: { role: Role; storage: StorageLike; push: (ke
     scan() {
       if (!ready) return;
       for (const key of SYNCED_KEYS) {
+        if (role === "console" && ownerOf(key) === "student") continue; // only the laptop writes student-owned keys to the room
         const now = read(key);
         if (last.has(key) && last.get(key) === now) continue;
         last.set(key, now);

@@ -36,28 +36,56 @@ export function startRoom(room: string, role: Role, onStatus: (s: RoomStatus) =>
           .then(({ error }) => { if (error) onStatus("offline"); });
       },
     });
+    let started = false;
+    let pulling = false;
+    const pull = async () => {
+      if (stopped || pulling) return;
+      pulling = true;
+      try {
+        const { data, error } = await sb.from(TABLE).select("key,value,updated_by").eq("room", room);
+        if (stopped) return;
+        if (error) { onStatus("offline"); return; }
+        if (!started) {
+          started = true;
+          mirror.start(Object.fromEntries(data.map((r) => [r.key, r.value])));
+        } else {
+          for (const r of data) {
+            if (r.updated_by !== me) mirror.remote(r.key, r.value ?? null);
+          }
+        }
+        onStatus("live");
+      } catch {
+        if (!stopped) onStatus("offline");
+      } finally {
+        pulling = false;
+      }
+    };
     const channel = sb.channel(`room:${room}`)
       .on("postgres_changes", { event: "*", schema: "public", table: TABLE, filter: `room=eq.${room}` }, (payload) => {
         const row = payload.new as { key?: string; value?: string | null; updated_by?: string } | undefined;
         if (row?.key && row.updated_by !== me) mirror.remote(row.key, row.value ?? null);
       })
-      .subscribe(async (status) => {
-        if (stopped) return; // a closed earlier connection must not overwrite the label
-        if (status !== "SUBSCRIBED") { onStatus("offline"); return; }
-        // shortcut: a phone that changed keys while offline loses them on reconnect (the room wins); fine for a live demo
-        const { data, error } = await sb.from(TABLE).select("key,value").eq("room", room);
-        if (error || stopped) { onStatus("offline"); return; }
-        mirror.start(Object.fromEntries(data.map((r) => [r.key, r.value])));
-        onStatus("live");
+      .subscribe((status) => {
+        if (stopped) return;
+        if (status === "SUBSCRIBED") void pull();
       });
+    void pull();
     const scan = () => mirror.scan();
+    const onVisible = () => { if (document.visibilityState === "visible") void pull(); };
+    const onOnline = () => void pull();
     window.addEventListener(SCENARIO_CHANGED, scan);
     window.addEventListener("storage", scan);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
     const timer = setInterval(scan, 500); // some writers, such as the student state, save without an event
+    const pollTimer = setInterval(() => { if (document.visibilityState === "visible") void pull(); }, 2000);
     cleanup = () => {
       clearInterval(timer);
+      clearInterval(pollTimer);
       window.removeEventListener(SCENARIO_CHANGED, scan);
       window.removeEventListener("storage", scan);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
       void sb.removeChannel(channel);
     };
   })().catch(() => onStatus("offline"));

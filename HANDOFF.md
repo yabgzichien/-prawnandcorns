@@ -407,6 +407,17 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Fix QR code phone demo triggers staying disabled on mobile
+
+- Files: `web/src/lib/room/mirror.ts`, `web/src/lib/room/connect.ts`, `web/src/components/shell/RoomLink.tsx`, `web/src/components/portal/ProactiveAgentDemo.tsx`, `web/tests/room.test.ts`, `web/tests-e2e/phone-room.spec.ts`, `HANDOFF.md`.
+- Fixed three causes of disabled Proactive Agent walkthrough buttons after scanning the phone control QR code:
+  1. `RoomLink.tsx` previously refused to run `startRoom` while the laptop was still on `/demo` (`saved.role === "student"` vs `pageRole("/demo") === "console"`), so scanning the QR code before opening a separate Compass tab joined an empty room. `RoomLink` now runs with `saved.role` on any page and clears the iOS bottom safe area on `/demo`.
+  2. `connect.ts` previously waited for WebSocket Realtime `SUBSCRIBED` before pulling and never re-pulled if Realtime missed an event or dropped on cellular networks. It now performs an immediate HTTPS pull on join plus a 2-second visible-tab and visibility/online pull fallback alongside Realtime.
+  3. `mirror.ts` now skips pushing `STUDENT_OWNED` keys from `role === "console"`, preventing the phone (for example on Reset scenario) from overwriting the laptop's `compass:connections:v1` or `compass:sync:v1` rows in Supabase.
+- Updated `ProactiveAgentDemo.tsx` to show laptop-room instructions when opened as the phone console instead of asking the user to open Compass in another tab on the phone.
+- Verified: `cd web && npm run check:copy` passed; `npm test` passed (763 tests: 760 pass, 0 fail, 3 skipped after fast-forwarding `origin/main` to `d4c940f`); `npm run lint` passed (0 errors); `npm run build` succeeded (3 pre-existing `xr-overlay` CSS parser warnings); Playwright Chromium `tests-e2e/phone-room.spec.ts` and `tests-e2e/console-replay.spec.ts` passed 4/4 (24.2s) before the fast-forward.
+- Not verified: physical iOS Safari over 4G against the deployed Vercel URL (changes are local and not yet deployed), Firefox/WebKit, and the rest of the Playwright suite.
+
 ### 19 Dec 2026, Spoken Chinese confirmation on production
 
 - After PR #46 the live service transcribed a synthetic Mandarin confirmation as two space-separated Han characters. The app correctly left the map closed for an unrecognised response. Normalise spaces between Han characters in web/src/lib/live-protocol.ts while keeping the whole-response allowlist and all proposal checks. Added real transcription examples and negative tests in web/tests/live-protocol.test.ts and web/tests-e2e/live-conversation.spec.ts.
