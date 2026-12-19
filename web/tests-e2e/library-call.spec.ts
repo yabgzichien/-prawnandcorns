@@ -90,7 +90,10 @@ for (const { width, normal } of [
     const action = proposal && responses[proposal].pendingAction as {actionId: string};
     const name = action ? "confirm_campus_action" : "run_campus_agent";
     const args = action ? { actionId: action.actionId, decision, reply: text } : { libraryIntent: intent, request: id === "first" ? "Book N205 on Wednesday November 25" : text };
-    if (id === "first" || id === "reserve") {
+    if (id === "first" && width === 1280) {
+      send({ toolCall: { functionCalls: [{ id, name: "find_live_rooms",
+        args: { roomId: "A205", date: "2026-11-25", people: 1 } }] } });
+    } else if (id === "first" || id === "reserve") {
       send({ toolCall: { functionCalls: [{ id: "search", name, args }] } });
       await expect.poll(() => responses.search?.availableRooms, { timeout: 15000 }).toBeTruthy();
       expect(responses.search.pendingAction).toBeUndefined();

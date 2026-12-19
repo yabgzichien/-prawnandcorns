@@ -34,7 +34,7 @@ export const liveIntentTools = [
       recipient: choices(["person", ...DEPARTMENTS.map(d => d.id)]), name: str("Person's supplied name"), address: str("Person's supplied email"),
       subject: str("Subject in the intended language"), body: str("Full message including greeting and concrete request. Do not invent facts."), replace,
     }, ["recipient", "subject", "body"]) },
-  { name: "find_live_rooms", description: "Compare real options in the demo catalogue. Use the requested local date, size and preferences. Ask for missing date or group size.",
+  { name: "find_live_rooms", description: "Use the requested Malaysia date and preferences. For a specific room booking use one person if unspecified. Pass a bare room number as spoken. If pendingAction is returned, ask for approval of that proposal including any closure, room, date and times. Otherwise use choose_live_room for an option selected by the student. Ask for missing date or group size in general searches.",
     parameters: fields({ date, people: num("Group size"), category: choices(Object.keys(CATEGORY_INFO)), roomId: str("Specific library room code if requested"),
       starts: list(choices(SLOTS.map(s => s.start)), "Acceptable slot start times. Omit for any time.") }, ["date", "people"]) },
   { name: "choose_live_room", description: "Propose one returned room by its optionId based on the student's choice or delegated preferences. Explain alternatives and obtain confirmation.",

@@ -10,7 +10,7 @@ import { validParty, PARTY_ERROR } from "./library/party-size.ts";
 import { fetchLibraryDay } from "./library/client.ts";
 import { bookableDates, isDate, SLOTS, ymd } from "./library/policy.ts";
 import { CATEGORY_INFO, LIBRARY_ROOM_BY_ID, type RoomCategory } from "./library/rooms.ts";
-import { findRooms, type RoomOption } from "./library/search.ts";
+import { findRooms, parseRoomRequest, type RoomOption } from "./library/search.ts";
 
 type Args = Record<string, unknown>;
 type EventState = { request: EventRequest; adviser: { name: string; email: string } };
@@ -120,7 +120,17 @@ export class LiveTasks {
     }
     if (name !== "find_live_rooms") return null;
     this.options.clear();
-    const { date, people, roomId, category, starts = [] } = a;
+    // A spoken room number may be unique even if the tool invents a prefix.
+    // Only resolve an explicit, dated reservation. Comparisons keep their choice IDs.
+    const spoken = text(a.transcript, 1200);
+    const parsed = parseRoomRequest(spoken);
+    const named = parsed.isRoomRequest && parsed.roomId && /\b(book|reserve)\b/i.test(spoken)
+      && /\b(today|tomorrow)\b/i.test(spoken) && !/\b(or|compare|list|options|show|instead|another|change|switch)\b/i.test(spoken);
+    if (named && parsed.invalidParty) return problem(PARTY_ERROR);
+    const { date, people, roomId, category, starts = [] } = named ? {
+      ...a, roomId: parsed.roomId, date: parsed.date, people: parsed.people ?? a.people ?? 1,
+      starts: parsed.slots.map(index => SLOTS[index].start), category: parsed.category ?? undefined,
+    } : a;
     if (typeof people !== "number" || !validParty(people)) return problem(PARTY_ERROR);
     if (!isDate(date) || !bookableDates().includes(date))
       return problem("Check the group size and choose a date from " + bookableDates().join(", "));
@@ -133,6 +143,12 @@ export class LiveTasks {
     if (signal?.aborted) return problem("Search cancelled.");
     const card: RoomCard = { kind: "rooms", options: found.options, alternatives: found.alternatives, summary: found.reason ?? date };
     const choices = this.rememberRooms(card, slots);
+    const first = choices.availableRooms[0];
+    if (named && first && first.date === date) {
+      const proposed = this.options.get(first.optionId);
+      if (proposed) return { card: proposed.card, selected: proposed.option,
+        response: { booked: false, reason: found.reason, instruction: "Read the exact proposal and ask for confirmation. Nothing saved." } };
+    }
     return { card, response: { ...choices, reason: found.reason, alternatives: found.alternatives } };
   }
 
