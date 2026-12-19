@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Natural confirmation in Live without reply instructions
+
+- Updated live-protocol.ts, live-client.ts and LiveConversation.tsx. Live classifies the complete spoken response to the current proposal. The client checks the quoted transcript, action and turn before execution. Unclear replies get a follow-up. The proposal shows the action summary alone and successful bookings retain a receipt.
+- Updated live-protocol.test.ts and live-conversation.spec.ts for natural consent, refusal, clarification, replay and summary-only display. Copy checks passed, 769 unit tests passed with 3 opt-in cases skipped, and lint had 9 warnings and no errors. Production build and browser checks were pending at branch preparation. Physical microphone and venue audio remain unverified.
+
 ### 19 Dec 2026, Room results in narrow desktop chats
 
 - RoomsCard.tsx uses its own container width to stack actions below the room details in the Bookings split pane and side panel. AgentPanel.tsx keeps room replies beside their cards by moving response controls below the results. The jump button now sits in the avatar gutter. AssistantDock.tsx clears mobile navigation, which intercepted the send button during the review flow.
