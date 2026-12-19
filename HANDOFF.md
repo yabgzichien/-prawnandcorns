@@ -435,6 +435,33 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - npm test including copy checks passed with 755 passed and 3 skipped. TypeScript passed. Lint had 0 errors and 9 warnings. npm run build passed with CSS warnings after isolating the cache from a sandbox port failure. Full Chromium passed all 15 live-conversation.spec.ts tests after fixing the mobile and desktop test entry points. The expanded flow passed again with library failure and saved chat card checks. Verified the A1 panel, refusal, one local booking, replay rejection and study plan persistence using simulated WebSocket frames.
 - No live Gemini audio, physical device, GPS, other browsers, full site E2E, push or deployment. Other action types have not all been exercised end to end.
 
+### 19 Dec 2026, Change demo student ID prefix from CYS to CST
+
+- Files: `web/src/lib/data/academics.ts`, `web/src/lib/knowledge/privacy.ts`, `web/src/lib/leave.ts`, `web/tests/p0-intelligence.test.ts`, `web/tests/room.test.ts`, `HANDOFF.md`.
+- Changed `STUDENT.id` from `CYS2404000` to `CST2404000` so the onboarding screen (and other places reading `STUDENT.id`) matches the Computer Science programme, and updated the matching comments and unit test fixtures.
+- Verified: `cd web && npm run check:copy` passed; `npm test` passed (757 tests: 754 pass, 0 fail, 3 skipped); `npm run lint` passed (0 errors); `npm run build` succeeded (3 pre-existing `xr-overlay` CSS parser warnings).
+- Not verified: browser visual check of the onboarding screen (`npm run test:e2e`).
+
+### 19 Dec 2026, Strip stage directions from Onboarding to RAG spoken script
+
+- Files: `docs/DEMO_SCRIPT_ONBOARDING_TO_RAG.md`, `HANDOFF.md`.
+- Replaced `docs/DEMO_SCRIPT_ONBOARDING_TO_RAG.md` with purely the spoken monologue from Onboarding through Dashboard Overview to the RAG feature, removing all click cues, on-screen notes, and stage directions per user request.
+- Verified: `cd web && npm run check:copy` pending after edit. Application code was not modified, so `npm test`, `npm run lint`, `npm run build`, and `npm run test:e2e` were not run.
+- Not verified: live rehearsal timing.
+
+### 19 Dec 2026, Add word-for-word demo script for Onboarding through RAG
+
+- Files: `docs/DEMO_SCRIPT_ONBOARDING_TO_RAG.md`, `HANDOFF.md`.
+- Created `docs/DEMO_SCRIPT_ONBOARDING_TO_RAG.md` with exact button clicks, screen verification notes (`BSc Computer Science` student card, `Done` vs `Meet Compass`), spoken lines, and RAG prompts covering Onboarding, Today Dashboard Overview, and Hybrid RAG (`SourcesCard` citations and anti-hallucination fallback).
+- Verified: `cd web && npm run check:copy` pending after edit. Application code was not modified, so `npm test`, `npm run lint`, `npm run build`, and `npm run test:e2e` were not run.
+- Not verified: live rehearsal timing of this script segment in the browser.
+
+### 19 Dec 2026, Reorder competition live demo script so RAG follows Dashboard
+
+- Files: `docs/LIVE_DEMO_SCRIPT.md`, `HANDOFF.md`.
+- Reordered `docs/LIVE_DEMO_SCRIPT.md` so Part 2 covers Hybrid RAG and honest refusal immediately after Part 1 (Onboarding and Today dashboard overview), followed by Part 3 (Proactive Agent), Part 4 (Action Agent), and Part 5 (Compass Live Voice Call auto-minimizing to Block A1 navigation).
+- Verified: `cd web && npm run check:copy` passed. Application code was not modified, so `npm test`, `npm run lint`, `npm run build`, and `npm run test:e2e` were not run.
+- Not verified: live dry-run timing of the reordered demo script in the browser.
 
 ### 19 Dec 2026, Minimizable voice call corner pill and voice-confirmed library room booking
 

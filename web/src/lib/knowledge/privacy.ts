@@ -13,7 +13,7 @@ const SIGNED_IN_PAGE_TEXT = ["Account Status", "AskA - XMUM", "Dashboard.html", 
 
 export function scanChunk(text: string): string[] {
   const reasons: string[] = [];
-  // Letters then 7 to 10 digits, such as CYS2404000. Course codes like CST1101 have only 4 digits.
+  // Letters then 7 to 10 digits, such as CST2404000. Course codes like CST1101 have only 4 digits.
   if (/\b[A-Z]{2,5}-?\d{7,10}\b/.test(text)) reasons.push("student ID pattern");
   for (const line of text.split("\n")) {
     if (HOTLINE.test(line) || PUBLISHED_MOBILES.some((n) => line.replace(/\D/g, "").includes(n))) continue;

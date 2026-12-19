@@ -43,18 +43,35 @@
 - **Controls:**
   1. Type **`Alex Tan`** as the display name and step through the welcome screens (Cybersecurity student `CYS2404000`, semester courses, extracurricular activities, and weekly overview).
   2. Click **Allow and connect all four** to connect the four mock campus systems (Moodle, Academic Centre, Finance Office, University Email).
-  3. Close or proceed to the **Today** dashboard.
+  3. Land on the **Today** dashboard.
 - **What to point out:**
   - Every student record is fictional demo data (strictly compliant with Competition Rule 7).
-  - The **Daily briefing**, **Master calendar**, and campus tools below unite classes, deadlines, and fees in one calm view.
+  - Give a quick tour of the **Today** dashboard: **Daily briefing** at the top, **Master calendar** uniting classes, deadlines, and fees, and the campus tools below.
 - **What to say (short cue):**
-  > "We start on onboarding as Alex Tan, a Cybersecurity student at XMUM. After seeing courses, activities, and the week ahead, Alex connects all four demo campus systems in one tap and lands on the Today dashboard with a daily briefing, master calendar, and campus tools."
+  > "We start on onboarding as Alex Tan, a Cybersecurity student at XMUM. After seeing semester courses, activities, and the week ahead, Alex connects all four demo campus systems and lands on the Today dashboard with the daily briefing, master calendar, and campus tools."
 
 ---
 
-### Part 2: Proactive Agent: Deterministic Detection and AI Email Fallback (0:40 to 1:45)
+### Part 2: Hybrid RAG and Honest Refusal (0:40 to 1:30)
 
-- **Concept to introduce first:** Explain that Compass separates a **Proactive Agent** (which monitors changes and comes to you automatically) from an **Action Agent** (which you reach out to for tasks).
+- **Controls:** Open the Compass assistant (`Ctrl/Cmd + K` or the Ask button).
+- **What to explain while submitting:** Compass uses **hybrid RAG** combining **BM25 keyword search** and **pgvector semantic search** (`gemini-embedding-001`, 768-dim) fused with Reciprocal Rank Fusion over **50 public XMUM web pages and 6 student handbooks** (450 passages).
+- **Prompt A (In-scope policy or campus question):**
+  > `What items can I bring into the exam hall?`
+  *(Alternative: `How do I defer my studies?` or `Which school offers artificial intelligence?`)*
+- **What to point out on screen:**
+  - The answer cites passages inline as `[1]`, `[2]`.
+  - Below the reply sits the **Sources** card (`SourcesCard`) showing the exact matched handbook or web page title, fetch date, expandable excerpt, and **Open the page** link.
+- **Prompt B (Out-of-scope / anti-hallucination proof, 15 seconds):**
+  > `What is the campus wifi password?`
+  *(Alternative: `What is my lecturer's personal phone number?`)*
+- **What to point out:** Instead of guessing or inventing a fact, Compass displays **"Not found in public pages"**, states clearly that it could not find the answer in the public pages it holds, and offers a **"Draft an email to ..."** button (when a relevant office matches) so the student can ask the right office directly.
+
+---
+
+### Part 3: Proactive Agent: Deterministic Detection and AI Email Fallback (1:30 to 2:35)
+
+- **Concept to introduce:** Transition from Q&A to our two agent types: the **Proactive Agent** (which monitors campus updates and comes to you automatically) and the **Action Agent** (which you reach out to for tasks).
 - **Controls (teammate on Phone control `/demo`):**
   1. Trigger **"Add a new Moodle assignment due in three days"** (`new-moodle-assignment`).
   2. Trigger **"Cancel Friday's ENG1101 lecture, add a Thursday make-up"** (`cancel-lecture-makeup`).
@@ -67,11 +84,11 @@
   > **Prompt:** `What changed on campus, and what does the new email mean for my schedule?`
 - **What to point out in the answer:**
   - The AI extraction tool (`extract_notice`) reads the unseen email, validates quotes and dates in code, notices the exact quiz date is missing, and **asks a clarifying question instead of guessing** or silently editing the calendar.
-  - *Presenter note on library closure:* Triggering *"Close silent study room N205 for maintenance"* updates library room availability rather than firing the proactive banner, so show N205 maintenance right in Part 3 below.
+  - *Presenter note on library closure:* Triggering *"Close silent study room N205 for maintenance"* updates library room availability rather than firing the proactive banner, so show N205 maintenance right in Part 4 below.
 
 ---
 
-### Part 3: Action Agent: Library Room and Club Activity Booking (1:45 to 2:55)
+### Part 4: Action Agent: Library Room and Club Activity Booking (2:35 to 3:45)
 
 - **Setup (optional teammate tap on `/demo` right before this part):**
   - Trigger **"Close silent study room N205 for maintenance"** (`library-room-maintenance`) so you can prove live rule checking during booking.
@@ -87,22 +104,6 @@
 
 ---
 
-### Part 4: Grounded RAG and Honest Refusal (2:55 to 3:45)
-
-- **What to explain while typing:** Compass uses **hybrid RAG** combining **BM25 keyword search** and **pgvector semantic search** (`gemini-embedding-001`, 768-dim) fused with Reciprocal Rank Fusion over **50 public XMUM web pages and 6 student handbooks** (450 passages).
-- **Prompt A (In-scope policy or campus question):**
-  > `What items can I bring into the exam hall?`
-  *(Alternative: `How do I defer my studies?` or `Which school offers artificial intelligence?`)*
-- **What to point out on screen:**
-  - The answer cites passages inline as `[1]`, `[2]`.
-  - Below the reply sits the **Sources** card (`SourcesCard`) showing the exact matched handbook or web page title, fetch date, expandable excerpt, and **Open the page** link.
-- **Prompt B (Out-of-scope / anti-hallucination proof, 15 seconds):**
-  > `What is the campus wifi password?`
-  *(Alternative: `What is my lecturer's personal phone number?`)*
-- **What to point out:** Instead of guessing or inventing a fact, Compass displays **"Not found in public pages"**, states clearly that it could not find the answer in the public pages it holds, and offers a **"Draft an email to ..."** button (when a relevant office matches) so the student can ask the right office directly.
-
----
-
 ### Part 5: Call Your Agent (Voice Call) and Campus Navigation to Block A1 (3:45 to 4:45)
 
 - **Controls:**
@@ -112,17 +113,16 @@
 - **Spoken Prompt 1 (Fast schedule and deadline lookup):**
   > `Hey Compass, what classes do I have tomorrow and what assignments are due soon?`
   - *What happens:* Compass calls `get_demo_timetable` and `get_demo_assignments` directly inside the live session and answers aloud naturally.
-- **Spoken Prompt 2 (Action tool inside the call -> UI handoff):**
+- **Spoken Prompt 2 (Action tool inside the call -> auto-minimizing map handoff):**
   > `I'm lost near the library. How do I walk to Block A1?`
-  - *What happens:* Compass calls `run_campus_agent` (routing to `find_demo_room` with `navigate: true`), explains the route aloud, and displays the **"Review card in chat"** button at the bottom of the call.
+  - *What happens:* Compass calls `run_campus_agent` (routing to `find_demo_room` with `navigate: true`), opens the **Campus Map** focused on **Block A1**, and **automatically minimizes the Voice Call into a floating corner pill** while explaining the route aloud.
 - **Final payoff:**
-  1. Click **Review card in chat** (or **End call**).
-  2. Click the map/navigation action on the returned card to open the **Campus Map** focused on **Block A1**, showing the walking route and briefly toggling **3D** (or **View inside**) for a strong visual finish.
+  - Show the walking route to **Block A1** on the map and briefly toggle **3D** (or **View inside**) for a strong visual finish.
 
 ---
 
 ## 4. Quick Backup Plan If Anything Fails on Stage
 
-- **If live AI hits a timeout or quota limit:** Compass automatically switches to **Offline Demo Mode** or lets you toggle **Demo** in Assistant settings (gear icon) so every planning, booking, library, club, and map prompt still works without external API calls.
+- **If live AI hits a timeout or quota limit:** Compass automatically switches to **Offline Demo Mode** or lets you toggle **Demo** in Assistant settings (gear icon) so every RAG keyword search, planning, library, club, and map prompt still works without external API calls.
 - **If Voice Call cannot connect (venue firewall blocks WebSockets):** Close the call modal, tap the **Mic** icon (*Start voice dictation*) next to the input box, speak `"I'm lost near the library. How do I walk to Block A1?"`, and press Send.
-- **If you want a tighter 3-minute demo:** Skip **Task A** (library booking) and **Prompt B** (out-of-scope RAG check) in the live clicks, and cover them on one summary screenshot slide after the demo.
+- **If you want a tighter 3-minute demo:** Skip **Prompt B** (out-of-scope RAG check) and **Task A** (library booking) in the live clicks, and cover them on one summary screenshot slide after the demo.
