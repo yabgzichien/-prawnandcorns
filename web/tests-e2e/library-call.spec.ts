@@ -16,7 +16,10 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/agent", route => route.fulfill({ json: { configured: false, data: "fictional_demo" } }));
   await page.route("**/api/briefing", route => route.fulfill({ json: { configured: false, mode: "offline" } }));
 });
-for (const width of [1280, 390]) test("Live replays all eleven room and Malaysia clock turns at " + width, async ({ page }, testInfo) => {
+for (const { width, normal } of [
+  { width: 1024, normal: true }, { width: 390, normal: true },
+  { width: 1280, normal: false }, { width: 390, normal: false },
+]) test("Live room changes " + (normal ? "without maintenance" : "during maintenance") + " at " + width, async ({ page }, testInfo) => {
   test.setTimeout(90000);
   await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
   const responses: Record<string, Record<string, unknown>> = {};
@@ -63,28 +66,30 @@ for (const width of [1280, 390]) test("Live replays all eleven room and Malaysia
   });
   await page.setViewportSize({ width, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-19T10:45:00+08:00"));
-  await page.addInitScript(() => localStorage.setItem("compass:scenario-events:v1", JSON.stringify(["library-room-maintenance"])));
-  // Keep N201 busy so the first alternative matches the transcript.
-  await page.route("**/api/mock/library/rooms?*", async route => {
-    const response = await route.fetch();
-    const json = await response.json();
-    json.rooms.find((r: {id: string}) => r.id === "N201").slots[0].status = "reserved";
-    const closed = json.rooms.find((r: {id: string}) => r.id === "N205");
-    closed.remark = "Under maintenance";
-    for (const slot of closed.slots) slot.status = "closed";
-    await route.fulfill({ response, json });
-  });
+  if (!normal) {
+    await page.addInitScript(() => localStorage.setItem("compass:scenario-events:v1", JSON.stringify(["library-room-maintenance"])));
+    // Keep N201 busy so the first alternative matches the transcript.
+    await page.route("**/api/mock/library/rooms?*", async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.rooms.find((r: {id: string}) => r.id === "N201").slots[0].status = "reserved";
+      const closed = json.rooms.find((r: {id: string}) => r.id === "N205");
+      closed.remark = "Under maintenance";
+      for (const slot of closed.slots) slot.status = "closed";
+      await route.fulfill({ response, json });
+    });
+  }
   await openAssistant(page);
   await page.getByRole("button", { name: "Open live conversation" }).click();
   const dialog = page.getByRole("dialog", { name: "Compass Live" });
   await expect.poll(() => responses.schedule?.classes).toEqual(expect.arrayContaining([expect.objectContaining({ day: "Tuesday" })]));
   await expect.poll(() => responses.due?.tasks).toEqual(expect.arrayContaining([expect.objectContaining({ due: expect.any(String) })]));
   const bookings = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}").bookings ?? []);
-  const turn = async (id: string, text: string, proposal?: string, decision = "approve") => {
+  const turn = async (id: string, text: string, proposal?: string, decision = "approve", intent?: string) => {
     send({ serverContent: { inputTranscription: { text } } });
     const action = proposal && responses[proposal].pendingAction as {actionId: string};
     const name = action ? "confirm_campus_action" : "run_campus_agent";
-    const args = action ? { actionId: action.actionId, decision, reply: text } : { request: id === "first" ? "Book N205 on Wednesday November 25" : text };
+    const args = action ? { actionId: action.actionId, decision, reply: text } : { libraryIntent: intent, request: id === "first" ? "Book N205 on Wednesday November 25" : text };
     send({ toolCall: { functionCalls: [{ id, name, args }] } });
     await expect.poll(() => responses[id], { timeout: 15000 }).toBeTruthy();
     const r = responses[id];
@@ -93,6 +98,74 @@ for (const width of [1280, 390]) test("Live replays all eleven room and Malaysia
     send({ serverContent: { outputTranscription: { text: answer }, turnComplete: true } });
     return answer;
   };
+  if (normal) {
+    const day = await (await page.request.get("/api/mock/library/rooms?date=2026-12-20")).json();
+    const groups = day.rooms.filter((r: { category: string }) => r.category === "group");
+    const slot = groups[0].slots.findIndex((_: unknown, i: number) =>
+      groups.filter((r: {slots: {status: string}[]}) => r.slots[i].status === "available").length >= 2 && i > 0);
+    expect(slot).toBeGreaterThan(0);
+    await turn("reserve", "Book a group study room for 4 people tomorrow at " + (9 + 2 * slot) + ":00");
+    await turn("reserveYes", "Yes", "reserve");
+    const before = await bookings();
+    expect(before).toMatchObject([{ date: "2026-12-20", slot, people: 4 }]);
+    if (width >= 1024) await turn("clock", "What time is it?");
+    const words = "Okay, I changed my mind. I want to change to another room. Can you help me with that?";
+    await turn("swap", words, undefined, "approve", width < 1024 ? "replace_room" : undefined);
+    expect(responses.swap.pendingAction).toBeTruthy();
+    expect(await bookings()).toEqual(before);
+    await page.screenshot({path:testInfo.outputPath("before.png")});
+    await turn("accept", "Yes", "swap");
+    const after = await bookings();
+    expect(after).toMatchObject([{ date: before[0].date, slot: before[0].slot, people: 4 }]);
+    expect(after[0].roomId).not.toBe(before[0].roomId);
+    expect(responses.accept.booking).toMatchObject({ roomId: after[0].roomId });
+    await page.screenshot({path:testInfo.outputPath("after.png")});
+    await turn("replay", "Yes", "swap");
+    expect(responses.replay.ok).toBe(false);
+    expect(await bookings()).toEqual(after);
+    await turn("rethink", "Could we go somewhere else instead?", undefined, "approve", "replace_room");
+    expect(responses.rethink.pendingAction).toBeTruthy();
+    await turn("decline", "No", "rethink", "decline");
+    expect(await bookings()).toEqual(after);
+    await turn("storage", "Can we switch rooms?", undefined, "approve", "replace_room");
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === "xmum-compass:v1") {
+          Storage.prototype.setItem = write;
+          throw new Error("Simulated storage failure");
+        }
+        write.call(this, key, value);
+      };
+    });
+    await turn("unsaved", "Yes", "storage");
+    expect(responses.unsaved.ok).toBe(false);
+    expect(await bookings()).toEqual(after);
+    await turn("stale", "Can we move the booking?");
+    const saved = await page.evaluate(() => {
+      const key = "xmum-compass:v1";
+      const snapshot = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...snapshot, bookings: [] }));
+      return snapshot;
+    });
+    await turn("staleYes", "Yes", "stale");
+    expect(responses.staleYes.ok).toBe(false);
+    expect(await bookings()).toEqual([]);
+    await page.evaluate(snapshot => localStorage.setItem("xmum-compass:v1", JSON.stringify(snapshot)), saved);
+    await turn("retry", "换一间吧", undefined, "approve", "replace_room");
+    await page.route("**/api/mock/library/rooms?*", async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      for (const room of json.rooms) room.slots[after[0].slot].status = "reserved";
+      await route.fulfill({ response, json });
+    });
+    await turn("conflict", "Yes", "retry");
+    expect(responses.conflict.ok).toBe(false);
+    await turn("full", "Switch my booking");
+    expect(responses.full.pendingAction).toBeUndefined();
+    expect(await bookings()).toEqual(after);
+    return;
+  }
   expect(await turn("first", "Hello, can you help me to book a 205 for tomorrow?")).toMatch(/N205.*maintenance.*N202.*Sun.*20 Dec.*09:00.*11:00/i);
   await page.screenshot({path:testInfo.outputPath("proposal.png")});
   await turn("unclear", "Yashu", "first", "unclear");

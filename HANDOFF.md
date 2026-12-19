@@ -406,6 +406,14 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 ---
 
 ## 15. Change log (newest first, add an entry for every change)
+### 2026-12-19 Same-call library changes without maintenance
+
+Use an explicit Live tool intent and resolve references against saved upcoming bookings. Passing the request through general room search can lose the original date and party. Check a normal booking, unrelated turn, replacement, refusal, availability failure and final saved state with simulated Live frames. Keep the existing confirmation gate and single snapshot write.
+
+- Updated Live protocol, AgentPanel, voiceAction, library live, policy, book-available and state. A proposal now reads persisted bookings, takes the last successful tool receipt as its default reference, filters explicit source details and keeps party size. Confirmation checks availability, original identity and current saved bookings before replacing in one write. Explicit libraryIntent separates replacement, lookup and additional bookings across languages. Older callers can still use the existing English parser. No recording of the reported tool frames was available to establish which branch the remote model chose.
+- Tests in library-clock, library-call and live-conversation cover the reported wording with and without a topic change, alternate wording, multiple bookings, duplicate approval, refusal, stale storage, failed write, conflict, no vacancy and service failure. Removed the November receipt expectation and checked against Malaysia tomorrow and the proposed afternoon slot.
+- npm test passed 804, skipped 3. TypeScript passed before the final receipt test edit. Lint reported 9 warnings and no errors. All 16 live-conversation cases passed across the initial Chromium run and the corrected receipt rerun. Chromium passed all four library calls at 390, 1024 and 1280 across ordinary and maintenance scenarios. Used installed Chromium via a local config because the default headless shell was missing. Evidence under Competition/voice-evidence/swap-final. No live provider, real audio, physical device, build, full unrelated E2E suite or deployment verified.
+
 
 ### 19 Dec 2026, Resolve spoken directions by route intent
 

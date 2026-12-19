@@ -26,25 +26,29 @@ export async function roomChange(text: string, bookings: readonly LibraryBooking
   load: (date: string) => Promise<LibraryDay>, now = new Date()) {
   const upcoming = bookings.filter(b => checkCancel(b, now).ok && !hasStarted(b.date, b.slot, now));
   const source = text.match(/\b(?:from|change|switch|move|swap|replace)\s+(?:room\s+)?([NSEW]\s*\d{3})\b/i)?.[1].replace(/\s/g, "").toUpperCase();
-  const candidates = source ? upcoming.filter(b => b.roomId === source) : upcoming;
-  const original = !source && lastId ? candidates.find(b => b.id === lastId) : candidates.length === 1 ? candidates[0] : undefined;
-  if (!original) return { answer: "Which upcoming library booking should I change? Please give the original room and date." };
+  const parsed = parseRoomRequest(text, now);
+  const requestedDate = parseRelativeDate(text, now)?.date;
+  const candidates = upcoming.filter(b => (!source || b.roomId === source) &&
+    (!requestedDate || b.date === requestedDate) && (!parsed.slots.length || parsed.slots.includes(b.slot)));
+  const original = !source && !requestedDate && !parsed.slots.length && lastId
+    ? candidates.find(b => b.id === lastId)
+    : candidates.length === 1 ? candidates[0] : undefined;
+  if (!original) return { answer: candidates.length > 1
+    ? "Which booking date do you mean? " + candidates.map(b => b.roomId + " on " + b.date).join(" or ") + "?"
+    : "I couldn't match an upcoming booking. Nothing changed." };
   const { date, slot, roomId } = original;
   const time = SLOTS[slot];
   const current = roomId + " on " + date + " from " + time.start + " to " + time.end;
   const unchanged = " Your booking remains " + current + ".";
-  const parsed = parseRoomRequest(text, now);
   if (parsed.invalidParty) return { answer: "Please check the group size." + unchanged };
   const destination = text.match(/\b(?:to|for|with)\s+(?:room\s+)?([NSEW]\s*\d{3})\b/i)?.[1].replace(/\s/g, "").toUpperCase();
-  const target = destination ?? (parsed.roomId === roomId && /\b(another|different)\b/i.test(text) ? undefined : parsed.roomId);
-  const requestedDate = parseRelativeDate(text, now)?.date;
+  const target = destination ?? (parsed.roomId === roomId && (source || /\b(another|different)\b/i.test(text)) ? undefined : parsed.roomId);
   if (target === roomId) return { answer: "That is the current room." + unchanged };
-  if ((parsed.slots.length && !parsed.slots.includes(slot)) || (requestedDate && requestedDate !== date))
-    return { answer: "I can switch rooms at the original time only." + unchanged };
   const day = await load(date);
+  if (day.date !== date) return { answer: "Availability check failed." + unchanged };
   const rooms = day.rooms.filter(r => r.id !== roomId && (!target || r.id === target) && r.slots[slot]?.status === "available");
   const options = searchRooms({ ...day, rooms }, { category: target ? null : LIBRARY_ROOM_BY_ID[roomId].category,
-    people: parsed.people, slots: [slot] }, bookings.filter(b => b.id !== original.id), now, rooms.length);
+    people: parsed.people ?? original.people ?? null, slots: [slot] }, bookings.filter(b => b.id !== original.id), now, rooms.length);
   const option = options.find(o => o.slot === slot);
   if (!option) return { answer: (target ?? "Another matching room") + " is unavailable at that time." + unchanged };
   return { original, option, answer: "Switch the local demo booking from " + current + " to " + option.roomId + " at the same time?" };

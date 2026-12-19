@@ -28,7 +28,7 @@ import { resolveSpokenStop, walkingEndpoints } from "@/lib/navigation/route";
 import { clockAnswer, isRoomChange, roomChange } from "@/lib/library/live";
 import { fetchLibraryDay } from "@/lib/library/client";
 import { bookAvailableRoom } from "@/lib/library/book-available";
-import { bookingId } from "@/lib/library/policy";
+import type { LibraryBooking } from "@/lib/library/policy";
 import { parseRoomRequest } from "@/lib/library/search";
 import { isSyncReviewPrompt } from "@/lib/sync/review";
 import { isDueTodayQuery } from "@/lib/calendar/due-today";
@@ -58,7 +58,7 @@ import { readAutomaticReactionFollowUps, subscribeAutomaticReactionFollowUps, se
 import { AgentReactionBadge, MessageGestureSurface, MessageMoreMenu, MessageReplyButton, MessageReactionControl, ReplyPreview, ReplyQuote } from "./MessageInteractions";
 import { isSeenByAgent, needsTimeDivider, timeDividerLabel, remindOptions as buildRemindOptions, reminderDraftFor, sharePayload, type RemindOption } from "@/lib/message-actions";
 import type { SimulationParams } from "@/lib/simulation";
-import { useApp, type WidgetPref } from "@/lib/state";
+import { readSavedBookings, useApp, type WidgetPref } from "@/lib/state";
 import { useCampus } from "@/lib/sync/CampusProvider";
 import { readWelcomeBriefing, subscribeOnboarding, writeWelcomeBriefing } from "@/lib/onboarding";
 import { buildWelcomeBriefing } from "@/lib/sync/welcome-briefing";
@@ -191,7 +191,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const latestApp = useRef(app);
   useEffect(() => { latestApp.current = app; }, [app]);
   const voiceSources = useAgentSources();
-  const lastVoiceBooking = useRef<string | undefined>(undefined);
+  const lastVoiceBooking = useRef<LibraryBooking | undefined>(undefined);
   const voiceAction = useRef<{ actionId: string; action: VoiceAction } | null>(null);
   const voiceSaved = useRef(new Map<AgentCard, CardResolutionState>());
   const {
@@ -1965,8 +1965,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       if (action.card.kind !== "rooms") {
         voiceSaved.current.set(action.card, { status: "saved", summary, savedId: result.id, at: new Date().toISOString() });
       }
-      const booking = action.card.kind === "rooms" ? action.card.options[0] : undefined;
-      if (booking) lastVoiceBooking.current = bookingId(booking.roomId, booking.date, booking.slot);
+      const booking = result.booking;
+      if (booking) lastVoiceBooking.current = booking;
       return { ok: true, source: "fictional_demo", savedInBrowser: true, minimizedInCorner: false,
         ...(booking ? { booking } : {}),
         feedback: action.card.kind === "study-plan" ? summary : "Saved in this browser only. " + summary };
@@ -1977,14 +1977,18 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const supplied = typeof args?.request === "string" ? args.request.trim() : "";
     const heard = typeof args?.transcript === "string" ? args.transcript : "";
     // A model paraphrase can turn "tomorrow" into an unrelated fixture date.
-    const request = heard && (clockAnswer(heard) || isRoomChange(heard) || parseRoomRequest(heard).isRoomRequest) ? heard : supplied;
+    const replaceRoom = args?.libraryIntent === "replace_room" ||
+      (args?.libraryIntent === undefined && isRoomChange(heard || supplied));
+    const request = heard && (replaceRoom || clockAnswer(heard) || isRoomChange(heard) || parseRoomRequest(heard).isRoomRequest) ? heard : supplied;
     if (!request || request.length > 1200) {
       return { error: "Provide a student request between 1 and 1200 characters." };
     }
     const answer = clockAnswer(request);
     if (answer) return { source: "Asia/Kuala_Lumpur", answer };
-    if (isRoomChange(request)) {
-      const change = await roomChange(request, latestApp.current.bookings, lastVoiceBooking.current,
+    if (replaceRoom) {
+      const saved = readSavedBookings();
+      if (!saved) return { answer: "Could not verify saved bookings. Nothing changed.", saved: false };
+      const change = await roomChange(request, saved, lastVoiceBooking.current?.id,
         date => fetchLibraryDay(date, getTriggeredEvents(), signal)).catch(() => ({ answer: "Availability check failed. No bookings changed." }));
       if (!("option" in change) || !change.option || signal?.aborted) return { answer: change.answer, saved: false };
       const { option, original, answer: summary } = change;
@@ -1993,10 +1997,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         card: { kind: "rooms", summary, options: [option], alternatives: false },
         summary,
         execute: async ({ app, signal }) => {
-          const result = await bookAvailableRoom(option, (...args) => app().bookLibraryRoom(...args, original.id), signal);
+          const result = await bookAvailableRoom(option, (...args) => app().bookLibraryRoom(...args, original), signal);
           if (!result.ok) return { ok: false, error: result.error + " No booking was changed." };
           const time = SLOTS[option.slot];
-          return { ok: true, summary: "Changed " + original.roomId + " to " + option.roomId + " on " + option.date + " from " + time.start + " to " + time.end + "." };
+          return { ...result, summary: "Changed " + original.roomId + " to " + option.roomId + " on " + option.date + " from " + time.start + " to " + time.end + "." };
         },
       };
       voiceAction.current = { actionId, action };

@@ -7,7 +7,7 @@ import { describeFix } from "@/lib/updates/validate";
 import { validDestination } from "@/lib/workspace-task";
 import { resolveWalkStop, routeWalk, type WalkDestination } from "@/lib/navigation/route";
 import { DEMO_NOW, dateShort, dayShort } from "@/lib/time";
-import { SLOTS } from "@/lib/library/policy";
+import { SLOTS, type LibraryBooking } from "@/lib/library/policy";
 import { bookAvailableRoom } from "@/lib/library/book-available";
 
 import { emailQuestions, reviewMessage } from "@/lib/communication";
@@ -16,7 +16,7 @@ import { checkEventFit } from "@/lib/eventfit/check";
 import { eventDetails } from "./EventFitCard";
 
 type App = ReturnType<typeof useApp>;
-type Result = { ok: boolean; error?: string; summary?: string; id?: string };
+type Result = { ok: boolean; booking?: LibraryBooking; error?: string; summary?: string; id?: string };
 type Execution = { mail: () => ReturnType<typeof useSentMail>; app: () => App; signal?: AbortSignal };
 export type VoiceAction = {
   card: AgentCard;
@@ -71,7 +71,7 @@ export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof u
       const warning = card.alternatives ? card.summary + ". Alternative: " : "";
       return { card, summary: warning + "Book demo library room " + detail, execute: async ({ app, signal }) => {
         const result = await bookAvailableRoom(option, (...args) => app().bookLibraryRoom(...args), signal);
-        return result.ok ? { ok: true, summary: "Booked demo room " + detail + "." } : result;
+        return result.ok ? { ...result, summary: "Booked demo room " + detail + "." } : result;
       } };
     }
     case "email": {
