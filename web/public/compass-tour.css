@@ -1,0 +1,111 @@
+/* Both campus and room photos keep their original projection and hit targets. */
+body {
+  --panel: var(--surface);
+  --ink: var(--label);
+  --lime: var(--accent-soft);
+  font-family: var(--font-sans);
+  color: var(--label);
+}
+button, select { font-family: inherit; color: var(--label); }
+button svg { stroke-width: 1.75; width: 20px; height: 20px; }
+button:active { filter: brightness(.95); }
+button:focus-visible, select:focus-visible, h1:focus-within {
+  outline: 3px solid var(--marker);
+  outline-offset: 3px;
+}
+header, nav button, #buildings, footer, #pickers, #landmarks, #aerialBack,
+#ways button, .pin, .land span, .move span, #find, #status {
+  border: 1.5px solid var(--frame);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--label);
+  box-shadow: var(--shadow-sm);
+}
+header {
+  top: 18px;
+  left: 18px;
+  padding: 8px 14px;
+  max-width: min(31vw, 360px);
+}
+header small, #loc {
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: .02em;
+  font-weight: 700;
+  text-transform: none;
+  max-width: 100%;
+}
+h1 {
+  text-shadow: none;
+  font-size: clamp(20px, 2vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  font-weight: 800;
+  min-height: 34px;
+}
+#title, [data-viewer="room"] h1 {
+  background: linear-gradient(transparent 66%, var(--marker) 66% 94%, transparent 94%);
+  width: fit-content;
+}
+h1 svg { flex: none; background: transparent; width: 22px; height: 22px; padding: 0; }
+body > nav { top: 18px; right: 18px; gap: 6px; }
+#buildings { top: 18px; }
+#center, #labels[aria-pressed=true], #pickers select, #buildings button[aria-current=true],
+footer button[aria-current=true], .pin.active, .land:is(.selected,:hover,:focus-visible) span {
+  background: var(--accent-soft);
+  color: var(--label);
+  border-radius: 11px;
+}
+#pickers select+select, .land.static span { color: var(--label); background: var(--surface-2); }
+#ways svg, .land.enter svg, #aerialBack svg { color: var(--accent); }
+#ways button, .pin, .move span, .land span { border-radius: 11px; font-weight: 650; }
+.pin:after, .pin:before, .land b, .land i { background: var(--surface-2); }
+.pin.active:after, .land.selected b { background: var(--accent-soft); outline: 3px solid var(--frame); }
+.move svg, .move.a3.lift svg, .move.a3.alt svg, .move.back svg {
+  background: var(--accent-soft);
+  color: var(--label);
+  border: 2px solid var(--frame);
+  box-shadow: 0 4px 0 var(--frame), 0 0 0 4px #fff9;
+  stroke-width: 2.5;
+}
+.move.back svg, .move.a3.alt svg { background: var(--surface-2); }
+#find, #aerialBack { padding: 0 12px; }
+#status { width: fit-content; left: 50%; transform: translateX(-50%); max-width: 94vw; }
+#hint, aside, [data-viewer="room"] footer span { color: white; text-shadow: 0 1px 4px #000, 0 1px 8px #000; }
+#landmarks { left: 18px; }
+#landmarks, #pickers select { min-height: 44px; }
+#buildings button, footer button { font-weight: 650; }
+@media (hover: hover) {
+  button:hover, #buildings button:hover, #aerialBack:hover, #ways button:hover,
+  #center:hover, #labels:hover, #find:hover, .move:hover span { background: var(--accent-soft); }
+  .move:hover, .land:hover { background: transparent; }
+  .move:hover svg { background: var(--marker); }
+}
+[data-viewer="room"] header { right: auto; width: fit-content; max-width: calc(100% - 36px); }
+[data-viewer="room"] footer { background: linear-gradient(transparent,#101c19bf); border: 0; border-radius: 0; box-shadow: none; }
+[data-viewer="room"] button { font-family: inherit; filter: none; }
+[data-viewer="room"] #spin { color: var(--label); background: var(--accent-soft); }
+@media (max-width: 760px) {
+  header { top: 10px; left: 10px; padding: 6px 9px; max-width: calc(100% - 212px); }
+  body > nav { top: 10px; right: 10px; gap: 4px; }
+  #center { padding: 0; min-width: 44px; }
+  #center span { display: none; }
+  header small, #loc { font-size: 11px; }
+  h1 { font-size: 18px; min-height: 30px; }
+  #landmarks { left: 10px; top: 98px; }
+  #aerialBack { top: 98px; left: 10px; }
+  footer button { padding: 0 4px; }
+}
+@media (max-width: 389px) {
+  header { max-width: calc(100% - 20px); }
+  body > nav { top: 85px; }
+  #landmarks, #aerialBack { top: 138px; }
+}
+@media (max-height: 540px) {
+  footer { bottom: 8px; }
+  footer button { min-width: 0; white-space: normal; }
+  #ways button { bottom: 76px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button, select, .land span { transition: none; }
+}

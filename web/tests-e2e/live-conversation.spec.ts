@@ -640,11 +640,16 @@ test("voice call shows clarifying questions directly in the call and accepts cli
 async function mockLiveTools(page: Page) {
   await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
   const responses: Record<string, Record<string, unknown>> = {};
+  let connections = 0;
   await page.addInitScript(() => {
+    let requests = 0;
     const track = { enabled: true, readyState: "live", stop() { this.readyState = "ended"; } };
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => ({
+    Object.defineProperty(window, "testVoiceCapture", {get: () => [requests, track.readyState]});
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => {
+      requests++;
+      return {
       getTracks: () => [track], getAudioTracks: () => [track],
-    }) });
+    }; } });
     class FakeContext {
       destination = {};
       currentTime = 0;
@@ -668,6 +673,7 @@ async function mockLiveTools(page: Page) {
   });
   let send!: (frame: object) => void;
   await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
+    connections++;
     send = frame => ws.send(JSON.stringify(frame));
     ws.onMessage(raw => {
       const msg = JSON.parse(String(raw));
@@ -688,7 +694,7 @@ async function mockLiveTools(page: Page) {
     send({ serverContent: { inputTranscription: { text } } });
     send({ toolCall: { functionCalls: [{ id, name: "confirm_campus_action", args: { actionId, decision, reply: text } }] } });
   };
-  return { responses, ask, reply, send: (frame: object) => send(frame) };
+  return { connections: () => connections, responses, ask, reply, send: (frame: object) => send(frame) };
 }
 
 test("Live shows a fitted A3 to LY3 route and guides each walking step", async ({ page }, info) => {
@@ -1080,7 +1086,7 @@ test.describe("A3 voice panorama", () => {
         ws.send(data);
       });
     });
-    const {responses,send}=await mockLiveTools(page);
+    const {responses,send,connections}=await mockLiveTools(page);
     await page.goto("/", { waitUntil:"domcontentloaded", timeout:60000 });
     const live = page.getByRole("button", { name: "Open live conversation" });
     await expect(async () => {
@@ -1092,13 +1098,31 @@ test.describe("A3 voice panorama", () => {
     const command=(action:string)=>send({toolCall:{functionCalls:[{id:action,name:"control_screen",args:{action}}]}});
     command("tour_a3_inside");
     const dialog=page.getByRole("dialog",{name:"Compass Live"});
-    const view=dialog.frameLocator("iframe");
+    const tour=page.locator('[data-tool-page="panorama"]');
+    const view=tour.frameLocator("iframe");
+    await expect(dialog).toHaveAttribute("data-minimized","true");
+    await expect(dialog.getByRole("button",{name:"Expand voice call"})).toBeVisible();
+    send({serverContent:{inputTranscription:{text:"Show me inside A3."},outputTranscription:{text:"This is the Learning Commons."},turnComplete:true}});
+    const transcript=page.getByRole("region",{name:"Voice call transcript"});
+    if (width===1440) await expect(transcript).toContainText("Learning Commons");
     await expect(view.locator("#loc")).toContainText("Learning Commons",{timeout:20000});
     await expect(view.locator("#status")).toBeHidden();
     const camera=()=>view.locator("canvas").evaluate("yaw");
+    await expect(view.locator("html")).toHaveAttribute("data-viewer", "campus");
+    const surface = await tour.evaluate(el => getComputedStyle(el).backgroundColor);
+    await expect(view.locator("header")).toHaveCSS("background-color", surface);
+    const pane = dialog;
+    const bounds = (await tour.locator("iframe").boundingBox())!;
+    const call = (await pane.boundingBox())!;
+    if (width >= 900) {
+      expect(bounds.width).toBeGreaterThan(width * .6);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(call.x + 1);
+    } else expect(call.y + call.height).toBeLessThanOrEqual(bounds.y + 1);
+    await expect(pane.getByRole("button", {name:"Mute microphone"})).toBeInViewport();
+    await expect(pane.getByRole("button", {name:"End call"})).toBeInViewport();
     const start=await camera();
     if(width===390){
-      await expect(dialog.getByRole("button",{name:"Resume rotation"})).toBeVisible();
+      await expect(tour.getByRole("button",{name:"Resume rotation"})).toBeVisible();
       await page.waitForTimeout(400);
       expect(await camera()).toBe(start);
       command("tour_resume");
@@ -1106,21 +1130,59 @@ test.describe("A3 voice panorama", () => {
     await expect.poll(camera).not.toBe(start);
     await page.screenshot({path:info.outputPath("commons.png")});
     await view.locator("canvas").click({position:{x:110,y:260},force:true});
-    await expect(dialog.getByRole("button",{name:"Resume rotation"})).toBeVisible();
+    await expect(tour.getByRole("button",{name:"Resume rotation"})).toBeVisible();
     const stopped=await camera();
     await page.waitForTimeout(350);
     expect(await camera()).toBe(stopped);
-    await dialog.getByRole("button",{name:"Resume rotation"}).click();
+    await tour.getByRole("button",{name:"Resume rotation"}).click();
     await expect.poll(camera).not.toBe(stopped);
     command("tour_pause");
-    await expect(dialog.getByRole("button",{name:"Resume rotation"})).toBeVisible();
+    await expect(tour.getByRole("button",{name:"Resume rotation"})).toBeVisible();
+    await view.locator('[data-to="13"]').first().evaluate((button: HTMLButtonElement) => button.click());
+    await expect(view.locator("#loc")).toContainText("discussion room");
+    command("tour_a3_inside");
+    await expect(view.locator("#loc")).toContainText("Learning Commons");
     command("tour_a3_discussion");
     await expect(view.locator("#loc")).toContainText("discussion room",{timeout:15000});
     await expect(view.locator("#status")).toBeHidden();
     await page.screenshot({path:info.outputPath("discussion.png")});
+    if (width === 1440) {
+      const {liveTourScenes} = await import("../src/lib/live-tour");
+      expect([...liveTourScenes.values()].map(([index]) => index).sort((a,b)=>a-b)).toEqual(Array.from({length:39},(_,i)=>i));
+      for (const [action,[index]] of liveTourScenes) {
+        if (index === 12 || index === 13) continue;
+        command(action);
+        const frame = tour.frameLocator('iframe[src$="#scene-' + index + '"]');
+        await expect(frame.locator("#loc")).not.toBeEmpty();
+        await expect(frame.locator("#status")).toHaveAttribute("hidden","");
+        if ([1,5,25,36].includes(index)) {
+          const initial = await camera();
+          await expect.poll(camera).not.toBe(initial);
+          await page.screenshot({path:info.outputPath(action+".png")});
+        }
+      }
+    }
+    await dialog.getByRole("button",{name:"Mute microphone"}).click();
+    command("map");
+    await expect(page.locator('[data-tool-page="map"]')).toBeVisible();
+    await expect(dialog.getByRole("button",{name:"Unmute microphone"})).toBeVisible();
+    command("timetable");
+    await expect(page.locator('[data-tool-page="timetable"]')).toBeVisible();
+    command("tour_ly3_cafeteria");
+    await expect(view.locator("#loc")).toContainText("Cafeteria 1F");
+    await expect(dialog.getByRole("button",{name:"Unmute microphone"})).toBeVisible();
+    await dialog.getByRole("button",{name:"Unmute microphone"}).click();
+    await dialog.getByRole("button",{name:"Expand voice call"}).click();
+    await dialog.getByRole("button",{name:"Minimize voice call"}).click();
+    await expect(view.locator("#loc")).toContainText("Cafeteria 1F");
     command("tour_close");
-    await expect(dialog.locator("iframe")).toHaveCount(0);
+    await expect(tour).toHaveCount(0);
+    command("chat");
+    await expect(page.locator("[data-tool-page]")).toHaveCount(0);
+    await expect(transcript).toContainText("Show me inside A3.");
     await expect(dialog.getByRole("button",{name:"End call"})).toBeVisible();
+    expect(connections()).toBe(1);
+    expect(await page.evaluate(() => Reflect.get(window,"testVoiceCapture"))).toEqual([1,"live"]);
     await dialog.getByRole("button",{name:"End call"}).click();
   });
 });

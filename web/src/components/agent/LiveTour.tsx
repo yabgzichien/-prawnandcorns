@@ -1,32 +1,48 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Mic, MicOff, Pause, PhoneOff, Play } from "lucide-react";
+import { themeTour } from "@/lib/tour-theme";
+import { CampusTools } from "./CampusTools";
+import type { HubSection } from "@/components/hub/sections";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Pause, Play } from "lucide-react";
 import { liveTourActions, liveTourScenes, silentRoomPreview } from "@/lib/live-tour";
 
-type Tour = { scene: number | "silent"; rotating: boolean; label?: string };
+// Match the viewer's manual entry points, which may show the building exterior.
+const previewActions = new Map<string, string>([
+  ["A3", "tour_a3_entrance"], ["CANTEEN", "tour_d6_front"], ["LY3", "tour_ly3_front"],
+  ["B1", "tour_b1_cafeteria"], ["TRACK", "tour_track"], ["campus", "tour_a_buildings"],
+]);
+for (const [action, [index]] of liveTourScenes) previewActions.set("scene-" + index, action);
 
-export function useLiveTour(expand?: (minimized: boolean) => void) {
+type Tour = { request: number; scene: number | "silent"; rotating: boolean; label?: string };
+
+export function useLiveTour(onOpen: () => void) {
   const [tour, setTour] = useState<Tour | null>(null);
+  // A manual move inside the viewer can change the photo without changing our last voice target.
+  const request = useRef(0);
   const current = useRef<Tour | null>(null);
   const update = (value: Tour | null) => {
     current.current = value;
     setTour(value);
   };
   function control(action: unknown, roomId?: unknown) {
+    if (action === "inspect" && current.current) {
+      return { ok: true, screen: "panorama", rotating: current.current.rotating,
+        controls: [current.current.rotating ? "tour_pause" : "tour_resume", "tour_close"] };
+    }
     if (typeof action !== "string" || !liveTourActions.includes(action)) return;
     const scene = liveTourScenes.get(action);
     if (action === "tour_silent_study") {
       const preview = silentRoomPreview(roomId ?? "N206");
       if (!preview) return { ok: false, error: "No silent study room photo for this room type." };
       const rotating = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      expand?.(false);
+      onOpen();
       const label = roomId ? preview.label : "Silent study room example in N206";
-      update({ scene: "silent", rotating, label });
+      update({ request: ++request.current, scene: "silent", rotating, label });
       return { ok: true, opening: label, photographedRoom: "N206", rotating };
     }
     if (scene) {
       const rotating = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      expand?.(false);
-      update({ scene: scene[0], rotating });
+      onOpen();
+      update({ request: ++request.current, scene: scene[0], rotating });
       return { ok: true, opening: scene[1], rotating };
     }
     if (!current.current) return { ok: false, error: "No 360 preview is open." };
@@ -38,14 +54,22 @@ export function useLiveTour(expand?: (minimized: boolean) => void) {
     update({ ...current.current, rotating });
     return { ok: true, rotating };
   }
-  return { tour, control, dismiss: () => update(null) };
+  const dismiss = useCallback(() => {
+    current.current = null;
+    setTour(null);
+  }, []);
+  function previewInCall(id: string) {
+    if (silentRoomPreview(id)) return Boolean(control("tour_silent_study", id)?.ok);
+    return Boolean(control(previewActions.get(id))?.ok);
+  }
+  return { tour, control, dismiss, previewInCall };
 }
 
 type TourWindow = Window & { rotateTour?: (degrees: number) => void };
 
-export function LiveTour({ tour, control, muted, toggleMute, close, caption }: {
-  tour: Tour; control: (action: string) => void; muted: boolean; toggleMute: () => void;
-  close: () => void; caption?: string;
+export function LiveTour({ tour, control, onOpen }: {
+  onOpen: (section: HubSection) => void;
+  tour: Tour; control: (action: string) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
@@ -63,24 +87,22 @@ export function LiveTour({ tour, control, muted, toggleMute, close, caption }: {
     return () => cancelAnimationFrame(id);
   }, [loaded, tour.rotating]);
 
-  return <section aria-label="360° voice tour" className="flex h-full flex-col bg-surface text-label">
-    <header className="flex shrink-0 items-center gap-1 px-2 pb-1 pt-[max(4px,env(safe-area-inset-top))]">
+  return <section aria-label="360° voice tour" data-tool-page="panorama" className="flex min-h-0 min-w-0 flex-1 flex-col border-r border-sep bg-surface text-label">
+    <header className="flex shrink-0 items-center gap-2 border-b border-sep px-3 pb-2 pt-3">
       <button type="button" className="press flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-accent" onClick={() => control("tour_close")}>
-        <ArrowLeft size={18} strokeWidth={1.75} aria-hidden/> Back to call
+        <ArrowLeft size={20} strokeWidth={1.75} aria-hidden/> Close preview
       </button>
       <button type="button" className="press btn btn-tint ml-auto min-h-11 min-w-11" aria-label={tour.rotating ? "Pause rotation" : "Resume rotation"} onClick={() => control(tour.rotating ? "tour_pause" : "tour_resume")}>
-        {tour.rotating ? <Pause size={18} strokeWidth={1.75} aria-hidden/> : <Play size={18} strokeWidth={1.75} aria-hidden/>}
-        <span className="hidden sm:inline">{tour.rotating ? "Pause rotation" : "Resume rotation"}</span>
+        {tour.rotating ? <Pause size={20} strokeWidth={1.75} aria-hidden/> : <Play size={20} strokeWidth={1.75} aria-hidden/>}
+        <span className="hidden xl:inline">{tour.rotating ? "Pause rotation" : "Resume rotation"}</span>
       </button>
-      <button type="button" className="press grid size-11 place-items-center" aria-label={muted ? "Unmute microphone" : "Mute microphone"} onClick={toggleMute}>
-        {muted ? <MicOff size={20} strokeWidth={1.75} aria-hidden/> : <Mic size={20} strokeWidth={1.75} aria-hidden/>}
-      </button>
-      <button type="button" className="press grid size-11 shrink-0 place-items-center rounded-full bg-red text-white" aria-label="End call" onClick={close}><PhoneOff size={20} strokeWidth={1.75} aria-hidden/></button>
+      <div className="hidden lg:block"><CampusTools bar onOpen={onOpen} /></div>
     </header>
     {tour.label && <p role="status" className="bg-accent-soft px-2 py-1 text-center text-sm font-semibold">{tour.label}</p>}
     <iframe ref={frame} title="XMUM panoramic tour" src={tour.scene === "silent" ? "/local-tour/silent-room.html?live" : `/local-tour/viewer.html#scene-${tour.scene}`}
       className="min-h-0 w-full flex-1 border-0" onLoad={e => {
         const doc = e.currentTarget.contentDocument;
+        themeTour(doc);
         const pause = () => control("tour_pause");
         doc?.addEventListener("pointerdown", pause, true);
         doc?.addEventListener("wheel", pause, true);
@@ -90,6 +112,5 @@ export function LiveTour({ tour, control, muted, toggleMute, close, caption }: {
         });
         setLoaded(true);
       }} />
-    {caption && <p className="line-clamp-2 px-4 py-1 text-center text-sm" aria-live="polite">{caption}</p>}
   </section>;
 }
