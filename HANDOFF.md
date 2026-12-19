@@ -407,11 +407,17 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Keep the workshop name in the Live draft
+
+- A single public Live call with the Running Club example showed a missing title after the model restated the workshop as 'Race Safety'. In events/request.ts and gemini-tools.ts, preserve explicit event names when tool arguments drop them. Recognize paired single quotes without treating a possessive as a title. No submission behavior changed.
+- Added a regression in events.test.ts using the spoken request and a second version without its title. Reproduced the misparsed name, then all 38 event tests passed. Copy checks passed. Full release checks and the public call retest are pending. Microphone input in rehearsals is synthesized.
+
 ### 19 Dec 2026, Trace walking steps in a fitted route overview
 
 - MapView and CampusCanvas now fit each axis of the available map independently and reserve space for the destination. NavigationPanel uses the unrounded legs from navigation/route to time a silent 2D preview on the actual path. The steps highlight in sequence. Overview and collapsing the list stop playback. GPS, road previews and reduced motion do not simulate movement.
 - Updated agent, live-protocol and voiceScreen for LY walking requests and replay through the same view controls. Added a mock Live test in live-conversation.spec for the 359 m A3 to LY3 cafeteria route, checking fit, step changes, endpoint alignment, replay and dismissal.
 - npm test passed 771 with 3 skipped, including copy checks. Full Chromium with mocked Live tools showed a 50 m scale at 1440 x 900. The first video run was interrupted during WebM encoding. Kept the MP4 from the browser trace and reran without video. All four targeted Playwright tests passed, including reduced motion and mobile layout. TypeScript and ESLint on touched files passed. No production deployment, remote model, physical GPS or Safari checks.
+- Release branch integrated 78df98f. Copy checks, 798 unit tests with 3 skipped, lint with 9 warnings and production build passed. Reconciled the shared log with the workshop title update from PR 55.
 
 ### 19 Dec 2026, Integrate campus status, guided recovery and parallel workspace changes
 
