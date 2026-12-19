@@ -109,6 +109,9 @@ for (const width of [1280, 390]) test("Live replays all eleven room and Malaysia
   await turn("change", "Yeah, sure.", "again");
   const changed = [{ roomId: "N203", date: "2026-12-20", slot: 0 }];
   expect(await bookings()).toMatchObject(changed);
+  await expect(page.getByLabel("Saved on this day")).toContainText("N203");
+  await expect(page.getByLabel("Saved on this day")).not.toContainText("N202");
+  await page.getByRole("button", { name: "Expand voice call" }).click();
   await expect(dialog.getByRole("status").filter({hasText:"N203"})).toBeVisible();
   await page.screenshot({path:testInfo.outputPath("changed.png")});
   expect(await turn("today", "What day is today?")).toContain("Saturday, 2026-12-19");

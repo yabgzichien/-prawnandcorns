@@ -660,6 +660,7 @@ test("Live shows a fitted A3 to LY3 route and guides each walking step", async (
 });
 
 test("voice call minimizes to corner pill on map directions and books a library room by voice", async ({ page }, testInfo) => {
+  await page.clock.setFixedTime(new Date("2026-12-14T13:20:00+08:00"));
   test.setTimeout(90000);
   const { responses, ask, reply, send } = await mockLiveTools(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -810,11 +811,11 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect(page.getByLabel("Saved on this day")).toContainText(first.roomId);
   await expect(dialog).toHaveAttribute("data-minimized", "true");
   await page.screenshot({ path: testInfo.outputPath("room-dashboard.png") });
-  await dialog.getByRole("button", { name: "Expand voice call" }).click();
+  await page.getByRole("button", { name: "Expand voice call" }).click();
   await expect(dialog.getByRole("status").filter({ hasText: first.roomId })).toBeVisible();
   const receipt = dialog.getByRole("status").filter({ hasText: first.roomId });
   await expect(receipt).toContainText("Room " + first.roomId + " booked");
-  await expect(receipt).toContainText("Tue, 24 Nov");
+  await expect(receipt).toContainText("Tue, 15 Dec");
   await expect(receipt).toContainText("13:00 to 15:00");
   await expect(receipt).toContainText("saved in this browser only");
   await expect(dialog.getByRole("button", { name: /Review .*chat/ })).toHaveCount(0);
@@ -845,7 +846,7 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect(page.getByLabel("Updated dashboard")).toBeVisible();
   await expect(page.getByLabel("Saved on this day")).toContainText(/Lab|Quiz|Worksheet|Assignment|essay|report/i);
   await page.screenshot({ path: testInfo.outputPath("plan-dashboard.png") });
-  await dialog.getByRole("button", { name: "Expand voice call" }).click();
+  await page.getByRole("button", { name: "Expand voice call" }).click();
   await expect(dialog.getByRole("status").filter({ hasText: "Study sessions confirmed" })).toBeVisible();
   await dialog.getByRole("button", { name: "End call", exact: true }).click();
   await expect(dialog).toHaveCount(0);

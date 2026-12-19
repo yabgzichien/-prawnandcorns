@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Voice and chat calendar confirmation
+
+- AgentPanel, voiceAction, live-protocol, RoomsCard, LibraryView and LibraryWorkspace share timed conflicts from library/overlap and the dashboard timeline. Recheck pending changes before asynchronous room writes. Keep the original reservation if a move fails.
+- ToolPage, MasterCalendar and LiveConversation show the saved day and keep the call active. Plans parsing handles spoken time punctuation. Tests cover conflict disclosure, decline and confirmation, room changes, study plans and map continuity.
+- Copy check passed. Unit suite passed 804 with 3 skipped. Lint had 9 existing warnings and no errors. Production build passed. Five targeted full Chromium cases passed including desktop and mobile widths with simulated Live tools. Venue microphone, other browsers and production voice remain unverified at commit time.
+
 ### 2026-12-19 Malaysia clock and December 20 rehearsal
 
 - The fictional academic week starts Monday 14 December 2026. Calendar dates and related records moved forward three weeks together. For 21 to 27 December only ordinary weekly classes recur. The browser clock and Live tools use Malaysia time.

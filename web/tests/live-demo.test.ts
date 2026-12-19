@@ -66,7 +66,7 @@ import { buildTimeline } from "../src/lib/calendar/timeline.ts";
 import { CLASSES } from "../src/lib/data/academics.ts";
 
 test("room warnings show all conflicting commitments, ignore cancelled classes and exclude adjacent times", () => {
-  const date = "2026-11-24";
+  const date = "2026-12-15";
   const rows = buildTimeline({ classes: CLASSES, assignments: [], submitted: [], dues: [], currency: "MYR",
     personalEvents: [{ id: "demo", title: "Team review", start: date + "T16:00:00+08:00", end: date + "T17:00:00+08:00" }] });
   assert.match(roomConflicts(date, 3, rows), /CST1103.*14:00 to 16:00.*Team review/);

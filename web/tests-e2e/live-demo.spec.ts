@@ -97,6 +97,7 @@ test("rehearsal: typed backup opens the library to A1 route and 3D", async ({ pa
 });
 
 test("rehearsal: class overlap needs a separate choice before a room is saved", async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date("2026-12-14T13:20:00+08:00"));
   const { chat, ask } = await openChat(page);
   await ask("Book a library study room for 2 people tomorrow at 3pm");
   const room = chat.getByRole("region", { name: "Library rooms you can book" }).getByRole("listitem").first();
