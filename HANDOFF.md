@@ -407,6 +407,10 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Caption measurement verified in Chromium
+
+- The production build kept an identity matrix after the call expanded, so the first CSS string wait failed. In live-conversation.spec.ts wait for the entrance animation to finish using the browser animation API. The same 2 px assertion passed twice with full Chromium. All other 19 Live and demo cases passed in the integrated run. Scoped ESLint passed. Venue testing is still pending.
+
 ### 19 Dec 2026, Stabilize the expanded Live dialog measurement
 
 - Updated live-conversation.spec.ts to wait for the 240 ms entrance transform to clear after expanding the call and resizing. Chromium measured 4.55 px of motion in the old assertion. Kept the original 2 px movement limit. The integrated main build, copy check and 770 unit tests passed, 3 skipped, 9 lint warnings. The focused workshop, map and voice booking flow passed. The caption rerun and production timing remain pending.
