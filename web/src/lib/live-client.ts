@@ -10,6 +10,7 @@ export type LiveCallbacks = {
   onStatus: (status: LiveStatus, message?: string) => void;
   onTranscript: (user: string, assistant: string) => void;
   onTurn: (turn: LiveTurn) => void;
+  onDiscard?: (id: string) => void;
   onOffer?: (summary: string) => void;
   onResult?: (text: string, booking?: RoomOption) => void;
   onLevel?: (level: number) => void;
@@ -29,6 +30,7 @@ export class LiveClient {
   private stopped = false;
   private ready = false;
   private muted = false;
+  private hangup?: { id: string; turnComplete: boolean };
   private nextAudio = 0;
   private outputMeter: AnalyserNode | null = null;
   private meterFrame = 0;
@@ -73,15 +75,13 @@ export class LiveClient {
         };
         this.meterFrame = requestAnimationFrame(meter);
       }
-      // Start audio in the click gesture, before waiting for network or microphone.
-      await context.resume();
-      if (this.stopped) return;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      if (this.stopped) { stream.getTracks().forEach(t => t.stop()); return; }
-      this.stream = stream;
-      stream.getAudioTracks().forEach(track => { track.enabled = !this.muted; });
-      await context.audioWorklet.addModule("/live-audio-worklet.js");
-      if (this.stopped) return;
+      const [session] = await Promise.all([
+        this.prepareSession(),
+        context.resume(),
+        context.audioWorklet.addModule("/live-audio-worklet.js"),
+      ]);
+      if (this.stopped || !session) return;
+      const { stream, token, model } = session;
       const node = new AudioWorkletNode(context, "compass-live-capture", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
       this.node = node;
       this.input = context.createMediaStreamSource(stream);
@@ -93,17 +93,13 @@ export class LiveClient {
         if ((this.socket?.bufferedAmount ?? 0) > 256_000) { this.finish("error", "Connection too slow for live audio. Please start a new call."); return; }
         this.send({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encode(pcm16(event.data)) } } });
       };
-      const response = await fetch("/api/live-token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(this.preferences ?? {}), signal: this.abort.signal, cache: "no-store" });
-      const result = await response.json() as { token?: string; model?: string; error?: string };
-      if (!response.ok || !result.token || !result.model) throw new Error(response.status === 429 ? "Voice limit reached. Try again later." : "Unable to start a call. Try again.");
-      if (this.stopped) return;
-      const url = LIVE_SOCKET_ENDPOINT + "?access_token=" + encodeURIComponent(result.token);
+      const url = LIVE_SOCKET_ENDPOINT + "?access_token=" + encodeURIComponent(token);
       const socket = new WebSocket(url);
       this.socket = socket;
       socket.binaryType = "arraybuffer";
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.finish("error", "Unable to connect. Try again."), 15000);
-      socket.onopen = () => this.send({ setup: liveSetup(result.model!, this.preferences) });
+      socket.onopen = () => this.send({ setup: liveSetup(model, this.preferences) });
       socket.onmessage = event => {
         this.messages = this.messages.then(async () => {
           if (this.stopped) return;
@@ -116,6 +112,18 @@ export class LiveClient {
     } catch (error) {
       this.finish("error", micMessage(error));
     }
+  }
+
+  // Only reserve a call after mic access, while the audio module loads.
+  private async prepareSession() {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (this.stopped) { stream.getTracks().forEach(t => t.stop()); return; }
+    this.stream = stream;
+    stream.getAudioTracks().forEach(track => { track.enabled = !this.muted; });
+    const response = await fetch("/api/live-token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(this.preferences ?? {}), signal: this.abort.signal, cache: "no-store" });
+    const result = await response.json() as { token?: string; model?: string; error?: string };
+    if (!response.ok || !result.token || !result.model) throw new Error(response.status === 429 ? "Voice limit reached. Try again later." : "Unable to start a call. Try again.");
+    return { stream, token: result.token, model: result.model };
   }
 
   private send(message: object) {
@@ -133,8 +141,12 @@ export class LiveClient {
       for (const id of frame.toolCallCancellation.ids) {
         if (typeof id !== "string") continue;
         this.cancelledTools.add(id);
+        if (this.hangup?.id === id) this.hangup = undefined;
         this.runningTools.get(id)?.abort();
-        if (this.offer?.tool === id) this.offer = undefined;
+        if (this.offer?.tool === id) {
+          this.callbacks.onDiscard?.(this.offer.id);
+          this.offer = undefined;
+        }
       }
     }
     if (frame.toolCall?.functionCalls?.length) {
@@ -145,6 +157,7 @@ export class LiveClient {
     }
     const content = frame.serverContent;
     if (content) {
+      if (content.interrupted || (this.hangup?.turnComplete && content.inputTranscription?.text)) this.hangup = undefined;
       this.user = appendLiveText(this.user, content.inputTranscription?.text);
       this.assistant = appendLiveText(this.assistant, content.outputTranscription?.text);
       if (content.interrupted) {
@@ -159,9 +172,13 @@ export class LiveClient {
       }
       this.callbacks.onTranscript(this.user, this.assistant);
       if (content.turnComplete) {
+        if (this.hangup) {
+          if (this.interrupted || !this.user.trim()) this.hangup = undefined;
+          else this.hangup.turnComplete = true;
+        }
         this.commitTurn();
         this.callbacks.onTranscript("", "");
-        if (!this.sources.size) this.callbacks.onStatus("listening");
+        if (!this.sources.size) this.playbackFinished();
       }
     }
     if (frame.goAway) this.finish("ended", "Call ended. Start a new call to continue.");
@@ -180,7 +197,10 @@ export class LiveClient {
         const offer = this.offer;
         this.offer = undefined;
         try {
-          if (call.name === "confirm_campus_action") {
+          if (call.name === "end_call") {
+            this.hangup = { id: call.id, turnComplete: false };
+            response = { ok: true, instruction: "Say a short farewell now. The client will disconnect after playback." };
+          } else if (call.name === "confirm_campus_action") {
             // Allow late transcription fragments, including corrections, to arrive.
             await new Promise(resolve => setTimeout(resolve, 450));
             if (signal.aborted) continue;
@@ -189,6 +209,7 @@ export class LiveClient {
               this.interrupted || this.offer || this.cancelledTools.has(offer.tool)) {
               response = { ok: false, error: "This proposal is no longer active. Nothing changed." };
             } else if (decision === "decline") {
+              this.callbacks.onDiscard?.(offer.id);
               response = { ok: false, feedback: "Cancelled. Nothing changed." };
             } else if (decision !== "approve") {
               this.offer = { ...offer, turn: turn + 1, tool: call.id };
@@ -252,13 +273,19 @@ export class LiveClient {
     source.onended = () => {
       this.sources.delete(source);
       source.disconnect();
-      if (!this.sources.size && !this.stopped) this.callbacks.onStatus("listening");
+      if (!this.sources.size && !this.stopped) this.playbackFinished();
     };
     source.start(start);
     this.callbacks.onStatus("speaking");
   }
 
+  private playbackFinished() {
+    if (this.hangup?.turnComplete) this.end();
+    else this.callbacks.onStatus("listening");
+  }
+
   private clearPlayback() {
+    this.hangup = undefined;
     for (const source of this.sources) { source.onended = null; try { source.stop(); } catch {} source.disconnect(); }
     this.sources.clear();
     this.nextAudio = 0;
