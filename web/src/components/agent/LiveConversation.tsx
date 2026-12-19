@@ -10,10 +10,12 @@ import type { LiveTurn } from "@/lib/live-protocol";
 import Image from "next/image";
 import { avatarSource, sanitizeAddressName, livePreferences, sanitizeAgentProfile, saveAgentProfile, type AgentProfile } from "@/lib/agent-profile";
 import { AgentProfileEditor } from "./AgentProfileEditor";
+import { GuidedQuestionCard } from "./GuidedQuestionCard";
+import type { GuidedAnswer, GuidedQuestionFlow } from "@/lib/guided-questions";
 
 const clockLabel = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
-export function LiveConversation({ temporary, initialProfile, studentFirst, readyCardCount = 0, onClose, onCampusTool, onTurnComplete }: { temporary: boolean; initialProfile: AgentProfile; studentFirst: string; readyCardCount?: number; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: () => void }) {
+export function LiveConversation({ temporary, initialProfile, studentFirst, readyCardCount = 0, activeQuestion = null, onClose, onCampusTool, onTurnComplete, onAnswerQuestion }: { temporary: boolean; initialProfile: AgentProfile; studentFirst: string; readyCardCount?: number; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: () => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const visual = useRef<HTMLDivElement>(null);
   const levelRef = useRef(0);
@@ -127,6 +129,18 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, read
     client.current?.mute(next);
     setMuted(next);
   };
+  const submitQuestion = async (answers: GuidedAnswer[]) => {
+    if (!onAnswerQuestion) return;
+    pendingTools.current += 1;
+    setToolBusy(true);
+    try {
+      const followUp = await onAnswerQuestion(answers);
+      if (followUp) client.current?.sendText(followUp);
+    } finally {
+      pendingTools.current = Math.max(0, pendingTools.current - 1);
+      if (pendingTools.current === 0) setToolBusy(false);
+    }
+  };
 
   const phase = muted && status === "listening" ? "muted" : status;
   const label = toolBusy && busy ? "Checking Compass tools..." : phase === "connecting" ? "Connecting..." : phase === "speaking" ? sanitizeAgentProfile(profile).name + " is speaking" : phase === "muted" ? "Microphone muted" : phase === "listening" ? "Listening..." : phase === "error" ? "Call unavailable" : phase === "ended" ? "Call ended" : "Ready to talk";
@@ -187,7 +201,8 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, read
       <footer className="live-call-footer">
         {configured === false && <p className="live-call-notice" role="alert">{deploymentDisabled ? "Voice calling is not enabled on this deployment. You can still use text chat." : "Voice is unavailable. Check your setup."}</p>}
         {notice && <p className="live-call-notice" role="alert">{notice}</p>}
-        {readyCardCount > 0 && <button type="button" onClick={close} className="press btn btn-primary w-full">{readyCardCount === 1 ? "Review card in chat" : `Review ${readyCardCount} cards in chat`}</button>}
+        {activeQuestion && !editing && <GuidedQuestionCard key={activeQuestion.id} flow={activeQuestion.flow} disabled={toolBusy} onComplete={answers => void submitQuestion(answers)} />}
+        {readyCardCount > 0 && !activeQuestion && <button type="button" onClick={close} className="press btn btn-primary w-full">{readyCardCount === 1 ? "Review card in chat" : `Review ${readyCardCount} cards in chat`}</button>}
         {busy ? <div className="live-call-controls">
           <button type="button" aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={muted} onClick={toggleMute} className="press live-call-control"><span className="live-call-controlCircle">{muted ? <MicOff size={22} strokeWidth={1.75} aria-hidden="true"/> : <Mic size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{muted ? "Unmute" : "Mute"}</span></button>
           <button type="button" aria-label="Toggle captions" aria-pressed={captions} data-captions-state={captions ? "on" : "off"} onClick={() => { followCaption.current = true; setCaptions(!captions); updateProfile({ ...profile, captions: !captions }); }} className="press live-call-control"><span className="live-call-controlCircle">{captions ? <Captions size={22} strokeWidth={1.75} aria-hidden="true"/> : <CaptionsOff size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{captions ? "Captions on" : "Captions off"}</span></button>

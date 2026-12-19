@@ -203,6 +203,13 @@ export class LiveClient {
     this.nextAudio = 0;
   }
 
+  sendText(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || !this.ready || this.stopped) return;
+    this.clearPlayback();
+    this.send({ clientContent: { turns: [{ role: "user", parts: [{ text: trimmed }] }], turnComplete: true } });
+  }
+
   mute(muted: boolean) {
     this.muted = muted;
     if (muted) this.micLevel = 0;

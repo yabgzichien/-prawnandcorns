@@ -373,3 +373,116 @@ test("voice run_campus_agent runs full agent tools and surfaces interactive card
   await expect(chatSurface.getByText("I found available study rooms and prepared the booking card in chat.")).toBeVisible();
   await expect(chatSurface.getByRole("button", { name: "Book", exact: true }).first()).toBeVisible();
 });
+
+test("voice call shows clarifying questions directly in the call and accepts clicks or typing", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
+  let agentPostCount = 0;
+  let clientText = "";
+  let toolResult: Record<string, unknown> | undefined;
+  await page.route("**/api/agent", route => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: { configured: true, model: "gemini-2.5-flash", data: "fictional_demo" } });
+    }
+    agentPostCount += 1;
+    if (agentPostCount === 1) {
+      return route.fulfill({
+        json: {
+          mode: "gemini",
+          model: "gemini-2.5-flash",
+          text: "Which time slot do you prefer?",
+          tools: [],
+          cards: [{
+            kind: "model-questions",
+            request: {
+              original: "Help me book a library study room",
+              flow: {
+                id: "q-library",
+                questions: [{
+                  id: "slot",
+                  prompt: "Which time slot do you prefer?",
+                  options: ["14:00 to 16:00", "16:00 to 18:00"],
+                }],
+              },
+            },
+          }],
+          saved: false,
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        mode: "gemini",
+        model: "gemini-2.5-flash",
+        text: "Room D1-201 is available from 14:00 to 16:00.",
+        tools: [],
+        cards: [],
+        saved: false,
+      },
+    });
+  });
+  await page.addInitScript(() => {
+    const track = { enabled: true, readyState: "live", stop() { this.readyState = "ended"; } };
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => ({
+      getTracks: () => [track], getAudioTracks: () => [track],
+    }) });
+    class FakeContext {
+      destination = {};
+      currentTime = 0;
+      audioWorklet = { addModule: async () => {} };
+      resume = async () => {};
+      close = async () => {};
+      createAnalyser() { return { fftSize: 256, connect() {}, disconnect() {}, getFloatTimeDomainData(samples: Float32Array) { samples.fill(0); } }; }
+      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+      createBuffer(_channels: number, length: number, rate: number) { return { duration: length / rate, getChannelData: () => new Float32Array(length) }; }
+      createBufferSource() { return { buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} }; }
+    }
+    class FakeWorklet {
+      private tick: ReturnType<typeof setInterval>;
+      port = { onmessage: null as ((ev: { data: Float32Array }) => void) | null, close: () => clearInterval(this.tick) };
+      constructor() { this.tick = setInterval(() => this.port.onmessage?.({ data: new Float32Array(320) }), 40); }
+      connect() {}
+      disconnect() { clearInterval(this.tick); }
+    }
+    Object.defineProperty(window, "AudioContext", { value: FakeContext, configurable: true });
+    Object.defineProperty(window, "AudioWorkletNode", { value: FakeWorklet, configurable: true });
+  });
+  await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
+    ws.onMessage(raw => {
+      const msg = JSON.parse(String(raw));
+      if (msg.setup) {
+        ws.send(JSON.stringify({ setupComplete: {} }));
+        ws.send(JSON.stringify({
+          toolCall: {
+            functionCalls: [{
+              id: "agent-q-test",
+              name: "run_campus_agent",
+              args: { request: "Help me book a library study room" },
+            }],
+          },
+        }));
+      }
+      if (msg.toolResponse) toolResult = msg.toolResponse.functionResponses[0]?.response;
+      if (msg.clientContent?.turns?.[0]?.parts?.[0]?.text) {
+        clientText = msg.clientContent.turns[0].parts[0].text;
+      }
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  if (!(await page.getByRole("button", { name: "Open live conversation" }).isVisible())) {
+    await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  await dialog.getByRole("button", { name: "Start call" }).click();
+  await expect.poll(() => toolResult?.shownInCall, { timeout: 20000 }).toBe(true);
+  await expect(dialog.getByRole("heading", { name: "Which time slot do you prefer?" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Review card in chat/ })).toHaveCount(0);
+  await dialog.getByText("14:00 to 16:00").click();
+  await dialog.getByRole("button", { name: "Review" }).click();
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect.poll(() => clientText, { timeout: 10000 }).toContain("14:00 to 16:00");
+  expect(clientText).toContain("Room D1-201 is available from 14:00 to 16:00.");
+  await dialog.getByRole("button", { name: "End call" }).click();
+  await expect(dialog).toHaveCount(0);
+});

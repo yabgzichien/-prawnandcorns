@@ -407,6 +407,15 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Show agent clarifying questions directly inside voice calls
+
+- Files: `web/src/lib/live-protocol.ts`, `web/src/lib/live-client.ts`, `web/src/components/agent/LiveConversation.tsx`, `web/src/components/agent/AgentPanel.tsx`, `web/tests-e2e/live-conversation.spec.ts`, and this handoff.
+- Updated `LIVE_SYSTEM` so when `run_campus_agent` returns clarifying questions, Compass asks them aloud and lets the student answer by speaking, typing, or clicking directly in the call instead of sending them out to chat.
+- Added `LiveClient.sendText` (`clientContent` with `turnComplete: true`) so submitting clicked or typed answers in the call immediately feeds the agent continuation result back into the live voice session.
+- Rendered `GuidedQuestionCard` directly inside `LiveConversation.tsx` when `run_campus_agent` produces a `model-questions` or `guided-questions` card, hiding `Review card in chat` until an actionable result card is ready.
+- Verified: `cd web && npm run check:copy` passed; `npm test` passed (757 tests: 754 pass, 0 fail, 3 skipped); `npm run lint` passed (0 errors); `npm run build` passed; Playwright Chromium `tests-e2e/live-conversation.spec.ts` (`voice run_campus_agent` and `voice call shows clarifying questions directly in the call`) passed 2/2 against `next start` (5.0s).
+- Not verified: live Gemini Live audio call with a physical microphone, Safari/Firefox, and the full Playwright suite.
+
 ### 19 Dec 2026, Wire full Compass agent tools into Gemini Live voice calls
 
 - Files: `web/src/lib/live-protocol.ts`, `web/src/lib/live-client.ts`, `web/src/components/agent/LiveConversation.tsx`, `web/src/components/agent/AgentPanel.tsx`, `web/tests/live-protocol.test.ts`, `web/tests-e2e/live-conversation.spec.ts`, and this handoff.

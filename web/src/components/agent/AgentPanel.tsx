@@ -64,7 +64,7 @@ import { AgentProfileDialog } from "./AgentProfileEditor";
 import { readVoiceCampusTool } from "@/lib/voice-campus-tools";
 import type { LiveTurn } from "@/lib/live-protocol";
 import { prepareGuidedCommunication, finishGuidedCommunication, type GuidedCommunication } from "@/lib/guided-communication";
-import type { GuidedAnswer } from "@/lib/guided-questions";
+import type { GuidedAnswer, GuidedQuestionFlow } from "@/lib/guided-questions";
 import { makeModelGuidedRequest, formatModelContinuation } from "@/lib/model-guided-questions";
 import { ActiveProcessingRegion, AgentOrb } from "./AgentStatusIndicator";
 import { deriveAgentActivity, stepsSummary, toolLabel } from "@/lib/agent-status";
@@ -341,6 +341,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
   const voiceArtifactsRef = useRef<{ pending: { cards: AgentCard[]; tools: ChatToolRow[] }; byTurn: { cards: AgentCard[]; tools: ChatToolRow[] }[] }>({ pending: { cards: [], tools: [] }, byTurn: [] });
   const [voiceCardCount, setVoiceCardCount] = useState(0);
+  const [voiceQuestion, setVoiceQuestion] = useState<{ id: string; flow: GuidedQuestionFlow; model?: ReturnType<typeof makeModelGuidedRequest>; guided?: GuidedCommunication } | null>(null);
+  const voiceQuestionRef = useRef(voiceQuestion);
+  useEffect(() => { voiceQuestionRef.current = voiceQuestion; }, [voiceQuestion]);
 
   const [feedbackPending, setFeedbackPending] = useState(false);
   const automaticFeedback = useSyncExternalStore(subscribeAutomaticReactionFollowUps, readAutomaticReactionFollowUps, serverAutomaticReactionFollowUps);
@@ -1604,6 +1607,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const resetVoiceArtifacts = useCallback(() => {
     voiceArtifactsRef.current = { pending: { cards: [], tools: [] }, byTurn: [] };
     setVoiceCardCount(0);
+    setVoiceQuestion(null);
   }, []);
 
   const handleVoiceTurnComplete = useCallback(() => {
@@ -1612,17 +1616,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     bucket.pending = { cards: [], tools: [] };
   }, []);
 
-  const handleVoiceTool = useCallback(async (name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<object> => {
-    if (name === "get_demo_timetable" || name === "get_demo_assignments") {
-      return readVoiceCampusTool(name, ctxRef.current);
-    }
-    if (name !== "run_campus_agent") {
-      return readVoiceCampusTool(name, ctxRef.current);
-    }
-    const request = typeof args?.request === "string" ? args.request.trim() : "";
-    if (!request || request.length > 1200) {
-      return { error: "Provide a student request between 1 and 1200 characters." };
-    }
+  const runVoiceAgentRequest = useCallback(async (request: string, originalPrompt: string, signal?: AbortSignal) => {
     const current = activeConvRef.current;
     const voiceCtx: AgentContext = {
       ...ctxRef.current,
@@ -1658,30 +1652,96 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       return { text, cards, tools };
     };
     const useGemini = mode === "gemini" && geminiConfigured === "ready";
-    let result: { text: string; cards: AgentCard[]; tools: ChatToolRow[] };
     try {
-      result = await collect(
+      return await collect(
         useGemini
-          ? runGeminiAgent(request, voiceCtx, signal, model === "" ? undefined : model, request, undefined, false, sanitizeAddressName(studentFirst), agentProfile.name)
+          ? runGeminiAgent(request, voiceCtx, signal, model === "" ? undefined : model, originalPrompt, undefined, false, sanitizeAddressName(studentFirst), agentProfile.name)
           : runAgent(request, voiceCtx, signal),
       );
     } catch {
-      if (signal?.aborted) return { error: "Voice request cancelled." };
-      result = await collect(runAgent(request, voiceCtx, signal));
+      if (signal?.aborted) return null;
+      return await collect(runAgent(request, voiceCtx, signal));
     }
-    if (signal?.aborted) return { error: "Voice request cancelled." };
-    if (result.cards.length || result.tools.length) {
-      voiceArtifactsRef.current.pending.cards.push(...result.cards);
+  }, [agentProfile.name, geminiConfigured, mode, model, setWidgets, studentFirst]);
+
+  const applyVoiceResult = useCallback((result: { text: string; cards: AgentCard[]; tools: ChatToolRow[] }) => {
+    const guidedCard = result.cards.find((c): c is Extract<AgentCard, { kind: "guided-questions" }> => c.kind === "guided-questions");
+    const guided = guidedCard && typeof guidedCard.request?.original === "string" ? prepareGuidedCommunication(guidedCard.request.original) : null;
+    const modelCard = result.cards.find((c): c is Extract<AgentCard, { kind: "model-questions" }> => c.kind === "model-questions");
+    const modelReq = modelCard ? makeModelGuidedRequest(modelCard.request?.original, modelCard.request?.flow?.questions) : null;
+    const questionFlow = guided?.flow ?? modelReq?.flow ?? null;
+    const actionCards = result.cards.filter(c => c.kind !== "guided-questions" && c.kind !== "model-questions");
+
+    if (questionFlow) {
+      setVoiceQuestion({ id: String(++idRef.current), flow: questionFlow, guided: guided ?? undefined, model: modelReq ?? undefined });
+    } else {
+      setVoiceQuestion(null);
+    }
+    if (actionCards.length || result.tools.length) {
+      voiceArtifactsRef.current.pending.cards.push(...actionCards);
       voiceArtifactsRef.current.pending.tools.push(...result.tools);
-      if (result.cards.length) setVoiceCardCount(c => c + result.cards.length);
+      if (actionCards.length) setVoiceCardCount(c => c + actionCards.length);
+    }
+    if (questionFlow) {
+      return {
+        source: "fictional_demo",
+        answer: result.text.slice(0, 2000),
+        questions: questionFlow.questions.map(q => ({ prompt: q.prompt, ...(q.options?.length ? { options: q.options } : {}) })),
+        shownInCall: true,
+        note: "These questions are shown directly in the call so the student can speak, type, or click to answer.",
+      };
     }
     return {
       source: "fictional_demo",
       answer: result.text.slice(0, 2000),
-      cardsPrepared: result.cards.map(c => c.kind),
-      requiresConfirmationInChat: result.cards.length > 0,
+      cardsPrepared: actionCards.map(c => c.kind),
+      requiresConfirmationInChat: actionCards.length > 0,
     };
-  }, [agentProfile.name, geminiConfigured, mode, model, setWidgets, studentFirst]);
+  }, []);
+
+  const handleVoiceTool = useCallback(async (name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<object> => {
+    if (name === "get_demo_timetable" || name === "get_demo_assignments") {
+      return readVoiceCampusTool(name, ctxRef.current);
+    }
+    if (name !== "run_campus_agent") {
+      return readVoiceCampusTool(name, ctxRef.current);
+    }
+    const request = typeof args?.request === "string" ? args.request.trim() : "";
+    if (!request || request.length > 1200) {
+      return { error: "Provide a student request between 1 and 1200 characters." };
+    }
+    const result = await runVoiceAgentRequest(request, request, signal);
+    if (!result || signal?.aborted) return { error: "Voice request cancelled." };
+    return applyVoiceResult(result);
+  }, [applyVoiceResult, runVoiceAgentRequest]);
+
+  const handleVoiceAnswerQuestion = useCallback(async (answers: GuidedAnswer[]): Promise<string | null> => {
+    const active = voiceQuestionRef.current;
+    if (!active) return null;
+    setVoiceQuestion(null);
+    const summary = answers.filter(a => a.answer).map(a => `${a.prompt} ${a.answer}`).join("; ");
+    if (active.guided) {
+      const card = finishGuidedCommunication(active.guided, answers);
+      if (!card) return `I tried to submit my answers (${summary}), please ask me to clarify.`;
+      const text = card.kind === "aska"
+        ? "Prepared your AskA ticket draft. Review it in chat before submitting."
+        : "Prepared your email draft. Review it in chat before sending.";
+      applyVoiceResult({ text, cards: [card], tools: [] });
+      return `I answered the questions in the call (${summary}). The draft is ready: ${text} Briefly confirm this aloud without calling run_campus_agent again.`;
+    }
+    if (active.model) {
+      const continuation = formatModelContinuation(active.model, answers);
+      if (!continuation) return null;
+      const result = await runVoiceAgentRequest(continuation, summary || active.model.original);
+      if (!result) return null;
+      const applied = applyVoiceResult(result);
+      if ("questions" in applied && applied.shownInCall) {
+        return `I answered the questions (${summary}). There are follow-up questions now shown in the call: ${result.text.slice(0, 600)}. Ask them briefly aloud without calling run_campus_agent again.`;
+      }
+      return `I answered the questions in the call (${summary}). The campus agent already ran and returned: ${result.text.slice(0, 1200)}. Summarize this briefly aloud without calling run_campus_agent again.`;
+    }
+    return null;
+  }, [applyVoiceResult, runVoiceAgentRequest]);
 
   const finishLiveConversation = (turns: LiveTurn[]) => {
     const artifacts = voiceArtifactsRef.current;
@@ -2650,7 +2710,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         {content}
       </Sheet>}
       {isOpen && profileOpen && <AgentProfileDialog profile={agentProfile} onClose={() => setProfileOpen(false)}/>}
-      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onClose={finishLiveConversation}/>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
     </>
   );
 }
