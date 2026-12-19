@@ -411,7 +411,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 - AgentPanel, voiceAction, live-protocol, RoomsCard, LibraryView and LibraryWorkspace share timed conflicts from library/overlap and the dashboard timeline. Recheck pending changes before asynchronous room writes. Keep the original reservation if a move fails.
 - ToolPage, MasterCalendar and LiveConversation show the saved day and keep the call active. Plans parsing handles spoken time punctuation. Tests cover conflict disclosure, decline and confirmation, room changes, study plans and map continuity.
-- Copy check passed. Unit suite passed 804 with 3 skipped. Lint had 9 existing warnings and no errors. Production build passed. Five targeted full Chromium cases passed including desktop and mobile widths with simulated Live tools. Venue microphone, other browsers and production voice remain unverified at commit time.
+- Copy check passed. After integrating route intent from #59, unit suite passed 805 with 3 skipped. Lint had 9 existing warnings and no errors. Production build passed. Five targeted full Chromium cases passed including desktop and mobile widths with simulated Live tools. Venue microphone, other browsers and production voice remain unverified at commit time.
+
+### 19 Dec 2026, Resolve spoken directions by route intent
+
+- Live correctly transcribed a walking route request but the generic agent classified it a second time and returned help. live-protocol now asks for structured origin and destination in show_walking_route. AgentPanel and voiceAction share the map preview. navigation/route validates the supplied places against the directory. The generic agent also honors already recognized walking endpoints.
+- Updated live-protocol and camera-guidance tests and the Live conversation browser scenario for missing stops, the original request, Show steps and a reversed route. The two focused unit suites passed 24 tests after narrowing partial matches. The full unit run passed 803 with 3 skipped. Type checking flagged the place-only preview, so the shared map opener now passes walking details only for a route. The production build passed. The related booking regression expected a fixed November date after PR 56 changed the clock. Check tomorrow in Malaysia instead. Production voice verification pending.
 
 ### 2026-12-19 Malaysia clock and December 20 rehearsal
 

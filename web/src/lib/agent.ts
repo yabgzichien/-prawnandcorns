@@ -297,7 +297,7 @@ function detectIntent(raw: string, ctx?: AgentContext): Intent {
   if (has(t, /\b(draft|write|compose)\b.*\b(email|e-mail|mail|message|letter)\b|\b(email|e-mail)\b/)) return "email";
   if (has(t, /\b(exams?|finals?|mid-?terms?|revision week|study week|exam weeks?|exam timetable)\b/)) return "exams";
   if (courseLocation(raw) || /课表/.test(raw)) return "schedule";
-  if (has(t, /\b(where|locate|find|directions?|how (do|can|to) (i )?get|(navigate|guide me|take me|way|route|path|walk)\s+to|walk\s+from)\b/) || has(t, /\b[a-d]\d?-?(g\d{2}|l\d|\d{3}|lib|hall)\b/i)) return "room";
+  if (walkingEndpoints(raw) || has(t, /\b(where|locate|find|directions?|how (do|can|to) (i )?get|(navigate|guide me|take me|way|route|path|walk)\s+to|walk\s+from)\b/) || has(t, /\b[a-d]\d?-?(g\d{2}|l\d|\d{3}|lib|hall)\b/i)) return "room";
   if (has(t, /\b(next|upcoming)\b.*\b(class|lecture|lesson|tutorial|lab)\b|\bwhat('?s| is) (on|next)\b(?!.*tomorrow)/)) return "next";
   if (has(t, /\b(cancel|cancelled|canceled|still on|still happening|replacement|re-?schedul|moved|changed|make-?up|is my .* class)\b/)) return "class";
   if (has(t, /\b(fee|fees|tuition|owe|instalment|installment|payment|pay|balance|finance)\b/)) return "fees";

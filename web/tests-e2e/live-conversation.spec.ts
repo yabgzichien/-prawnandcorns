@@ -622,7 +622,10 @@ test("Live shows a fitted A3 to LY3 route and guides each walking step", async (
   await openAssistant(page);
   await page.getByRole("button", { name: "Open live conversation" }).click();
   await expect.poll(() => responses.schedule?.classes).toBeTruthy();
-  const request = "How do I walk from A3 to LY3?";
+  const request = "Show me the walking route from block A3 to LY3 cafeteria.";
+  send({ toolCall: { functionCalls: [{ id: "missing", name: "show_walking_route", args: { to: "LY3" } }] } });
+  await expect.poll(() => responses.missing?.ok).toBe(false);
+  await expect(page.locator("[data-live-destination]")).toHaveCount(0);
   ask("route", request);
   await expect.poll(() => responses.route?.feedback, { timeout: 20000 }).toMatch(/A3.*LY3.*359 m/i);
   send({ serverContent: { inputTranscription: { text: request }, outputTranscription: { text: responses.route.feedback }, turnComplete: true } });
@@ -657,6 +660,9 @@ test("Live shows a fitted A3 to LY3 route and guides each walking step", async (
   await expect(dot).toBeVisible();
   await page.getByRole("button", { name: "Walking steps" }).click();
   await expect(dot).toBeHidden();
+  send({ toolCall: { functionCalls: [{ id: "reverse", name: "show_walking_route", args: { from: "LY3", to: "A3" } }] } });
+  await expect.poll(() => responses.reverse?.feedback).toMatch(/LY3.*A3.*359 m/i);
+  await expect(page.locator("[data-live-destination]")).toHaveAttribute("data-live-destination", /A3/);
 });
 
 test("voice call minimizes to corner pill on map directions and books a library room by voice", async ({ page }, testInfo) => {
@@ -815,7 +821,11 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect(dialog.getByRole("status").filter({ hasText: first.roomId })).toBeVisible();
   const receipt = dialog.getByRole("status").filter({ hasText: first.roomId });
   await expect(receipt).toContainText("Room " + first.roomId + " booked");
-  await expect(receipt).toContainText("Tue, 15 Dec");
+  const tomorrow = new Date(await page.evaluate(() => Date.now()) + 86400000);
+  const malaysia = { timeZone: "Asia/Kuala_Lumpur" };
+  const day = tomorrow.toLocaleDateString("en-GB", { ...malaysia, weekday: "short" });
+  const date = tomorrow.toLocaleDateString("en-GB", { ...malaysia, day: "numeric", month: "short" });
+  await expect(receipt).toContainText(day + ", " + date);
   await expect(receipt).toContainText("13:00 to 15:00");
   await expect(receipt).toContainText("saved in this browser only");
   await expect(dialog.getByRole("button", { name: /Review .*chat/ })).toHaveCount(0);
