@@ -57,12 +57,17 @@ export function defaultView(desktop: boolean, panelOpen = true): CameraView {
 export type Pin3D = { id: string; place: string; label: string; tone: "accent" | "green" };
 
 /** Flies the camera to `target` whenever `nonce` changes. Interruptible: grabbing the map stops the move. */
-function Flyer({ target, nonce, rightInset, walkFocus }: {
-  target: Place | null; nonce: number; rightInset: number; walkFocus?: { point: EN; radius: number };
+function Flyer({ target, nonce, rightInset, walkFocus, onExplore }: {
+  target: Place | null; nonce: number; rightInset: number; walkFocus?: { point: EN; radius: number }; onExplore?: () => void;
 }) {
   const { camera, controls, invalidate, size } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: MapControlsImpl | null; invalidate: () => void; size: { width: number } };
   const last = useRef<{ nonce: number; walkFocus?: typeof walkFocus }>({ nonce });
   const reduceMotion = useReducedMotion();
+  useEffect(() => {
+    if (!controls || !onExplore) return;
+    controls.addEventListener("start", onExplore);
+    return () => controls.removeEventListener("start", onExplore);
+  }, [controls, onExplore]);
   useEffect(() => {
     if (!controls || (!target && !walkFocus) || (nonce === last.current.nonce && walkFocus === last.current.walkFocus)) return;
     last.current = { nonce, walkFocus };
@@ -323,26 +328,28 @@ function userLocationTexture(coarse: boolean) {
   return t;
 }
 
-function WalkOverlay3D({ walk }: { walk: MapWalk }) {
-  const line = useMemo<Vec3[]>(() => {
-    const points = walk.route?.points ?? [];
-    const result: Vec3[] = [];
-    for (const [i, point] of points.entries()) {
-      const previous = points[i - 1];
-      const start = previous ? bridgeProgress(previous) : null;
-      const end = bridgeProgress(point);
-      if (previous && start !== null && end !== null) {
-        const [a, b] = [fromReal(...previous), fromReal(...point)];
-        for (let n = 1; n < 12; n++) {
-          const t = n / 12;
-          result.push([THREE.MathUtils.lerp(a[0], b[0], t), footbridgeDeck(THREE.MathUtils.lerp(start, end, t)) + 0.45, THREE.MathUtils.lerp(a[1], b[1], t)]);
-        }
+function toLine3D(points: readonly EN[]): Vec3[] {
+  const result: Vec3[] = [];
+  for (const [i, point] of points.entries()) {
+    const previous = points[i - 1];
+    const start = previous ? bridgeProgress(previous) : null;
+    const end = bridgeProgress(point);
+    if (previous && start !== null && end !== null) {
+      const [a, b] = [fromReal(...previous), fromReal(...point)];
+      for (let n = 1; n < 12; n++) {
+        const t = n / 12;
+        result.push([THREE.MathUtils.lerp(a[0], b[0], t), footbridgeDeck(THREE.MathUtils.lerp(start, end, t)) + 0.45, THREE.MathUtils.lerp(a[1], b[1], t)]);
       }
-      const [x, z] = fromReal(...point);
-      result.push([x, end !== null ? footbridgeDeck(end) + 0.45 : Math.max(0.35, groundY(x, z) + 0.45), z]);
     }
-    return result;
-  }, [walk.route]);
+    const [x, z] = fromReal(...point);
+    result.push([x, end !== null ? footbridgeDeck(end) + 0.45 : Math.max(0.35, groundY(x, z) + 0.45), z]);
+  }
+  return result;
+}
+
+function WalkOverlay3D({ walk }: { walk: MapWalk }) {
+  const line = useMemo<Vec3[]>(() => toLine3D(walk.route?.points ?? []), [walk.route]);
+  const remaining = useMemo<Vec3[]>(() => toLine3D(walk.remainingPath ?? []), [walk.remainingPath]);
   const coarse = (walk.fix?.accuracy ?? 0) > 35;
   const dotMap = useMemo(() => userLocationTexture(coarse), [coarse]);
   useEffect(() => () => dotMap.dispose(), [dotMap]);
@@ -350,8 +357,25 @@ function WalkOverlay3D({ walk }: { walk: MapWalk }) {
   const bridge = walk.fix ? bridgeProgress(walk.fix.point, 5) : null;
   const height = bridge === null ? (at ? Math.max(0.35, groundY(...at) + 0.4) : 0) : footbridgeDeck(bridge) + 0.4;
   const accuracyRadius = walk.fix ? Math.max(1.5, Math.min(150, walk.fix.accuracy)) * UNITS_PER_M : 0;
+  const dashed = Boolean(walk.route?.roadPreview || walk.route?.approximateStart);
+  const routeColor = walk.route?.roadPreview ? "#f59e0b" : remaining.length > 1 ? "#94a3b8" : "#146ada";
+  const startPoint = line.length > 1 ? line[0] : null;
+  const endPoint = line.length > 1 ? line[line.length - 1] : null;
   return <>
-    {line.length > 1 && <Line points={line} color={walk.route?.roadPreview ? "#d97706" : "#449cff"} lineWidth={5} dashed={!!(walk.route?.roadPreview || walk.route?.approximateStart)} dashSize={0.7} gapSize={0.5} renderOrder={16} />}
+    {line.length > 1 && <Line points={line} color="#ffffff" lineWidth={9} transparent opacity={0.95} depthTest={false} renderOrder={15} />}
+    {line.length > 1 && <Line points={line} color={routeColor} lineWidth={5.5} dashed={dashed} dashSize={0.9} gapSize={0.55} depthTest={false} renderOrder={16} />}
+    {remaining.length > 1 && <Line points={remaining} color="#146ada" lineWidth={5.5} depthTest={false} renderOrder={17} />}
+    {startPoint && !at && (
+      <sprite position={[startPoint[0], startPoint[1] + 0.5, startPoint[2]]} scale={[0.02, 0.02, 1]} renderOrder={21}>
+        <spriteMaterial map={dotMap} sizeAttenuation={false} depthTest={false} transparent toneMapped={false} />
+      </sprite>
+    )}
+    {endPoint && (
+      <mesh position={[endPoint[0], endPoint[1] + 0.25, endPoint[2]]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={20}>
+        <ringGeometry args={[0.45, 0.9, 24]} />
+        <meshBasicMaterial color="#146ada" depthTest={false} depthWrite={false} />
+      </mesh>
+    )}
     {at && walk.fix && <group position={[at[0], height, at[1]]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={18}>
         <circleGeometry args={[accuracyRadius, 36]} />
@@ -447,10 +471,10 @@ function ConstructionZone3D({ zone, onSelect }: { zone: ConstructionZone; onSele
   );
 }
 
-export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onSelectConstruction, onFail, onReady, initialView, intro, paused, flightPlace, flying, returning, entryInset, onApproach, onReturned, walk, walkFocus }: {
+export default function Campus3D({ mode, labels, selected, pins, flyNonce, rightInset, onSelect, onSelectConstruction, onExplore, onFail, onReady, initialView, intro, paused, flightPlace, flying, returning, entryInset, onApproach, onReturned, walk, walkFocus }: {
   walk?: MapWalk; walkFocus?: { point: EN; radius: number };
   mode: Mode; labels: boolean; selected: string | null; pins: Pin3D[]; flyNonce: number; rightInset: number;
-  onSelect: (id: string) => void; onSelectConstruction?: (id: string) => void; onFail: (e: Error) => void; onReady: () => void; initialView?: CameraView; intro: boolean; paused: boolean;
+  onSelect: (id: string) => void; onSelectConstruction?: (id: string) => void; onExplore?: () => void; onFail: (e: Error) => void; onReady: () => void; initialView?: CameraView; intro: boolean; paused: boolean;
   flightPlace: string | null; flying: boolean; returning: boolean; onReturned: () => void; entryInset: { right: number; bottom: number }; onApproach: (direction: Vec3) => void;
 }) {
   const place = selected ? PLACES.find((p) => p.id === selected) ?? null : null;
@@ -465,7 +489,7 @@ export default function Campus3D({ mode, labels, selected, pins, flyNonce, right
       {pins.map((pin) => <PinMarker key={pin.id} pin={pin} p={placeById[pin.place]} />)}
       <DebugStats />
       {walk && <WalkOverlay3D walk={walk} />}
-      <Flyer target={entryPlace ? null : place} nonce={flyNonce} rightInset={rightInset} walkFocus={entryPlace ? undefined : walkFocus} />
+      <Flyer target={entryPlace ? null : place} nonce={flyNonce} rightInset={rightInset} walkFocus={entryPlace ? undefined : walkFocus} onExplore={onExplore} />
       {entryPlace && <EntryFlight place={entryPlace} inset={entryInset} flying={flying} returning={returning} onApproach={onApproach} onReturned={onReturned} />}
     </CampusScene>
   );

@@ -1,5 +1,5 @@
 import type { LivePreferences } from "./agent-profile";
-import { appendLiveText, decodePcm16, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
+import { appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
 import { micMessage } from "./mic-message";
 
 export type LiveStatus = "connecting" | "listening" | "speaking" | "ended" | "error";
@@ -8,7 +8,7 @@ export type LiveCallbacks = {
   onTranscript: (user: string, assistant: string) => void;
   onTurn: (turn: LiveTurn) => void;
   onLevel?: (level: number) => void;
-  onTool?: (name: string) => object;
+  onTool?: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>;
 };
 const encode = (data: Uint8Array) => btoa(String.fromCharCode(...data));
 const decode = (data: string) => Uint8Array.from(atob(data), c => c.charCodeAt(0));
@@ -33,6 +33,7 @@ export class LiveClient {
   private assistant = "";
   private interrupted = false;
   private messages = Promise.resolve();
+  private cancelledTools = new Set<string>();
 
   constructor(private callbacks: LiveCallbacks, private preferences?: LivePreferences) {}
 
@@ -115,17 +116,16 @@ export class LiveClient {
       this.callbacks.onStatus("listening");
       this.timer = setTimeout(() => this.finish("ended", "Five-minute call limit reached. Start another call to continue."), LIVE_SESSION_MS);
     }
+    if (frame.toolCallCancellation?.ids?.length) {
+      for (const id of frame.toolCallCancellation.ids) {
+        if (typeof id === "string") this.cancelledTools.add(id);
+      }
+    }
     if (frame.toolCall?.functionCalls?.length) {
-      const functionResponses = frame.toolCall.functionCalls.filter(call => typeof call.id === "string" && typeof call.name === "string").map(call => {
-        const name = call.name!;
-        const allowed = name === "get_demo_timetable" || name === "get_demo_assignments";
-        let response: object = { error: "Unavailable in voice. Continue in text chat." };
-        if (allowed) {
-          try { response = this.callbacks.onTool?.(name) ?? response; } catch { response = { error: "Campus data unavailable." }; }
-        }
-        return { id: call.id, name, response };
-      });
-      if (functionResponses.length) this.send({ toolResponse: { functionResponses } });
+      const calls = frame.toolCall.functionCalls.filter(
+        (call): call is { id: string; name: string; args?: Record<string, unknown> } => typeof call.id === "string" && typeof call.name === "string",
+      );
+      if (calls.length) void this.runToolCalls(calls);
     }
     const content = frame.serverContent;
     if (content) {
@@ -148,6 +148,24 @@ export class LiveClient {
       }
     }
     if (frame.goAway) this.finish("ended", "Call ended. Start a new call to continue.");
+  }
+
+  private async runToolCalls(calls: { id: string; name: string; args?: Record<string, unknown> }[]) {
+    const functionResponses: { id: string; name: string; response: object }[] = [];
+    for (const call of calls) {
+      if (this.stopped || this.cancelledTools.has(call.id)) continue;
+      let response: object = { error: "Unavailable in voice. Continue in text chat." };
+      if (LIVE_ALLOWED_TOOLS.has(call.name)) {
+        try {
+          response = (await this.callbacks.onTool?.(call.name, call.args, this.abort.signal)) ?? response;
+        } catch {
+          response = { error: "Campus data unavailable." };
+        }
+      }
+      if (this.stopped || this.cancelledTools.has(call.id)) continue;
+      functionResponses.push({ id: call.id, name: call.name, response });
+    }
+    if (functionResponses.length && !this.stopped) this.send({ toolResponse: { functionResponses } });
   }
 
   private commitTurn() {
@@ -198,6 +216,7 @@ export class LiveClient {
 
   private finish(status: "ended" | "error", message?: string, notify = true) {
     if (this.stopped) return;
+    this.commitTurn();
     this.stopped = true;
     this.ready = false;
     clearTimeout(this.timer);

@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
 import { CampusCanvas, type CanvasHandle } from "./CampusCanvas";
 import { NavigationPanel } from "./NavigationPanel";
 import { useWalkingLocation } from "./useWalkingLocation";
-import { fixIssue, mapLocationFix, type EN, type Fix, type MapWalk, type WalkRoute } from "@/lib/navigation/route";
+import { fixIssue, mapLocationFix, resolveWalkStop, type EN, type Fix, type MapWalk, type WalkRoute } from "@/lib/navigation/route";
 import { CampusArEntry } from "./CampusArEntry";
 import { InteriorView } from "@/components/inside/InteriorView";
 import { defaultView, viewFor, type Pin3D } from "./Campus3D";
@@ -205,7 +205,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
   }, [changeFollow, fitWalk]);
 
   const focusLocation = useCallback((fix: Fix) => {
-    if (viewRef.current === "2d") changeFollow(true);
+    changeFollow(true);
     const radius = Math.max(45, fix.accuracy * 1.5);
     setWalkFocus({ point: fix.point, radius });
     canvas.current?.focus(fix.point, radius, inset());
@@ -338,9 +338,11 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
       });
       seen.forEach((labels, place) => list.push({ id: "route-" + place, place, at: placeCenter(PLACE_BY_ID[place]), label: labels.join("") === labels[0] ? labels[0] : labels[0], tone: "green" }));
     }
-    if (selected) list.push({ id: "sel", place: selected, at: placeCenter(PLACE_BY_ID[selected]), label: room ? room.code.split("-")[1] ?? "S" : "S", tone: "accent" });
+    const walkBuilding = walking ? resolveWalkStop(walking.to)?.stop.building : undefined;
+    const pinPlace = selected ?? (walkBuilding && Object.hasOwn(PLACE_BY_ID, walkBuilding) ? walkBuilding : null);
+    if (pinPlace) list.push({ id: "sel", place: pinPlace, at: placeCenter(PLACE_BY_ID[pinPlace]), label: room ? room.code.split("-")[1] ?? "S" : pinPlace, tone: "accent" });
     return list;
-  }, [route, showRoute, selected, room, activeTrip]);
+  }, [route, showRoute, selected, room, activeTrip, walking]);
 
   const pins3d = useMemo<Pin3D[]>(() => pins.map((p) => ({ id: p.id, place: p.place, label: p.label, tone: p.tone === "green" ? "green" : "accent" })), [pins]);
   const focusConstruction = useCallback((zoneId: string) => {
@@ -460,7 +462,7 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
           <div className="flex min-w-0 items-center gap-1.5">
           <div role="tablist" aria-label="Map view" className="flex shrink-0 items-center gap-1.5">
             {(["2d", "3d"] as const).map((v) => (
-              <button key={v} role="tab" aria-selected={view === v} onClick={() => { if (v === view) return; if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } setVisit(null); setView(v); if (v === "3d") { setVisited3d(true); if (selected) setFlyNonce((n) => n + 1); } }} className="press glass relative isolate grid h-11 w-[52px] shrink-0 place-items-center rounded-full text-[0.8rem] font-semibold uppercase" style={{ color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{view===v && <motion.span layoutId="map-view-active" transition={disclosureTransition} className="absolute inset-0 -z-10 rounded-full bg-accent"/>}{v}</button>
+              <button key={v} role="tab" aria-selected={view === v} onClick={() => { if (v === view) return; if (v === "3d" && !canUseWebGL()) { showToast("3D needs WebGL2, which this browser doesn't offer"); return; } setVisit(null); setView(v); if (v === "3d") { setVisited3d(true); if (walking && walk.route) fitWalk(walk.route); else if (selected) setFlyNonce((n) => n + 1); } }} className="press glass relative isolate grid h-11 w-[52px] shrink-0 place-items-center rounded-full text-[0.8rem] font-semibold uppercase" style={{ color: view === v ? "var(--accent-fg)" : "var(--label-2)" }}>{view===v && <motion.span layoutId="map-view-active" transition={disclosureTransition} className="absolute inset-0 -z-10 rounded-full bg-accent"/>}{v}</button>
             ))}
           </div>
           <CampusArEntry mode={mode} />
@@ -490,7 +492,8 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
           walk={activeWalk}
           walkFocus={walking || followLocation || constructionId ? walkFocus : undefined}
           initialView={camParam ?? (selected ? viewFor(PLACE_BY_ID[selected]) : deepView) ?? defaultView(desktop, panelOpen)}
-          intro={!(camParam || selected || deepView)}
+          intro={!(camParam || selected || deepView || walking)}
+          onExplore={exploreMap}
           onSelect={(id) => choose(id, null)}
           onSelectConstruction={focusConstruction}
           onReady={mark3dReady}

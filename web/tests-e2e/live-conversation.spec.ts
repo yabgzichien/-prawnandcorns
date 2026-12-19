@@ -296,3 +296,80 @@ test("deployed voice disabled state explains that text chat is still available",
   await call.getByRole("button", { name: "Close live conversation" }).click();
   await expect(page.getByRole("textbox", { name: "Message Compass" })).toBeVisible();
 });
+
+test("voice run_campus_agent runs full agent tools and surfaces interactive cards in chat", async ({ page }) => {
+  await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
+  let toolResult: Record<string, unknown> | undefined;
+  await page.addInitScript(() => {
+    const track = { enabled: true, readyState: "live", stop() { this.readyState = "ended"; } };
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => ({
+      getTracks: () => [track], getAudioTracks: () => [track],
+    }) });
+    class FakeContext {
+      destination = {};
+      currentTime = 0;
+      audioWorklet = { addModule: async () => {} };
+      resume = async () => {};
+      close = async () => {};
+      createAnalyser() { return { fftSize: 256, connect() {}, disconnect() {}, getFloatTimeDomainData(samples: Float32Array) { samples.fill(0); } }; }
+      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+      createBuffer(_channels: number, length: number, rate: number) { return { duration: length / rate, getChannelData: () => new Float32Array(length) }; }
+      createBufferSource() { return { buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} }; }
+    }
+    class FakeWorklet {
+      private tick: ReturnType<typeof setInterval>;
+      port = { onmessage: null as ((ev: { data: Float32Array }) => void) | null, close: () => clearInterval(this.tick) };
+      constructor() { this.tick = setInterval(() => this.port.onmessage?.({ data: new Float32Array(320) }), 40); }
+      connect() {}
+      disconnect() { clearInterval(this.tick); }
+    }
+    Object.defineProperty(window, "AudioContext", { value: FakeContext, configurable: true });
+    Object.defineProperty(window, "AudioWorkletNode", { value: FakeWorklet, configurable: true });
+  });
+  await page.routeWebSocket(/BidiGenerateContentConstrained/, ws => {
+    ws.onMessage(raw => {
+      const msg = JSON.parse(String(raw));
+      if (msg.setup) {
+        ws.send(JSON.stringify({ setupComplete: {} }));
+        ws.send(JSON.stringify({
+          toolCall: {
+            functionCalls: [{
+              id: "agent-room-test",
+              name: "run_campus_agent",
+              args: { request: "Help me book a library study room for 2 people tomorrow afternoon" },
+            }],
+          },
+        }));
+      }
+      if (msg.toolResponse) {
+        toolResult = msg.toolResponse.functionResponses[0]?.response;
+        ws.send(JSON.stringify({
+          serverContent: {
+            inputTranscription: { text: "Help me book a library study room" },
+            outputTranscription: { text: "I found available study rooms and prepared the booking card in chat." },
+            turnComplete: true,
+          },
+        }));
+      }
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  if (!(await page.getByRole("button", { name: "Open live conversation" }).isVisible())) {
+    await page.getByRole("button", { name: "Ask Compass", exact: true }).click();
+  }
+  const chat = page.getByRole("complementary", { name: "Compass assistant" });
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compass Live" });
+  await dialog.getByRole("button", { name: "Start call" }).click();
+  await expect.poll(() => toolResult?.source, { timeout: 20000 }).toBe("fictional_demo");
+  expect(toolResult?.requiresConfirmationInChat).toBe(true);
+  expect(Array.isArray(toolResult?.cardsPrepared) && (toolResult.cardsPrepared as string[]).includes("rooms")).toBe(true);
+  const reviewBtn = dialog.getByRole("button", { name: /Review card in chat/ });
+  await expect(reviewBtn).toBeVisible();
+  await reviewBtn.click();
+  await expect(dialog).toHaveCount(0);
+  const chatSurface = (await chat.isVisible()) ? chat : page;
+  await expect(chatSurface.getByText("I found available study rooms and prepared the booking card in chat.")).toBeVisible();
+  await expect(chatSurface.getByRole("button", { name: "Book", exact: true }).first()).toBeVisible();
+});

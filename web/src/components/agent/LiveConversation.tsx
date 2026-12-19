@@ -13,7 +13,7 @@ import { AgentProfileEditor } from "./AgentProfileEditor";
 
 const clockLabel = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
-export function LiveConversation({ temporary, initialProfile, studentFirst, onClose, onCampusTool }: { temporary: boolean; initialProfile: AgentProfile; studentFirst: string; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string) => object }) {
+export function LiveConversation({ temporary, initialProfile, studentFirst, readyCardCount = 0, onClose, onCampusTool, onTurnComplete }: { temporary: boolean; initialProfile: AgentProfile; studentFirst: string; readyCardCount?: number; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const visual = useRef<HTMLDivElement>(null);
   const levelRef = useRef(0);
@@ -24,7 +24,9 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
   const turns = useRef<LiveTurn[]>([]);
   const connectedAt = useRef<number | null>(null);
   const hangupTonePlayed = useRef(false);
+  const pendingTools = useRef(0);
   const [status, setStatus] = useState<LiveStatus | "idle">("idle");
+  const [toolBusy, setToolBusy] = useState(false);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [deploymentDisabled, setDeploymentDisabled] = useState(false);
   const [notice, setNotice] = useState("");
@@ -89,8 +91,17 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
         if (message) setNotice(message);
       },
       onTranscript: (user, assistant) => setTranscript({ user, assistant }),
-      onTool: onCampusTool,
-      onTurn: turn => { turns.current.push(turn); setCompleted([...turns.current]); },
+      onTool: async (name, args, signal) => {
+        pendingTools.current += 1;
+        setToolBusy(true);
+        try {
+          return await onCampusTool(name, args, signal);
+        } finally {
+          pendingTools.current = Math.max(0, pendingTools.current - 1);
+          if (pendingTools.current === 0) setToolBusy(false);
+        }
+      },
+      onTurn: turn => { turns.current.push(turn); setCompleted([...turns.current]); onTurnComplete?.(); },
       onLevel: level => {
         levelRef.current = level;
         visual.current?.style.setProperty("--live-level", level.toFixed(3));
@@ -118,7 +129,7 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
   };
 
   const phase = muted && status === "listening" ? "muted" : status;
-  const label = phase === "connecting" ? "Connecting..." : phase === "speaking" ? sanitizeAgentProfile(profile).name + " is speaking" : phase === "muted" ? "Microphone muted" : phase === "listening" ? "Listening..." : phase === "error" ? "Call unavailable" : phase === "ended" ? "Call ended" : "Ready to talk";
+  const label = toolBusy && busy ? "Checking Compass tools..." : phase === "connecting" ? "Connecting..." : phase === "speaking" ? sanitizeAgentProfile(profile).name + " is speaking" : phase === "muted" ? "Microphone muted" : phase === "listening" ? "Listening..." : phase === "error" ? "Call unavailable" : phase === "ended" ? "Call ended" : "Ready to talk";
   // A new partial turn must not be paired with the previous turn's answer.
   const hasPartial = Boolean(transcript.user || transcript.assistant);
   const visibleTurn = hasPartial ? transcript : completed.at(-1);
@@ -176,6 +187,7 @@ export function LiveConversation({ temporary, initialProfile, studentFirst, onCl
       <footer className="live-call-footer">
         {configured === false && <p className="live-call-notice" role="alert">{deploymentDisabled ? "Voice calling is not enabled on this deployment. You can still use text chat." : "Voice is unavailable. Check your setup."}</p>}
         {notice && <p className="live-call-notice" role="alert">{notice}</p>}
+        {readyCardCount > 0 && <button type="button" onClick={close} className="press btn btn-primary w-full">{readyCardCount === 1 ? "Review card in chat" : `Review ${readyCardCount} cards in chat`}</button>}
         {busy ? <div className="live-call-controls">
           <button type="button" aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={muted} onClick={toggleMute} className="press live-call-control"><span className="live-call-controlCircle">{muted ? <MicOff size={22} strokeWidth={1.75} aria-hidden="true"/> : <Mic size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{muted ? "Unmute" : "Mute"}</span></button>
           <button type="button" aria-label="Toggle captions" aria-pressed={captions} data-captions-state={captions ? "on" : "off"} onClick={() => { followCaption.current = true; setCaptions(!captions); updateProfile({ ...profile, captions: !captions }); }} className="press live-call-control"><span className="live-call-controlCircle">{captions ? <Captions size={22} strokeWidth={1.75} aria-hidden="true"/> : <CaptionsOff size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{captions ? "Captions on" : "Captions off"}</span></button>

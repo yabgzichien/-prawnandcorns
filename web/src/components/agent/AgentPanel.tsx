@@ -339,6 +339,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const fileInput = useRef<HTMLInputElement>(null);
   const [running, setRunning] = useState(false);
   const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
+  const voiceArtifactsRef = useRef<{ pending: { cards: AgentCard[]; tools: ChatToolRow[] }; byTurn: { cards: AgentCard[]; tools: ChatToolRow[] }[] }>({ pending: { cards: [], tools: [] }, byTurn: [] });
+  const [voiceCardCount, setVoiceCardCount] = useState(0);
 
   const [feedbackPending, setFeedbackPending] = useState(false);
   const automaticFeedback = useSyncExternalStore(subscribeAutomaticReactionFollowUps, readAutomaticReactionFollowUps, serverAutomaticReactionFollowUps);
@@ -1599,19 +1601,114 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat]);
 
+  const resetVoiceArtifacts = useCallback(() => {
+    voiceArtifactsRef.current = { pending: { cards: [], tools: [] }, byTurn: [] };
+    setVoiceCardCount(0);
+  }, []);
+
+  const handleVoiceTurnComplete = useCallback(() => {
+    const bucket = voiceArtifactsRef.current;
+    bucket.byTurn.push(bucket.pending);
+    bucket.pending = { cards: [], tools: [] };
+  }, []);
+
+  const handleVoiceTool = useCallback(async (name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<object> => {
+    if (name === "get_demo_timetable" || name === "get_demo_assignments") {
+      return readVoiceCampusTool(name, ctxRef.current);
+    }
+    if (name !== "run_campus_agent") {
+      return readVoiceCampusTool(name, ctxRef.current);
+    }
+    const request = typeof args?.request === "string" ? args.request.trim() : "";
+    if (!request || request.length > 1200) {
+      return { error: "Provide a student request between 1 and 1200 characters." };
+    }
+    const current = activeConvRef.current;
+    const voiceCtx: AgentContext = {
+      ...ctxRef.current,
+      memory: current.memory,
+      memoryScope: { conversationId: current.id, temporary: Boolean(current.temporary) },
+    };
+    const collect = async (stream: AsyncGenerator<AgentEvent>) => {
+      let text = "";
+      let cards: AgentCard[] = [];
+      let tools: ChatToolRow[] = [];
+      for await (const ev of stream) {
+        if (signal?.aborted) break;
+        if (ev.type === "reset") {
+          text = "";
+          cards = [];
+          tools = [];
+        } else if (ev.type === "text") {
+          text = ev.text;
+        } else if (ev.type === "card") {
+          cards.push(ev.card);
+          if (ev.card.kind === "layout") setWidgets(ev.card.after);
+          if (ev.card.kind === "room" && ev.card.navigate) {
+            const dest = ev.card.room.code || ev.card.place.id;
+            openToolRef.current?.("map", dest, undefined, { to: dest, from: ev.card.from });
+          }
+        } else if (ev.type === "tool") {
+          const row: ChatToolRow = { id: ev.id, tool: ev.tool, input: ev.input, status: ev.status, output: ev.output, elapsedMs: ev.elapsedMs };
+          tools = tools.some(t => t.id === ev.id)
+            ? tools.map(t => (t.id === ev.id ? { ...t, status: ev.status, output: ev.output, elapsedMs: ev.elapsedMs } : t))
+            : [...tools, row];
+        }
+      }
+      return { text, cards, tools };
+    };
+    const useGemini = mode === "gemini" && geminiConfigured === "ready";
+    let result: { text: string; cards: AgentCard[]; tools: ChatToolRow[] };
+    try {
+      result = await collect(
+        useGemini
+          ? runGeminiAgent(request, voiceCtx, signal, model === "" ? undefined : model, request, undefined, false, sanitizeAddressName(studentFirst), agentProfile.name)
+          : runAgent(request, voiceCtx, signal),
+      );
+    } catch {
+      if (signal?.aborted) return { error: "Voice request cancelled." };
+      result = await collect(runAgent(request, voiceCtx, signal));
+    }
+    if (signal?.aborted) return { error: "Voice request cancelled." };
+    if (result.cards.length || result.tools.length) {
+      voiceArtifactsRef.current.pending.cards.push(...result.cards);
+      voiceArtifactsRef.current.pending.tools.push(...result.tools);
+      if (result.cards.length) setVoiceCardCount(c => c + result.cards.length);
+    }
+    return {
+      source: "fictional_demo",
+      answer: result.text.slice(0, 2000),
+      cardsPrepared: result.cards.map(c => c.kind),
+      requiresConfirmationInChat: result.cards.length > 0,
+    };
+  }, [agentProfile.name, geminiConfigured, mode, model, setWidgets, studentFirst]);
+
   const finishLiveConversation = (turns: LiveTurn[]) => {
+    const artifacts = voiceArtifactsRef.current;
+    const byTurn = artifacts.byTurn.slice();
+    const leftover = artifacts.pending;
+    resetVoiceArtifacts();
     setLiveConversationId(null);
     const current = activeConvRef.current;
-    if (current.id !== liveConversationId || !turns.length) return;
+    if (current.id !== liveConversationId || (!turns.length && !leftover.cards.length && !leftover.tools.length)) return;
     const messages = [...current.messages];
     let memory = bindConversationMemory(current.memory, STUDENT.id, current.id, Boolean(current.temporary));
-    for (const turn of turns) {
+    if (!turns.length && (leftover.cards.length || leftover.tools.length)) {
+      const createdAt = new Date().toISOString();
+      messages.push({ id: ++idRef.current, role: "agent", text: "Prepared from your voice call. Review and confirm below.", createdAt, plan: [], step: -1, tools: leftover.tools, cards: leftover.cards, done: true, status: "complete", mode: "gemini", model: "Gemini Live" });
+    }
+    for (let i = 0; i < turns.length; i++) {
+      const turn = turns[i];
+      const turnArt = byTurn[i] ?? { cards: [], tools: [] };
+      const isLast = i === turns.length - 1;
+      const cards = isLast ? [...turnArt.cards, ...leftover.cards] : turnArt.cards;
+      const tools = isLast ? [...turnArt.tools, ...leftover.tools] : turnArt.tools;
       const createdAt = new Date().toISOString();
       messages.push({ id: ++idRef.current, role: "user", text: turn.user, createdAt });
-      messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools: [], cards: [], done: true, status: turn.interrupted ? "stopped" : "complete", mode: "gemini", model: "Gemini Live" });
-      if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, toolFree: true, cards: [], scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
+      messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools, cards, done: true, status: turn.interrupted ? "stopped" : "complete", mode: "gemini", model: "Gemini Live" });
+      if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, toolFree: !tools.length && !cards.length, cards, scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
     }
-    commitConversation({ ...current, messages, memory, updatedAt: new Date().toISOString(), title: current.titleSource === "auto" && !current.messages.length && !current.branchedFromId ? generateConversationTitle(turns[0].user) : current.title }, true);
+    commitConversation({ ...current, messages, memory, updatedAt: new Date().toISOString(), title: current.titleSource === "auto" && !current.messages.length && !current.branchedFromId && turns[0] ? generateConversationTitle(turns[0].user) : current.title }, true);
   };
 
   const dismiss = () => {
@@ -1619,6 +1716,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     returningFromTool.current = false;
     setProfileOpen(false);
     cancelReactionFeedback();
+    resetVoiceArtifacts();
     setLiveConversationId(null);
     cancelDictation();
     setDictationError(null);
@@ -2501,7 +2599,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               </div>
               <button
                 type={composerAction === "send" ? "submit" : "button"}
-                onClick={composerAction === "stop" ? stop : composerAction === "live" ? () => { cancelReactionFeedback(); setLiveConversationId(activeConv.id); } : undefined}
+                onClick={composerAction === "stop" ? stop : composerAction === "live" ? () => { cancelReactionFeedback(); resetVoiceArtifacts(); setLiveConversationId(activeConv.id); } : undefined}
                 aria-label={composerAction === "stop" ? "Stop" : composerAction === "live" ? "Open live conversation" : "Send"}
                 title={composerAction === "live" ? "Voice call" : undefined}
                 disabled={composerAction === "send" && ((!input.trim() && !picture) || dictationBusy)}
@@ -2552,7 +2650,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         {content}
       </Sheet>}
       {isOpen && profileOpen && <AgentProfileDialog profile={agentProfile} onClose={() => setProfileOpen(false)}/>}
-      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} onCampusTool={name => readVoiceCampusTool(name, ctxRef.current)} onClose={finishLiveConversation}/>}
+      {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} readyCardCount={voiceCardCount} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onClose={finishLiveConversation}/>}
     </>
   );
 }

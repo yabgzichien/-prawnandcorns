@@ -407,6 +407,23 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Wire full Compass agent tools into Gemini Live voice calls
+
+- Files: `web/src/lib/live-protocol.ts`, `web/src/lib/live-client.ts`, `web/src/components/agent/LiveConversation.tsx`, `web/src/components/agent/AgentPanel.tsx`, `web/tests/live-protocol.test.ts`, `web/tests-e2e/live-conversation.spec.ts`, and this handoff.
+- Added a `run_campus_agent(request)` function declaration to `liveSetup` and updated `LIVE_SYSTEM` so voice calls keep `get_demo_timetable` and `get_demo_assignments` for quick lookups while routing any full campus task (library study room booking, study plans, email/AskA drafts, fees, clubs, events, documents, room lookup, walking directions, updates) through the real agent pipeline.
+- Updated `LiveClient` to support async tool execution with `args`, handle `toolCallCancellation`, pass the call `AbortSignal` to in-flight tool requests, and flush an in-progress turn on close.
+- Wired `handleVoiceTool` in `AgentPanel.tsx` to execute `runGeminiAgent` (with deterministic `runAgent` fallback), collect any produced `AgentCard`s and tool traces per turn, show a `Review card in chat` button in `LiveConversation.tsx` when interactive cards are ready, and attach those cards and tool traces to the saved chat transcript so user confirmation and deterministic checks are preserved.
+- Verified: `cd web && npm run check:copy` passed; `npm test` passed (757 tests: 754 pass, 0 fail, 3 skipped); `npm run lint` passed (0 errors); `npm run build` passed; Playwright Chromium `tests-e2e/live-conversation.spec.ts` (`voice run_campus_agent runs full agent tools and surfaces interactive cards in chat`) passed 1/1 against `next start` (4.2s).
+- Not verified: live end-to-end Gemini Live WebSocket audio call with a physical microphone, Safari/Firefox, and the full non-voice Playwright suite. Note: the older `mocked audio pipeline` test in `live-conversation.spec.ts` timed out because the desktop assistant panel now starts collapsed on `/`.
+
+### 19 Dec 2026, Full 3D map walking route visibility, destination pin, and camera follow
+
+- Files: `web/src/components/map/Campus3D.tsx`, `web/src/components/map/MapView.tsx`, and this handoff.
+- In `Campus3D.tsx`, upgraded `WalkOverlay3D` to draw a thick white casing (`depthTest={false}`) underneath the 3D walking route (matching 2D contrast so routes stand out over trees and terracotta paths), added remaining-path progress rendering (`walk.remainingPath`) plus start/destination endpoint markers, and wired `onExplore` on `Flyer` so dragging the 3D map releases `followLocation` cleanly.
+- In `MapView.tsx`, added the walking destination building pin to `pins` when `walking` is active without `selected`, enabled `followLocation` on 3D `focusLocation`, skipped the 3D intro swoop during active navigation, and fitted the active route immediately when switching from 2D to 3D.
+- Verified: `cd web && npm run check:copy` passed; `npx tsc --noEmit` passed; `npm test` passed; `npm run lint` passed (0 errors); `npm run build` passed; Playwright Chromium `tests-e2e/walking-navigation.spec.ts` (`3D still renders`, `indoor residence GPS`, `asking Compass`) passed 3/3 against `next start`.
+- Not verified: visual inspection on a physical phone, Safari/Firefox, and the full non-map Playwright suite.
+
 ### 19 Dec 2026, Minimize proactive new-assignment card and chat message
 
 - Files: `web/src/lib/updates/types.ts`, `web/src/lib/sync/deadline-impact.ts`, `web/src/lib/sync/proactive-chat.ts`, `web/src/components/agent/AssignmentFollowThrough.tsx`, `web/src/components/agent/UpdatesCard.tsx`, `web/tests/proactive-reasoning.test.ts`, `web/tests-e2e/proactive-chat.spec.ts`, `web/tests-e2e/console-replay.spec.ts`, and this handoff.
