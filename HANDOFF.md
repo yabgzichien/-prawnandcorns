@@ -407,6 +407,20 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Caption measurement verified in Chromium
+
+- The production build kept an identity matrix after the call expanded, so the first CSS string wait failed. In live-conversation.spec.ts wait for the entrance animation to finish using the browser animation API. The same 2 px assertion passed twice with full Chromium. All other 19 Live and demo cases passed in the integrated run. Scoped ESLint passed. Venue testing is still pending.
+
+### 19 Dec 2026, Stabilize the expanded Live dialog measurement
+
+- Updated live-conversation.spec.ts to wait for the 240 ms entrance transform to clear after expanding the call and resizing. Chromium measured 4.55 px of motion in the old assertion. Kept the original 2 px movement limit. The integrated main build, copy check and 770 unit tests passed, 3 skipped, 9 lint warnings. The focused workshop, map and voice booking flow passed. The caption rerun and production timing remain pending.
+
+### 19 Dec 2026, One-call rehearsal and workshop preview
+
+- In the public Chrome rehearsal, a spoken 3 PM became 3:00 p.m. and the library search offered 09:00. Another run booked the correct alternative but Chat only showed the transcript until hangup. The route tool completed at 210.5 seconds under heavy load. These were isolated demo profiles and synthesized microphone inputs.
+- Changed time.ts, library/search.ts and events/request.ts to recognize dotted clock periods and my club phrasing. live-protocol.ts asks for concise replies while retaining approval details. AgentPanel.tsx and EventCard.tsx show a read-only workshop draft in Chat during a call. Review and submission stay outside this preview.
+- Added events.test.ts regression and extended live-conversation.spec.ts. Reproduced the missing slot before the fix. Unit checks passed with 770 tests and 3 skips. Copy checks passed. Initial lint had 9 warnings, no errors. Production compilation passed with existing CSS warnings. Local Chromium displayed both rooms, chairs and unsubmitted status while still connected. Initial dev server startup timed out. Final release checks and public rehearsal to follow. Physical microphones and venue acoustics untested.
+
 ### 19 Dec 2026, Campus walking preview and controls
 
 - MapView.tsx, NavigationPanel.tsx, CampusCanvas.tsx and globals.css keep GPS activation in the route panel until a location is available. The walking view hides unrelated class pins, uses travel-up for orientation and fits the path after measuring the canvas. The wide toolbar uses one row. Short phones can scroll the route panel.

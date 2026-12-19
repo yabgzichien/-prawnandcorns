@@ -1,6 +1,6 @@
 import { CLUBS } from "../data/life.ts";
 import { isDate } from "../library/policy.ts";
-import { DEMO_NOW } from "../time.ts";
+import { DEMO_NOW, normalizeSpokenClock } from "../time.ts";
 import { parseRelativeDate } from "../relative-date.ts";
 import { ITEMS, ITEM_BY_ID, VENUE_BY_ID } from "./catalogue.ts";
 import { dateLabel, freeVenues, isTime, toMinutes, weekdayOf, DAY_NAMES } from "./checks.ts";
@@ -91,7 +91,7 @@ const toHhmm = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String
 
 export function parseTimes(t: string): { start: string; end: string } {
   const clock = "(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?";
-  const range = t.match(new RegExp(`\\b${clock}\\s*(?:to|until|till|-|\\u2013|and)\\s*${clock}\\b`));
+  const range = normalizeSpokenClock(t).match(new RegExp(`\\b${clock}\\s*(?:to|until|till|-|\\u2013|and)\\s*${clock}\\b`));
   if (range) {
     const [, h1, m1, ap1, h2, m2, ap2] = range;
     const to24 = (h: number, ap: string | undefined) => (ap === "pm" && h < 12 ? h + 12 : ap === "am" && h === 12 ? 0 : h);
@@ -138,7 +138,7 @@ export function parseEventRequest(text: string, now: Date = DEMO_NOW): EventRequ
   const date = parseDate(t, now);
   const { start, end } = parseTimes(t);
   const name = parseName(text);
-  const namedClub = text.match(/\b(?:our|the)\s+([\w&-]+(?:\s+[\w&-]+){0,4}\s+(?:club|society|guild|corps))\b/i);
+  const namedClub = text.match(/\b(?:our|the|my)\s+([\w&-]+(?:\s+[\w&-]+){0,4}\s+(?:club|society|guild|corps))\b/i);
   const organisers = parseOrganisers(t) || namedClub?.[1] || "";
   const participants = people ? Number(people[1]) : 0;
 

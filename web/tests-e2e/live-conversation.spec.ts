@@ -117,6 +117,10 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
   await expect(dialog.locator(".live-call-avatar")).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 390, height: 844 });
   const captionsBtn = dialog.getByRole("button", { name: "Toggle captions" });
+  // Measure after the expanded dialog finishes its entrance transform.
+  await dialog.evaluate(async el => {
+    await Promise.all(el.getAnimations().filter(a => a instanceof CSSAnimation && a.animationName === "live-call-arrive").map(a => a.finished));
+  });
   const beforeCaptions = await dialog.getByRole("button", { name: "End call", exact: true }).boundingBox();
   const iconOn = await captionsBtn.locator("svg").innerHTML();
   await expect(captionsBtn).toHaveAttribute("data-captions-state", "on");
@@ -619,6 +623,18 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect.poll(() => dialog.getByLabel("Live transcript").evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(2);
   await page.screenshot({ path: testInfo.outputPath("long-caption.png") });
   const directions = "I'm lost near the library. How do I walk to Block A1?";
+  const workshop = "Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club workshop on 10 December from 4pm to 8pm for 50 people";
+  ask("workshop", workshop);
+  await expect.poll(() => responses.workshop?.cardsPrepared).toContain("event");
+  send!({ serverContent: { inputTranscription: { text: workshop }, outputTranscription: { text: "Draft ready." }, turnComplete: true } });
+  await dialog.getByRole("button", { name: "Minimize voice call" }).click();
+  const draft = page.getByRole("region", { name: "Club event application ready to review" });
+  await expect(draft).toContainText("30 x Plastic chair");
+  await expect(draft).toContainText("Not submitted");
+  await expect(draft.getByRole("button", { name: "Review and submit" })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("in-call-event.png") });
+  await page.getByRole("button", { name: "Expand voice call" }).click();
+  await expect(draft).toHaveCount(0);
   ask("dir-test", directions);
   await expect.poll(() => responses["dir-test"]?.pendingAction, { timeout: 20000 }).toBeTruthy();
   await expect(dialog).not.toHaveAttribute("data-minimized", "true");
