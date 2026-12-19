@@ -311,6 +311,7 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
             </div>
           )}
         </> : <p className="text-label-2">Captions are hidden.</p>}
+        {booking ? <BookingReceipt booking={booking} /> : receipt && <p role="status">{receipt}</p>}
       </section>, callTranscript)}
   </>;
 }

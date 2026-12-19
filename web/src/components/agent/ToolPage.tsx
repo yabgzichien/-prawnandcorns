@@ -5,6 +5,7 @@ import { ArrowLeft, MessageCircle, PanelRightClose } from "lucide-react";
 import { SECTIONS, type HubSection } from "@/components/hub/sections";
 import { ToolView, type BookingTab } from "@/components/hub/ToolView";
 import { useWorkspaceTask } from "@/components/workspace/useWorkspaceTask";
+import { MasterCalendar } from "../home/MasterCalendar";
 import { CampusTools } from "./CampusTools";
 
 /** A campus tool as its own page beside the chat, on screens wide enough for two columns. */
@@ -32,7 +33,8 @@ export function ToolPage({ section, focus, walk, taskId, conversationId, backTo,
   const stored = useWorkspaceTask(taskId ?? null);
   const task = stored?.conversationId === conversationId ? stored : null;
   const [bookingTab, setBookingTab] = useState<BookingTab>("library");
-  const title = SECTIONS.find((s) => s.id === section)?.title ?? "Campus tool";
+  const calendarDate = section === "timetable" && focus?.match(/^calendar:(\d{4}-\d{2}-\d{2})$/)?.[1];
+  const title = calendarDate ? "Dashboard" : SECTIONS.find((s) => s.id === section)?.title ?? "Campus tool";
   const followLink = (event: MouseEvent) => {
     const link = (event.target as Element).closest("a[href^='/']");
     if (!link || link.getAttribute("target") === "_blank" || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -72,7 +74,7 @@ export function ToolPage({ section, focus, walk, taskId, conversationId, backTo,
       {/* keyed by tool, so each one starts at its top and rises in when you switch tools */}
       <div key={`${section}:${focus ?? ""}:${walk?.to ?? ""}:${walk?.from ?? ""}`} onClickCapture={followLink} className="anim-rise min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
         <div className={`mx-auto w-full ${section === "map" && chatHidden ? "max-w-none" : "max-w-6xl"}`}>
-          <ToolView section={section} bookingTab={bookingTab} onBookingTab={setBookingTab} task={task} mapFocus={focus} mapWalk={walk} />
+          {calendarDate ? <section aria-label="Updated dashboard" className="p-4"><MasterCalendar initialDate={calendarDate} /></section> : <ToolView section={section} bookingTab={bookingTab} onBookingTab={setBookingTab} task={task} mapFocus={focus} mapWalk={walk} />}
         </div>
       </div>
     </section>

@@ -7,14 +7,14 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, CalendarClock, ChevronDown, DoorClosed, MapPin, Users, Wrench, X } from "lucide-react";
 import { fetchLibraryDay, type LibraryDay } from "@/lib/library/client";
-import { overlapWith } from "@/lib/library/overlap";
+import { roomConflicts } from "@/lib/library/overlap";
 import { bookableDates, BOOKING_RULES, cancelDeadline, checkBooking, checkCancel, hasStarted, isDate, SLOTS, type LibraryBooking } from "@/lib/library/policy";
 import { CATEGORIES, CATEGORY_INFO, LIBRARY_ROOM_BY_ID, whereIs, type LibraryRoom, type RoomCategory } from "@/lib/library/rooms";
-import { classBlocksFrom } from "@/lib/planning-demo";
+import { useTimeline } from "../home/useTimeline";
 import { dateShort, dayShort } from "@/lib/time";
 import { SPRING } from "@/lib/hooks";
 import { useApp } from "@/lib/state";
-import { useCampus } from "@/lib/sync/CampusProvider";
+
 import { getTriggeredEvents, subscribeScenario } from "@/lib/world/storage";
 import { PageHeader, Pill, Segmented } from "@/components/ui/kit";
 import { Sheet } from "@/components/ui/Sheet";
@@ -26,13 +26,12 @@ type Pick = { roomId: string; date: string; slot: number | null };
 
 const fmtDate = (date: string) => { const d = new Date(`${date}T12:00:00+08:00`); return `${dayShort(d)} ${dateShort(d)}`; };
 const fmtSlot = (slot: number) => `${SLOTS[slot].start} to ${SLOTS[slot].end}`;
-const niceLabel = (label: string) => label.replace(/^([a-z]{3}\d{4})/, (m) => m.toUpperCase());
 
 export function LibraryView({ initialMine = false, initialDate, onBrowseChange, onReviewSlot }: { initialMine?: boolean; initialDate?: string; onBrowseChange?: (date: string, mine: boolean) => void; onReviewSlot?: (selection: { roomId: string; date: string; slot: number }) => void } = {}) {
   const now = useBookingClock();
   const params = useSearchParams();
-  const { bookings, bookLibraryRoom, cancelLibraryBooking, studySessions, personalEvents, hydrated } = useApp();
-  const { data } = useCampus();
+  const { bookings, bookLibraryRoom, cancelLibraryBooking, hydrated } = useApp();
+  const busy = useTimeline();
   const dates = bookableDates(now);
 
   // A link such as /hub?section=library&room=N205&date=2026-12-15&slot=3 opens straight onto that room.
@@ -62,12 +61,6 @@ export function LibraryView({ initialMine = false, initialDate, onBrowseChange, 
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [neededKey, tick]);
-
-  const busy = useMemo(() => [
-    ...classBlocksFrom(data.classes).map((b) => ({ ...b, label: niceLabel(b.label) })),
-    ...studySessions.map((s) => ({ label: `study session "${s.title}"`, start: s.start, end: s.end })),
-    ...personalEvents.map((e) => ({ label: `calendar entry "${e.title}"`, start: e.start, end: e.end })),
-  ], [data.classes, studySessions, personalEvents]);
 
   const day = days[date];
   const stateOf = (room: { id: string; slots: { index: number; status: string }[] }, d: string, slot: number): SlotState => {
@@ -209,14 +202,14 @@ function MyBookings({ bookings, days, onFind, onLocate, onCancel }: { bookings: 
   );
 }
 
-function BookingSheet({ pick, onClose, day, bookings, busy, hydrated, onConfirm }: { pick: Pick | null; onClose: () => void; day: LibraryDay | undefined; bookings: LibraryBooking[]; busy: { label: string; start: string; end: string }[]; hydrated: boolean; onConfirm: (p: Pick) => string | null }) {
+function BookingSheet({ pick, onClose, day, bookings, busy, hydrated, onConfirm }: { pick: Pick | null; onClose: () => void; day: LibraryDay | undefined; bookings: LibraryBooking[]; busy: ReturnType<typeof useTimeline>; hydrated: boolean; onConfirm: (p: Pick) => string | null }) {
   const [error, setError] = useState("");
   const room: LibraryRoom | undefined = pick ? LIBRARY_ROOM_BY_ID[pick.roomId] : undefined;
   const slot = pick?.slot ?? null;
   const rules = pick && slot !== null ? checkBooking({ roomId: pick.roomId, date: pick.date, slot }, bookings) : null;
   const live = pick && slot !== null ? day?.rooms.find((r) => r.id === pick.roomId)?.slots[slot]?.status : undefined;
   const gone = live === "closed" || live === "reserved";
-  const clash = pick && slot !== null ? overlapWith(pick.date, slot, busy) : null;
+  const clash = pick && slot !== null ? roomConflicts(pick.date, slot, busy) : null;
   const label = pick ? `${slot === null ? "Where is" : "Book"} ${pick.roomId}` : "Library room";
   return (
     <Sheet open={pick !== null} onClose={() => { setError(""); onClose(); }} label={label}>
@@ -239,7 +232,7 @@ function BookingSheet({ pick, onClose, day, bookings, busy, hydrated, onConfirm 
 
             {slot !== null && rules && !rules.ok && <p className="flex gap-2 rounded-xl bg-red-soft px-3 py-2.5 text-[0.85rem] text-red" role="alert"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{rules.error}</p>}
             {slot !== null && gone && <p className="flex gap-2 rounded-xl bg-red-soft px-3 py-2.5 text-[0.85rem] text-red" role="alert"><AlertTriangle size={16} className="mt-0.5 shrink-0" />This slot is no longer available.</p>}
-            {slot !== null && clash && <p className="flex gap-2 rounded-xl bg-orange-soft px-3 py-2.5 text-[0.85rem] text-orange" role="status"><AlertTriangle size={16} className="mt-0.5 shrink-0" />This overlaps your {clash.label}. You can still book it.</p>}
+            {slot !== null && clash && <p className="flex gap-2 rounded-xl bg-orange-soft px-3 py-2.5 text-[0.85rem] text-orange" role="status"><AlertTriangle size={16} className="mt-0.5 shrink-0" />Overlaps {clash}. Book anyway?</p>}
             {error && <p className="rounded-xl bg-red-soft px-3 py-2.5 text-[0.85rem] text-red" role="alert">{error}</p>}
 
             <RoomLocator roomId={room.id} />
@@ -247,7 +240,7 @@ function BookingSheet({ pick, onClose, day, bookings, busy, hydrated, onConfirm 
           <div className="shrink-0 border-t border-sep p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {slot !== null ? (
               <div className="flex flex-col gap-2 sm:flex-row">
-                <button type="button" disabled={!hydrated || !rules?.ok || gone} onClick={() => { const e = onConfirm(pick); if (e) setError(e); else setError(""); }} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40"><Check size={16} /> Confirm booking</button>
+                <button type="button" disabled={!hydrated || !rules?.ok || gone} onClick={() => { const e = onConfirm(pick); if (e) setError(e); else setError(""); }} className="press btn btn-primary min-h-11 flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-40"><Check size={16} /> {clash ? "Book anyway" : "Confirm booking"}</button>
                 <button type="button" onClick={() => { setError(""); onClose(); }} className="press btn btn-plain min-h-11 flex-1 justify-center">Not now</button>
               </div>
             ) : <button type="button" onClick={() => { setError(""); onClose(); }} className="press btn btn-plain min-h-11 w-full justify-center">Close</button>}

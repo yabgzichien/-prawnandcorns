@@ -5,12 +5,12 @@ import { useBookingClock } from "@/lib/library/useBookingClock";
 import { useEffect, useRef, useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import { useApp } from "@/lib/state";
-import { useCampus } from "@/lib/sync/CampusProvider";
+import { useTimeline } from "../home/useTimeline";
 import { fetchLibraryDay } from "@/lib/library/client";
 import { checkBooking, SLOTS } from "@/lib/library/policy";
 import { LIBRARY_ROOM_BY_ID, whereIs } from "@/lib/library/rooms";
-import { overlapWith } from "@/lib/library/overlap";
-import { classBlocksFrom } from "@/lib/planning-demo";
+import { roomConflicts, scheduleChanged } from "@/lib/library/overlap";
+
 import { getTriggeredEvents } from "@/lib/world/storage";
 import { updateWorkspaceContext, type LibraryTask } from "@/lib/workspace-task";
 import { LibraryView } from "@/components/library/LibraryView";
@@ -19,8 +19,10 @@ import { PageHeader } from "@/components/ui/kit";
 
 export function LibraryWorkspace({ task }: { task: LibraryTask }) {
   const now = useBookingClock();
-  const { bookings, hydrated, bookLibraryRoom, studySessions, personalEvents } = useApp();
-  const { data } = useCampus();
+  const { bookings, hydrated, bookLibraryRoom } = useApp();
+  const calendar = useTimeline();
+  const latestCalendar = useRef(calendar);
+  useEffect(() => { latestCalendar.current = calendar; }, [calendar]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef<AbortController | null>(null);
@@ -35,11 +37,7 @@ export function LibraryWorkspace({ task }: { task: LibraryTask }) {
   const room = LIBRARY_ROOM_BY_ID[selection.roomId];
   const booked = bookings.some(b => b.roomId === selection.roomId && b.date === selection.date && b.slot === selection.slot);
   const rules = checkBooking(selection, bookings, now);
-  const clash = overlapWith(selection.date, selection.slot, [
-    ...classBlocksFrom(data.classes),
-    ...studySessions.map(s => ({ label: s.title, start: s.start, end: s.end })),
-    ...personalEvents.map(e => ({ label: e.title, start: e.start, end: e.end })),
-  ]);
+  const clash = roomConflicts(selection.date, selection.slot, calendar);
   async function confirm() {
     if (inFlight.current || !selection || booked || !hydrated || !rules.ok) return;
     const controller = new AbortController();
@@ -50,6 +48,7 @@ export function LibraryWorkspace({ task }: { task: LibraryTask }) {
       if (day.rooms.find(r => r.id === selection.roomId)?.slots[selection.slot]?.status !== "available") {
         setError("This room is no longer available. Browse rooms for another slot."); return;
       }
+      if (roomConflicts(selection.date, selection.slot, latestCalendar.current) !== clash) { setError(scheduleChanged); return; }
       const result = bookLatest.current(selection.roomId, selection.date, selection.slot, selection.people);
       if (!result.ok) setError(result.error);
     } catch { if (!controller.signal.aborted) setError("Could not check room availability. Nothing was booked. Try again."); }
@@ -62,9 +61,9 @@ export function LibraryWorkspace({ task }: { task: LibraryTask }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm"><dt className="text-label-2">Date</dt><dd className="font-medium">{selection.date}</dd><dt className="text-label-2">Time</dt><dd className="font-medium">{SLOTS[selection.slot].start} to {SLOTS[selection.slot].end}</dd><dt className="text-label-2">Capacity</dt><dd>Up to {room.capacity} people</dd></dl>
       <details><summary className="press cursor-pointer py-2 text-sm font-medium text-accent">Room location</summary><RoomLocator roomId={room.id} /></details>
       {booked ? <p role="status" className="flex items-center gap-2 text-green"><Check size={18} /> Booked in this browser</p> : <>
-        {clash && <p role="status" className="text-sm text-orange">This slot overlaps with {clash.label}. Check your schedule before booking.</p>}
+        {clash && <p role="status" className="text-sm text-orange">Overlaps {clash}. Book anyway?</p>}
         {(error || !rules.ok) && <p role="alert" className="text-sm text-red">{error || (!rules.ok ? rules.error : "")}</p>}
-        <button type="button" disabled={busy || !hydrated || !rules.ok} onClick={confirm} className="press btn btn-primary min-h-11 disabled:opacity-40">{busy ? "Checking availability..." : "Confirm booking"}</button>
+        <button type="button" disabled={busy || !hydrated || !rules.ok} onClick={confirm} className="press btn btn-primary min-h-11 disabled:opacity-40">{busy ? "Checking availability..." : clash ? "Book anyway" : "Confirm booking"}</button>
       </>}
       <button type="button" disabled={busy} onClick={() => { setError(""); updateWorkspaceContext(task.id, { kind: "library", selection: null, mine: booked, browseDate: selection.date }); }} className="press btn btn-plain min-h-11">{booked ? "View library rooms" : "Choose another room"}</button>
       <p className="t-caption">Availability is checked again before saving. No real library reservation is made.</p>

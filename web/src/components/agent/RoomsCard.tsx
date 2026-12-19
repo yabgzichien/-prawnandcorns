@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createWorkspaceTask } from "@/lib/workspace-task";
-import { useState } from "react";
+import { useTimeline } from "../home/useTimeline";
+import { roomConflicts, scheduleChanged } from "@/lib/library/overlap";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import { bookAvailableRoom } from "@/lib/library/book-available";
 import type { RoomOption } from "@/lib/library/search";
@@ -19,6 +21,11 @@ export function RoomsCard({ card, onNavigate, historical, conversationId }: { ca
   const router = useRouter();
   const open = (selection: RoomOption | null) => { if (!conversationId) return; const task = createWorkspaceTask(conversationId, { kind: "library", selection }); onNavigate(); router.push("/workspace?task=" + task.id); };
   const { bookings, bookLibraryRoom } = useApp();
+  const timeline = useTimeline();
+  const latest = useRef({ timeline, bookLibraryRoom });
+  useLayoutEffect(() => { latest.current = { timeline, bookLibraryRoom }; }, [timeline, bookLibraryRoom]);
+  const [pending, setPending] = useState("");
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   if (card.options.length === 0) return <div className="rounded-2xl bg-surface p-4 text-[0.9rem] font-medium" role="status">No library room is free for that. Try another day or time. {conversationId && <button type="button" className="press btn btn-sm btn-plain" onClick={() => open(null)}>Browse library rooms</button>}</div>;
   return (
@@ -28,6 +35,9 @@ export function RoomsCard({ card, onNavigate, historical, conversationId }: { ca
         {card.options.map((o) => {
           const room = LIBRARY_ROOM_BY_ID[o.roomId];
           const mine = bookings.some((b) => b.roomId === o.roomId && b.date === o.date && b.slot === o.slot);
+          const conflict = roomConflicts(o.date, o.slot, timeline);
+          const key = JSON.stringify([o.roomId, o.date, o.slot, conflict]);
+          const ask = conflict && pending === key;
           const link = `/hub?section=library&room=${o.roomId}&date=${o.date}&slot=${o.slot}`;
           return (
             <li key={o.roomId} className="flex flex-col gap-3 px-3.5 py-3.5 @min-[34rem]:flex-row @min-[34rem]:items-center">
@@ -38,14 +48,27 @@ export function RoomsCard({ card, onNavigate, historical, conversationId }: { ca
                   <span className="inline-block">{SLOTS[o.slot].start} to {SLOTS[o.slot].end}</span>
                 </p>
                 <p className="t-caption mt-1">A3 Library, {whereIs(room)}<br />Up to {room.capacity} people</p>
+                {!mine && conflict && <p role="status" className="mt-1 text-sm text-orange">Overlaps {conflict}. {ask && "Book anyway?"}</p>}
               </div>
               <div className="flex flex-wrap gap-2 pb-1 [&>.btn]:min-h-11! [&>.btn]:grow [&>.btn]:px-2.5!">
                 {conversationId ? <button type="button" className="press btn btn-sm btn-plain" onClick={() => open(o)}><MapPin size={14} /> Review room</button> : <Link href={link} onClick={onNavigate} className="press btn btn-sm btn-plain"><MapPin size={14} /> Map</Link>}
                 {mine ? <span className="btn btn-sm btn-tint pointer-events-none"><Check size={14} strokeWidth={3} /> Booked</span> : (
-                  <button type="button" onClick={async () => {
-                    const r = await bookAvailableRoom(o, bookLibraryRoom);
-                    setError(r.ok ? "" : r.error);
-                  }} className="press btn btn-sm btn-primary">Book</button>
+                  <>
+                    {ask && <button type="button" className="press btn btn-sm btn-plain" disabled={checking} onClick={() => setPending("")}>Not now</button>}
+                    <button type="button" disabled={checking} onClick={async () => {
+                      setError("");
+                      if (conflict && !ask) { setPending(key); return; }
+                      setPending("");
+                      setChecking(true);
+                      try {
+                        const r = await bookAvailableRoom(o, (...args) => {
+                          if (roomConflicts(o.date, o.slot, latest.current.timeline) !== conflict) return { ok: false, error: scheduleChanged };
+                          return latest.current.bookLibraryRoom(...args);
+                        });
+                        if (!r.ok) setError(r.error);
+                      } finally { setChecking(false); }
+                    }} className="press btn btn-sm btn-primary">{ask ? "Book anyway" : "Book"}</button>
+                  </>
                 )}
               </div>
             </li>

@@ -772,6 +772,7 @@ test("voice call minimizes to corner pill on map directions and books a library 
   const bookings = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}").bookings ?? []);
   ask("decline", request);
   await expect.poll(() => responses.decline?.pendingAction).toBeTruthy();
+  expect((responses.decline.pendingAction as {summary: string}).summary).toMatch(/Overlaps CST1103.*14:00 to 16:00.*Book anyway/);
   reply("refused", "decline", "不要", "decline");
   await expect.poll(() => responses.refused?.ok).toBe(false);
   expect(await bookings()).toHaveLength(0);
@@ -806,6 +807,10 @@ test("voice call minimizes to corner pill on map directions and books a library 
   expect(responses.book.savedInBrowser).toBe(true);
   const first = (responses.find.availableRooms as { roomId: string; date: string; slot: number }[])[0];
   expect(await bookings()).toMatchObject([{ roomId: first.roomId, date: first.date, slot: first.slot }]);
+  await expect(page.getByLabel("Saved on this day")).toContainText(first.roomId);
+  await expect(dialog).toHaveAttribute("data-minimized", "true");
+  await page.screenshot({ path: testInfo.outputPath("room-dashboard.png") });
+  await dialog.getByRole("button", { name: "Expand voice call" }).click();
   await expect(dialog.getByRole("status").filter({ hasText: first.roomId })).toBeVisible();
   const receipt = dialog.getByRole("status").filter({ hasText: first.roomId });
   await expect(receipt).toContainText("Room " + first.roomId + " booked");
@@ -837,6 +842,10 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect.poll(() => responses.save?.ok).toBe(true);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}").studySessions.length)).toBeGreaterThan(0);
   send!({ serverContent: { outputTranscription: { text: responses.save.feedback }, turnComplete: true } });
+  await expect(page.getByLabel("Updated dashboard")).toBeVisible();
+  await expect(page.getByLabel("Saved on this day")).toContainText(/Lab|Quiz|Worksheet|Assignment|essay|report/i);
+  await page.screenshot({ path: testInfo.outputPath("plan-dashboard.png") });
+  await dialog.getByRole("button", { name: "Expand voice call" }).click();
   await expect(dialog.getByRole("status").filter({ hasText: "Study sessions confirmed" })).toBeVisible();
   await dialog.getByRole("button", { name: "End call", exact: true }).click();
   await expect(dialog).toHaveCount(0);

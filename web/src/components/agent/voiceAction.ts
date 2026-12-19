@@ -15,6 +15,9 @@ import type { useSentMail } from "@/components/mail/SendEmail";
 import { checkEventFit } from "@/lib/eventfit/check";
 import { eventDetails } from "./EventFitCard";
 
+import { roomConflicts, scheduleChanged } from "@/lib/library/overlap";
+import type { TimelineItem } from "@/lib/calendar/timeline";
+
 type App = ReturnType<typeof useApp>;
 type Result = { ok: boolean; error?: string; summary?: string; id?: string };
 type Execution = { mail: () => ReturnType<typeof useSentMail>; app: () => App; signal?: AbortSignal };
@@ -43,7 +46,7 @@ export function voiceMapPreview(card: Extract<AgentCard, { kind: "room" }>) {
   return { to, walk: { to, from: origin.code }, feedback: mode + " from " + start + " to " + destination.label + ", " + Math.round(preview.route.metres) + " m." };
 }
 
-export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof useAgentSources>, actionId: string, request: string): VoiceAction | null {
+export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof useAgentSources>, actionId: string, request: string, calendar: () => TimelineItem[]): VoiceAction | null {
   switch (card.kind) {
     case "bookings": {
       if (!/\bcancel\b|取消/i.test(request) || card.result.ambiguous) return null;
@@ -64,8 +67,13 @@ export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof u
       const day = new Date(date + "T12:00:00+08:00");
       const detail = roomId + " on " + dayShort(day) + ", " + dateShort(day) + " from " + when.start + " to " + when.end;
       const warning = card.alternatives ? card.summary + ". Alternative: " : "";
-      return { card, summary: warning + "Book demo library room " + detail, execute: async ({ app, signal }) => {
-        const result = await bookAvailableRoom(option, (...args) => app().bookLibraryRoom(...args), signal);
+      const conflict = roomConflicts(date, slot, calendar());
+      const caution = conflict ? ". Overlaps " + conflict + ". Book anyway?" : "";
+      return { card, summary: warning + "Book demo library room " + detail + caution, execute: async ({ app, signal }) => {
+        const result = await bookAvailableRoom(option, (...args) => {
+          if (roomConflicts(date, slot, calendar()) !== conflict) return { ok: false, error: scheduleChanged };
+          return app().bookLibraryRoom(...args);
+        }, signal);
         return result.ok ? { ok: true, summary: "Booked demo room " + detail + "." } : result;
       } };
     }

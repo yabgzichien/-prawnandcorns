@@ -34,7 +34,7 @@ const defaultStart = (date: string) => (date === TODAY ? `${String(Math.min(23, 
 const useInBrowser = () => useSyncExternalStore(() => () => {}, () => true, () => false);
 
 /** Everything that is going to happen, in a week grid or a month grid, with a categorized to-do list. The student can add, edit and tick things off; everything else opens the page that owns it. */
-export function MasterCalendar() {
+export function MasterCalendar({ initialDate }: { initialDate?: string } = {}) {
   const { personalEvents, reminders, todos, setTodoDone, removeStudySession } = useApp();
   const items = useTimeline();
   // Keep the initial server and hydration render visible and motion-free.
@@ -52,7 +52,7 @@ export function MasterCalendar() {
   }, []);
   const inBrowser = useInBrowser();
   const [view, setView] = useState<View>("week");
-  const [anchor, setAnchor] = useState(TODAY);
+  const [anchor, setAnchor] = useState(initialDate ?? TODAY);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [detail, setDetail] = useState<TimelineItem | null>(null);
 
@@ -104,6 +104,18 @@ export function MasterCalendar() {
         }
       />
 
+      {initialDate && anchor === initialDate && view === "week" && (
+        <section aria-label="Saved on this day" className="my-3 rounded-xl bg-accent-soft px-4 py-3">
+          <h3 className="font-semibold">{dateLabel(anchor)}</h3>
+          {items.filter(item => item.saved && item.date === anchor).map(item => (
+            <p key={item.id} className="mt-1 break-words">
+              {!item.allDay && <span className="mr-2 tabular-nums">{item.start.slice(11, 16)}{item.end && " to " + item.end.slice(11, 16)}</span>}
+              {item.title}
+            </p>
+          ))}
+          {!items.some(item => item.saved && item.date === anchor) && <p>No saved items on this day.</p>}
+        </section>
+      )}
       {view !== "today" && (
         <>
           <div className="mb-2 flex flex-wrap items-center gap-2">

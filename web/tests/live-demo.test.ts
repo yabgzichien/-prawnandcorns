@@ -60,3 +60,16 @@ test("club application keeps the named organiser and both resource quantities", 
   assert.deepEqual([req.roomCount, req.participants, req.start, req.end, req.date], [2, 50, "16:00", "20:00", "2026-12-31"]);
   assert.deepEqual(req.items, [{ itemId: "plastic-chair", qty: 30 }]);
 });
+
+import { roomConflicts } from "../src/lib/library/overlap.ts";
+import { buildTimeline } from "../src/lib/calendar/timeline.ts";
+import { CLASSES } from "../src/lib/data/academics.ts";
+
+test("room warnings show all conflicting commitments, ignore cancelled classes and exclude adjacent times", () => {
+  const date = "2026-11-24";
+  const rows = buildTimeline({ classes: CLASSES, assignments: [], submitted: [], dues: [], currency: "MYR",
+    personalEvents: [{ id: "demo", title: "Team review", start: date + "T16:00:00+08:00", end: date + "T17:00:00+08:00" }] });
+  assert.match(roomConflicts(date, 3, rows), /CST1103.*14:00 to 16:00.*Team review/);
+  assert.equal(roomConflicts(date, 4, rows), "");
+  assert.equal(roomConflicts(date, 3, rows.map(i => i.kind === "class" ? { ...i, state: "cancelled" } : i)), "Team review (16:00 to 17:00)");
+});
