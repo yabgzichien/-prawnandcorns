@@ -459,6 +459,26 @@ test("an unsupported origin leaves retry available", async ({ page }) => {
   await expect(map.getByRole("button", { name: "AR Guidance" })).toHaveCount(0);
 });
 
+test("route preview fits the path and offers one location action until GPS is ready", async ({ page }) => {
+  await installSensors(page);
+  await page.goto("/map?walkFrom=A1&walkTo=A3");
+  const locate = page.getByRole("button", { name: "My location", exact: true });
+  const start = page.getByRole("button", { name: "Use my location", exact: true });
+  await expect(start).toBeVisible();
+  await expect(locate).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reset view" })).toHaveCount(0);
+  await expect(page.getByTitle("North", { exact: true })).toHaveCount(0);
+  const path = page.locator('[data-walk-route="2d"]');
+  await expect.poll(async () => (await path.boundingBox())?.width ?? 0).toBeGreaterThan(90);
+  await expect(page.locator("html")).toHaveAttribute("data-watches", "0");
+  await start.click();
+  await expect(page.locator("html")).toHaveAttribute("data-watches", "1");
+  await expect(locate).toHaveCount(0);
+  await fix(page, a1);
+  await expect(locate).toBeVisible();
+  await expect(start).toHaveCount(0);
+});
+
 test("walking steps distinguish the lake bridge from the following footpath", async ({ page }) => {
   await installSensors(page);
   await page.goto("/map?walkFrom=bridge-north&walkTo=A1");

@@ -45,7 +45,7 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
   startWithLocation: boolean;
   demo: boolean;
   onWalk: (walk: MapWalk) => void;
-  onFit: (route: WalkRoute, live: boolean) => void;
+  onFit?: (route: WalkRoute, live: boolean) => void;
   onLocate: (fix: Fix) => void;
   onOverview: (route: WalkRoute) => void;
   onIndoor: (place: string, room: string | null) => void;
@@ -149,6 +149,7 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
   }, [attempt, displayFix, route, onLocate]);
   const fittedRouteKey = useRef("");
   useEffect(() => {
+    if (!onFit) return;
     if (!route) { fittedRouteKey.current = ""; return; }
     const start = route.points[0];
     const end = route.points.at(-1);
@@ -164,7 +165,7 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
   const startLabel = retry ? "Retry location" : manualStart ? "Use my location" : to && !attempt ? "Start navigation" : null;
 
   return (
-    <section aria-label="Walking navigation" className="z-20 max-h-[48%] shrink-0 overflow-y-auto overscroll-contain border-t border-sep bg-surface px-3 pt-3 pb-1 lg:absolute lg:px-4 lg:pb-2 lg:right-3 lg:top-3 lg:w-[352px] lg:max-h-[calc(100%-1.5rem)] lg:rounded-2xl lg:border-none lg:shadow-lg">
+    <section aria-label="Walking navigation" className="z-20 max-h-[54%] shrink-0 overflow-y-auto overscroll-contain border-t border-sep bg-surface px-3 pt-3 pb-1 lg:absolute lg:px-4 lg:pb-2 lg:right-3 lg:top-3 lg:w-[352px] lg:max-h-[calc(100%-1.5rem)] lg:rounded-2xl lg:border-none lg:shadow-lg">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start" aria-label={progress ? "Live walking progress" : undefined}>
         <div className="min-w-0">
           <h2 ref={heading} tabIndex={-1} className="break-words text-base font-semibold outline-none!">
@@ -200,6 +201,24 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
           {status && <p role="status" className="mt-2 text-label-2">{status}</p>}
           {voice.message && <p role="status" className="mt-2 text-label-2">{voice.message}</p>}
           {arrived && building && hasInterior(building) && <button type="button" onClick={() => onIndoor(building, destination.room ?? null)} className="press mt-3 min-h-11 w-full rounded-xl bg-accent px-3 font-semibold text-accent-fg">Open indoor map</button>}
+          {!arrived && (manualStart || (!route && (gpsIssue === "outside" || (reading && reading.kind !== "fix" && reading.kind !== "finding" && reading.kind !== "paused")))) && (
+            <label className="mt-2 block space-y-1 text-xs font-medium text-label-2">
+              <span>Starting point</span>
+              <select
+                aria-label="Starting point"
+                className={fieldClass}
+                value={manualStart}
+                onChange={(event) => {
+                  setTracking(initialTracking);
+                  setManualStart(event.target.value);
+                  if (!event.target.value) setAttempt((current) => current + 1);
+                }}
+              >
+                <option value="">Use live GPS location</option>
+                {WALK_STOPS.map((stop) => <option key={stop.id} value={stop.id}>{stop.label.replace(/^Mapped path near (.+)$/, "$1 (nearby path)")}</option>)}
+              </select>
+            </label>
+          )}
           {!arrived && startLabel && <button type="button" onClick={start} className="press mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 font-semibold text-accent-fg">
             <LocateFixed size={20} strokeWidth={1.75} aria-hidden />{startLabel}
           </button>}
@@ -218,24 +237,6 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
                 <ChevronDown size={16} strokeWidth={1.75} className={stepsOpen ? "rotate-180" : ""} aria-hidden />
               </button>}
           </div>}
-          {!arrived && (manualStart || (!route && (gpsIssue === "outside" || (reading && reading.kind !== "fix" && reading.kind !== "finding" && reading.kind !== "paused")))) && (
-            <label className="mt-2 block space-y-1 text-xs font-medium text-label-2">
-              <span>Preview from a campus stop</span>
-              <select
-                aria-label="Preview from a campus stop"
-                className={fieldClass}
-                value={manualStart}
-                onChange={(event) => {
-                  setTracking(initialTracking);
-                  setManualStart(event.target.value);
-                  if (!event.target.value) setAttempt((current) => current + 1);
-                }}
-              >
-                <option value="">Use live GPS location</option>
-                {WALK_STOPS.map((stop) => <option key={stop.id} value={stop.id}>{stop.label}</option>)}
-              </select>
-            </label>
-          )}
           {stepsOpen && walking && route.points.length > 1 &&
             <ol className="list-decimal space-y-2 pl-6 pb-2">{walkingSteps(route).map((step, index) => <li key={index}>{step}</li>)}</ol>}
         </>}
