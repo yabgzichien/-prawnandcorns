@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Campus walking preview and controls
+
+- MapView.tsx, NavigationPanel.tsx, CampusCanvas.tsx and globals.css keep GPS activation in the route panel until a location is available. The walking view hides unrelated class pins, uses travel-up for orientation and fits the path after measuring the canvas. The wide toolbar uses one row. Short phones can scroll the route panel.
+- Updated docs/ux/DECISIONS.md and walking-navigation.spec.ts. Seven 2D map unit tests and five focused Chromium scenarios passed locally, including the A1 to A3 preview, GPS follow, full screen and travel direction. Tested 320, 390 and 1440 CSS pixels. Two unrelated campus timeouts passed on retry. No physical GPS, Safari, full browser suite or 3D hardware check.
+
 ### 19 Dec 2026, Natural confirmation in Live without reply instructions
 
 - Updated live-protocol.ts, live-client.ts and LiveConversation.tsx. Live classifies the complete spoken response to the current proposal. The client checks the quoted transcript, action and turn before execution. Unclear replies get a follow-up. The proposal shows the action summary alone and successful bookings retain a receipt.

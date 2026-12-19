@@ -1030,6 +1030,14 @@ html:has([data-map-fullscreen="true"]) #hub-content {
 html:has([data-map-fullscreen="true"]) .app-main > * {
   animation: none !important;
 }
+@container (max-width: 400px) {
+  [data-campus-map-viewport]:has([data-construction-toggle]) [data-map-scale] { display: none; }
+}
+
+@media (max-width: 1023px) {
+  .app-shell:has(.hub-page [data-map-walking="true"]) .compass-ask-fab { display: none; }
+}
+
 html:has([data-map-fullscreen="true"]) .hub-page > header,
 html:has([data-map-fullscreen="true"]) .hub-nav,
 html:has([data-map-fullscreen="true"]) .app-sidebar,

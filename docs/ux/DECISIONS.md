@@ -1175,3 +1175,7 @@ Keep spoken approval before the map opens. Resolve named starts and destinations
 ### 19 Dec 2026, Desktop call readability
 
 A larger avatar alone would squeeze captions on laptop screens. Keep the mascot and status beside the active transcript on desktop and reserve the lower area for one current proposal or outcome. Use a secondary exit to chat that names the hangup. Show the approval cue only when the live client accepts a reply. Verify desktop caption sizes, interruption and cancellation, controls with captions off, route handoff, booking, and compact screen recovery.
+
+## 19 December 2026, Campus map controls
+
+A student previewing a route from A1 to A3 can start GPS from the route panel. A second location button cannot recenter until a position exists. Show it only with a usable marker during navigation and keep it available when browsing. Keep north visible only when the map rotates. Use the available map width to combine toolbar rows, retaining larger targets on phones. Verify preview, live follow, zoom, reset, steps and full screen at phone and desktop sizes.

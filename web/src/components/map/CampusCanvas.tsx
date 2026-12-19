@@ -183,11 +183,12 @@ type Props = {
   inset?: { right?: number; bottom?: number; top?: number };
   /** show the north arrow and scale bar (the full campus map; small embedded maps leave them out) */
   furniture?: boolean;
+  onReady?: (ready: boolean) => void;
   onSelect: (placeId: string | null) => void;
   onSelectConstruction?: (zoneId: string) => void;
 };
 
-export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, walk, follow, courseUp, furniture, onExplore, onSelect, onSelectConstruction }, ref) {
+export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanvas({ selected, kinds, pins, inset, walk, follow, courseUp, furniture, onReady, onExplore, onSelect, onSelectConstruction }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const g = useRef<SVGGElement>(null);
@@ -208,7 +209,6 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const ids = useMemo(() => ({ lake: `lake-${uid}`, plantation: `plantation-${uid}`, construction: `construction-${uid}` }), [uid]);
   const scaleBar = useRef<HTMLSpanElement>(null);
   const scaleText = useRef<HTMLSpanElement>(null);
-  const northArrow = useRef<HTMLSpanElement>(null);
   const [ready, setReady] = useState(false);
   const [bucket, setBucket] = useState(0);
 
@@ -218,7 +218,6 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const paintRaf = useRef<number | null>(null);
   const lastScaleText = useRef("");
   const lastScalePx = useRef(-1);
-  const lastCourse = useRef(NaN);
 
   // The scene transform and world-anchored labels/pins are written straight to the DOM : no React render per frame.
   const paint = useCallback(() => {
@@ -233,7 +232,6 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     for (const { el, wx, wy } of worldEls.current) {
       el.setAttribute("transform", `translate(${s * (cos * wx - sin * wy) + ox} ${s * (sin * wx + cos * wy) + oy})`);
     }
-    // scale bar and north arrow follow the zoom and the travel-up rotation
     const bar = niceScale(s);
     if (scaleBar.current && lastScalePx.current !== bar.px) {
       lastScalePx.current = bar.px;
@@ -243,10 +241,6 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     if (scaleText.current && lastScaleText.current !== nextText) {
       lastScaleText.current = nextText;
       scaleText.current.textContent = nextText;
-    }
-    if (northArrow.current && lastCourse.current !== course) {
-      lastCourse.current = course;
-      northArrow.current.style.transform = `rotate(${-course}deg)`;
     }
   }, [sc, tx, ty]);
   // Coalesce simultaneous tx/ty/sc updates (pinch-zoom, diagonal pan) into one DOM write per animation frame.
@@ -328,7 +322,8 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     zoomBy(f) {
       touched.current = true;
       const { w, h } = size.current;
-      zoomAt(w / 2, h / 2, f, true);
+      const { right = 0, top = 0, bottom = 0 } = insetRef.current ?? {};
+      zoomAt((w - right) / 2, (h + top - bottom) / 2, f, true);
     },
     reset() { fitView(true); },
   }));
@@ -364,12 +359,12 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
       const next = { w: e.contentRect.width, h: e.contentRect.height };
       if (next.w <= 0 || next.h <= 0) return;
       size.current = next;
-      if (!touched.current || previous.w === 0) { fitView(false); setReady(true); }
+      if (!touched.current || previous.w === 0) { fitView(false); setReady(true); onReady?.(true); }
       else { tx.set(tx.get() + (next.w-previous.w)/2); ty.set(ty.get() + (next.h-previous.h)/2); }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fitView, tx, ty]);
+  }, [fitView, tx, ty, onReady]);
 
   // wheel / trackpad pinch
   useEffect(() => {
@@ -490,7 +485,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const showLabel = (p: Place) => (p.kind === "teaching" || p.id === "B1" ? true : bucket >= 1 && (p.kind !== "residence" || bucket >= 2));
 
   return (
-    <div ref={box} className="absolute inset-0 touch-none select-none overflow-hidden" style={{ background: "var(--map-outside)", cursor: dragging ? "grabbing" : "grab", opacity: ready ? 1 : 0, transition: reduceMotion ? "none" : "opacity .18s" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDouble} role="application" aria-label="Interactive campus map. Use the list beside the map to browse places with a keyboard.">
+    <div ref={box} className="absolute inset-0 touch-none select-none overflow-hidden motion-safe:transition-opacity motion-safe:duration-[180ms]" style={{ background: "var(--map-outside)", cursor: dragging ? "grabbing" : "grab", opacity: ready ? 1 : 0 }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDouble} role="application" aria-label="Interactive campus map. Use the list beside the map to browse places with a keyboard.">
       <svg ref={svg} width="100%" height="100%" className="block" aria-hidden>
         <defs>
           <radialGradient id={ids.lake} cx="50%" cy="50%" r="60%">
@@ -587,12 +582,6 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
       {furniture && (
         // top right, below the travel-direction toggle when walking shows it
         <div aria-hidden data-map-furniture="true" className="pointer-events-none absolute z-[1] flex flex-col items-end gap-1.5" style={{ top: (walk?.fix ? 56 : 0) + 12, right: (inset?.right ?? 0) + 12 }}>
-          <span className="glass grid h-9 w-9 place-items-center rounded-full shadow-sm" title="North">
-            <span ref={northArrow} className="flex flex-col items-center leading-none" style={{ transition: reduceMotion ? "none" : "transform .3s" }}>
-              <svg width="10" height="14" viewBox="0 0 12 16"><path d="M6 0 L11 9 L6 7 L1 9 Z" fill="var(--red)" /><path d="M6 16 L11 9 L6 11 L1 9 Z" fill="var(--label-3)" /></svg>
-              <span className="mt-[1px] text-[0.55rem] font-bold text-label">N</span>
-            </span>
-          </span>
           <span data-map-scale="true" className="glass flex items-end gap-1.5 rounded-lg px-2 py-1 text-[0.65rem] font-semibold text-label-2">
             <span ref={scaleBar} className="mb-[3px] block h-[5px] border-x-2 border-b-2 border-current" style={{ width: 40 }} />
             <span ref={scaleText}>50 m</span>
