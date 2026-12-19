@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cameraPose, cameraWalkingProgress, continuousArrowAngle, guidanceDirection, pointAlong, routeCue, smoothHeading, turnAngle } from "../src/lib/navigation/camera-guidance.ts";
-import { approximateRouteWalk, isOffWalkingRoute, remainingWalkingPath, resolveWalkStop, routeWalk, walkingCourse, walkingProgress, walkingSteps, type EN, type Fix, type WalkRoute } from "../src/lib/navigation/route.ts";
+import { approximateRouteWalk, isOffWalkingRoute, remainingWalkingPath, resolveSpokenStop, resolveWalkStop, routeWalk, walkingCourse, walkingProgress, walkingSteps, type EN, type Fix, type WalkRoute } from "../src/lib/navigation/route.ts";
 import { PLACE_BY_ID, placeCenter } from "../src/lib/data/campus.ts";
 
 test("rear camera heading uses an absolute pose and handles north wrap, a lowered phone and WebKit accuracy", () => {
@@ -193,4 +193,13 @@ test("indoor campus positions and coarse campus GPS produce approximate routes w
   assert.equal(resolveWalkStop("A block")?.stop.building, "A1");
   assert.equal(resolveWalkStop("Canteen")?.stop.building, "CANTEEN");
   assert.equal(resolveWalkStop("B1")?.stop.building, "B1");
+});
+
+test("spoken route stops resolve directory codes without guessing ambiguous or missing places", () => {
+  for (const [value, building] of [["Block A3", "A3"], ["L Y 3", "LY3"], ["LY3 Cafeteria", "LY3"], ["library", "A3"], ["D6", "CANTEEN"], ["A3-601", "A3"]]) {
+    assert.equal(resolveSpokenStop(value)?.stop.building, building, value);
+  }
+  for (const value of [null, {}, "", "LY", "cafeteria", "Unknown Square", "A3-99999"]) {
+    assert.equal(resolveSpokenStop(value), null);
+  }
 });
