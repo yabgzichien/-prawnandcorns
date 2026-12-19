@@ -167,12 +167,33 @@ export function resolveWalkStop(raw: string): WalkDestination | null {
   return { label: room ? `${room.code}, ${room.name}` : PLACE_BY_ID[id].name, code: room?.code ?? id, stop, room: room?.code, floor: room?.floor };
 }
 
+const spokenDigits = new Map([
+  ["TREE", "3"] as const,
+  ..."ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE".split(" ").flatMap((word, index) =>
+    [word, "一二三四五六七八九"[index]].map(token => [token, String(index + 1)] as const)),
+]);
+
+function spokenBuildingCode(name: string): string | undefined {
+  const text = name.replace(/[.\s-]+/g, "");
+  const match = /^(AY|A|BEE|B|DEE|D|VEE|V|(?:L|EL|ELL)(?:Y|WHY))([1-9一二三四五六七八九]|[A-Z]+?)(CAFETERIA|CANTEEN|食堂)?$/.exec(text);
+  if (!match) return;
+  const [, letters, number, dining] = match;
+  const digit = spokenDigits.get(number) ?? (/^[1-9]$/.test(number) ? number : undefined);
+  if (!digit) return;
+  let code = (/^[EL]/.test(letters) ? "LY" : letters[0]) + digit;
+  // Only these two V substitutions were reported for campus directions.
+  if (code === "V6") code = "D6";
+  if (code === "V1") code = "B1";
+  if (dining && code !== "D6" && code !== "LY3") return;
+  return code;
+}
+
 /** Model-supplied places must identify a mapped stop, not just the first fuzzy search hit. */
 export function resolveSpokenStop(value: unknown): WalkDestination | null {
   if (typeof value !== "string" || value.length > 60) return null;
   const name = value.trim().replace(/^(?:the\s+)?(?:block\s+)?/i, "").toUpperCase();
   if (!name) return null;
-  const compact = name.replace(/\s+/g, "");
+  const compact = spokenBuildingCode(name) ?? name.replace(/\s+/g, "");
   const code = WALK_STOPS.find(stop => stop.building === compact || stop.id.toUpperCase() === compact);
   if (code || Object.hasOwn(ROOM_BY_CODE, compact) || compact === "D6" || compact === "LIBRARY") {
     return resolveWalkStop(compact);

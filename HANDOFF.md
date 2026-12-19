@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 2026-12-19 Recognize spoken building codes during Live directions
+
+- Added campus pronunciation hints in live-protocol and mapped spoken codes in navigation/route. LY tree, V6 and V1 resolve to LY3, D6 and B1. D1 remains separate. Raw approval transcripts are unchanged.
+- Extended camera-guidance and live-conversation. On f706dfb with this patch, npm test passed 818 with 3 skipped. Lint had 9 warnings and no errors. The production build passed after a clean retry outside the port-restricted sandbox. Desktop Chromium passed the focused production route test using mocked Live tools. Real microphones, mobile, the full browser suite and production hosting were not checked.
+- Reapplied on 6101d93 with the Malaysia clock instructions intact. 819 tests passed and 3 skipped. Lint reported no errors and 10 warnings, including the local browser config excluded from the patch.
+
 ### 2026-12-19 Spoken change requests
 
 - Live now has a dedicated Malaysia clock tool. Read it again on each time question, including across midnight.
