@@ -24,7 +24,7 @@ import {
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
 import { handbookQuestion } from "@/lib/knowledge/scope";
-import { walkingEndpoints } from "@/lib/navigation/route";
+import { resolveSpokenStop, walkingEndpoints } from "@/lib/navigation/route";
 import { clockAnswer, isRoomChange, roomChange } from "@/lib/library/live";
 import { fetchLibraryDay } from "@/lib/library/client";
 import { bookAvailableRoom } from "@/lib/library/book-available";
@@ -71,7 +71,7 @@ import type { Notification } from "@/lib/notifications";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
 import { controlVoiceScreen } from "./voiceScreen";
-import { prepareVoiceAction, voiceMapPreview, type VoiceAction } from "./voiceAction";
+import { prepareVoiceAction, voiceMapPreview, walkingPreview, type VoiceAction } from "./voiceAction";
 import { useSentMail } from "@/components/mail/SendEmail";
 import { useAgentSources } from "./useAgentSources";
 import { SLOTS } from "@/lib/library/policy";
@@ -1860,6 +1860,14 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
   }, [agentProfile.name, geminiConfigured, mode, model, setWidgets, studentFirst]);
 
+  const openVoiceMap = useCallback((preview: ReturnType<typeof voiceMapPreview>) => {
+    if (!preview) return { ok: false, error: "No mapped route found. Ask for another nearby landmark." };
+    if (!openToolRef.current) return { ok: false, error: "The map could not open." };
+    openToolRef.current("map", preview.to, undefined, "walk" in preview ? preview.walk : undefined);
+    setVoiceMinimized(true);
+    return { ok: true, source: "fictional_demo", savedInBrowser: false, minimizedInCorner: true, feedback: preview.feedback };
+  }, []);
+
   const applyVoiceResult = useCallback((result: { text: string; cards: AgentCard[]; tools: ChatToolRow[] }, request = "") => {
     const guidedCard = result.cards.find((c): c is Extract<AgentCard, { kind: "guided-questions" }> => c.kind === "guided-questions");
     const guided = guidedCard && typeof guidedCard.request?.original === "string" ? prepareGuidedCommunication(guidedCard.request.original) : null;
@@ -1904,10 +1912,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       voiceAction.current = null;
       const preview = voiceMapPreview(places[0]);
       if (!preview) return { ok: false, error: "I need a mapped starting point and destination to show this route. Ask for the missing place." };
-      if (!openToolRef.current) return { ok: false, error: "The map could not open." };
-      openToolRef.current("map", preview.to, undefined, preview.walk);
-      setVoiceMinimized(true);
-      return { ok: true, source: "fictional_demo", savedInBrowser: false, minimizedInCorner: true, feedback: preview.feedback };
+      return openVoiceMap(preview);
     }
     voiceAction.current = action ? { actionId, action } : null;
     if (action) setVoiceMinimized(false);
@@ -1922,12 +1927,19 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       ...(action ? { pendingAction: { actionId, summary: action.summary } } : {}),
       requiresConfirmationInChat: !action && actionCards.some(c => ["rooms", "plan-entry", "updates", "study-plan", "goal-plan", "preference", "event-fit", "what-if", "day-off", "leave", "email", "aska", "event"].includes(c.kind)),
     };
-  }, [voiceSources]);
+  }, [voiceSources, openVoiceMap]);
 
   const handleVoiceTool = useCallback(async (name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<object> => {
     const pending = voiceAction.current;
     voiceAction.current = null;
     if (signal?.aborted) return { ok: false, error: "Voice request cancelled." };
+    if (name === "show_walking_route") {
+      const origin = resolveSpokenStop(args?.from);
+      if (!origin) return { ok: false, error: "Ask which mapped starting point the student means." };
+      const destination = resolveSpokenStop(args?.to);
+      if (!destination) return { ok: false, error: "Ask which mapped destination the student means." };
+      return openVoiceMap(walkingPreview(origin, destination));
+    }
     if (name === "control_screen") {
       const open = openToolRef.current;
       if (!open) return { ok: false, error: "Screen controls unavailable." };
@@ -1994,7 +2006,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const result = await runVoiceAgentRequest(request, request, signal);
     if (!result || signal?.aborted) return { error: "Voice request cancelled." };
     return applyVoiceResult(result, request);
-  }, [applyVoiceResult, runVoiceAgentRequest]);
+  }, [openVoiceMap, applyVoiceResult, runVoiceAgentRequest]);
 
   const handleVoiceAnswerQuestion = useCallback(async (answers: GuidedAnswer[]) => {
     const active = voiceQuestionRef.current;

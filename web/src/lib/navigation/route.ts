@@ -167,6 +167,27 @@ export function resolveWalkStop(raw: string): WalkDestination | null {
   return { label: room ? `${room.code}, ${room.name}` : PLACE_BY_ID[id].name, code: room?.code ?? id, stop, room: room?.code, floor: room?.floor };
 }
 
+/** Model-supplied places must identify a mapped stop, not just the first fuzzy search hit. */
+export function resolveSpokenStop(value: unknown): WalkDestination | null {
+  if (typeof value !== "string" || value.length > 60) return null;
+  const name = value.trim().replace(/^(?:the\s+)?(?:block\s+)?/i, "").toUpperCase();
+  if (!name) return null;
+  const compact = name.replace(/\s+/g, "");
+  const code = WALK_STOPS.find(stop => stop.building === compact || stop.id.toUpperCase() === compact);
+  if (code || Object.hasOwn(ROOM_BY_CODE, compact) || compact === "D6" || compact === "LIBRARY") {
+    return resolveWalkStop(compact);
+  }
+  const matches = searchCampus(name, 50).filter(hit =>
+    (hit.type === "room" ? hit.room.name : hit.place.name).toUpperCase() === name);
+  if (!matches.length) {
+    const stops = WALK_STOPS.filter(stop => stop.label.toUpperCase().endsWith(" " + name));
+    return stops.length === 1 ? resolveWalkStop(stops[0].building ?? stops[0].id) : null;
+  }
+  if (new Set(matches.map(hit => hit.place.id)).size !== 1) return null;
+  const room = matches.find(hit => hit.type === "room");
+  return resolveWalkStop(room?.type === "room" ? room.room.code : matches[0].place.id);
+}
+
 export function project(point: EN, a: EN, b: EN): EN {
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const t = Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / (dx * dx + dy * dy)));
