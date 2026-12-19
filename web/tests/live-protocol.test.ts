@@ -18,7 +18,7 @@ test("token is bounded, single-use and locked to voice setup", () => {
   assert.deepEqual(request.bidiGenerateContentSetup, liveSetup("gemini-test"));
   assert.deepEqual(request.bidiGenerateContentSetup.generationConfig.responseModalities, ["AUDIO"]);
   const names = request.bidiGenerateContentSetup.tools[0].functionDeclarations.map(fn => fn.name);
-  assert.deepEqual(names, ["get_demo_timetable", "get_demo_assignments", "run_campus_agent", "confirm_campus_action"]);
+  assert.deepEqual(names, ["get_demo_timetable", "get_demo_assignments", "run_campus_agent", "confirm_campus_action", "control_screen"]);
 });
 
 test("token request uses server key in header and returns only short-lived credential", async () => {
@@ -98,4 +98,11 @@ test("missing speech, clipped consent and malformed decisions never execute", ()
   assert.equal(spokenDecision("yes", { ...approve, cancel: true }), "unclear");
   assert.equal(spokenDecision("yes", { ...approve, decision: true }), "unclear");
   assert.equal(spokenDecision("yes"), "unclear");
+});
+
+test("Live can inspect and navigate the screen without permission to click arbitrary controls", () => {
+  const tool = liveSetup("test").tools[0].functionDeclarations.find(fn => fn.name === "control_screen");
+  const actions = tool?.parameters?.properties.action?.enum ?? [];
+  for (const action of ["inspect", "overview", "walking_steps", "timetable", "assignments", "map_3d"]) assert.ok(actions.includes(action));
+  for (const action of ["click", "submit", "cancel_booking", "save", "location", "camera"]) assert.ok(!actions.includes(action));
 });

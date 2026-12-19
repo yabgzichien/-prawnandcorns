@@ -165,7 +165,7 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
   const startLabel = retry ? "Retry location" : manualStart ? "Use my location" : to && !attempt ? "Start navigation" : null;
 
   return (
-    <section aria-label="Walking navigation" className="z-20 max-h-[54%] shrink-0 overflow-y-auto overscroll-contain border-t border-sep bg-surface px-3 pt-3 pb-1 lg:absolute lg:px-4 lg:pb-2 lg:right-3 lg:top-3 lg:w-[352px] lg:max-h-[calc(100%-1.5rem)] lg:rounded-2xl lg:border-none lg:shadow-lg">
+    <section data-live-destination={destination?.label} aria-label="Walking navigation" className="z-20 max-h-[54%] shrink-0 overflow-y-auto overscroll-contain border-t border-sep bg-surface px-3 pt-3 pb-1 lg:absolute lg:px-4 lg:pb-2 lg:right-3 lg:top-3 lg:w-[352px] lg:max-h-[calc(100%-1.5rem)] lg:rounded-2xl lg:border-none lg:shadow-lg">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start" aria-label={progress ? "Live walking progress" : undefined}>
         <div className="min-w-0">
           <h2 ref={heading} tabIndex={-1} className="break-words text-base font-semibold outline-none!">
@@ -223,7 +223,7 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
             <LocateFixed size={20} strokeWidth={1.75} aria-hidden />{startLabel}
           </button>}
           {route && !arrived && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-1 border-t border-sep pt-1">
-            <button type="button" onClick={() => onOverview(route)} className={routeAction}>
+            <button type="button" data-live-control="overview" onClick={() => onOverview(route)} className={routeAction}>
               <Route size={16} strokeWidth={1.75} aria-hidden />Overview
             </button>
             {mobile && walking && !route.approximateStart && !retry && (!manualStart || demo) &&
@@ -232,13 +232,13 @@ export function NavigationPanel({ from, to, startWithLocation, demo, onWalk, onF
                 <Camera size={16} strokeWidth={1.75} aria-hidden />{manualStart ? "Demo AR" : "AR"}
               </button>}
             {walking && route.points.length > 1 &&
-              <button type="button" className={routeAction} aria-label="Walking steps" aria-expanded={stepsOpen} onClick={() => setStepsOpen(open => !open)}>
+              <button type="button" className={routeAction} data-live-control={stepsOpen ? "hide_steps" : "walking_steps"} aria-label="Walking steps" aria-expanded={stepsOpen} onClick={() => setStepsOpen(open => !open)}>
                 <span className="hidden sm:inline">Walking steps</span><span className="sm:hidden">Steps</span>
                 <ChevronDown size={16} strokeWidth={1.75} className={stepsOpen ? "rotate-180" : ""} aria-hidden />
               </button>}
           </div>}
           {stepsOpen && walking && route.points.length > 1 &&
-            <ol className="list-decimal space-y-2 pl-6 pb-2">{walkingSteps(route).map((step, index) => <li key={index}>{step}</li>)}</ol>}
+            <ol data-live-steps className="list-decimal space-y-2 pl-6 pb-2">{walkingSteps(route).map((step, index) => <li key={index}>{step}</li>)}</ol>}
         </>}
       </div>
       {mobile && camera && destination && <CameraDirections route={route} destination={destination.label} demoLocation={demo}

@@ -5,7 +5,7 @@ import { goalFromReading } from "@/lib/goals/request";
 import { planGoal } from "@/lib/goals/plan";
 import { describeFix } from "@/lib/updates/validate";
 import { validDestination } from "@/lib/workspace-task";
-import { resolveWalkStop, routeWalk, walkingSteps } from "@/lib/navigation/route";
+import { resolveWalkStop, routeWalk } from "@/lib/navigation/route";
 import { DEMO_NOW, dateShort, dayShort } from "@/lib/time";
 import { SLOTS } from "@/lib/library/policy";
 import { bookAvailableRoom } from "@/lib/library/book-available";
@@ -17,7 +17,7 @@ import { eventDetails } from "./EventFitCard";
 
 type App = ReturnType<typeof useApp>;
 type Result = { ok: boolean; error?: string; summary?: string; id?: string };
-type Execution = { mail: () => ReturnType<typeof useSentMail>; app: () => App; directions: (to: string, from?: string) => boolean; signal?: AbortSignal };
+type Execution = { mail: () => ReturnType<typeof useSentMail>; app: () => App; signal?: AbortSignal };
 export type VoiceAction = {
   card: AgentCard;
   summary: string;
@@ -27,21 +27,24 @@ export type VoiceAction = {
 const times = (sessions: { start: string; end: string }[]) =>
   sessions.map(s => s.start.slice(0, 16).replace("T", " ") + " to " + s.end.slice(11, 16)).join(", ");
 
+/** Viewing a map is separate from actions that can save or send data. */
+export function voiceMapPreview(card: Extract<AgentCard, { kind: "room" }>) {
+  const to = validDestination(card.room.code) ? card.room.code : card.place.id;
+  const destination = resolveWalkStop(to);
+  if (!card.navigate && !card.from) return { to, feedback: "Showing " + card.place.name + " on the map." };
+  const origin = card.from && resolveWalkStop(card.from);
+  if (!origin || !destination) return null;
+  const source = { kind: "waypoint" as const, stop: origin.stop };
+  const primary = routeWalk(source, destination);
+  const preview = primary.ok ? primary : routeWalk(source, destination, 0, true);
+  if (!preview.ok) return null;
+  const start = origin.room === "A3-LIB" ? "the library (A3)" : origin.label;
+  const mode = preview.route.roadPreview ? "Road preview only" : "Walking route overview";
+  return { to, walk: { to, from: origin.code }, feedback: mode + " from " + start + " to " + destination.label + ", " + Math.round(preview.route.metres) + " m." };
+}
+
 export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof useAgentSources>, actionId: string, request: string): VoiceAction | null {
   switch (card.kind) {
-    case "room": {
-      const to = validDestination(card.room.code) ? card.room.code : card.place.id;
-      const destination = resolveWalkStop(to);
-      if (!destination) return null;
-      const origin = card.from && resolveWalkStop(card.from);
-      const preview = origin ? routeWalk({ kind: "waypoint", stop: origin.stop }, destination) : null;
-      const instructions = preview?.ok ? " " + walkingSteps(preview.route).join(" ") : "";
-      const start = origin && (origin.room === "A3-LIB" ? "the library (A3)" : origin.label);
-      const route = (start ? "from " + start + " " : "") + "to " + destination.label;
-      return { card, summary: "Open walking directions " + route, execute: ({ directions }) =>
-        directions(to, card.from) ? { ok: true, summary: "Opened walking directions " + route + " on the map." + instructions }
-          : { ok: false, error: "The map could not open." } };
-    }
     case "bookings": {
       if (!/\bcancel\b|取消/i.test(request) || card.result.ambiguous) return null;
       const options = card.result.items.filter(item => item.canCancel);

@@ -53,7 +53,7 @@ export function ToolView({
         <>
           <div role="tablist" aria-label="Booking type" className="mb-4 flex flex-wrap gap-2">
             {BOOKING_TABS.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" role="tab" aria-selected={bookingTab === id} onClick={() => onBookingTab?.(id)} className={`press btn btn-sm ${bookingTab === id ? "btn-primary" : "btn-plain"}`}>
+              <button key={id} data-live-control={id === "library" ? "library_rooms" : "club_events"} type="button" role="tab" aria-selected={bookingTab === id} onClick={() => onBookingTab?.(id)} className={`press btn btn-sm ${bookingTab === id ? "btn-primary" : "btn-plain"}`}>
                 <Icon size={15} aria-hidden /> {label}
               </button>
             ))}

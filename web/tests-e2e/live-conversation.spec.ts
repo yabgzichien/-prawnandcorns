@@ -375,7 +375,7 @@ test("deployed voice disabled state explains that text chat is still available",
   await expect(page.getByRole("textbox", { name: "Message Compass" })).toBeVisible();
 });
 
-test("voice run_campus_agent runs full agent tools and surfaces interactive cards in chat", async ({ page }) => {
+test("voice run_campus_agent runs full agent tools and surfaces interactive cards in chat", async ({ page }, testInfo) => {
   await page.route("**/api/live-token", route => route.fulfill({ json: route.request().method() === "GET" ? { configured: true, localOnly: true } : { token: "auth_tokens/test", model: "gemini-test" } }));
   let toolResult: Record<string, unknown> | undefined;
   await page.addInitScript(() => {
@@ -439,9 +439,12 @@ test("voice run_campus_agent runs full agent tools and surfaces interactive card
   await expect.poll(() => toolResult?.source, { timeout: 20000 }).toBe("fictional_demo");
   expect(toolResult?.requiresConfirmationInChat).toBe(false);
   expect(Array.isArray(toolResult?.cardsPrepared) && (toolResult.cardsPrepared as string[]).includes("rooms")).toBe(true);
-  const reviewBtn = dialog.getByRole("button", { name: /review in chat/i });
-  await expect(reviewBtn).toBeVisible();
-  await reviewBtn.click();
+  await expect(dialog.locator(".live-call-proposal")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /review in chat/i })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("call-without-review.png") });
+  await dialog.getByRole("button", { name: "Minimize voice call" }).click();
+  await dialog.getByRole("button", { name: "Expand voice call" }).click();
+  await dialog.getByRole("button", { name: "End call", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const chatSurface = (await chat.isVisible()) ? chat : page;
   await expect(chatSurface.getByText("I found available study rooms and prepared the booking card in chat.")).toBeVisible();
@@ -605,7 +608,7 @@ test("voice call minimizes to corner pill on map directions and books a library 
   const ask = (id: string, request: string) => send({ toolCall: { functionCalls: [{ id, name: "run_campus_agent", args: { request } }] } });
   const reply = (id: string, proposal: string, text: string, decision = "approve") => {
     const { actionId, summary } = responses[proposal].pendingAction as { actionId: string; summary: string };
-    if (proposal !== "dir-test") send({ serverContent: { inputTranscription: { text: proposal }, outputTranscription: { text: summary + "?" }, turnComplete: true } });
+    send({ serverContent: { inputTranscription: { text: proposal }, outputTranscription: { text: summary + "?" }, turnComplete: true } });
     send({ serverContent: { inputTranscription: { text } } });
     send({ toolCall: { functionCalls: [{ id, name: "confirm_campus_action", args: { actionId, decision, reply: text } }] } });
   };
@@ -636,34 +639,76 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await page.getByRole("button", { name: "Expand voice call" }).click();
   await expect(draft).toHaveCount(0);
   ask("dir-test", directions);
-  await expect.poll(() => responses["dir-test"]?.pendingAction, { timeout: 20000 }).toBeTruthy();
-  await expect(dialog).not.toHaveAttribute("data-minimized", "true");
-  const proposalSummary = (responses["dir-test"].pendingAction as { summary: string }).summary;
-  await expect(dialog.locator(".live-call-proposal")).toHaveText(proposalSummary);
-  send!({ serverContent: { inputTranscription: { text: directions }, outputTranscription: { text: "I can show you the walk from the library to Block A1. Shall I open the map?" }, turnComplete: true } });
-  await expect(dialog.locator(".live-call-proposal")).toHaveText(proposalSummary);
-  const caption = dialog.locator(".live-call-captionAnswer");
-  for (const [width, height] of [[1920, 1080], [1366, 650], [1280, 800]]) {
-    await page.setViewportSize({ width, height });
-    await expect(caption).toBeInViewport({ ratio: 0.98 });
-    expect(await caption.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);
-    await expect(dialog.getByRole("button", { name: "End call", exact: true })).toBeInViewport({ ratio: 1 });
-    await page.screenshot({ path: testInfo.outputPath("proposal-" + width + ".png") });
-  }
-  await page.screenshot({ path: testInfo.outputPath("proposal.png") });
-  reply("directions", "dir-test", "确 定");
-  await expect.poll(() => responses.directions?.minimizedInCorner).toBe(true);
-  expect(responses.directions.feedback).toMatch(/A3.*to .*A1.*Head /);
+  await expect.poll(() => responses["dir-test"]?.minimizedInCorner, { timeout: 20000 }).toBe(true);
+  expect(responses["dir-test"].pendingAction).toBeUndefined();
+  expect(responses["dir-test"].feedback).toMatch(/overview.*A3.*A1.*144 m/i);
+  await expect(dialog.locator(".live-call-proposal")).toHaveCount(0);
+  send!({ serverContent: { inputTranscription: { text: directions }, outputTranscription: { text: responses["dir-test"].feedback }, turnComplete: true } });
   await expect(dialog).toHaveAttribute("data-minimized", "true");
   await expect(dialog.getByRole("button", { name: "Expand voice call" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Walking navigation" })).toBeVisible({ timeout: 15000 });
   const pill = await dialog.boundingBox();
   const composer = await page.getByRole("textbox", { name: "Message Compass" }).boundingBox();
   if (composer && pill) expect(pill.y + pill.height).toBeLessThanOrEqual(composer.y);
+  const path = page.locator('[data-walk-route="2d"]');
+  const overview = page.getByRole("button", { name: "Overview", exact: true });
+  await expect(path).toBeVisible();
+  // Let both the initial camera animation and delayed destination focus settle.
+  await page.waitForTimeout(1400);
+  const initial = (await path.boundingBox())!;
+  expect(initial.width).toBeGreaterThan(75);
   await page.screenshot({ path: testInfo.outputPath("directions.png") });
+  const control = async (id: string, action: string, ok = true) => {
+    send!({ toolCall: { functionCalls: [{ id, name: "control_screen", args: { action } }] } });
+    await expect.poll(() => responses[id]?.ok).toBe(ok);
+    send!({ serverContent: { inputTranscription: { text: action }, outputTranscription: { text: "Screen checked." }, turnComplete: true } });
+  };
+  await control("check", "inspect");
+  expect(responses.check.controls).toEqual(expect.arrayContaining(["overview", "walking_steps", "map_3d"]));
+  expect(responses.check.route).toMatch(/A1/);
+  await control("steps", "walking_steps");
+  expect(responses.steps.steps).toEqual(expect.arrayContaining([expect.stringMatching(/144 m/)]));
+  await expect(page.getByRole("button", { name: "Walking steps" })).toHaveAttribute("aria-expanded", "true");
+  await control("again", "walking_steps");
+  await expect(page.getByRole("button", { name: "Walking steps" })).toHaveAttribute("aria-expanded", "true");
+  await page.screenshot({ path: testInfo.outputPath("steps.png") });
+  await control("zoom", "zoom_in");
+  await expect.poll(async () => (await path.boundingBox())!.width).toBeGreaterThan(initial.width * 1.3);
+  await control("fit", "overview");
+  await expect(overview).toBeVisible();
+  await expect.poll(async () => Math.abs((await path.boundingBox())!.width - initial.width)).toBeLessThan(3);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("dialog", { name: "Campus tool" })).toBeVisible();
+  await expect(path).toBeVisible();
+  const mobileBar = page.locator("[data-tool-call-bar]");
+  await expect(mobileBar.getByRole("button", { name: "End call", exact: true })).toBeInViewport({ ratio: 1 });
+  await mobileBar.getByRole("button", { name: "Expand voice call" }).click();
+  await dialog.getByRole("button", { name: "Minimize voice call" }).click();
+  await control("mobile-overview", "overview");
+  await expect(path).toBeInViewport({ ratio: 0.98 });
+  await page.screenshot({ path: testInfo.outputPath("mobile-route.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole("dialog", { name: "Campus tool" })).toHaveCount(0);
+  send!({ toolCall: { functionCalls: [
+    { id: "week", name: "control_screen", args: { action: "timetable" } },
+    { id: "day", name: "control_screen", args: { action: "tuesday" } },
+  ] } });
+  await expect.poll(() => responses.day?.ok).toBe(true);
+  await expect(page.locator('[data-live-control="tuesday"]')).toHaveAttribute("aria-selected", "true");
+  await control("stale", "overview", false);
+  await control("full-week", "timetable_week");
+  await expect(page.locator('[data-live-control="timetable_week"]')).toHaveAttribute("aria-selected", "true");
+  await control("assignments", "assignments");
+  await control("filter", "assignments_done");
+  await expect(page.locator('[data-live-control="assignments_done"]')).toHaveAttribute("aria-selected", "true");
+  await control("rooms", "bookings");
+  await control("events", "club_events");
+  await expect(page.getByRole("tab", { name: "Club events" })).toHaveAttribute("aria-selected", "true");
+  await control("invalid", "submit", false);
+  await control("back", "chat");
+  await expect(page.locator("[data-tool-page]")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Expand voice call" }).click();
   await expect(dialog).not.toHaveAttribute("data-minimized", "true");
-  send!({ serverContent: { outputTranscription: { text: responses.directions.feedback }, turnComplete: true } });
   const request = "Help me book a library study room for 2 people tomorrow afternoon";
   const bookings = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") || "{}").bookings ?? []);
   ask("decline", request);
@@ -684,6 +729,16 @@ test("voice call minimizes to corner pill on map directions and books a library 
   send!({ serverContent: { outputTranscription: { text: responses.failed.error }, turnComplete: true } });
   ask("find", request);
   await expect.poll(() => responses.find?.pendingAction).toBeTruthy();
+  send!({ serverContent: { outputTranscription: { text: "Shall I reserve this room for you?" } } });
+  const caption = dialog.locator(".live-call-captionAnswer");
+  for (const [width, height] of [[1920, 1080], [1366, 650], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await expect(caption).toBeInViewport({ ratio: 0.98 });
+    expect(await caption.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);
+    await expect(dialog.locator(".live-call-proposal")).toHaveText((responses.find.pendingAction as { summary: string }).summary);
+    await expect(dialog.getByRole("button", { name: "End call", exact: true })).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath("proposal-" + width + ".png") });
+  }
   reply("unsure", "find", "I need to think about it.", "unclear");
   await expect.poll(() => responses.unsure?.pendingAction).toEqual(responses.find.pendingAction);
   expect(await bookings()).toHaveLength(0);

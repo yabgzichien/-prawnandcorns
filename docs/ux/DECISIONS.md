@@ -1179,3 +1179,7 @@ A larger avatar alone would squeeze captions on laptop screens. Keep the mascot 
 ## 19 December 2026, Campus map controls
 
 A student previewing a route from A1 to A3 can start GPS from the route panel. A second location button cannot recenter until a position exists. Show it only with a usable marker during navigation and keep it available when browsing. Keep north visible only when the map rotates. Use the available map width to combine toolbar rows, retaining larger targets on phones. Verify preview, live follow, zoom, reset, steps and full screen at phone and desktop sizes.
+
+### 19 Dec 2026, Viewing campus tools during a call
+
+This supersedes the earlier confirmation requirement for opening a map. An explicit viewing request opens the requested screen directly. For a named walking route, keep both endpoints in the first frame and defer individual turns until requested. A place lookup alone may still focus that place. Voice controls operate the same enabled viewing buttons as the student. Only the active tool exposes its controls. Never use arbitrary selectors or include permissions, submissions or saved changes. Booking, cancelling and saving still require confirmation.

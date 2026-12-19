@@ -40,7 +40,7 @@ function BookingReceipt({ booking }: { booking: RoomOption }) {
   );
 }
 
-export function LiveConversation({ callTranscript, callBar, callAudio, temporary, initialProfile, studentFirst, readyCardCount = 0, activeQuestion = null, toolOverlay = false, minimized = false, onMinimizedChange, onClose, onCampusTool, onTurnComplete, onAnswerQuestion }: { callTranscript: HTMLDivElement | null; callBar: HTMLDivElement | null; callAudio: AudioContext | null; temporary: boolean; initialProfile: AgentProfile; studentFirst: string; readyCardCount?: number; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; toolOverlay?: boolean; minimized?: boolean; onMinimizedChange?: (minimized: boolean) => void; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: () => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | { pendingAction: { actionId: string; summary: string } } | null> }) {
+export function LiveConversation({ callTranscript, callBar, callAudio, temporary, initialProfile, studentFirst, activeQuestion = null, toolOverlay = false, minimized = false, onMinimizedChange, onClose, onCampusTool, onTurnComplete, onAnswerQuestion }: { callTranscript: HTMLDivElement | null; callBar: HTMLDivElement | null; callAudio: AudioContext | null; temporary: boolean; initialProfile: AgentProfile; studentFirst: string; activeQuestion?: { id: string; flow: GuidedQuestionFlow } | null; toolOverlay?: boolean; minimized?: boolean; onMinimizedChange?: (minimized: boolean) => void; onClose: (turns: LiveTurn[]) => void; onCampusTool: (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => object | Promise<object>; onTurnComplete?: () => void; onAnswerQuestion?: (answers: GuidedAnswer[]) => Promise<string | { pendingAction: { actionId: string; summary: string } } | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const visual = useRef<HTMLDivElement>(null);
   const levelRef = useRef(0);
@@ -286,7 +286,6 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
         </div> : booking ? <BookingReceipt booking={booking} /> : receipt && <p className="live-call-notice" role="status">{receipt}</p>}
         {notice && <p className="live-call-notice" role="alert">{notice}</p>}
         {activeQuestion && !editing && <GuidedQuestionCard key={activeQuestion.id} flow={activeQuestion.flow} disabled={toolBusy} onComplete={answers => void submitQuestion(answers)} />}
-        {readyCardCount > 0 && !booking && !activeQuestion && !receipt && !toolBusy && <button type="button" onClick={close} className="press live-call-review">{busy ? "Review in chat (ends call)" : "Review in chat"}</button>}
         {busy ? <div className="live-call-controls">
           <button type="button" aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={muted} disabled={checking} onClick={toggleMute} className="press live-call-control"><span className="live-call-controlCircle">{muted ? <MicOff size={22} strokeWidth={1.75} aria-hidden="true"/> : <Mic size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{muted ? "Unmute" : "Mute"}</span></button>
           <button type="button" aria-label="Toggle captions" aria-pressed={captions} data-captions-state={captions ? "on" : "off"} onClick={() => { followCaption.current = true; setCaptions(!captions); updateProfile({ ...profile, captions: !captions }); }} className="press live-call-control"><span className="live-call-controlCircle">{captions ? <Captions size={22} strokeWidth={1.75} aria-hidden="true"/> : <CaptionsOff size={22} strokeWidth={1.75} aria-hidden="true"/>}</span><span>{captions ? "Captions on" : "Captions off"}</span></button>
@@ -297,7 +296,7 @@ export function LiveConversation({ callTranscript, callBar, callAudio, temporary
     </div>
     )}
   </dialog>;
-  if (!minimized || !callBar || toolOverlay) return surface;
+  if (!minimized || !callBar) return surface;
   return <>
     {createPortal(surface, callBar)}
     {callTranscript && createPortal(
