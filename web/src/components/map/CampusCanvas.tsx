@@ -164,7 +164,7 @@ const Roof = memo(function Roof({ ring, roof }: { ring: EN[]; roof: RoofKind }) 
 });
 
 export type CanvasHandle = {
-  focus: (center: EN, radius: number, inset?: { right?: number; bottom?: number; top?: number }) => void;
+  focus: (center: EN, radius: number, inset?: { right?: number; bottom?: number; top?: number }, fitOnResize?: boolean) => void;
   zoomBy: (f: number) => void;
   reset: () => void;
 };
@@ -196,6 +196,9 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   const insetRef = useRef(inset);
   useEffect(() => { insetRef.current = inset; });
   const touched = useRef(false);
+  // A route may arrive while the tool pane is still expanding beside the call.
+  const refitRoute = useRef<(() => void) | null>(null);
+  useEffect(() => { if (!walk?.route) refitRoute.current = null; }, [walk?.route]);
   const tx = useMotionValue(0);
   const ty = useMotionValue(0);
   const sc = useMotionValue(1);
@@ -303,6 +306,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   }, [sc, springTo, tx, ty]);
 
   const zoomAt = useCallback((px: number, py: number, factor: number, animated = false) => {
+    refitRoute.current = null;
     const s0 = sc.get();
     const s1 = Math.min(MAX_PX, Math.max(MIN_PX, s0 * factor));
     const k = s1 / s0;
@@ -312,12 +316,16 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
   }, [sc, springTo, tx, ty]);
 
   useImperativeHandle(ref, () => ({
-    focus(center, radius, inset = {}) {
+    focus(center, radius, inset = {}, fitOnResize = false) {
       touched.current = true;
-      const { w, h } = size.current;
-      const vw = Math.max(1,w - (inset.right ?? 0)), vh = Math.max(1,h - (inset.bottom ?? 0) - (inset.top ?? 0));
-      const s = Math.min(MAX_PX * 0.8, Math.max(MIN_PX, Math.min(vw, vh) / (radius * 3.4)));
-      springTo(vw / 2 - center[0] * s, (inset.top ?? 0) + vh / 2 + center[1] * s, s, 0.75);
+      const fit = () => {
+        const { w, h } = size.current;
+        const vw = Math.max(1, w - (inset.right ?? 0)), vh = Math.max(1, h - (inset.bottom ?? 0) - (inset.top ?? 0));
+        const s = Math.min(MAX_PX * 0.8, Math.max(MIN_PX, Math.min(vw, vh) / (radius * 3.4)));
+        springTo(vw / 2 - center[0] * s, (inset.top ?? 0) + vh / 2 + center[1] * s, s, 0.75);
+      };
+      refitRoute.current = fitOnResize ? fit : null;
+      fit();
     },
     zoomBy(f) {
       touched.current = true;
@@ -325,7 +333,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
       const { right = 0, top = 0, bottom = 0 } = insetRef.current ?? {};
       zoomAt((w - right) / 2, (h + top - bottom) / 2, f, true);
     },
-    reset() { fitView(true); },
+    reset() { refitRoute.current = null; fitView(true); },
   }));
 
   // until the user moves the map, keep it fitted to whatever space the floating UI leaves free
@@ -344,6 +352,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     const radius = Math.max(35, followFix.accuracy * 1.5);
     const s = Math.min(MAX_PX * 0.8, Math.max(MIN_PX, Math.min(vw, vh) / (radius * 3.4)));
     touched.current = true;
+    refitRoute.current = null;
     lastFollow.current = followFix.point;
     springTo(vw / 2 - east * s, (i.top ?? 0) + vh / 2 + north * s, s, 0.45);
   }, [follow, followFix, springTo, insetKey]);
@@ -360,6 +369,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
       if (next.w <= 0 || next.h <= 0) return;
       size.current = next;
       if (!touched.current || previous.w === 0) { fitView(false); setReady(true); onReady?.(true); }
+      else if (refitRoute.current) refitRoute.current();
       else { tx.set(tx.get() + (next.w-previous.w)/2); ty.set(ty.get() + (next.h-previous.h)/2); }
     });
     ro.observe(el);
@@ -391,6 +401,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
 
   const onDown = (e: React.PointerEvent) => {
     touched.current = true;
+    refitRoute.current = null;
     stopAnims(); // grab a moving map and it stops under your finger
     const r = box.current!.getBoundingClientRect();
     ptrs.current.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });

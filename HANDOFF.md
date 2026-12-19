@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Fit Live previews as the call panel shrinks
+
+- Production Chromium on ce0ff0e opened the 144 m A3 to A1 route without confirmation, showed walking steps and saved one confirmed demo room without a review link. The path measured just 51 pixels during the pane transition. Two spoken overview requests selected map_2d.
+- CampusCanvas and MapView refit an overview on resize until manual interaction. voiceScreen and live-protocol make a spoken 2D return show the whole route. Extended live-conversation.spec.ts with pane resizing and 2D refit checks. Verification pending at branch creation.
+
 ### 19 Dec 2026, Integrate Live viewing controls for release
 
 - Combined the screen controls and removal of the call-ending link with the existing time parsing and workshop draft changes. Preserved the concise voice policy and replaced the conflicting route approval instruction with immediate overview. Release checks pending.

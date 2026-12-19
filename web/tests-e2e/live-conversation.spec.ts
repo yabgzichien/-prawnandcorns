@@ -657,6 +657,10 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await page.waitForTimeout(1400);
   const initial = (await path.boundingBox())!;
   expect(initial.width).toBeGreaterThan(75);
+  await page.setViewportSize({ width: 1152, height: 900 });
+  await expect.poll(async () => (await path.boundingBox())!.width).toBeLessThan(initial.width * 0.85);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(async () => Math.abs((await path.boundingBox())!.width - initial.width)).toBeLessThan(3);
   await page.screenshot({ path: testInfo.outputPath("directions.png") });
   const control = async (id: string, action: string, ok = true) => {
     send!({ toolCall: { functionCalls: [{ id, name: "control_screen", args: { action } }] } });
@@ -673,6 +677,10 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect(page.getByRole("button", { name: "Walking steps" })).toHaveAttribute("aria-expanded", "true");
   await page.screenshot({ path: testInfo.outputPath("steps.png") });
   await control("zoom", "zoom_in");
+  await expect.poll(async () => (await path.boundingBox())!.width).toBeGreaterThan(initial.width * 1.3);
+  await control("fit-2d", "map_2d");
+  await expect.poll(async () => Math.abs((await path.boundingBox())!.width - initial.width)).toBeLessThan(3);
+  await control("zoom-again", "zoom_in");
   await expect.poll(async () => (await path.boundingBox())!.width).toBeGreaterThan(initial.width * 1.3);
   await control("fit", "overview");
   await expect(overview).toBeVisible();
