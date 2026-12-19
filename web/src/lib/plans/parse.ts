@@ -2,7 +2,7 @@ import { dateLabel, isTime } from "../events/checks.ts";
 import { parseTimes } from "../events/request.ts";
 import { isDate } from "../library/policy.ts";
 import { hasExplicitClockTime, parseRelativeDate } from "../relative-date.ts";
-import { DEMO_NOW } from "../time.ts";
+import { DEMO_NOW, normalizeSpokenClock } from "../time.ts";
 import { hourAfter, type EntryDraft } from "./entries.ts";
 
 /**
@@ -83,7 +83,7 @@ function placeOf(raw: string): string {
 
 /** True for a statement or an instruction that puts something on the student's calendar or to-do list. Questions are never one. */
 export function parsePlanRequest(text: string, now: Date = DEMO_NOW): PlanReading {
-  const raw = text.slice(0, 600);
+  const raw = normalizeSpokenClock(text.slice(0, 600));
   const t = normal(raw);
   const none: PlanReading = { isRequest: false, kind: "event", draft: { kind: "event", title: "", date: "", start: "", end: "", place: "" }, missing: [], assumedEnd: false, notes: [] };
   if (!t || QUESTION.test(t) || t.endsWith("?")) return none;
