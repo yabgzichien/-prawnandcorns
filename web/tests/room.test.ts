@@ -81,7 +81,7 @@ test("oversized or unknown remote values are ignored", () => {
 test("a typed visitor name never leaves the laptop", () => {
   const { rows, student } = pair();
   student.storage.setItem("name", "Mei Ling Wong");
-  student.storage.setItem(STUDENT_STATE_KEY, JSON.stringify({ eventApplications: [{ applicant: { name: "Mei Ling Wong", id: "CYS2404000" } }], tickets: [{ description: "Hi, Mei here. The air-con leaks." }] }));
+  student.storage.setItem(STUDENT_STATE_KEY, JSON.stringify({ eventApplications: [{ applicant: { name: "Mei Ling Wong", id: "CST2404000" } }], tickets: [{ description: "Hi, Mei here. The air-con leaks." }] }));
   student.mirror.start({});
   const sent = rows[STUDENT_STATE_KEY]!;
   assert.doesNotMatch(sent, /Mei/);

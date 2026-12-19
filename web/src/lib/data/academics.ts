@@ -19,7 +19,7 @@ export const STUDENT = {
   get first() { return this.name.split(" ")[0]; },
   programme: "BSc Computer Science (Year 1)",
   year: "Year 1",
-  id: "CYS2404000",
+  id: "CST2404000",
   semester: "Semester 1, Week 10",
   /** Invented committee role, told in the welcome story. The club itself is real demo data in `life.ts`. */
   committee: { clubId: "run", role: "Event planner" },
