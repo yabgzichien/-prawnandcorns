@@ -12,7 +12,7 @@ type EventCardData = Extract<AgentCard, { kind: "event" }>;
 type StatusCardData = Extract<AgentCard, { kind: "event-status" }>;
 
 /** A club event application the assistant prepared. The student goes through every step and submits; nothing is sent from here. */
-export function EventCard({ card }: { card: EventCardData }) {
+export function EventCard({ card, previewOnly = false }: { card: EventCardData; previewOnly?: boolean }) {
   const { openEventApplication, eventApplications } = useApp();
   const d = card.draft;
   const already = eventApplications.some((a) => a.name === d.name && a.date === d.date && a.lines.length === d.lines.length);
@@ -42,11 +42,11 @@ export function EventCard({ card }: { card: EventCardData }) {
         </ul>
       )}
       {shown.length > 0 && <div className="border-t border-sep p-3"><IssueRows issues={shown} compact /></div>}
-      <div className="flex flex-wrap items-center gap-2 border-t border-sep p-3">
+      {!previewOnly && <div className="flex flex-wrap items-center gap-2 border-t border-sep p-3">
         <button type="button" onClick={() => openEventApplication(d)} className="press btn btn-sm btn-primary"><FilePen size={14} /> Review and submit</button>
         {problems > 0 && <span className="t-caption">{problems} to fix first</span>}
         <Link href="/hub?section=events" className="press btn btn-sm btn-plain">Club events</Link>
-      </div>
+      </div>}
       <p className="t-caption border-t border-sep px-3.5 py-2.5">Draft only. Saved in this browser when you submit. Nothing is sent to a real office.</p>
     </section>
   );

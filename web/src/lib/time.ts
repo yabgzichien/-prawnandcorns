@@ -50,3 +50,8 @@ export function dueLabel(d: Date, from: Date = DEMO_NOW) {
 export function toICSDate(d: Date) {
   return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
+
+// Speech transcripts often use "3:00 p.m." instead of "3:00 pm".
+export function normalizeSpokenClock(text: string): string {
+  return text.replace(/(\d)\s*([ap])\.\s*m\b\.?/gi, (_, digit, period) => digit + period.toLowerCase() + "m");
+}

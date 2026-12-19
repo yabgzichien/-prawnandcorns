@@ -619,6 +619,18 @@ test("voice call minimizes to corner pill on map directions and books a library 
   await expect.poll(() => dialog.getByLabel("Live transcript").evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(2);
   await page.screenshot({ path: testInfo.outputPath("long-caption.png") });
   const directions = "I'm lost near the library. How do I walk to Block A1?";
+  const workshop = "Book 2 classrooms and 30 plastic chairs for our Cybersecurity Club workshop on 10 December from 4pm to 8pm for 50 people";
+  ask("workshop", workshop);
+  await expect.poll(() => responses.workshop?.cardsPrepared).toContain("event");
+  send!({ serverContent: { inputTranscription: { text: workshop }, outputTranscription: { text: "Draft ready." }, turnComplete: true } });
+  await dialog.getByRole("button", { name: "Minimize voice call" }).click();
+  const draft = page.getByRole("region", { name: "Club event application ready to review" });
+  await expect(draft).toContainText("30 x Plastic chair");
+  await expect(draft).toContainText("Not submitted");
+  await expect(draft.getByRole("button", { name: "Review and submit" })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("in-call-event.png") });
+  await page.getByRole("button", { name: "Expand voice call" }).click();
+  await expect(draft).toHaveCount(0);
   ask("dir-test", directions);
   await expect.poll(() => responses["dir-test"]?.pendingAction, { timeout: 20000 }).toBeTruthy();
   await expect(dialog).not.toHaveAttribute("data-minimized", "true");

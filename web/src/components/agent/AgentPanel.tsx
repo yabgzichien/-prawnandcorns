@@ -65,6 +65,7 @@ import { LIBRARY_ROOM_BY_ID } from "@/lib/library/rooms";
 import { Sheet } from "@/components/ui/Sheet";
 import { SPRING, SPRING_FAST, useMediaQuery, useStudentName } from "@/lib/hooks";
 import { useDecisions } from "@/components/events/useEventData";
+import { EventCard } from "./EventCard";
 import { AgentCardView } from "./Cards";
 import { GuidedQuestionCard } from "./GuidedQuestionCard";
 import { DictationWaveform } from "./AudioWaveform";
@@ -373,6 +374,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [running, setRunning] = useState(false);
   const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
   const voiceArtifactsRef = useRef<{ pending: { cards: AgentCard[]; tools: ChatToolRow[] }; byTurn: { cards: AgentCard[]; tools: ChatToolRow[] }[] }>({ pending: { cards: [], tools: [] }, byTurn: [] });
+  const [voiceEvent, setVoiceEvent] = useState<Extract<AgentCard, { kind: "event" }>>();
   const [voiceCardCount, setVoiceCardCount] = useState(0);
   const [callTranscript, setCallTranscript] = useState<HTMLDivElement | null>(null);
   const [callBar, setCallBar] = useState<HTMLDivElement | null>(null);
@@ -1665,6 +1667,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     voiceSaved.current = new Map();
     voiceArtifactsRef.current = { pending: { cards: [], tools: [] }, byTurn: [] };
     setVoiceCardCount(0);
+    setVoiceEvent(undefined);
     setVoiceMinimized(false);
     setVoiceQuestion(null);
     setPreviewId(null);
@@ -1757,6 +1760,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     } else {
       setVoiceQuestion(null);
     }
+    setVoiceEvent(actionCards.find(card => card.kind === "event"));
     if (actionCards.length || result.tools.length) {
       voiceArtifactsRef.current.pending.cards.push(...actionCards);
       voiceArtifactsRef.current.pending.tools.push(...result.tools);
@@ -2656,6 +2660,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                     />
                   )}</Fragment>)}
                   {liveConversationId && <div ref={setCallTranscript} />}
+                  {liveConversationId && voiceMinimized && !preview && voiceEvent && <EventCard card={voiceEvent} previewOnly />}
                 </div>
               )}
               </div>

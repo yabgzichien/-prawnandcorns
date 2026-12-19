@@ -1,4 +1,4 @@
-import { DEMO_NOW } from "../time.ts";
+import { DEMO_NOW, normalizeSpokenClock } from "../time.ts";
 import { parseRelativeDate } from "../relative-date.ts";
 import { isMyBookingsQuery } from "./bookings.ts";
 import type { LibraryDay } from "./client.ts";
@@ -26,7 +26,7 @@ export type RoomRequest = {
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
 export function parseRoomRequest(text: string, now: Date = DEMO_NOW): RoomRequest {
-  const t = text.toLowerCase();
+  const t = normalizeSpokenClock(text.toLowerCase());
   const roomId = text.match(/\b[NSEW]\d{3}\b/i)?.[0].toUpperCase();
   const isRoomRequest = !isMyBookingsQuery(text) && /\b(study|library|silent|quiet|discussion|group|success|meeting)\s+rooms?\b/.test(t) && /\b(book|reserve|find|need|get|any|available|free|want|looking|show|can i|could i)\b/.test(t);
 

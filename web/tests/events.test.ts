@@ -377,3 +377,12 @@ describe("Gemini tool", () => {
     assert.match((r.value as { problemsToFix: string[] }).problemsToFix.join(" "), /already approved/);
   });
 });
+
+it("preserves spoken afternoon hours for library alternatives and club drafts", () => {
+  for (const clock of ["3:00 p.m.", "3 P. M.", "3pm", "15:00"]) {
+    assert.deepEqual(parseRoomRequest("Book room N205 for me at " + clock + " tomorrow").slots, [3], clock);
+  }
+  assert.deepEqual(parseRoomRequest("Book a library room at 10 a.m.").slots, [0]);
+  const event = parseEventRequest("Prepare an application for my Cybersecurity Club workshop on December 10th from 4:00 p.m. to 8:00 p.m. for 50 people, two classrooms and 30 plastic chairs");
+  assert.deepEqual([event.start, event.end, event.organisers], ["16:00", "20:00", "Cybersecurity Club"]);
+});
