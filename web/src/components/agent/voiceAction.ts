@@ -7,6 +7,7 @@ import { describeFix } from "@/lib/updates/validate";
 import { validDestination } from "@/lib/workspace-task";
 import { resolveWalkStop, routeWalk, type WalkDestination } from "@/lib/navigation/route";
 import { DEMO_NOW, dateShort, dayShort } from "@/lib/time";
+import type { RoomOption } from "@/lib/library/search";
 import { SLOTS, type LibraryBooking } from "@/lib/library/policy";
 import { bookAvailableRoom } from "@/lib/library/book-available";
 
@@ -20,6 +21,7 @@ type Result = { ok: boolean; booking?: LibraryBooking; error?: string; summary?:
 type Execution = { mail: () => ReturnType<typeof useSentMail>; app: () => App; signal?: AbortSignal };
 export type VoiceAction = {
   card: AgentCard;
+  booking?: RoomOption;
   summary: string;
   execute: (context: Execution) => Result | Promise<Result>;
 };
@@ -48,13 +50,11 @@ export function walkingPreview(origin: WalkDestination, destination: WalkDestina
   return { to, walk: { to, from: origin.code }, feedback: mode + " from " + start + " to " + destination.label + ", " + Math.round(preview.route.metres) + " m." };
 }
 
-export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof useAgentSources>, actionId: string, request: string): VoiceAction | null {
+export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof useAgentSources>, actionId: string, choice?: { bookingId?: string; selected?: RoomOption }): VoiceAction | null {
   switch (card.kind) {
     case "bookings": {
-      if (!/\bcancel\b|取消/i.test(request) || card.result.ambiguous) return null;
-      const options = card.result.items.filter(item => item.canCancel);
-      if (options.length !== 1) return null;
-      const item = options[0];
+      const item = card.result.items.find(item => item.canCancel && item.id === choice?.bookingId);
+      if (!item) return null;
       const detail = [item.roomId, item.date, item.startTime, "to", item.endTime].join(" ");
       return { card, summary: "Cancel demo booking " + detail, execute: ({ app }) => {
         const result = app().cancelLibraryBooking(item.id);
@@ -62,21 +62,21 @@ export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof u
       } };
     }
     case "rooms": {
-      const option = card.options[0];
+      const option = card.options.find(candidate => candidate === choice?.selected);
       if (!option) return null;
       const { roomId, date, slot } = option;
       const when = SLOTS[slot];
       const day = new Date(date + "T12:00:00+08:00");
       const detail = roomId + " on " + dayShort(day) + ", " + dateShort(day) + " from " + when.start + " to " + when.end;
       const warning = card.alternatives ? card.summary + ". Alternative: " : "";
-      return { card, summary: warning + "Book demo library room " + detail, execute: async ({ app, signal }) => {
+      return { card, booking: option, summary: warning + "Book demo library room " + detail, execute: async ({ app, signal }) => {
         const result = await bookAvailableRoom(option, (...args) => app().bookLibraryRoom(...args), signal);
         return result.ok ? { ...result, summary: "Booked demo room " + detail + "." } : result;
       } };
     }
     case "email": {
       const draft = card.draft;
-      if (emailQuestions(card.need).some(q => !q.optional) || reviewMessage(draft.subject, draft.body).length) return null;
+      if (emailQuestions(card.need).some(q => !q.optional && (!card.structured || q.id !== "request")) || reviewMessage(draft.subject, draft.body).length) return null;
       return { card, summary: ["Save this draft in demo Sent only. No real email will be sent.", draft.to.name, draft.subject, draft.body].join(" "),
         execute: ({ mail }) => mail().wasSent(draft) ? { ok: false, error: "Already in demo Sent." } : mail().send(draft) };
     }

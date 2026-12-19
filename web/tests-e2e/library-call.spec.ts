@@ -90,7 +90,14 @@ for (const { width, normal } of [
     const action = proposal && responses[proposal].pendingAction as {actionId: string};
     const name = action ? "confirm_campus_action" : "run_campus_agent";
     const args = action ? { actionId: action.actionId, decision, reply: text } : { libraryIntent: intent, request: id === "first" ? "Book N205 on Wednesday November 25" : text };
-    send({ toolCall: { functionCalls: [{ id, name, args }] } });
+    if (id === "first" || id === "reserve") {
+      send({ toolCall: { functionCalls: [{ id: "search", name, args }] } });
+      await expect.poll(() => responses.search?.availableRooms, { timeout: 15000 }).toBeTruthy();
+      expect(responses.search.pendingAction).toBeUndefined();
+      const option = (responses.search.availableRooms as { roomId: string; optionId: string }[]).find(r => id === "reserve" || r.roomId === "N202");
+      expect(option).toBeTruthy();
+      send({ toolCall: { functionCalls: [{ id, name: "choose_live_room", args: { optionId: option!.optionId } }] } });
+    } else send({ toolCall: { functionCalls: [{ id, name, args }] } });
     await expect.poll(() => responses[id], { timeout: 15000 }).toBeTruthy();
     const r = responses[id];
     const answer = String(r.answer ?? r.feedback ?? r.error);

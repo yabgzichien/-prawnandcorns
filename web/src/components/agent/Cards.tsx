@@ -583,7 +583,7 @@ function EmailCard({ card, onNavigate, conversationId }: { card: Extract<AgentCa
   const router = useRouter();
   const { showToast } = useApp();
   const d = card.draft;
-  const questions = emailQuestions(card.need).filter(q => !card.clarified || !q.optional);
+  const questions = emailQuestions(card.need).filter(q => (!card.structured || q.id !== "request") && (!card.clarified || !q.optional));
   const blocked = questions.some(q => !q.optional) || reviewMessage(d.subject, d.body).length > 0;
   const [copied, setCopied] = useState(false);
   const { wasSent } = useSentMail();

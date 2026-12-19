@@ -1,8 +1,8 @@
 import { nextWeek } from "./schedule.ts";
 import type { AgentContext } from "./agent.ts";
 import { tasksFrom } from "./planning-demo.ts";
-import { timeOf, dayLong } from "./time.ts";
-import { bookableDates } from "./library/policy.ts";
+import { timeOf, dayLong, WEEK_START, atDay } from "./time.ts";
+import { ymd, bookableDates } from "./library/policy.ts";
 
 export function readVoiceCampusTool(name: string, ctx: Pick<AgentContext, "campus" | "timetable" | "assignments" | "submitted">): object {
   const now = new Date();
@@ -11,7 +11,7 @@ export function readVoiceCampusTool(name: string, ctx: Pick<AgentContext, "campu
   if (name === "get_demo_timetable") {
     const classes = ctx.campus?.data.classes ?? ctx.timetable?.classes;
     if (!classes) return { ...meta, error: "Timetable unavailable." };
-    return { ...meta, weekStart: "2026-12-14", regularNextWeek: nextWeek(classes).map(c => ({ date: "2026-12-" + (14 + c.day), course: c.courseId.toUpperCase(), start: c.start, end: c.end, room: c.room })), classes: classes.map(c => ({ day: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][c.day], course: c.courseId.toUpperCase(), start: c.start, end: c.end, room: c.room, status: c.status })) };
+    return { ...meta, weekStart: ymd(WEEK_START.getTime()), regularNextWeek: nextWeek(classes).map(c => ({ date: ymd(atDay(c.day, "00:00").getTime()), course: c.courseId.toUpperCase(), start: c.start, end: c.end, room: c.room })), classes: classes.map(c => ({ date: ymd(atDay(c.day, "00:00").getTime()), day: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][c.day], course: c.courseId.toUpperCase(), start: c.start, end: c.end, room: c.room, status: c.status })) };
   }
   if (name === "get_demo_assignments") {
     const assignments = ctx.campus?.data.assignments ?? ctx.assignments;

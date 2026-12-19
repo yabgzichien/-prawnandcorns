@@ -1220,6 +1220,14 @@ A real provider response put the library in the wrong building, and a lunch comp
 
 This supersedes the earlier confirmation requirement for opening a map. An explicit viewing request opens the requested screen directly. For a named walking route, keep both endpoints in the first frame and defer individual turns until requested. A place lookup alone may still focus that place. Voice controls operate the same enabled viewing buttons as the student. Only the active tool exposes its controls. Never use arbitrary selectors or include permissions, submissions or saved changes. Booking, cancelling and saving still require confirmation.
 
+### 19 Dec 2026, Live startup and spoken goodbye
+
+Keep availability and microphone permission checks before token issuance to protect call quota. Bound the initial check and allow retry. Load capture code while opening the microphone. Let Live interpret the conversation and request end_call for a clear sign-off or hangup request across languages. Keyword matches would miss indirect requests and misread quotations. Require a student transcript and completed turn. Wait for the last playback buffer, cancel dismissal on interruption or further speech, then release the microphone and return the transcript to chat. Check with delayed audio setup, split captions, interrupted playback and ordinary schedule questions.
+
+### 19 Dec 2026, Context across Live tasks
+
+Use the Live conversation to interpret references, language changes and corrections. Give the model structured draft, search and selection tools so it does not have to invent a second natural-language command for a keyword parser. Offer earlier messages from the active conversation only on demand, as redacted data. Use exact requested venue times unless setup is requested. Preserve demo sources and all policy checks. Keep independent proposals available for review, but authorize only one identified proposal after a fresh spoken confirmation. Verify edits, unknown recipients, non-first room choice, cancellation, stale approvals, schedule scope and multiple pending actions.
+
 ### 2026-12-19 Live assignment planning
 
 Use the current demo snapshot and the checked goal scheduler. Asking for hours first stalls students who have no estimate. A single starter block also hides any remaining workload. Prefer a revisable estimate with its basis, the verified due time, concrete blocks and any uncovered minutes. Accept a new assignment announcement alone, preserve explicit durations on follow-up, distinguish additions from due order, ask when identity is ambiguous and save only after confirmation.

@@ -106,12 +106,12 @@ describe("request parser", () => {
 });
 
 describe("draft from a request", () => {
-  it("picks the smallest free rooms that fit, with set up time, and item dates from each office", () => {
+  it("picks the smallest free rooms that fit, at the event time, and item dates from each office", () => {
     const r = parseEventRequest(DEMO_PROMPT);
     const { draft } = draftFromRequest(r, SEEDED_APPLICATIONS, SEEDED_DECISIONS, ADVISER);
     const venues = draft.lines.filter((l) => l.kind === "venue");
     assert.equal(venues.length, 3);
-    for (const v of venues) assert.ok(v.kind === "venue" && v.start === "15:00" && v.end === "22:00");
+    for (const v of venues) assert.ok(v.kind === "venue" && v.start === "16:00" && v.end === "22:00");
     const chair = draft.lines.find((l) => l.kind === "item" && l.itemId === "plastic-chair");
     const megaphone = draft.lines.find((l) => l.kind === "item" && l.itemId === "megaphone");
     assert.ok(chair?.kind === "item" && chair.collectDate === "2026-12-31" && chair.returnDate === "2027-01-01");
