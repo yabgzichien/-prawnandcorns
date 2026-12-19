@@ -407,6 +407,10 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 19 Dec 2026, Stabilize the expanded Live dialog measurement
+
+- Updated live-conversation.spec.ts to wait for the 240 ms entrance transform to clear after expanding the call and resizing. Chromium measured 4.55 px of motion in the old assertion. Kept the original 2 px movement limit. The integrated main build, copy check and 770 unit tests passed, 3 skipped, 9 lint warnings. The focused workshop, map and voice booking flow passed. The caption rerun and production timing remain pending.
+
 ### 19 Dec 2026, One-call rehearsal and workshop preview
 
 - In the public Chrome rehearsal, a spoken 3 PM became 3:00 p.m. and the library search offered 09:00. Another run booked the correct alternative but Chat only showed the transcript until hangup. The route tool completed at 210.5 seconds under heavy load. These were isolated demo profiles and synthesized microphone inputs.

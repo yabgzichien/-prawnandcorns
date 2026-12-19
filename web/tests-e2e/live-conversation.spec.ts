@@ -117,6 +117,8 @@ test("mocked audio pipeline streams, mutes, interrupts and returns transcript to
   await expect(dialog.locator(".live-call-avatar")).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 390, height: 844 });
   const captionsBtn = dialog.getByRole("button", { name: "Toggle captions" });
+  // Measure after the expanded dialog finishes its entrance transform.
+  await expect(dialog).toHaveCSS("transform", "none");
   const beforeCaptions = await dialog.getByRole("button", { name: "End call", exact: true }).boundingBox();
   const iconOn = await captionsBtn.locator("svg").innerHTML();
   await expect(captionsBtn).toHaveAttribute("data-captions-state", "on");
