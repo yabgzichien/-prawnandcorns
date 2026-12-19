@@ -47,3 +47,21 @@ test("same-day conflict never becomes a second booking on another day", async ()
   const changed = await roomChange("switch to N204", both, original.id, load, now);
   assert.deepEqual(changed.option, { roomId: "N204", date: "2026-12-20", slot: 0 });
 });
+
+import { repeatsRoomSwap } from "../src/lib/library/live.ts";
+
+test("only a question repeating the same swap can retain its proposal", () => {
+  const summary = "Switch the local demo booking from N201 on 2026-12-20 from 09:00 to 11:00 to N202 at the same time?";
+  const user = "Nothing. Just help me to change the classroom they are from just now to another classroom.";
+  const question = "Right, should I switch from room N201 to N202 tomorrow at 9 AM?";
+  const repeats = (text: string, reply: string) => repeatsRoomSwap(summary, text, reply, new Date("2026-12-19T19:38:00+08:00"));
+  assert.equal(repeats(user, question), true);
+  for (const changed of ["N203", "N201"]) assert.equal(repeats(user, question.replace("N202", changed)), false);
+  for (const changed of ["10 AM", "9 PM", "3 PM"]) assert.equal(repeats(user, question.replace("9 AM", changed)), false);
+  assert.equal(repeats(user, question.replace("tomorrow", "Monday")), false);
+  assert.equal(repeats("What day is today?", question), false);
+  assert.equal(repeats(user, "Should I switch from N202 to N201 tomorrow at 9 AM?"), false);
+  assert.equal(repeats(user, "I have switched from N201 to N202."), false);
+  assert.equal(repeats(user + " Tomorrow afternoon.", question), false);
+  assert.equal(repeats(user + " At 3pm.", question), false);
+});

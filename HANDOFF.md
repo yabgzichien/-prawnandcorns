@@ -412,6 +412,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - Live correctly transcribed a walking route request but the generic agent classified it a second time and returned help. live-protocol now asks for structured origin and destination in show_walking_route. AgentPanel and voiceAction share the map preview. navigation/route validates the supplied places against the directory. The generic agent also honors already recognized walking endpoints.
 - Updated live-protocol and camera-guidance tests and the Live conversation browser scenario for missing stops, the original request, Show steps and a reversed route. The two focused unit suites passed 24 tests after narrowing partial matches. The full unit run passed 803 with 3 skipped. Type checking flagged the place-only preview, so the shared map opener now passes walking details only for a route. The production build passed. The related booking regression expected a fixed November date after PR 56 changed the clock. Check tomorrow in Malaysia instead. Production voice verification pending.
 
+### 2026-12-19 Live room confirmation follow-up
+
+- A production voice replay showed that Gemini can repeat the same swap question without a new tool call. Ask for a fresh proposal and allow one matching clarification turn. A new approval is still required and the app checks availability again. The two browser widths exercise the two model behaviours.
+
+
 ### 2026-12-19 Malaysia clock and December 20 rehearsal
 
 - The fictional academic week starts Monday 14 December 2026. Calendar dates and related records moved forward three weeks together. For 21 to 27 December only ordinary weekly classes recur. The browser clock and Live tools use Malaysia time.
