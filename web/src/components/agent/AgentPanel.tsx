@@ -1989,7 +1989,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const booking = result.booking;
       if (booking) lastVoiceBooking.current = booking;
       return { ok: true, source: "fictional_demo", savedInBrowser: true, minimizedInCorner: false,
-        ...(booking ? { booking } : {}), pendingActions: pendingActions(),
+        ...(booking ? { booking, followUp: "Use run_campus_agent with libraryIntent replace_room for another classroom or another room. Keep this reservation time." } : {}), pendingActions: pendingActions(),
         feedback: action.card.kind === "study-plan" ? summary : "Saved in this browser only. " + summary };
     }
     const current = activeConvRef.current;

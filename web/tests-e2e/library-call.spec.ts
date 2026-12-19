@@ -184,7 +184,7 @@ for (const { width, normal } of [
   await turn("yes", "Yes. Please.", "unclear");
   const original = [{ roomId: "N202", date: "2026-12-20", slot: 0 }];
   expect(await bookings()).toMatchObject(original);
-  expect(await turn("blocked", "I change my I change my mic. Can you help me to make it to N205?")).toMatch(/N205.*unavailable.*N202/);
+  expect(await turn("blocked", "I change my I change my mic. Can you help me to make it to " + (width === 1280 ? "N2O5?" : "N205?"))).toMatch(/N205.*unavailable.*N202/);
   expect(await bookings()).toMatchObject(original);
   expect(await turn("another", "Can you help me to change that classroom to another classroom?")).toMatch(/N202.*N203/);
   const repeat = "Nothing. Just help me to change the classroom they are from just now to another classroom.";

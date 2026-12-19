@@ -16,7 +16,13 @@ export function clockAnswer(request: string, now = new Date()) {
   if (/\bwhat time is (?:it|now)|current time\b/i.test(request)) return "It is " + timeOf(now) + " in Malaysia.";
 }
 
+// Live captions can render a spoken zero as "oh" or O inside a room code.
+function spokenRoomCodes(text: string) {
+  return text.replace(/\b([NSEW])\s*(\d)\s*(?:oh?|0)\s*(\d)\b/gi, (_, wing, floor, door) => wing + floor + "0" + door);
+}
+
 export function isRoomChange(text: string) {
+  text = spokenRoomCodes(text);
   return /\b(change|switch|move|swap|replace|make it|another|different)\b/i.test(text)
     && /\b(classroom|room|booking|reservation|[NSEW]\s*\d{3})\b/i.test(text)
     && !/\b(club|event|workshop|cancel|equipment|chairs|tables)\b/i.test(text);
@@ -24,6 +30,7 @@ export function isRoomChange(text: string) {
 
 export async function roomChange(text: string, bookings: readonly LibraryBooking[], lastId: string | undefined,
   load: (date: string) => Promise<LibraryDay>, now = new Date()) {
+  text = spokenRoomCodes(text);
   const upcoming = bookings.filter(b => checkCancel(b, now).ok && !hasStarted(b.date, b.slot, now));
   const source = text.match(/\b(?:from|change|switch|move|swap|replace)\s+(?:room\s+)?([NSEW]\s*\d{3})\b/i)?.[1].replace(/\s/g, "").toUpperCase();
   const parsed = parseRoomRequest(text, now);

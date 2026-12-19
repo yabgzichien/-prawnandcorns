@@ -44,6 +44,11 @@ test("same-day conflict never becomes a second booking on another day", async ()
   const blocked = await roomChange("switch from N202 to N205", both, original.id, load, now);
   assert.equal(blocked.option, undefined);
   assert.match(blocked.answer, /N205.*remains N202/);
+  for (const code of ["N2O5", "N 2 oh 5"]) {
+    const response = await roomChange("Can you make it to " + code + "?", both, original.id, load, now);
+    assert.equal(response.option, undefined);
+    assert.match(response.answer, /N205.*remains N202/);
+  }
   const changed = await roomChange("switch to N204", both, original.id, load, now);
   assert.deepEqual(changed.option, { roomId: "N204", date: "2026-12-20", slot: 0 });
 });
