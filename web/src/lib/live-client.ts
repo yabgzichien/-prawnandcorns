@@ -40,6 +40,7 @@ export class LiveClient {
   private user = "";
   private assistant = "";
   private interrupted = false;
+  private interruptedOfferId?: string;
   private messages = Promise.resolve();
   private turn = 0;
   private activeOffer?: { roomId?: string; previewing?: boolean; id: string; turn: number; tool: string; summary: string; repeated?: boolean };
@@ -163,6 +164,7 @@ export class LiveClient {
       this.assistant = appendLiveText(this.assistant, content.outputTranscription?.text);
       if (content.interrupted) {
         this.interrupted = true;
+        this.interruptedOfferId = this.offer?.id;
         this.offer = undefined;
         this.clearPlayback();
         this.callbacks.onStatus("listening");
@@ -196,12 +198,16 @@ export class LiveClient {
         const signal = AbortSignal.any([controller.signal, this.abort.signal]);
         const turn = this.turn;
         const offer = this.offer;
+        // An interrupted proposal may be read back, never executed on the first reply.
+        const review = call.name === "confirm_campus_action" && !offer && !this.interrupted &&
+          this.interruptedOfferId !== undefined && this.interruptedOfferId === call.args?.actionId;
+        this.interruptedOfferId = undefined;
         this.offer = undefined;
         try {
           if (call.name === "end_call") {
             this.hangup = { id: call.id, turnComplete: false };
             response = { ok: true, instruction: "Say a short farewell now. The client will disconnect after playback." };
-          } else if (call.name === "confirm_campus_action") {
+          } else if (call.name === "confirm_campus_action" && !review) {
             // Allow late transcription fragments, including corrections, to arrive.
             await new Promise(resolve => setTimeout(resolve, 450));
             if (signal.aborted) continue;
@@ -228,9 +234,12 @@ export class LiveClient {
             const roomId = call.args?.roomId ?? offer?.roomId;
             const args = call.name === "run_campus_agent" || call.name === "find_live_rooms" ? { ...call.args, transcript: this.user.trim() }
               : preview ? { ...call.args, roomId } : call.args;
-            response = await this.callbacks.onTool?.(call.name, args, signal) ?? response;
+            response = review
+              ? await this.callbacks.onTool?.("review_action", { actionId: call.args?.actionId }, signal) ?? response
+              : await this.callbacks.onTool?.(call.name, args, signal) ?? response;
             const pending = (response as { pendingAction?: { actionId: string; summary: string } }).pendingAction;
             if (pending && !signal.aborted && turn === this.turn && !this.interrupted) {
+              if (review) response = { ...response, ok: false, feedback: "Nothing changed. Read this proposal again and ask for fresh confirmation." };
               const bookingRoomId = (response as { bookingRoomId?: string }).bookingRoomId;
               this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary,
                 roomId: bookingRoomId };

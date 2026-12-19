@@ -184,10 +184,11 @@ export function roomDecision(transcript: string, args?: Record<string, unknown>)
   // Restating an intent or asking for different details is not a decision
   // about the specific room the app offered.
   if (/\b(another|different|nothing|instead|not|never|unless|but|if|except|wait|maybe|cancel|no|later|earlier|help me)\b|另一|别的|再换|不要|不确定|如果|但是|换一间|换个/u.test(heard)) return "unclear";
+  if (heard === "yes yes" && words(args.reply) === "yes") return "approve";
   const affirmative = /^(?:yes|yeah) (please|sure)$/;
   const match = heard.match(affirmative);
   if (match && match[1] === words(args.reply).match(affirmative)?.[1]) return "approve";
-  if (/^(?:ya|yeah|yes) (?!sure$|please$|sir$|ok$|okay$|confirm$|thanks$|absolutely$|definitely$|book$)\p{L}+$/u.test(heard)) return "unclear";
+  if (/^(?:ya|yeah|yes) (?!yes$|sure$|please$|sir$|ok$|okay$|confirm$|thanks$|absolutely$|definitely$|book$)\p{L}+$/u.test(heard)) return "unclear";
   if (/^[\p{L}]{1,12}$/u.test(heard) &&
       !/^(yes|yeah|yep|yup|sure|ok|okay|confirm|confirmed|absolutely|definitely|agreed|correct|affirmative|please|boleh|ya|baik|setuju|teruskan|sahkan|好|好的|可以|确定|確認|确认|没问题|是|是的|行|订吧|就这么办|好啊|对|对的|請確認|请确认|네|예|좋아요|はい|sí|oui|ja)$/iu.test(heard)) return "unclear";
   return exact;
@@ -197,6 +198,11 @@ export function roomDecision(transcript: string, args?: Record<string, unknown>)
 // allowing differences in caption spacing, casing and punctuation only.
 export function spokenDecision(transcript: string, args?: Record<string, unknown>) {
   const normalize = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[\s\p{P}]/gu, "");
+  // A repeated lead-in can differ between the caption and the tool quote.
+  // Require the entire unconditional save instruction on both sides.
+  const save = /^(?:yeah|yes)[ ,.!]+(?:there[ ,.!]+)?that works for me[ ,.!]+go ahead and save it[.! ]*$/i;
+  if (transcript.length < 4000 && args?.decision === "approve" && args.cancel !== true && typeof args.reply === "string" &&
+      save.test(transcript.trim()) && save.test(args.reply.trim())) return "approve";
   const heard = normalize(transcript);
   if (!heard || transcript.length >= 4000 || typeof args?.reply !== "string" ||
       normalize(args.reply) !== heard || args.cancel === true) return "unclear";

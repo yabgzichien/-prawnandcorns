@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Recover interrupted Live confirmations and respect spoken booking dates
+
+- In live-client.ts and live-intents.ts, an interrupted proposal can be read back with a fresh question. The first reply cannot execute it. AgentPanel.tsx presents a selected room separately while an unrelated study plan stays pending. live-tasks.ts checks explicit spoken relative dates for category searches. live-protocol.ts accepts narrowly matched save wording and repeated yes.
+- Added tests in live-protocol.test.ts and live-conversation.spec.ts. Reproduced both failures in Chromium using simulated Live frames, including a missing filler in the tool quote and the wrong tool date. Five focused Chromium tests passed after changes. Both Sunday cases passed again against the local production build. Verified two saved study sessions or one Monday room booking without saving the other proposal, and no duplicate booking on replay.
+- npm test including copy checks passed 823 with 3 skips. TypeScript passed. Lint reported nine warnings and no errors. The sandbox port failure persisted in the build cache. npm run build passed with a fresh cache and existing xr-overlay warnings. Evidence is in Competition/voice-evidence/confirmation-production. No full browser suite, physical microphone, real Gemini session, device or deployment check.
+
 ### 19 Dec 2026, Resolve calendar and room preview conflicts against 66fa7a8
 
 - AgentPanel.tsx keeps the room replacement follow-up and the saved calendar state. RoomsCard.tsx offers the 360 preview alongside the overlap warning.
