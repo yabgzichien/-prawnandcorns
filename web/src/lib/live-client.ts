@@ -164,7 +164,7 @@ export class LiveClient {
       this.assistant = appendLiveText(this.assistant, content.outputTranscription?.text);
       if (content.interrupted) {
         this.interrupted = true;
-        this.reviewableOfferId = this.offer?.id;
+        if (this.offer) this.reviewableOfferId = this.offer.id;
         this.offer = undefined;
         this.clearPlayback();
         this.callbacks.onStatus("listening");
@@ -204,7 +204,8 @@ export class LiveClient {
         // The clock is a read-only helper Gemini may call during confirmation.
         // Leave the original turn, id, interruption and cancellation checks intact.
         if (call.name !== "get_malaysia_clock") {
-          this.reviewableOfferId = undefined;
+          // A context lookup can interrupt consent. Keep only a readback reference.
+          this.reviewableOfferId = call.name === "confirm_campus_action" ? undefined : offer?.id ?? this.reviewableOfferId;
           this.offer = undefined;
         }
         try {
@@ -221,7 +222,7 @@ export class LiveClient {
             const decision = matches ? decide(this.user, call.args) : "unclear";
             if (!offer || offer.turn !== turn || this.turn !== turn ||
               this.interrupted || this.offer || this.cancelledTools.has(offer.tool)) {
-              response = { ok: false, error: "This proposal is no longer active. Nothing changed." };
+              response = { ok: false, error: "Nothing changed. Check conversation_context and review the pending action before asking again. This is not an availability result." };
             } else if (decision === "decline") {
               this.callbacks.onDiscard?.(offer.id);
               response = { ok: false, feedback: "Cancelled. Nothing changed." };
@@ -248,6 +249,7 @@ export class LiveClient {
             if (pending && !signal.aborted && turn === this.turn && !this.interrupted) {
               if (review) response = { ...response, ok: false, feedback: "Nothing changed. Read this proposal again and ask for fresh confirmation." };
               const bookingRoomId = (response as { bookingRoomId?: string }).bookingRoomId;
+              this.reviewableOfferId = undefined;
               this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary,
                 roomId: bookingRoomId };
             } else if (hasSilentTour && offer?.roomId && offer.turn === turn && this.turn === turn &&
@@ -285,8 +287,6 @@ export class LiveClient {
       // the identifier for a fresh readback, never a live authorization.
       this.reviewableOfferId = pending.id;
       this.offer = undefined;
-    } else if (!pending && !this.interrupted) {
-      this.reviewableOfferId = undefined;
     }
     if (this.user.trim() && this.assistant.trim()) this.callbacks.onTurn({ user: this.user.trim(), assistant: this.assistant.trim(), interrupted: this.interrupted });
     this.user = "";

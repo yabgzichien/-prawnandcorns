@@ -407,6 +407,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Live rehearsal context
+
+- live-assignment.ts, live-protocol.ts, live-intents.ts and AgentPanel.tsx route conversational scheduling to verified demo deadlines and estimates. Return saved times and reuse the first upcoming session for linked room and party replies. Live interruptions keep partial text without a text retry. live-client.ts preserves readback across chatter and context reads. Require fresh consent.
+- Updated docs/ux/DECISIONS.md, live-assignment.test.ts and live-conversation.spec.ts. npm test passed 829 with 3 skipped. TypeScript passed. ESLint had 9 warnings, zero errors. Six targeted mocked Chromium tests passed, including party-only lookup, interrupted readback and evening revision. Fixed browser clock produced DailyBriefing hydration warnings and Next warned about xr-overlay CSS. No real audio, remote model, mobile, full browser suite, production build or release checked.
+- Includes live-tasks.ts and live-protocol.test.ts for fixed starts, conflict reporting and confirmation of revised evening proposals. Applied the Live changes to main without map edits.
+
+
 ### 20 Dec 2026, Personal chat attachments
 
 - Reproduced the photo popup at (0, 0) after leaving a group. AttachmentMenu now measures the mounted composer on open. AgentPanel supports one pending file in personal or temporary chat. History types and helpers retain document metadata, not the uploaded document.

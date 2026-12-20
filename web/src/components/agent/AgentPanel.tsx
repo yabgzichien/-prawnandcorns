@@ -1817,11 +1817,15 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat, creatingGroup]);
 
+  const awaitingStudyParty = useRef(false);
+  const savedStudyId = useRef<string | undefined>(undefined);
   const assignmentTurn = useRef<AssignmentTurn | undefined>(undefined);
   const resetVoiceArtifacts = useCallback(() => {
     dismissTour();
     voiceActions.current = new Map();
     liveTasks.current = new LiveTasks();
+    awaitingStudyParty.current = false;
+    savedStudyId.current = undefined;
     assignmentTurn.current = undefined;
     lastVoiceBooking.current = undefined;
     voiceSaved.current = new Map();
@@ -2029,9 +2033,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       if (action.card.kind !== "rooms") {
         voiceSaved.current.set(action.card, { status: "saved", summary, savedId: result.id, at: new Date().toISOString() });
       }
+      const studyTimes = action.card.kind === "study-plan" ? action.card.proposal.sessions.map(({ start, end }) => ({ start, end })) : undefined;
+      if (action.card.kind === "study-plan") savedStudyId.current = action.card.proposal.sessions[0]?.taskId;
       const booking = result.booking;
       if (booking) lastVoiceBooking.current = booking;
-      return { ok: true, source: "fictional_demo", savedInBrowser: true, minimizedInCorner: ["rooms", "bookings", "study-plan", "goal-plan", "plan-entry", "event-fit", "updates", "what-if"].includes(action.card.kind),
+      return { ok: true, source: "fictional_demo", savedInBrowser: true, studyTimes, minimizedInCorner: ["rooms", "bookings", "study-plan", "goal-plan", "plan-entry", "event-fit", "updates", "what-if"].includes(action.card.kind),
         ...(booking ? { booking, followUp: "Use run_campus_agent with libraryIntent replace_room for another classroom or another room. Keep this reservation time." } : {}), pendingActions: pendingActions(),
         feedback: action.card.kind === "study-plan" ? summary : "Saved in this browser only. " + summary };
     }
@@ -2048,6 +2054,27 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
     const replace = typeof args.replace === "string" ? args.replace : undefined;
     if (args.replace !== undefined && (!replace || !queue.has(replace))) return { ok: false, error: "Review pending actions before editing." };
+    const speech = typeof args.transcript === "string" ? args.transcript : "";
+    if (savedStudyId.current && (name === "find_live_rooms" || name === "run_campus_agent")) {
+      const study = ctxRef.current.studySessions
+        .filter(s => s.taskId === savedStudyId.current && Date.parse(s.start) >= Date.now())
+        .sort((a, b) => a.start.localeCompare(b.start))[0];
+      const partyReply = awaitingStudyParty.current && /^(?:(?:yeah|yes|for|just|around)[ ,]+)*(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)(?: (?:people|persons|of us|pax))?[.,! ]*$/i.test(speech);
+      awaitingStudyParty.current = false;
+      const linked = /\b(assignment|slides?|homework|that session|same time|study session)\b/i.test(speech) &&
+        /\b(room|library)\b/i.test(speech) && !/\b(today|tomorrow|tonight|instead|different|another|\w+day|at \d|\d+:\d+|\d+ ?[ap]\.?m)\b/i.test(speech);
+      if (study && (linked || partyReply) && args.libraryIntent !== "replace_room") {
+        const date = study.start.slice(0, 10);
+        const start = study.start.slice(11, 16);
+        const people = parseRoomRequest(partyReply ? "for " + speech : speech).people ?? args.people;
+        if (people == null) {
+          awaitingStudyParty.current = true;
+          return { date, start, answer: "Use this study time. Ask only how many people need the room." };
+        }
+        name = "find_live_rooms";
+        args = { ...args, people, date, starts: [start] };
+      }
+    }
     if (name !== "run_campus_agent") {
       const supplied = (email: string) => [...utterances, ...history.filter(m => m.role === "user").map(m => m.text)]
         .some(t => t.toLowerCase().match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g)?.includes(email.toLowerCase()));
@@ -2059,6 +2086,12 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       if (signal?.aborted || queue !== voiceActions.current) return { ok: false, error: "Cancelled." };
       if (!task.card) return { source: "fictional_demo", ...task.response };
       const applied = applyVoiceResult({ text: "", cards: [task.card], tools: [] }, task, replace);
+      if (name === "find_live_rooms" && Array.isArray(task.response.availableRooms)) {
+        const availableRooms = task.response.availableRooms.map(option => ({
+          ...option, conflict: roomConflicts(option.date, option.slot, currentCalendar.current) || null,
+        }));
+        return { ...applied, ...task.response, availableRooms };
+      }
       return { ...applied, ...task.response };
     }
     const supplied = typeof args?.request === "string" ? args.request.trim() : "";
@@ -2176,7 +2209,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const tools = isLast ? [...turnArt.tools, ...leftover.tools] : turnArt.tools;
       const createdAt = new Date().toISOString();
       messages.push({ id: ++idRef.current, role: "user", text: turn.user, createdAt });
-      messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools, cards, cardStates: resolutions(cards), done: true, status: turn.interrupted ? "stopped" : "complete", mode: "gemini", model: "Gemini Live" });
+      messages.push({ id: ++idRef.current, role: "agent", text: turn.assistant, createdAt, plan: [], step: -1, tools, cards, cardStates: resolutions(cards), done: true, status: "complete", mode: "gemini", model: "Gemini Live" });
       if (!turn.interrupted) memory = updateMemoryFromTurn(memory, { userText: turn.user, assistantText: turn.assistant, toolFree: !tools.length && !cards.length, cards, scheduleStamp: currentScheduleStamp, assignments: ctxRef.current.assignments });
     }
     commitConversation({ ...current, messages, memory, updatedAt: new Date().toISOString(), title: current.titleSource === "auto" && !current.messages.length && !current.branchedFromId && turns[0] ? generateConversationTitle(turns[0].user) : current.title }, true);

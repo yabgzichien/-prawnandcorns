@@ -1245,3 +1245,7 @@ The dedicated phone column hid the conversation and duplicated workspace layout.
 A full red list crowded out the week just after saving a plan. A count alone would hide the task. Show one compact row with the assignment title and open its details directly. If several items are overdue, show the true count and let the student expand all items. Check keyboard access, long titles, phone widths and the empty state.
 
 Record the demo student's four completed exercises in the fictional source so the calendar, Moodle demo and Live agree. Keep the original deadlines, the unfinished vocabulary quiz and the upcoming presentation. Do not modify browser submissions or hide later missed deadlines.
+
+### 20 Dec 2026, Live rehearsal follow-ups
+
+Use the verified Moodle estimate for conversational scheduling and return saved study times for room lookup. Prefer re-reading an interrupted offer over restarting the search. Require new consent after readback. Check a spoken revision, background chatter, fixed slots and replay. Ordinary voice interruptions should leave the transcript without a text generation failure.
