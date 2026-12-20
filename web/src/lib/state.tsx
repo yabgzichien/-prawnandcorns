@@ -7,7 +7,7 @@ import { classBlocksFrom, sanitizeDemoStudySessions, tasksWithGoals } from "./pl
 import { extraHardBlocks } from "./intelligence";
 import { applyFixes } from "./updates/apply";
 import { isMyIso, type Fix, type PersonalEvent, type Reminder } from "./updates/types";
-import { checkBooking, checkCancel, bookingId, sanitizeBookings, sanitizeCancelledBookings, SLOTS, type CancelledLibraryBooking, type LibraryBooking } from "./library/policy";
+import { checkBooking, checkCancel, bookingId, sanitizeBookings, sanitizeCancelledBookings, SLOTS, slotWindow, type CancelledLibraryBooking, type LibraryBooking } from "./library/policy";
 import { tryUndoLibraryBooking } from "./library/bookings";
 import { LIBRARY_ROOM_BY_ID } from "./library/rooms";
 import { checkLeave, nextSlipId, sanitizeSlips, slipFrom, MAX_SAVED_SLIPS, type LeaveDraft, type LeaveSlip } from "./leave";
@@ -200,7 +200,7 @@ type Ctx = State & {
   /** Removes one saved study session, saves in this browser first, and offers an Undo. Like deleteEntry, it says so in a toast if the save fails. */
   removeStudySession: (id: string) => void;
   /** Books a library room for the student, if the rules allow. Saved in this browser only, with an Undo. */
-  bookLibraryRoom: (roomId: string, date: string, slot: number, people?: number, replace?: LibraryBooking) => { ok: true; booking: LibraryBooking } | { ok: false; error: string };
+  bookLibraryRoom: (roomId: string, date: string, slot: number, people?: number, replace?: LibraryBooking, studySessionId?: string) => { ok: true; booking: LibraryBooking } | { ok: false; error: string };
   /** Cancels a booking, if it is not more than 15 minutes into its slot. */
   cancelLibraryBooking: (id: string) => { ok: true } | { ok: false; error: string };
   /** Saves a help desk ticket the student has reviewed and submitted. Nothing is sent to a real help desk. */
@@ -378,7 +378,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "plan", plan, lastApply: { id: applyId, before, ackIds: [], summary } });
       showToast(summary, () => { undoApply(applyId); });
     },
-    bookLibraryRoom: (roomId, date, slot, people, replace) => {
+    bookLibraryRoom: (roomId, date, slot, people, replace, studySessionId) => {
       if (!state.hydrated) return { ok: false, error: "Demo is still loading. Please try again." };
       const now = new Date();
       const previous = state.bookings.find(b => b.id === replace?.id);
@@ -397,6 +397,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const check = checkBooking({ roomId, date, slot, people }, others, now);
       if (!check.ok) return check;
       const booking: LibraryBooking = { id: bookingId(roomId, date, slot), roomId, date, slot, ...(people !== undefined ? { people } : {}), bookedAt: now.toISOString() };
+      const linked = studySessionId ?? previous?.studySessionId;
+      const times = slotWindow(date, slot);
+      if (linked && state.studySessions.some(s => s.id === linked && s.start === times.start && s.end === times.end)) {
+        booking.studySessionId = linked;
+      }
       const next = [...others, booking];
       const nextCancelled = state.cancelledBookings.filter((b) => b.id !== booking.id);
       if (!persistDemoSnapshot(() => localStorage, KEY, persistedOf(state, { bookings: next, cancelledBookings: nextCancelled }))) {

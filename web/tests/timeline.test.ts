@@ -3,6 +3,8 @@ import test from "node:test";
 import { ASSIGNMENTS, CLASSES } from "../src/lib/data/academics.ts";
 import { FINANCE } from "../src/lib/data/life.ts";
 import { buildTimeline, groupTimeline, isPast, timeText, type TimelineInput } from "../src/lib/calendar/timeline.ts";
+import { sanitizeBookings } from "../src/lib/library/policy.ts";
+import { roomConflicts } from "../src/lib/library/overlap.ts";
 import { DEMO_NOW } from "../src/lib/time.ts";
 
 const base: TimelineInput = { classes: CLASSES, assignments: ASSIGNMENTS, submitted: [], dues: FINANCE.dues, currency: FINANCE.currency };
@@ -151,6 +153,24 @@ test("only overlapping scheduled time is marked, not due times or cancelled clas
   assert.ok(!marked.has("saved:entry:after"));
   assert.ok(!marked.has("todo:due"));
   assert.ok(!marked.has("class:c2"));
+});
+
+test("a saved study venue is linked only to its own exact session", () => {
+  const date = "2026-12-20";
+  const study = {id: "slides", taskId: "a5", title: "Slides", start: date + "T17:00:00+08:00", end: date + "T19:00:00+08:00"};
+  const bookings = sanitizeBookings([{roomId:"N201", date, slot:4, studySessionId:study.id}]);
+  const items = itemsOnDate(buildTimeline({...base, studySessions:[study], bookings}), date);
+  assert.equal(overlappingScheduledIds(items).size, 0);
+  assert.equal(roomConflicts(date, 4, items, study.id), "");
+  assert.match(roomConflicts(date, 4, items, "other"), /Slides/);
+  const moved = itemsOnDate(buildTimeline({...base, studySessions:[{...study, start:date + "T17:30:00+08:00"}], bookings}), date);
+  assert.equal(overlappingScheduledIds(moved).size, 2);
+  assert.match(roomConflicts(date, 4, moved, study.id), /Slides/);
+  const extra = itemsOnDate(buildTimeline({...base, studySessions:[study], bookings, personalEvents:[
+    {id:"meet", title:"Meeting", start: study.start, end: study.end}
+  ]}), date);
+  assert.equal(overlappingScheduledIds(extra).size, 3);
+  assert.equal(roomConflicts(date, 4, extra, study.id), "Meeting (17:00 to 19:00)");
 });
 
 test("a to-do due during class gets a warning, but one due at its end does not", () => {

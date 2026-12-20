@@ -10,9 +10,10 @@ export function overlapWith(date: string, slot: number, busy: readonly BusyBlock
 }
 
 /** Use the same dated, time-bounded items the student sees on the dashboard. */
-export function roomConflicts(date: string, slot: number, items: readonly import("../calendar/timeline.ts").TimelineItem[]): string {
+export function roomConflicts(date: string, slot: number, items: readonly import("../calendar/timeline.ts").TimelineItem[], studySessionId?: string): string {
   const window = slotWindow(date, slot);
   const matches = items.filter(i => i.state !== "cancelled" && !i.allDay && i.end &&
+    !(studySessionId && i.sessionId === studySessionId && i.start === window.start && i.end === window.end) &&
     !i.id.startsWith("saved:booking:") && Date.parse(i.start) < Date.parse(window.end) && Date.parse(window.start) < Date.parse(i.end));
   return matches.map(i => i.title + " (" + i.start.slice(11, 16) + " to " + i.end!.slice(11, 16) + ")").join(", ");
 }

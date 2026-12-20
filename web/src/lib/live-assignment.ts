@@ -1,13 +1,14 @@
 import type { AgentContext } from "./agent.ts";
-import type { Assignment } from "./data/academics.ts";
-import { dateLabel } from "./events/checks.ts";
-import { planGoal } from "./goals/plan.ts";
+import { DEMO_STUDY_SLOT, type Assignment } from "./data/academics.ts";
+import { dateLabel, toMinutes } from "./events/checks.ts";
+import { ymd } from "./library/policy.ts";
+import { freeIntervalsOn, planGoal } from "./goals/plan.ts";
 import { DEFAULT_PREFERENCES, GOAL_LIMITS } from "./goals/types.ts";
 import { asMalaysiaIso, validateStudySessions, type StudyProposal } from "./planning.ts";
 import { classBlocksFrom, tasksFrom } from "./planning-demo.ts";
 import { assignmentBusyBlocks } from "./sync/assignment-plan.ts";
 
-export type AssignmentTurn = { id?: string; minutes?: number };
+export type AssignmentTurn = { id?: string; minutes?: number; offeredSlot?: boolean };
 type Reply = { answer: string; context?: AssignmentTurn; proposal?: StudyProposal };
 
 function duration(text: string) {
@@ -32,6 +33,30 @@ function estimate(a: Assignment) {
 
 const when = (iso: string) => dateLabel(iso.slice(0, 10)) + " " + iso.slice(11, 16);
 
+/** A deadline lookup may offer a checked study block. It never writes to the calendar. */
+export function nextStudyOffer(ctx: AgentContext, now = new Date()): Reply | undefined {
+  const { taskId, date, start, end } = DEMO_STUDY_SLOT;
+  if (ymd(+now) !== date || ctx.campus?.failed.some(f => f.system === "moodle" || f.system === "ac")) return;
+  const assignments = ctx.campus?.data.assignments ?? ctx.assignments ?? [];
+  const [task] = assignments.filter(a => !ctx.submitted.includes(a.id) && ["todo", "progress"].includes(a.status) && Date.parse(a.due) > +now)
+    .sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
+  const thisWeek = ctx.campus?.data.classes ?? ctx.timetable?.classes;
+  if (!thisWeek || task?.id !== taskId || ctx.studySessions.some(s => s.taskId === taskId && Date.parse(s.end) > +now)) return;
+  const preferences = ctx.preferences ?? DEFAULT_PREFERENCES;
+  const minutes = toMinutes(end) - toMinutes(start);
+  if (minutes < preferences.blockMinutes.min || minutes > preferences.blockMinutes.max) return;
+  const sources = { assignments, thisWeek, preferences, submitted: ctx.submitted, studySessions: ctx.studySessions,
+    personalEvents: ctx.personalEvents ?? ctx.campus?.plan?.personalEvents ?? [], bookings: ctx.library?.bookings ?? [] };
+  if (!freeIntervalsOn(date, preferences, sources, toMinutes(start), toMinutes(end)).some(([a, b]) => b - a >= minutes)) return;
+  const session = { id: taskId + "-" + date + "-" + start.replace(":", ""), taskId, title: task.title,
+    start: date + "T" + start + ":00+08:00", end: date + "T" + end + ":00+08:00" };
+  if (+now >= Date.parse(session.start) || Date.parse(session.end) > Date.parse(task.due) - preferences.bufferHours * 3600000) return;
+  const blocked = assignmentBusyBlocks(sources);
+  if (validateStudySessions([session], tasksFrom(assignments, ctx.submitted), [...classBlocksFrom(thisWeek), ...blocked], ctx.studySessions, asMalaysiaIso(+now)).length) return;
+  const answer = task.title + " is due " + when(task.due) + ". Save study time today from " + start + " to " + end + "?";
+  return { answer, context: { id: taskId, offeredSlot: true }, proposal: { sessions: [session], blocked, assumptions: [], skipped: [] } };
+}
+
 export function liveAssignment(words: string, ctx: AgentContext, prior?: AssignmentTurn, now = new Date()): Reply | undefined {
   const t = words.toLowerCase().trim();
   const minutes = duration(t);
@@ -45,12 +70,22 @@ export function liveAssignment(words: string, ctx: AgentContext, prior?: Assignm
   const named = byTitle.length ? byTitle : byCourse.length ? byCourse : byKeyword;
   const fresh = /\b(new|latest|recent|just got|just received|posted|released|added)\b/.test(t);
   const assignment = /\b(assignment|homework|coursework|worksheet|essay|moodle task)\b/.test(t);
-  const planning = /\b(plan|schedule|arrange|allocate|carve out|fit|estimate|set aside|block|make time|find|when (can|should) i|work on)\b/.test(t);
+  const planning = /\b(plan|schedule|arrange|allocate|carve out|fit|estimate|set aside|block|book time|make time|find|when (can|should) i|work on)\b/.test(t);
   const start = (assignment || named.length) && (planning || (fresh && !/^(what|which|when|show|list|is|do)\b/.test(t)));
   const follow = prior && (named.length || /estimate|not sure|don't know|no idea|you decide|you choose|work on it|plan it|how long/.test(t) || (minutes !== undefined && !/book|room|meeting|remind/.test(t)));
   if (!start && !follow) return;
   if (/\b(?:do not|don.t|never) (?:plan|schedule|book)|\b(?:remind me|email my|(?:book|reserve|find)\b.*\broom)\b/.test(t)) return;
   if (ctx.campus?.failed.some(f => f.system === "moodle")) return { answer: "Moodle sync failed. I can't verify the latest deadline yet." };
+  const requestedSlot = /\b(?:5(?::00)?\s*(?:p\.?m\.?)?|five(?: pm)?|17:00)\s*(?:to|until|-)\s*(?:7(?::00)?\s*p\.?m|seven pm|19:00)\b/.test(t);
+  if (requestedSlot && /\btoday\b/.test(t) && ymd(+now) === DEMO_STUDY_SLOT.date &&
+      (named.some(a => a.id === DEMO_STUDY_SLOT.taskId) || (!named.length && assignment))) {
+    return nextStudyOffer(ctx, now) ?? { answer: "I can't confirm that study block. Check your schedule or ask for another time. Nothing changed." };
+  }
+  if (prior?.offeredSlot && (!named.length || named.some(a => a.id === prior.id)) &&
+      !fresh && (minutes === undefined || minutes === 120) && !/tomorrow|another|different|instead|earlier|later|morning|estimate|how long|at \d/i.test(t)) {
+    const offer = nextStudyOffer(ctx, now);
+    if (offer) return offer;
+  }
   const explicit = minutes ?? (follow && !fresh ? prior?.minutes : undefined);
   const open = assignments.filter(a => !ctx.submitted.includes(a.id) && ["todo", "progress"].includes(a.status) && Date.parse(a.due) > now.getTime());
   const added = new Set(ctx.campus?.changes.filter(c => c.type === "added" && c.system === "moodle" && c.itemKind === "deadline").map(c => c.itemId.replace(/^moodle:deadline:/, "")));
