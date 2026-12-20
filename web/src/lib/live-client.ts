@@ -90,10 +90,25 @@ export class LiveClient {
       this.input = context.createMediaStreamSource(stream);
       this.input.connect(node);
       node.connect(context.destination);
+      // Building the 3D scene can block the main thread while the audio worklet
+      // keeps capturing. Give a burst of queued frames time to drain in order.
+      const highWater = 256_000;
+      const drainMs = 500;
+      let congestedSince: number | undefined;
       node.port.onmessage = event => {
         if (!this.ready || this.muted || this.stopped || !(event.data instanceof Float32Array)) return;
         this.micLevel = liveAudioLevel(event.data);
-        if ((this.socket?.bufferedAmount ?? 0) > 256_000) { this.finish("error", "Connection too slow for live audio. Please start a new call."); return; }
+        const queued = this.socket?.bufferedAmount ?? 0;
+        if (queued <= highWater) {
+          congestedSince = undefined;
+        } else {
+          const now = performance.now();
+          congestedSince ??= now;
+          if (queued > 4 * highWater || now - congestedSince >= drainMs) {
+            this.finish("error", "Connection too slow for live audio. Please start a new call.");
+            return;
+          }
+        }
         this.send({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encode(pcm16(event.data)) } } });
       };
       const url = LIVE_SOCKET_ENDPOINT + "?access_token=" + encodeURIComponent(token);
