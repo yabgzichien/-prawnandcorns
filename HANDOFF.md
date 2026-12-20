@@ -407,6 +407,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Offer Alex the Sunday study window and link the room
+
+- academics.ts defines the fictional 17:00 to 19:00 study window. live-assignment.ts checks the current deadline, free intervals, study preferences, current Malaysia time, reservations and prior sessions. AgentPanel.tsx, live-client.ts and live-protocol.ts offer the next assignment and its checked slot in one turn and keep confirmation separate.
+- voiceAction.ts, library/overlap.ts, library/policy.ts, state.tsx and calendar/timeline.ts associate the selected study venue with the exact saved session. The calendar used to mark the linked pair as a conflict. Other meetings, partial overlaps and Monday's ENG1101 conflict still warn. No changes to personal calendars or preloaded bookings.
+- live-assignment.test.ts, timeline.test.ts and live-conversation.spec.ts exercise the 11 AM demo, unavailable slots, approval, linked room, preview, directions, 3D, mute and persistence. Passed copy, 834 TypeScript tests (3 skipped), 28 JavaScript tests, lint (8 warnings), type checking and production build. All 13 selected desktop Chromium cases passed with simulated Live events. No new Gemini audio, physical microphone, Safari or mobile tests.
+
+
 ### 20 Dec 2026, Keep Live connected during short 3D audio bursts
 
 - live-client.ts allows a transient socket queue to drain for up to 500 ms after rendering stalls. An excessive queue or sustained congestion still ends audio. No change to confirmation rules, microphone settings or the map.

@@ -53,7 +53,7 @@ export function walkingPreview(origin: WalkDestination, destination: WalkDestina
   return { to, walk: { to, from: origin.code }, feedback: mode + " from " + start + " to " + destination.label + ", " + Math.round(preview.route.metres) + " m." };
 }
 
-export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof useAgentSources>, actionId: string, calendar: () => TimelineItem[], choice?: { bookingId?: string; selected?: RoomOption }): VoiceAction | null {
+export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof useAgentSources>, actionId: string, calendar: () => TimelineItem[], choice?: { bookingId?: string; selected?: RoomOption; studySessionId?: string }): VoiceAction | null {
   switch (card.kind) {
     case "bookings": {
       const item = card.result.items.find(item => item.canCancel && item.id === choice?.bookingId);
@@ -72,12 +72,12 @@ export function prepareVoiceAction(card: AgentCard, context: ReturnType<typeof u
       const day = new Date(date + "T12:00:00+08:00");
       const detail = roomId + " on " + dayShort(day) + ", " + dateShort(day) + " from " + when.start + " to " + when.end;
       const warning = card.alternatives ? card.summary + ". Alternative: " : "";
-      const conflict = roomConflicts(date, slot, calendar());
+      const conflict = roomConflicts(date, slot, calendar(), choice?.studySessionId);
       const caution = conflict ? ". Overlaps " + conflict + ". Book anyway?" : "";
       return { card, booking: option, summary: warning + "Book demo library room " + detail + caution, execute: async ({ app, signal }) => {
         const result = await bookAvailableRoom(option, (...args) => {
-          if (roomConflicts(date, slot, calendar()) !== conflict) return { ok: false, error: scheduleChanged };
-          return app().bookLibraryRoom(...args);
+          if (roomConflicts(date, slot, calendar(), choice?.studySessionId) !== conflict) return { ok: false, error: scheduleChanged };
+          return app().bookLibraryRoom(...args, undefined, choice?.studySessionId);
         }, signal);
         return result.ok ? { ...result, summary: "Booked demo room " + detail + "." } : result;
       } };

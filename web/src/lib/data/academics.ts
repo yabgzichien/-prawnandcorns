@@ -130,6 +130,9 @@ export type Assignment = {
   publishedAt?: string;
 };
 
+// An optional study window in Alex's fictional schedule. Never pre-saved.
+export const DEMO_STUDY_SLOT = { taskId: "a5", date: "2026-12-20", start: "17:00", end: "19:00" } as const;
+
 const seededAssignments: (Assignment & { demoSubmittedAt?: string })[] = [
   { id: "a0", courseId: "eng1101", title: "Vocabulary Quiz 4", due: "2026-12-13T23:59:00+08:00", weight: 2, type: "Quiz", status: "overdue", note: "Late attempts open until Wed 16 Dec" },
   { id: "a1", demoSubmittedAt: "2026-12-14T21:00:00+08:00", courseId: "cst1101", title: "Lab 6: Loops & Arrays", due: "2026-12-14T23:59:00+08:00", weight: 3, type: "Submission", status: "todo" },

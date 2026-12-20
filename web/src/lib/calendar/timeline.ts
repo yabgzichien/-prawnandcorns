@@ -43,6 +43,8 @@ export type TimelineItem = {
   edit?: { kind: EntryKind; id: string };
   /** Set only for a study session the student saved, so its detail card can offer Remove. It is not editable here. */
   sessionId?: string;
+  /** Only a room explicitly booked for this study session. */
+  studySessionId?: string;
   /** A to-do the student ticked off. */
   done?: boolean;
 };
@@ -159,7 +161,7 @@ function savedItems(input: Pick<TimelineInput, "studySessions" | "reminders" | "
     const room = LIBRARY_ROOM_BY_ID[b.roomId];
     if (!room || !SLOTS[b.slot]) continue;
     const w = slotWindow(b.date, b.slot);
-    out.push({ id: `saved:booking:${b.id}`, kind: "saved", label: "Library booking", title: room.name, location: room.id, detail: `A3 ${whereIs(room)}`, start: w.start, end: w.end, allDay: false, date: b.date, href: "/hub?section=library", tone: "green", saved: true });
+    out.push({ id: `saved:booking:${b.id}`, kind: "saved", studySessionId: b.studySessionId, label: "Library booking", title: room.name, location: room.id, detail: `A3 ${whereIs(room)}`, start: w.start, end: w.end, allDay: false, date: b.date, href: "/hub?section=library", tone: "green", saved: true });
   }
   return out;
 }
@@ -327,6 +329,9 @@ export function overlappingScheduledIds(items: readonly TimelineItem[]): Set<str
     const first = span(blocks[a]);
     for (let b = a + 1; b < blocks.length; b++) {
       if (blocks[a].date !== blocks[b].date) continue;
+      const x = blocks[a], y = blocks[b];
+      if (x.start === y.start && x.end === y.end &&
+          ((x.studySessionId && x.studySessionId === y.sessionId) || (y.studySessionId && y.studySessionId === x.sessionId))) continue;
       const second = span(blocks[b]);
       if (first.startMin < second.endMin && second.startMin < first.endMin) {
         ids.add(blocks[a].id);

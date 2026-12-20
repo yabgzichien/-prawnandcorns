@@ -72,7 +72,7 @@ import { buildProactiveChat, parseDelivered, PROACTIVE_CHAT_KEY } from "@/lib/sy
 import { readHabits } from "@/lib/habits";
 import { dismissAction, parseDismissed, PROACTIVE_DISMISSED_KEY } from "@/lib/sync/proactive-engine";
 import type { Notification } from "@/lib/notifications";
-import { liveAssignment, type AssignmentTurn } from "@/lib/live-assignment";
+import { liveAssignment, nextStudyOffer, type AssignmentTurn } from "@/lib/live-assignment";
 import { DEMO_NOW } from "@/lib/time";
 import { getTriggeredEvents } from "@/lib/world/storage";
 import { controlVoiceScreen } from "./voiceScreen";
@@ -1818,6 +1818,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat, creatingGroup]);
 
   const awaitingStudyParty = useRef(false);
+  const roomStudyId = useRef<string | undefined>(undefined);
   const savedStudyId = useRef<string | undefined>(undefined);
   const assignmentTurn = useRef<AssignmentTurn | undefined>(undefined);
   const resetVoiceArtifacts = useCallback(() => {
@@ -1825,6 +1826,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     voiceActions.current = new Map();
     liveTasks.current = new LiveTasks();
     awaitingStudyParty.current = false;
+    roomStudyId.current = undefined;
     savedStudyId.current = undefined;
     assignmentTurn.current = undefined;
     lastVoiceBooking.current = undefined;
@@ -1962,7 +1964,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const proposals = actionCards.flatMap(card => {
       const actionId = card.kind === "rooms" || card.kind === "study-plan"
         ? liveTasks.current.nextReference("action") : crypto.randomUUID();
-      const action = prepareVoiceAction(card, voiceSources, actionId, () => currentCalendar.current, choice);
+      const action = prepareVoiceAction(card, voiceSources, actionId, () => currentCalendar.current,
+        choice?.selected ? { ...choice, studySessionId: roomStudyId.current } : choice);
       if (!action) return [];
       if (action.card.kind === "study-plan" && studySummary) action.summary = studySummary;
       voiceActions.current.set(actionId, action);
@@ -2055,6 +2058,22 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const replace = typeof args.replace === "string" ? args.replace : undefined;
     if (args.replace !== undefined && (!replace || !queue.has(replace))) return { ok: false, error: "Review pending actions before editing." };
     const speech = typeof args.transcript === "string" ? args.transcript : "";
+    if (name === "get_demo_assignments") {
+      const ctx = ctxRef.current;
+      const data = readVoiceCampusTool(name, ctx);
+      const question = utterances.at(-1) ?? "";
+      const upcoming = args.offerStudy === true || /assignments?|homework|what.{0,12}due|deadlines?|slides|作业|作業/i.test(question);
+      if (!upcoming || /overdue|submitted|only|just the date|don't|do not|vocabulary|quiz|逾期|已交|只要/i.test(question)) return data;
+      const previous = [...queue].find(([, item]) => item.card.kind === "study-plan" && assignmentTurn.current?.offeredSlot);
+      if (queue.size && !previous) return data;
+      const offer = nextStudyOffer(ctx);
+      if (!offer?.proposal) return data;
+      assignmentTurn.current = offer.context;
+      const applied = applyVoiceResult({ text: offer.answer, cards: [{ kind: "study-plan", proposal: offer.proposal }], tools: [] },
+        undefined, previous?.[0], offer.answer);
+      return { ...data, ...applied, instruction: "Read the due date and ask the returned question in one short turn. Use AM or PM. This is study time, not a room. Nothing has been saved." };
+    }
+    if (name === "find_live_rooms") roomStudyId.current = undefined;
     if (savedStudyId.current && (name === "find_live_rooms" || name === "run_campus_agent")) {
       const study = ctxRef.current.studySessions
         .filter(s => s.taskId === savedStudyId.current && Date.parse(s.start) >= Date.now())
@@ -2063,6 +2082,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       awaitingStudyParty.current = false;
       const linked = /\b(assignment|slides?|homework|that session|same time|study session)\b/i.test(speech) &&
         /\b(room|library)\b/i.test(speech) && !/\b(today|tomorrow|tonight|instead|different|another|\w+day|at \d|\d+:\d+|\d+ ?[ap]\.?m)\b/i.test(speech);
+      if (study && (linked || partyReply || /slides?|assignment|that (?:time|slot)|same (?:time|slot)|study session|silent study room/i.test(speech)) && !/unrelated|instead|another assignment|different assignment/i.test(speech)) {
+        roomStudyId.current = study.id;
+      }
       if (study && (linked || partyReply) && args.libraryIntent !== "replace_room") {
         const date = study.start.slice(0, 10);
         const start = study.start.slice(11, 16);
@@ -2092,7 +2114,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       const applied = applyVoiceResult({ text: "", cards: [task.card], tools: [] }, task, replace ?? suggested);
       if (name === "find_live_rooms" && Array.isArray(task.response.availableRooms)) {
         const availableRooms = task.response.availableRooms.map(option => ({
-          ...option, conflict: roomConflicts(option.date, option.slot, currentCalendar.current) || null,
+          ...option, conflict: roomConflicts(option.date, option.slot, currentCalendar.current, roomStudyId.current) || null,
         }));
         return { ...applied, ...task.response, availableRooms };
       }

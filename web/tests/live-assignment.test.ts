@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { liveAssignment } from "../src/lib/live-assignment.ts";
+import { DEFAULT_PREFERENCES } from "../src/lib/goals/types.ts";
+import { liveAssignment, nextStudyOffer } from "../src/lib/live-assignment.ts";
 import type { AgentContext } from "../src/lib/agent.ts";
 import { ASSIGNMENTS, CLASSES } from "../src/lib/data/academics.ts";
 
@@ -81,4 +82,27 @@ test("stale Moodle data and exhausted windows never produce a save proposal", ()
   const tooLate = run(short, { ...ctx, assignments: [{ ...slides, due: "2026-12-19T20:00:00+08:00" }] });
   assert.equal(tooLate.proposal, undefined);
   assert.match(tooLate.answer, /180 minutes still needed/);
+});
+
+test("the next deadline can offer the free Sunday two-hour block once", () => {
+  const at = new Date("2026-12-20T11:00:00+08:00");
+  const input = { ...ctx, assignments: [slides] };
+  const offer = nextStudyOffer(input, at)!;
+  assert.match(offer.answer, /Slides.*21 Dec 23:59.*today.*17:00 to 19:00/);
+  const sessions = offer.proposal!.sessions;
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].start, "2026-12-20T17:00:00+08:00");
+  assert.equal(sessions[0].end, "2026-12-20T19:00:00+08:00");
+  assert.deepEqual(liveAssignment("Find time for those slides", input, offer.context, at)?.proposal, offer.proposal);
+  assert.deepEqual(liveAssignment("Can you schedule my slides today from 5 PM to 7 PM?", input, undefined, at)?.proposal, offer.proposal);
+  assert.equal(nextStudyOffer({ ...input, studySessions: sessions }, at), undefined);
+  assert.equal(nextStudyOffer({ ...input, submitted: [slides.id] }, at), undefined);
+  assert.equal(nextStudyOffer(ctx, at), undefined);
+  assert.equal(nextStudyOffer(input, now), undefined);
+  assert.equal(nextStudyOffer(input, new Date(sessions[0].start)), undefined);
+  assert.equal(nextStudyOffer({ ...input, preferences: { ...DEFAULT_PREFERENCES, protectedBlocks: [
+    { id: "sport", label: "Sport", days: [6], start: "18:00", end: "19:00" },
+  ] } }, at), undefined);
+  assert.equal(nextStudyOffer({ ...input, studySessions: [{ ...sessions[0], taskId: "other" }] }, at), undefined);
+  assert.equal(nextStudyOffer({ ...input, assignments: [{ ...slides, due: "2026-12-20T18:00:00+08:00" }] }, at), undefined);
 });

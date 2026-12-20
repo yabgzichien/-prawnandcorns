@@ -223,8 +223,8 @@ export class LiveClient {
         const select = confirming && !offer && !this.interrupted && !this.reviewableOfferId &&
           call.args?.decision === "approve" && !call.args.cancel && typeof call.args.actionId === "string"
           ? this.roomOptions.get(call.args.actionId) : undefined;
-        const roomRead = offer?.roomId && (call.name === "get_demo_timetable" || call.name === "get_live_bookings");
-        if (call.name !== "get_malaysia_clock" && !roomRead) {
+        const scheduleRead = (offer?.roomId || offer?.studyPlan) && (call.name === "get_demo_timetable" || call.name === "get_live_bookings");
+        if (call.name !== "get_malaysia_clock" && !scheduleRead) {
           if (call.name !== "get_demo_timetable" && call.name !== "get_live_bookings") this.roomOptions.clear();
           // A context lookup can interrupt consent. Keep only a readback reference.
           this.reviewableOfferId = call.name === "confirm_campus_action" ? undefined : offer?.id ?? this.reviewableOfferId;
