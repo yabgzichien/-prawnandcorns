@@ -2085,7 +2085,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       if (!task) return readVoiceCampusTool(name, ctxRef.current);
       if (signal?.aborted || queue !== voiceActions.current) return { ok: false, error: "Cancelled." };
       if (!task.card) return { source: "fictional_demo", ...task.response };
-      const applied = applyVoiceResult({ text: "", cards: [task.card], tools: [] }, task, replace);
+      // Choosing from the same search supersedes its suggested room only.
+      // A separate search or unrelated pending action keeps its own identity.
+      const options = task.card.kind === "rooms" && task.selected ? task.card.options : undefined;
+      const suggested = options && !replace ? [...queue].find(([, item]) => item.booking && options.includes(item.booking))?.[0] : undefined;
+      const applied = applyVoiceResult({ text: "", cards: [task.card], tools: [] }, task, replace ?? suggested);
       if (name === "find_live_rooms" && Array.isArray(task.response.availableRooms)) {
         const availableRooms = task.response.availableRooms.map(option => ({
           ...option, conflict: roomConflicts(option.date, option.slot, currentCalendar.current) || null,

@@ -166,6 +166,16 @@ export class LiveTasks {
       if (proposed) return { card: proposed.card, selected: proposed.option,
         response: { booked: false, reason: found.reason, instruction: "Read the exact proposal and ask for confirmation. Nothing saved." } };
     }
+    // An explicit request for a room at one exact slot can be offered immediately.
+    // Browsing, alternatives and corrections still require a selection.
+    if (dated && first && !first.alternative && first.date === date && slots.length === 1 &&
+        parsed.slots.length === 1 && parsed.slots[0] === first.slot && !parsed.invalidParty &&
+        (!parsed.people || parsed.people === people) && (!parsed.category || parsed.category === first.category) &&
+        !parsed.roomId && /\b(book|reserve)\b/i.test(spoken) &&
+        !/\b(don't|never|compare|list|options|show|another|change|switch|cancel|if|whether)\b/i.test(spoken)) {
+      return { card, selected: found.options[0], response: { ...choices, booked: false,
+        instruction: "Read the pendingAction with the conflict and ask once. Only confirm using its actionId. No room has been booked." } };
+    }
     return { card, response: { ...choices, reason: found.reason, alternatives: found.alternatives } };
   }
 
