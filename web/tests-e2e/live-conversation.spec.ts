@@ -718,6 +718,19 @@ test("Live shows a fitted A3 to LY3 route and guides each walking step", async (
   await expect(dot).toBeHidden();
   await expect.poll(() => path.evaluate(el => el.getBoundingClientRect().height / el.closest("svg")!.getBoundingClientRect().height)).toBeGreaterThan(0.43);
   await expect(path).toBeInViewport({ ratio: 1 });
+  const scale = () => path.evaluate(el => (el as SVGPathElement).getScreenCTM()!.a);
+  await expect.poll(scale).toBeGreaterThan(1);
+  await page.waitForTimeout(800);
+  const overviewScale = await scale();
+  const endpoints = await path.evaluate((el: SVGPathElement) => [0, el.getTotalLength()].map(d => {
+    const point = el.getPointAtLength(d);
+    return [point.x, point.y];
+  }));
+  for (const [index, selector] of ["[data-walk-origin=A3]", "[data-map-pin=LY3]"].entries()) {
+    const center = (await page.locator(selector).getAttribute("data-world"))!.split(",").map(Number);
+    expect(endpoints[index][0]).toBeCloseTo(center[0], 2);
+    expect(endpoints[index][1]).toBeCloseTo(center[1], 2);
+  }
   await page.screenshot({ path: info.outputPath("overview.png") });
   const show = (id: string) => send({ toolCall: { functionCalls: [{ id, name: "control_screen", args: { action: "walking_steps" } }] } });
   show("steps");
@@ -725,9 +738,11 @@ test("Live shows a fitted A3 to LY3 route and guides each walking step", async (
   await expect(step).toContainText("11 m");
   await expect(dot).toBeVisible();
   await expect(step).toContainText("222 m");
+  await expect.poll(scale).toBeGreaterThan(overviewScale * 1.7);
+  await expect(dot).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("guide.png") });
   await expect(step).toContainText("126 m", { timeout: 12000 });
-  await expect(step).toHaveCount(0);
+  await expect(step).toHaveCount(0, { timeout: 12000 });
   await expect.poll(() => dot.evaluate(el => {
     const route = document.querySelector<SVGPathElement>('[data-walk-route="2d"]')!;
     const end = route.getPointAtLength(route.getTotalLength()).matrixTransform(route.getScreenCTM()!);
@@ -735,6 +750,7 @@ test("Live shows a fitted A3 to LY3 route and guides each walking step", async (
     return Math.hypot(box.x + box.width / 2 - end.x, box.y + box.height / 2 - end.y);
   })).toBeLessThan(1);
   await page.screenshot({ path: info.outputPath("destination.png") });
+  await expect.poll(scale).toBeCloseTo(overviewScale, 1);
   show("replay");
   await expect(step).toContainText("11 m");
   await page.getByRole("button", { name: "Overview", exact: true }).click();
@@ -1309,4 +1325,34 @@ for (const scenario of ["spoken consent", "interrupted room", "repeated room que
   expect(replay.pendingAction).toBeUndefined();
   expect((await saved()).bookings).toHaveLength(1);
   expect((await saved()).studySessions ?? []).toHaveLength(0);
+});
+
+test("phone walking preview yields to dragging and respects reduced motion", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "dark" });
+  await page.goto("/map?walkFrom=A3&walkTo=LY3");
+  const steps = page.getByRole("button", { name: "Walking steps" });
+  const dot = page.locator("[data-walk-guide]");
+  await steps.click();
+  await expect(dot).toBeVisible();
+  await expect(page.locator('[data-live-steps] [aria-current="step"]')).toContainText("222 m");
+  await expect(dot).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("[data-preview-step]")).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("phone.png") });
+  const path = page.locator('[data-walk-route="2d"]');
+  const matrix = () => path.evaluate(el => el.parentElement!.getAttribute("transform"));
+  const box = (await dot.boundingBox())!;
+  await page.mouse.move(box.x, box.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 45, box.y + 40, { steps: 5 });
+  const moved = await matrix();
+  await page.waitForTimeout(350);
+  expect(await matrix()).toBe(moved);
+  await page.mouse.up();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await steps.click();
+  await expect(page.locator("[data-live-steps]")).toBeVisible();
+  await expect(dot).toBeHidden();
+  await expect(page.locator("[data-replay-walk]")).toHaveCount(0);
 });

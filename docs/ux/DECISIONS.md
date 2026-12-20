@@ -1249,3 +1249,7 @@ Record the demo student's four completed exercises in the fictional source so th
 ### 20 Dec 2026, Live rehearsal follow-ups
 
 Use the verified Moodle estimate for conversational scheduling and return saved study times for room lookup. Prefer re-reading an interrupted offer over restarting the search. Require new consent after readback. Check a spoken revision, background chatter, fixed slots and replay. Ordinary voice interruptions should leave the transcript without a text generation failure.
+
+## Walking close-up, 20 Dec 2026
+
+Students following a call need to recognize both buildings and see each bend. A static overview hides turns. Keep it as the default, then follow a single marker north-up on Steps or Replay, yielding to gestures. Use dashed building links for orientation only. Check both building centers, unchanged path distance, readable moving steps, Overview and reduced motion. Keep the call audio clear without additional sounds.

@@ -407,6 +407,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Follow walking previews between campus buildings
+
+- CampusCanvas, MapView, NavigationPanel and navigation/route.ts join manual 2D previews to building markers with dashed links. Walking steps follow the marker and return to overview. Keep the measured path and GPS guidance separate. See docs/ux/DECISIONS.md and tests-e2e/live-conversation.spec.ts.
+- On 46852a8 plus the map change, copy, 829 unit tests (3 skipped), lint (8 warnings) and production build passed. Chromium phone gestures and reduced motion passed. The desktop A3 to LY3 test timed out during a traced run and passed on retry without tracing. The wider browser run was incomplete. Two failures in academic-workspace also reproduced on the previous production site, including duplicate A3-601 text.
+- Rebased over the unrelated group attachment change a9c670d. Production checks, remaining browser tests, physical GPS, Safari and hardware remain unverified at commit time. Local evidence in guide-proof/release-map.
+
+
 ### 20 Dec 2026, Agent group chat attachments
 
 - AttachmentMenu, TeamChat and teams.css reuse the composer picker and existing document and photo processing. One attachment per turn. All responding members and individual retries receive that same source. Reply to the original message to reuse it. New messages do not automatically forward it. Group replies remain visible to the group.
