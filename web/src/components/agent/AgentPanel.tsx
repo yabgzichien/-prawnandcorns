@@ -97,6 +97,9 @@ import type { GuidedAnswer, GuidedQuestionFlow } from "@/lib/guided-questions";
 import { makeModelGuidedRequest, formatModelContinuation } from "@/lib/model-guided-questions";
 import { ActiveProcessingRegion, AgentOrb } from "./AgentStatusIndicator";
 import { deriveAgentActivity, stepsSummary, toolLabel } from "@/lib/agent-status";
+import TeamChat from "@/components/teams/TeamChat";
+import { useTeamSession } from "@/components/teams/TeamSession";
+import { ChatSettings } from "@/components/teams/ChatSettings";
 import { ConversationHistoryPanel } from "./ConversationHistoryPanel";
 import { useMobileHistorySwipe } from "./useMobileHistorySwipe";
 import { ActionIcon } from "./ActionIcon";
@@ -226,6 +229,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const quickTasks = useRef<HTMLDivElement>(null);
   const [activeConv, setActiveConv] = useState<ConversationRecord>(() => createConversation(STUDENT.id));
   const [restoredIds, setRestoredIds] = useState<Set<string>>(() => new Set());
+  const [showTeams,setShowTeams] = useState(false);
+  const {workspace, setWorkspace, remote: temporaryGroups} = useTeamSession();
+  const [creatingGroup, setCreatingGroup] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const pathname = usePathname() ?? "/";
   const [layoutMode, setLayoutMode] = useState<AssistantLayoutMode>(pathname === "/" || pathname === "/today" ? "fullscreen" : "side");
@@ -1531,6 +1537,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [cancelReactionFeedback]);
 
   const newChat = useCallback((options?: { temporary?: boolean }) => {
+    setShowTeams(false);
     if (liveConversationId) { showToast("End the call before starting a new chat."); return; }
     setReplyDraft(null);
     if (activeConvRef.current.temporary) deleteConversationTasks(activeConvRef.current.id);
@@ -1561,6 +1568,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [cancelDictation, currentScheduleStamp, liveConversationId, showToast, stop]);
 
   const selectConversation = useCallback((id: string) => {
+    setShowTeams(false);
     const target = conversations.find((c) => c.id === id);
     if (!target) return;
     setReplyDraft(null);
@@ -1785,7 +1793,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
   // Keyboard shortcuts when assistant dialog is open
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || creatingGroup) return;
     const onKey = (e: KeyboardEvent) => {
       if (isInline && !historyRootRef.current?.contains(document.activeElement)) return;
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") {
@@ -1801,7 +1809,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat]);
+  }, [isOpen, isInline, desktop, editingMsgId, historyOpen, newChat, creatingGroup]);
 
   const assignmentTurn = useRef<AssignmentTurn | undefined>(undefined);
   const resetVoiceArtifacts = useCallback(() => {
@@ -2169,6 +2177,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   };
 
   const dismiss = () => {
+    setShowTeams(false);
+    setCreatingGroup(false);
     toolReturn.current = null;
     returningFromTool.current = false;
     setProfileOpen(false);
@@ -2449,6 +2459,55 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       : "w-[560px]";
 
   const preview = liveConversationId && voiceMinimized ? conversations.find(c => c.id === previewId) : undefined;
+  const teamsBlocked = Boolean(running || liveConversationId || dictationBusy || feedbackPending);
+  function openTeams(id?: string) {
+    if (teamsBlocked) return;
+    setHistoryOpen(false);
+    if (id) setWorkspace(w=>({...w,active:id}));
+    setShowTeams(true);
+  }
+  function startGroup() {
+    if (teamsBlocked) return;
+    setHistoryOpen(false);
+    setCreatingGroup(true);
+  }
+  function createGroup(title: string, names: string[]) {
+    const id = crypto.randomUUID();
+    const chat = { id, title, members: names, history: [], pinned: false, updatedAt: Date.now() };
+    setWorkspace(w => ({ ...w, active: id, chats: [chat, ...w.chats] }));
+    setCreatingGroup(false);
+    setShowTeams(true);
+  }
+  const windowActions = <>
+            {desktop && !split && (
+              isFullscreenDesktop ? (
+                <button
+                  type="button"
+                  onClick={() => switchLayoutMode("side")}
+                  aria-label="Return to side panel"
+                  aria-pressed={true}
+                  title="Restore window"
+                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
+                >
+                  <Minimize2 size={inline ? 17 : 14} aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => switchLayoutMode("fullscreen")}
+                  aria-label="Full screen"
+                  aria-pressed={false}
+                  title="Open full-screen workspace"
+                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
+                >
+                  <Maximize2 size={14} aria-hidden="true" />
+                </button>
+              )
+            )}
+            {!isInline && !inline && <button type="button" onClick={dismiss} aria-label="Close assistant" title="Close assistant" className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2">
+              <X size={17} />
+            </button>}
+  </>;
   const content = (
     <CallPreview.Provider value={liveConversationId === activeConv.id ? previewInCall : null}>
       <div
@@ -2497,9 +2556,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         {mobileHistory ? <>
           <motion.div aria-hidden="true" className="mobile-history-scrim" style={{ opacity: historyMotion.scrimOpacity, visibility: historyOpen ? "visible" : historyMotion.visibility, pointerEvents: historyOpen ? "auto" : "none" }} onClick={() => setHistoryOpen(false)} />
           <motion.div data-history-drawer className="mobile-history-drawer" style={{ x: historyMotion.drawerX, visibility: historyOpen ? "visible" : historyMotion.visibility }} inert={!historyOpen} aria-hidden={!historyOpen}>
-          <ConversationHistoryPanel
+          <ConversationHistoryPanel onTeams={teamsBlocked ? undefined : openTeams} onCreateGroup={startGroup} activeGroup={showTeams ? workspace.active : undefined}
             conversations={conversations}
-            activeId={preview?.id ?? activeConv.id}
+            activeId={showTeams ? "" : preview?.id ?? activeConv.id}
             isTemporary={Boolean(activeConv.temporary)}
             mobileOverlay={true}
             animatedDrawer
@@ -2524,9 +2583,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 exit={isInline || split ? { x: "-100%" } : { width: 0, opacity: 0 }}
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
               >
-                <ConversationHistoryPanel
+                <ConversationHistoryPanel onTeams={teamsBlocked ? undefined : openTeams} onCreateGroup={startGroup} activeGroup={showTeams ? workspace.active : undefined}
                   conversations={conversations}
-                  activeId={preview?.id ?? activeConv.id}
+                  activeId={showTeams ? "" : preview?.id ?? activeConv.id}
                   isTemporary={Boolean(activeConv.temporary)}
                   mobileOverlay={isInline || Boolean(split)}
                   wide={isFullscreenDesktop}
@@ -2542,6 +2601,13 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           </AnimatePresence>
         )}
 
+        {showTeams && isOpen ? (
+          <div data-chat-main inert={mobileHistory && historyOpen} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <TeamChat key={workspace.active} onBack={() => setShowTeams(false)}
+              onHistory={() => setHistoryOpen(v => !v)} historyOpen={historyOpen}
+              actions={windowActions} />
+          </div>
+        ) : (
         <div data-chat-main data-temporary-chat={activeConv.temporary ? "true" : undefined} style={activeConv.temporary ? { backgroundColor: "var(--surface)" } : undefined} inert={mobileHistory && historyOpen} className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${showFullscreenBackground ? "relative isolate bg-surface" : ""}`}>
           {showFullscreenBackground && !activeConv.temporary && (
             <motion.div
@@ -2616,6 +2682,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               <button type="button" onClick={(event) => { setHelpOpen((v) => !v); event.currentTarget.closest("details")?.removeAttribute("open"); }} aria-expanded={helpOpen} className="press ml-auto rounded-lg px-2 py-1.5 text-xs font-medium text-label-2">What can Compass do?</button>
             </div>
             <label className="flex items-start gap-2 pt-3 text-label"><input type="checkbox" checked={automaticFeedback} onChange={event => { cancelReactionFeedback(); setAutomaticReactionFollowUps(event.target.checked); }} className="mt-0.5 accent-accent" /><span><span className="block font-medium">Automatic reaction follow-ups</span><span className="block pt-0.5 text-label-2">Compass may send a short clarification after a thinking or thumbs-down reaction. Turn off to keep reactions silent.</span></span></label>
+            <p className="pt-2 text-label-2">{temporaryGroups ? "Personal chats stay on this device. Reloading clears agent chats." : "Chats stay on this device."}</p>
             <p className="pt-2 text-label-2">Campus records are fictional; real university systems are not connected. AI features may send demo data to external providers. Use fictional details only.</p>
             {geminiConfigured === "ready" && mode === "gemini" && (
               <div className="flex min-w-0 flex-wrap items-center gap-2 pt-2 text-[0.8rem]">
@@ -2664,34 +2731,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
 
             </div>
           </details>
-            {desktop && !split && (
-              isFullscreenDesktop ? (
-                <button
-                  type="button"
-                  onClick={() => switchLayoutMode("side")}
-                  aria-label="Return to side panel"
-                  aria-pressed={true}
-                  title="Restore window"
-                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
-                >
-                  <Minimize2 size={inline ? 17 : 14} aria-hidden="true" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => switchLayoutMode("fullscreen")}
-                  aria-label="Full screen"
-                  aria-pressed={false}
-                  title="Open full-screen workspace"
-                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2"
-                >
-                  <Maximize2 size={14} aria-hidden="true" />
-                </button>
-              )
-            )}
-            {!isInline && !inline && <button type="button" onClick={dismiss} aria-label="Close assistant" title="Close assistant" className="press grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2">
-              <X size={17} />
-            </button>}
+            {windowActions}
           </header>
 
           <div ref={setCallBar} className="shrink-0 empty:hidden" />
@@ -3100,6 +3140,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
           </form>
           </>}
         </div>
+        )}
         </div>
       </div>
     </CallPreview.Provider>
@@ -3110,7 +3151,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       {inline && (
         <aside ref={todaySlot} id="today-chat" role="presentation" className="today-agent">
           <dialog ref={todayWindow} role={todayFullscreen ? "dialog" : "complementary"} aria-label="Compass assistant" aria-modal={todayFullscreen || undefined}
-            onCancel={(event) => { event.preventDefault(); if (historyOpen) setHistoryOpen(false); else if (editingMsgId !== null) setEditingMsgId(null); else switchLayoutMode("side"); }}
+            onCancel={(event) => { event.preventDefault(); if (historyOpen) setHistoryOpen(false); else if (showTeams) setShowTeams(false); else if (editingMsgId !== null) setEditingMsgId(null); else switchLayoutMode("side"); }}
             className="compass-today-window" style={{ display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, minWidth: 0, padding: 0, border: 0, borderRadius: "inherit", background: "var(--surface)", color: "var(--label)", overflow: "hidden", position: "relative", margin: 0, width: "100%", maxWidth: "none", maxHeight: "none" }}>
             {content}
           </dialog>
@@ -3120,6 +3161,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         open={agentOpen}
         onClose={dismiss}
         onEscape={() => {
+          if (showTeams) { if (historyOpen) setHistoryOpen(false); else setShowTeams(false); return true; }
           if (!desktop && historyOpen) { setHistoryOpen(false); return true; }
           if (editingMsgId !== null) { setEditingMsgId(null); return true; }
           if (split) { if (historyOpen) setHistoryOpen(false); else if ("scene" in split) dismissTour(); else backFromTool(split); return true; }
@@ -3135,6 +3177,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       >
         {content}
       </Sheet>}
+      {isOpen && creatingGroup && <div className="teams-root group-dialog-host">
+        <ChatSettings agents={workspace.agents} close={() => setCreatingGroup(false)} save={createGroup} />
+      </div>}
       {isOpen && profileOpen && <AgentProfileDialog profile={agentProfile} onClose={() => setProfileOpen(false)}/>}
       {isOpen && liveConversationId === activeConv.id && <LiveConversation key={liveConversationId} tourControl={tourControl} dismissTour={dismissTour} callBar={cover ? toolCallBar : hideSplitChat ? null : callBar} callTranscript={cover ? null : callTranscript} callAudio={callAudio} temporary={Boolean(activeConv.temporary)} initialProfile={agentProfile} studentFirst={studentFirst} activeQuestion={voiceQuestion ? { id: voiceQuestion.id, flow: voiceQuestion.flow } : null} toolOverlay={Boolean(cover)} minimized={voiceMinimized} onMinimizedChange={setVoiceMinimized} onDiscard={id => voiceActions.current.delete(id)} onCampusTool={handleVoiceTool} onTurnComplete={handleVoiceTurnComplete} onAnswerQuestion={handleVoiceAnswerQuestion} onClose={finishLiveConversation}/>}
     </>

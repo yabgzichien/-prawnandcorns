@@ -407,6 +407,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Ask Compass group chats in the competition app
+
+- Applied only the group chat changes on top of fda384a. The shared History panel handles New group and the Running Club preset. Personal New chat, Live, the tour and calendar keep their existing paths. The group composer has no exit icon. Clearing temporary chats requires confirmation under Session settings.
+- Modified the web layout, AgentPanel and history. Added the Teams page, components, styles, per-turn server route and test files. The route uses the existing provider configuration and same-origin checks. Group history is temporary. No cloud history or live campus access was added. The Running Club reads demo sources and creates a reviewable draft only.
+- Production build and copy check passed. Original tests passed 827 with 3 skipped. Teams unit tests passed 20. Lint has 9 warnings and no errors. Nine Chromium tests for history, fullscreen and profile controls passed. Group and outage tests intercept provider calls. Physical devices, real paid replies and the entire browser suite were not tested. Rollback baseline is backup/compass-before-teams-fda384a.
+
+
 ### 20 Dec 2026, Compact overdue reminder in the demo calendar
 
 - Four fictional submissions in academics.ts leave Vocabulary Quiz 4 overdue on Sunday and Group Presentation Slides due Monday. MasterCalendar.tsx opens a single item directly or expands every overdue item, including fees. Browser records are unchanged.

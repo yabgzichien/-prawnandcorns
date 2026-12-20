@@ -1,0 +1,1239 @@
+.teams-root {
+  --paper: var(--surface-2);
+  --bg: var(--surface);
+  --ink: var(--label);
+  --muted: var(--label-2);
+  --line: var(--sep);
+  --tint: var(--accent-soft);
+  --danger: var(--red);
+  --on: var(--accent-fg);
+  --dim: #24251f66;
+}
+.teams-root * {
+  box-sizing: border-box;
+}
+.teams-root,
+.teams-root h1,
+.teams-root h2,
+.teams-root p {
+  margin: 0;
+}
+.teams-root,
+.teams-root button,
+.teams-root input,
+.teams-root textarea {
+  font: 1rem/1.5 var(--font-sans);
+  color: var(--ink);
+}
+.teams-root {
+  background: var(--bg);
+}
+.teams-root .teams-main {
+  height: 100dvh;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 284px minmax(0, 1fr);
+}
+.teams-root .row,
+.teams-root .member,
+.teams-root .by,
+.teams-root .status,
+.teams-root article,
+.teams-root button,
+.teams-root .avatar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.teams-root .row,
+.teams-root .status {
+  justify-content: space-between;
+}
+.teams-root small,
+.teams-root aside p,
+.teams-root footer,
+.teams-root .status,
+.teams-root .by button {
+  font-size: 14px;
+  letter-spacing: normal;
+  color: var(--muted);
+}
+.teams-root svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
+}
+.teams-root svg[width="16"] {
+  width: 16px;
+  height: 16px;
+}
+.teams-root button {
+  justify-content: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  font-weight: 600;
+  border-radius: 10px;
+}
+.teams-root button:hover:not(:disabled) {
+  background: var(--tint);
+}
+.teams-root button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+.teams-root button:focus-visible,
+.teams-root input:focus-visible,
+.teams-root textarea:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.teams-root .mobile,
+.teams-root .shade {
+  display: none;
+}
+.teams-root aside {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 20px;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+}
+.teams-root h1,
+.teams-root h2 {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+.teams-root aside h2 {
+  padding-left: 8px;
+  font-size: 16px;
+}
+.teams-root .member {
+  gap: 0;
+  padding: 5px 0;
+}
+.teams-root .profile {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.teams-root .profile > span + span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.teams-root .profile svg {
+  margin-left: auto;
+  color: var(--muted);
+}
+.teams-root small {
+  display: block;
+  font-weight: 400;
+}
+.teams-root .avatar {
+  background: var(--tint);
+  color: var(--accent);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  justify-content: center;
+  font-weight: 700;
+  flex: none;
+}
+.teams-root aside p,
+.teams-root footer {
+  padding: 20px 8px;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+}
+.teams-root footer {
+  margin-top: auto;
+  padding-bottom: 8px;
+}
+.teams-root section {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.teams-root .heading {
+  padding: 12px 5%;
+  border-bottom: 1px solid var(--line);
+}
+.teams-root .heading button {
+  font-size: 14px;
+}
+.teams-root .log {
+  overflow: auto;
+  padding: 0 max(5%, (100% - 790px)/2);
+  overscroll-behavior: contain;
+}
+.teams-root .intro {
+  max-width: 540px;
+  margin: clamp(12px, 6vh, 70px) auto 12px;
+  text-align: center;
+}
+.teams-root .intro h2 {
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+}
+.teams-root .intro p {
+  margin: 12px auto 24px;
+  color: var(--muted);
+  max-width: 420px;
+}
+.teams-root .example {
+  font-size: 16px;
+  text-align: left;
+  padding: 16px 20px;
+  background: var(--bg);
+  font-weight: 500;
+}
+.teams-root article {
+  align-items: flex-start;
+  padding: 10px 0;
+  gap: 16px;
+}
+.teams-root article + article {
+  border-top: none;
+}
+.teams-root .body {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.teams-root .by {
+  justify-content: space-between;
+}
+.teams-root .text {
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.teams-root .text strong {
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 4px;
+}
+.teams-root .quote {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--bg);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 14px;
+  padding: 6px 12px;
+  margin: 4px 0 8px;
+}
+.teams-root .bottom {
+  padding: 0 max(5%, (100% - 790px)/2) max(24px, env(safe-area-inset-bottom));
+}
+.teams-root .status {
+  min-height: 44px;
+}
+.teams-root .status button,
+.teams-root .danger,
+.teams-root [role="alert"] {
+  color: var(--danger);
+}
+.teams-root .composer {
+  border: 1px solid var(--muted);
+  border-radius: 18px;
+  position: relative;
+  padding: 10px;
+}
+.teams-root .composer:focus-within {
+  box-shadow: 0 0 0 2px var(--tint);
+}
+.teams-root input,
+.teams-root textarea {
+  width: 100%;
+  border: 1px solid var(--muted);
+  background: var(--paper);
+  padding: 8px;
+  border-radius: 8px;
+  font-weight: 400;
+  resize: vertical;
+}
+.teams-root .composer textarea {
+  display: block;
+  resize: none;
+  border: none;
+  outline: none;
+}
+.teams-root ::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.teams-root .primary {
+  background: var(--accent);
+  color: var(--on);
+  margin-left: auto;
+  padding: 8px 16px;
+}
+.teams-root .primary:hover:not(:disabled) {
+  background: var(--ink);
+}
+.teams-root .choices {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 12px;
+  max-height: 30dvh;
+  overflow: auto;
+}
+.teams-root dialog {
+  background: var(--paper);
+  color: var(--ink);
+  width: min(480px, 94vw);
+  border: none;
+  border-radius: 18px;
+  padding: 24px;
+}
+.teams-root dialog::backdrop,
+.teams-root .shade {
+  background: var(--dim);
+}
+.teams-root label {
+  display: block;
+  font-weight: 600;
+  margin: 16px 0 4px;
+}
+.teams-root form > .row:last-child {
+  margin-top: 16px;
+}
+@container teams (max-width: 800px) {
+  .teams-root .teams-main {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .teams-root .mobile {
+    display: flex;
+  }
+  .teams-root aside {
+    display: none;
+  }
+  .teams-root aside.open {
+    display: flex;
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(340px, 90vw);
+    z-index: 3;
+  }
+  .teams-root .shade {
+    display: block;
+    position: fixed;
+    inset: 0;
+    border-radius: 0;
+    z-index: 2;
+  }
+  .teams-root .heading {
+    padding: 4px 16px;
+  }
+  .teams-root .log,
+  .teams-root .bottom {
+    padding-inline: 14px;
+  }
+  .teams-root .bottom {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .teams-root article {
+    gap: 10px;
+    padding: 10px 0;
+  }
+  .teams-root .avatar {
+    width: 34px;
+    height: 34px;
+  }
+  .teams-root article .avatar {
+    margin-top: 5px;
+  }
+  .teams-root .intro {
+    margin-top: 12px;
+  }
+  .teams-root .composer {
+    padding: 6px;
+  }
+  .teams-root .status {
+    font-size: 13px;
+  }
+}
+@media (max-height: 650px) {
+  .teams-root .intro {
+    margin-top: 12px;
+  }
+  .teams-root .composer textarea {
+    height: 44px;
+  }
+  .teams-root .bottom {
+    padding-bottom: 6px;
+  }
+}
+.teams-root .identity {
+  display: inline;
+  margin-left: 10px;
+}
+.teams-root .profile[aria-disabled="true"] {
+  cursor: default;
+}
+.teams-root .by button {
+  flex-shrink: 0;
+}
+.teams-root .by > div {
+  min-width: 0;
+}
+.teams-root .by small {
+  overflow-wrap: anywhere;
+}
+.teams-root .teams-main {
+  background: var(--surface);
+}
+.teams-root aside {
+  background: var(--surface-2);
+}
+.teams-root .avatar {
+  color: var(--ink);
+  border: 1px solid var(--sep);
+}
+.teams-root .avatar[data-tone="1"] {
+  background: var(--orange-soft);
+}
+.teams-root .avatar[data-tone="2"] {
+  background: var(--calendar-blue-soft);
+}
+.teams-root .avatar[data-tone="3"] {
+  background: var(--purple-soft);
+}
+.teams-root .example {
+  background: var(--paper);
+  border: 1px solid var(--frame);
+  box-shadow: var(--shadow-sm);
+  border-radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+}
+.teams-root .composer {
+  background: var(--surface-2);
+  border: 2px solid var(--frame);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  padding: 8px;
+}
+.teams-root .composer:focus-within {
+  box-shadow: var(--shadow-sm);
+  border-color: var(--accent);
+}
+.teams-root .composer textarea {
+  height: 48px;
+}
+.teams-root .composer textarea:focus {
+  height: 68px;
+}
+.teams-root .mention {
+  background: var(--surface);
+  border: 1px solid var(--sep);
+  font-size: 14px;
+  border-radius: 28px;
+  padding: 6px 14px;
+}
+.teams-root .mention svg {
+  color: var(--accent);
+}
+.teams-root .send {
+  border-radius: 28px;
+  padding: 8px 12px;
+}
+.teams-root .choices {
+  bottom: calc(100% + 8px);
+  width: min(320px, 100%);
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
+  border: 1px solid var(--frame);
+  box-shadow: var(--shadow-sm);
+}
+.teams-root .choices button {
+  justify-content: flex-start;
+  text-align: left;
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+.teams-root .choices button span {
+  min-width: 0;
+}
+.teams-root .text {
+  background: var(--surface-2);
+  padding: 10px 14px;
+  border-radius: 4px 16px 16px 16px;
+  width: fit-content;
+  font-size: 17px;
+}
+.teams-root .by {
+  margin-bottom: 6px;
+}
+.teams-root article[data-you="true"] .avatar,
+.teams-root article[data-you="true"] .by {
+  display: none;
+}
+.teams-root article[data-you="true"] .body {
+  margin-left: auto;
+  max-width: 85%;
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+}
+.teams-root article[data-you="true"] .text {
+  border-radius: 16px 16px 4px 16px;
+  background: var(--accent-soft);
+  border: 1px solid var(--sep);
+}
+.teams-root .tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.teams-root .tools button {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  gap: 6px;
+  min-width: 40px;
+  overflow-wrap: anywhere;
+}
+.teams-root .inlineTag {
+  display: inline;
+  min-width: 0;
+  min-height: 0;
+  padding: 1px 2px;
+  font: inherit;
+  font-weight: 650;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent);
+}
+.teams-root .quote {
+  background: var(--surface-3);
+  border-left-color: var(--accent);
+}
+@container teams (min-width: 801px) {
+  .teams-root .teams-main {
+    margin: 12px 16px 16px 12px;
+    height: calc(100dvh - 28px);
+    border: 2px solid var(--frame);
+    box-shadow: var(--shadow-lg);
+    border-radius: 22px;
+    overflow: hidden;
+  }
+  .teams-root {
+    background: color-mix(in srgb, var(--surface) 75%, var(--frame));
+  }
+  .teams-root .log,
+  .teams-root .bottom {
+    padding-inline: max(4%, (100% - 880px)/2);
+  }
+}
+@container teams (max-width: 800px) {
+  .teams-root .text {
+    font-size: 16px;
+  }
+  .teams-root .tools button {
+    min-width: 44px;
+  }
+  .teams-root article {
+    gap: 8px;
+  }
+}
+.teams-root .lobby {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: var(--surface);
+}
+.teams-root .lobby form {
+  max-width: 420px;
+  padding: 32px;
+  background: var(--surface-2);
+  border: 2px solid var(--frame);
+  border-radius: 22px;
+  box-shadow: var(--shadow-md);
+}
+.teams-root .lobby h1 {
+  font-size: 28px;
+  margin: 8px 0;
+}
+.teams-root .lobby input {
+  margin: 6px 0;
+}
+.teams-root .lobby .primary {
+  width: 100%;
+  margin: 16px 0;
+}
+.teams-root .lobby small {
+  text-align: center;
+}
+.teams-root section:has(.find) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.teams-root .group,
+.teams-root .cluster,
+.teams-root .find,
+.teams-root .typing,
+.teams-root .day {
+  display: flex;
+  align-items: center;
+}
+.teams-root .heading {
+  gap: 4px;
+  padding: 10px 4%;
+  background: var(--surface-2);
+}
+.teams-root .group {
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+}
+.teams-root .group h1 {
+  line-height: 1.24;
+}
+.teams-root .cluster {
+  padding-left: 10px;
+}
+.teams-root .cluster .avatar {
+  margin-left: -10px;
+  border: 2px solid var(--surface-2);
+  width: 34px;
+  height: 34px;
+}
+.teams-root .find {
+  gap: 8px;
+  padding: 8px 5%;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--sep);
+}
+.teams-root .find small {
+  white-space: nowrap;
+}
+.teams-root .log {
+  padding-block: 10px;
+}
+.teams-root .day {
+  justify-content: center;
+  margin: 10px 0;
+}
+.teams-root .day span {
+  background: var(--surface-3);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 4px 14px;
+  border-radius: 20px;
+  color: var(--muted);
+}
+.teams-root article {
+  gap: 10px;
+  padding: 6px 0;
+}
+.teams-root article:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 12px;
+}
+.teams-root article .avatar {
+  margin-top: 2px;
+  width: 36px;
+  height: 36px;
+}
+.teams-root .body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: min(78%, 660px);
+  position: relative;
+}
+.teams-root .bubble {
+  width: fit-content;
+  max-width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--sep);
+  border-radius: 4px 18px 18px 18px;
+  padding: 10px 14px 6px;
+}
+.teams-root article[data-you="true"] .bubble {
+  background: var(--accent-soft);
+  border-radius: 18px 4px 18px 18px;
+}
+.teams-root article[data-you="true"] .text,
+.teams-root .bubble .text {
+  padding: 0;
+  background: none;
+  border: none;
+  line-height: 1.48;
+  font-size: 16px;
+}
+.teams-root .bubble time {
+  font-size: 12px;
+  display: block;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.teams-root .by {
+  margin: 0 0 3px;
+  font-size: 15px;
+  color: var(--accent);
+}
+.teams-root .by .identity {
+  font-size: 13px;
+}
+.teams-root .bubble .quote {
+  width: 100%;
+  display: block;
+  margin: 4px 0 8px;
+  border-radius: 5px;
+  padding: 6px 10px;
+  white-space: normal;
+}
+.teams-root .quote b,
+.teams-root .quote span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.teams-root .quote b {
+  color: var(--accent);
+}
+.teams-root .inlineTag {
+  color: var(--accent);
+  text-decoration: none;
+}
+.teams-root article[data-you="true"] .inlineTag {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.teams-root .tools {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% + 4px);
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: none;
+  flex-wrap: nowrap;
+}
+.teams-root article[data-you="true"] .tools {
+  right: calc(100% + 4px);
+  left: auto;
+}
+@media (min-width: 951px) and (hover: hover) {
+  .teams-root .body,
+  .teams-root article[data-you="true"] .body {
+    max-width: min(calc(100% - 186px), 660px);
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .teams-root article[data-you="true"] .body {
+    max-width: min(calc(100% - 142px), 700px);
+  }
+  .teams-root .tools .replyAction {
+    order: -1;
+  }
+  .teams-root article[data-you="true"] .tools .replyAction {
+    order: 1;
+  }
+  .teams-root article:not(:hover):not(:focus-within) .tools button:not(.replyAction) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .teams-root article:hover .tools,
+  .teams-root article:focus-within .tools {
+    background: var(--surface-2);
+    box-shadow: 0 0 0 1px var(--sep);
+  }
+}
+.teams-root .tools button {
+  font-size: 0;
+  gap: 0;
+  padding: 0;
+  min-width: 42px;
+}
+.teams-root .bottom {
+  position: relative;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.teams-root .status {
+  min-height: 34px;
+}
+.teams-root .typing {
+  color: var(--accent);
+  gap: 8px;
+}
+.teams-root .latest {
+  position: absolute;
+  right: 5%;
+  bottom: calc(100% + 8px);
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--sep);
+  z-index: 1;
+}
+.teams-root .composer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 18px;
+}
+.teams-root .composer > .row:not(:last-child) { padding-inline: 10px; }
+.teams-root .composer .mention { background: none; border: none; padding: 0; }
+.teams-root .composer textarea,
+.teams-root .composer textarea:focus {
+  width: 100%;
+  height: auto;
+  field-sizing: content;
+  min-height: 38px;
+  max-height: 120px;
+  padding: 6px 10px;
+  resize: none;
+}
+.teams-root .composer .send {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+@media (max-width: 950px), (hover: none) {
+  .teams-root .tools,
+  .teams-root article[data-you="true"] .tools {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+    background: none;
+    box-shadow: none;
+  }
+  .teams-root .tools button {
+    min-width: 44px;
+  }
+  .teams-root .body {
+    max-width: calc(100% - 46px);
+  }
+}
+@container teams (max-width: 600px) {
+  .teams-root .heading {
+    padding: 8px 12px;
+  }
+  .teams-root .group {
+    gap: 6px;
+  }
+  .teams-root .group h1 {
+    font-size: 17px;
+  }
+  .teams-root .group small {
+    font-size: 12px;
+  }
+  .teams-root .clearLabel {
+    display: none;
+  }
+  .teams-root .cluster .avatar {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+  .teams-root .bubble {
+    padding: 9px 11px 5px;
+  }
+  .teams-root .lobby form {
+    padding: 22px;
+  }
+}
+.teams-root aside[aria-label="Conversation history"] {
+  padding: 14px 12px 0;
+  overflow: hidden;
+}
+.teams-root .sideTitle {
+  margin: 0 0 10px;
+}
+.teams-root .sideTitle h2 {
+  font-size: 20px;
+}
+.teams-root .newChat {
+  justify-content: flex-start;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--frame);
+  box-shadow: var(--shadow-sm);
+  padding-inline: 14px;
+}
+.teams-root .chatSearch {
+  position: relative;
+  margin: 14px 0 4px;
+}
+.teams-root .chatSearch svg {
+  position: absolute;
+  top: 13px;
+  left: 12px;
+  color: var(--muted);
+}
+.teams-root .chatSearch input {
+  padding-left: 36px;
+  border: 1px solid var(--sep);
+  border-radius: 12px;
+  font-size: 15px;
+}
+.teams-root .sidebarList {
+  min-height: 0;
+  overflow: auto;
+  flex: 1;
+  padding: 0 4px 12px;
+}
+.teams-root .sidebarList h3 {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 18px 6px 6px;
+  font-weight: 600;
+}
+.teams-root .chatItem {
+  display: flex;
+  align-items: center;
+  border-radius: 14px;
+  margin: 4px 0;
+}
+.teams-root .chatItem[data-selected="true"] {
+  background: var(--tint);
+}
+.teams-root .selectChat,
+.teams-root .picker button,
+.teams-root .group {
+  justify-content: flex-start;
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+}
+.teams-root .selectChat {
+  flex: 1;
+  padding: 9px 5px;
+  gap: 10px;
+}
+.teams-root .selectChat > span:last-child,
+.teams-root .group > span:nth-child(2) {
+  min-width: 0;
+}
+.teams-root .selectChat b,
+.teams-root .selectChat small,
+.teams-root .group strong,
+.teams-root .group small,
+.teams-root .profile b,
+.teams-root .profile small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.teams-root .selectChat small,
+.teams-root .profile small {
+  font-size: 13px;
+}
+.teams-root .group {
+  padding: 4px;
+  flex: 0 1 auto;
+  margin-right: auto;
+}
+.teams-root .group strong {
+  font-size: 19px;
+}
+.teams-root .group:hover {
+  background: var(--surface);
+}
+.teams-root .selectChat .avatar,
+.teams-root .profile .avatar {
+  width: 34px;
+  height: 34px;
+}
+.teams-root .selectChat .cluster {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 36px;
+  padding: 0;
+}
+.teams-root .selectChat .cluster .avatar {
+  position: absolute;
+  margin: 0;
+  font-size: 11px;
+  width: 23px;
+  height: 23px;
+  top: 0;
+  left: 0;
+  border-width: 1px;
+}
+.teams-root .selectChat .cluster .avatar:nth-child(2) {
+  top: 12px;
+  left: 12px;
+}
+.teams-root .selectChat .cluster .avatar:nth-child(3) {
+  top: 14px;
+  left: 0;
+  width: 18px;
+  height: 18px;
+}
+.teams-root .pinChat,
+.teams-root .member > button:not(.profile) {
+  min-width: 40px;
+  color: var(--muted);
+  padding: 4px;
+}
+.teams-root .member .profile {
+  padding: 4px 5px;
+  gap: 9px;
+}
+.teams-root .directory {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.teams-root .directory h3 {
+  margin: 0 6px;
+}
+.teams-root .sidebarList .member {
+  padding: 2px 0;
+}
+.teams-root aside footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 4px;
+}
+.teams-root .invite {
+  margin: 16px 0 6px;
+}
+.teams-root .picker {
+  max-height: 36dvh;
+  overflow: auto;
+  margin-bottom: 12px;
+}
+.teams-root .picker button {
+  display: flex;
+  width: 100%;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+.teams-root .picker button[aria-pressed="true"] {
+  background: var(--tint);
+}
+.teams-root .picker button > svg {
+  margin-left: auto;
+  color: var(--accent);
+}
+@container teams (max-width: 600px) {
+  .teams-root .group strong {
+    font-size: 16px;
+  }
+  .teams-root .heading .group {
+    gap: 4px;
+  }
+  .teams-root .group .cluster {
+    flex-shrink: 0;
+  }
+  .teams-root .group .cluster .avatar:nth-child(3) {
+    display: none;
+  }
+}
+.teams-root .status {
+  justify-content: flex-start;
+  gap: 10px;
+  overflow: auto;
+  white-space: nowrap;
+}
+.teams-root .status button {
+  font-size: 14px;
+  gap: 5px;
+}
+.teams-root .status .queued {
+  color: var(--muted);
+  font-weight: 500;
+}
+.teams-root .status .typing {
+  flex-shrink: 0;
+}
+.teams-root .retry {
+  color: var(--accent);
+  font-size: 14px;
+}
+@container teams (max-width: 800px) {
+}
+.teams-root{width:100%;height:100%;min-height:0;min-width:0;position:relative;container:teams / inline-size;flex:1;isolation:isolate}
+.teams-root .teams-main{height:100%;margin:0;border:0;box-shadow:none;border-radius:inherit;min-height:0}
+.teams-root dialog{margin:auto;max-height:90dvh;overflow:auto}
+@container teams (max-width:800px){.teams-root .askBack span{display:none}.teams-root .askBack{padding:0;min-width:40px}}
+
+.teams-root .runIntro h2 {font-weight:700}
+.teams-root .runIntro p:first-of-type {margin:8px auto 16px;font-weight:600}
+.teams-root .runIntro .primary {margin:0 auto}
+.teams-root .handoff {margin:16px 0 8px; padding:16px 0; border-top:1px solid var(--line); overflow-wrap:anywhere}
+.teams-root .handoff strong {font-size:18px}
+.teams-root .handoff small {display:block; margin-top:4px}
+.teams-root .handoff .actions {display:flex; flex-wrap:wrap; margin-top:12px; gap:8px}
+.teams-root :is(.handoff,.runIntro) button {padding:10px 16px}
+.teams-root .handoff button:not(.primary) {color:var(--accent)}
+@container teams (max-width: 520px) {
+  .teams-root .handoff .actions button {width:100%}
+}
+.teams-root .log {overflow-anchor:none}
+.teams-root .handoff .primary {margin-left:0}
+
+.teams-root .campusChecks {
+  color: var(--label-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  max-width: min(100%, 34rem);
+  overflow-wrap: anywhere;
+}
+.teams-root .campusChecks summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 11px;
+  font-weight: 600;
+}
+.teams-root .campusChecks p {
+  border-inline-start: 2px solid var(--sep);
+  padding-inline-start: 12px;
+  margin: 0 0 10px;
+}
+
+
+.teams-root.group-dialog-host { position: absolute; width: 0; height: 0; }
+.teams-root .teams-main[data-embedded=true] { grid-template-columns: minmax(0, 1fr); }
+.teams-root .teams-main[data-embedded=true] aside { display: none; }
+.teams-root .teams-main[data-embedded=true] aside.open {
+  display: flex;
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(350px, 94%);
+  z-index: 5;
+  box-shadow: var(--shadow-sm);
+  border-left: 1px solid var(--sep);
+  padding: 14px;
+}
+.teams-root .teams-main[data-embedded=true] .shade {
+  position: absolute;
+  display: block;
+  inset: 0;
+  z-index: 4;
+  border-radius: 0;
+  background: var(--dim);
+}
+.teams-root .teams-main[data-embedded=true] aside .mobile { display: flex; }
+.teams-root .heading {
+  padding: 12px 12px 8px;
+  background: var(--surface);
+  gap: 4px;
+  color: var(--label-2);
+}
+.teams-root .heading button { color: inherit; }
+.teams-root .heading .group { gap: 9px; color: var(--label); }
+.teams-root .group strong { font-size: 1.4rem; line-height: 1.18; font-weight: 700; }
+.teams-root .group small { font-size: .8rem; }
+.teams-root .heading button:hover:not(:disabled) { background: var(--surface-2); }
+.teams-root .heading .cluster .avatar { border-color: var(--surface); }
+.teams-root .heading svg { width: 17px; height: 17px; }
+.teams-root .heading .group svg { width: 13px; height: 13px; }
+.teams-root .intro {
+  text-align: left;
+  max-width: 42rem;
+  margin: clamp(20px, 5vh, 52px) auto 16px;
+}
+.teams-root .intro h2 {
+  font-size: clamp(1.75rem, 4.4cqi, 3.5rem);
+  letter-spacing: -.04em;
+  font-weight: 750;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.teams-root .intro p { max-width: 35rem; margin: 12px 0 24px; }
+.teams-root .runIntro p:first-of-type { margin: 16px 0; }
+.teams-root .intro :is(.primary,.example) {
+  margin: 0;
+  background: transparent;
+  border: 1px solid var(--sep);
+  color: var(--label);
+  border-radius: 24px;
+  font-size: .9rem;
+  font-weight: 500;
+  box-shadow: none;
+}
+.teams-root .intro :is(.primary,.example) svg { color: var(--accent); }
+.teams-root .intro button:hover:not(:disabled) { background: var(--accent-soft); }
+.teams-root .sourceNote { display: flex; align-items: center; justify-content: center; color: var(--muted); min-height: 32px; }
+.teams-root .sourceNote small { font-size: .75rem; }
+.teams-root .sourceNote button { color: var(--muted); }
+.teams-root .status:empty { display: none; }
+.teams-root .bottom, .teams-root .log { padding-inline: max(16px, (100% - 56rem) / 2); }
+.teams-root .bottom { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.teams-root .teams-main > section { min-height: 0; container: thread / inline-size; }
+@container thread (max-width: 640px) {
+  .teams-root .heading { gap: 0; padding: 8px 4px; }
+  .teams-root .heading button:not(.group) { min-width: 36px; width: 36px; padding: 0; }
+  .teams-root .heading .group { gap: 4px; }
+  .teams-root .heading .group strong { font-size: 1rem; }
+  .teams-root .heading .group small { font-size: .75rem; }
+  .teams-root .heading .cluster { display: none; }
+  .teams-root .intro h2 { font-size: 1.75rem; }
+}
+
+.teams-root aside footer summary {
+  cursor: pointer;
+  padding: 10px;
+  color: var(--label-2);
+  font-size: .85rem;
+}
+.teams-root .runMembers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 24px -8px;
+}
+.teams-root .runMembers button {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: .94rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.teams-root .runMembers small { display: block; font-weight: 400; font-size: .8rem; }
+.teams-root .runIntro button.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: transparent;
+  padding-inline: 20px;
+  font-weight: 600;
+}
+.teams-root .runIntro button.primary svg { color: inherit; }
+.teams-root .runIntro button.primary:hover:not(:disabled) { background: var(--label); color: var(--surface); }
+.teams-root .newChat { border: 1px solid var(--sep); box-shadow: none; font-size: .92rem; }
+.teams-root .bubble { border-color:transparent; border-radius: 18px; }
+.teams-root article[data-you=true] .bubble { border-radius: 18px; border-color: var(--sep); }
+.teams-root .composer .send:hover:not(:disabled) { background: var(--label); color: var(--surface); }
+@container thread (max-width: 530px) {
+  .teams-root .runMembers { gap: 2px 4px; margin-bottom: 12px; }
+  .teams-root .runMembers button { gap: 5px; font-size: .86rem; }
+  .teams-root .runMembers small { display: none; }
+  .teams-root .runMembers .avatar { width: 26px; height: 26px; }
+}

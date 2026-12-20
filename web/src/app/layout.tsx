@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./teams.css";
+import { TeamSession } from "@/components/teams/TeamSession";
 import { AppShell } from "@/components/shell/AppShell";
 import { Providers } from "@/components/shell/Providers";
 
@@ -27,9 +29,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;650;700;750;800;900&display=swap" rel="stylesheet" />
       </head>
       <body>
-        <Providers>
+        <TeamSession><Providers>
           <AppShell>{children}</AppShell>
-        </Providers>
+        </Providers></TeamSession>
       </body>
     </html>
   );

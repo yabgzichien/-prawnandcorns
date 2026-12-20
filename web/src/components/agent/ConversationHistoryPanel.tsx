@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, ArchiveRestore, Check, MessageSquare, Pencil, Pin, PinOff, Search, Trash2, X } from "lucide-react";
+import { useTeamSession } from "@/components/teams/TeamSession";
+import { sortedChats, updateChat } from "@/lib/conversations";
+import { UsersRound, Archive, ArchiveRestore, Check, MessageSquare, Pencil, Pin, PinOff, Search, Trash2, X } from "lucide-react";
 import {
   groupConversationsByDate,
   previewOfConversation,
@@ -10,6 +12,9 @@ import {
 import type { ConversationRecord } from "@/lib/chat-history/types";
 
 export type ConversationHistoryPanelProps = {
+  activeGroup?: string;
+  onCreateGroup: () => void;
+  onTeams?: (id?: string) => void;
   conversations: ConversationRecord[];
   activeId: string | null;
   isTemporary: boolean;
@@ -36,7 +41,7 @@ function shortWhen(iso: string): string {
 }
 
 export function ConversationHistoryPanel({
-  conversations,
+  conversations, onTeams, onCreateGroup, activeGroup,
   activeId,
   isTemporary,
   mobileOverlay,
@@ -49,6 +54,7 @@ export function ConversationHistoryPanel({
   onDelete,
   onClose,
 }: ConversationHistoryPanelProps) {
+  const {workspace,setWorkspace,loaded} = useTeamSession();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"active" | "archived">("active");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -209,6 +215,7 @@ export function ConversationHistoryPanel({
     );
   };
 
+  const agentChats = sortedChats(workspace, query);
   return (
     <aside
       aria-label="Conversation history"
@@ -290,8 +297,29 @@ export function ConversationHistoryPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
+        {tab === "active" && <section aria-label="Agent chats" className="mb-3 border-b border-sep pb-2">
+          <div className="flex items-center justify-between gap-1 pl-2">
+            <h3 className="text-xs font-semibold text-label-2">Agent chats</h3>
+            <button type="button" aria-label="New group chat" title="New group chat" disabled={!onTeams || !loaded} onClick={onCreateGroup} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-accent hover:bg-surface-3"><UsersRound size={16}/>New group</button>
+          </div>
+          {agentChats.map(chat => (
+            <div key={chat.id} className={`flex items-center rounded-lg ${activeGroup === chat.id ? "bg-accent-soft" : "hover:bg-surface-3"}`}>
+            <button aria-label={chat.title} aria-current={activeGroup === chat.id ? "true" : undefined} disabled={!onTeams} type="button" onClick={()=>onTeams?.(chat.id)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-sm">
+              {chat.members.length > 1 ? <UsersRound size={16} className="shrink-0 text-accent"/> : <MessageSquare size={16} className="shrink-0 text-label-2"/>}
+              <span className="min-w-0 flex-1 py-2 text-left">
+                <span className="block truncate font-semibold">{chat.title}</span>
+                <span className="block truncate text-xs text-label-2">{chat.history.at(-1)?.text || chat.members.join(", ")}</span>
+              </span>
+            </button>
+            <button disabled={!loaded} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-label-2 hover:bg-surface-2" aria-label={(chat.pinned ? "Unpin " : "Pin ") + chat.title}
+              onClick={() => setWorkspace(w => updateChat(w, chat.id, {pinned: !chat.pinned}))}>
+              <Pin size={14} fill={chat.pinned ? "currentColor" : "none"}/>
+            </button>
+            </div>
+          ))}
+        </section>}
         {query.trim() || tab === "archived" ? (
-          searchResults.length === 0 ? (
+          searchResults.length === 0 && tab === "active" && agentChats.length ? null : searchResults.length === 0 ? (
             <p className="px-2 py-4 text-center text-[0.8rem] text-label-2">
               {query.trim() ? "No matching chats found." : "No archived chats."}
             </p>
@@ -302,7 +330,7 @@ export function ConversationHistoryPanel({
           )
         ) : dateGroups.length === 0 ? (
           <p className="px-2 py-4 text-center text-[0.8rem] text-label-2">
-            Your saved conversations will appear here after your first message.
+            Personal chats appear here after your first message.
           </p>
         ) : (
           <div className="space-y-3">
@@ -318,12 +346,6 @@ export function ConversationHistoryPanel({
             ))}
           </div>
         )}
-      </div>
-
-      <div className="space-y-2 border-t border-sep p-2.5">
-        <p className="text-center text-[0.69rem] text-label-3">
-          History stays in this browser only. Reset demo removes all saved chats.
-        </p>
       </div>
 
       <dialog
