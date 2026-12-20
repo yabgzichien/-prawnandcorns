@@ -1,4 +1,5 @@
 "use client";
+import { dismissOnBackdrop } from "@/components/ui/dialogBackdrop";
 import { useRef, useState, useEffect } from "react";
 import { X, Check } from "lucide-react";
 import type { Chat } from "@/lib/conversations";
@@ -24,7 +25,7 @@ export function ChatSettings({
   const group = chosen.length > 1;
   const valid = chosen.length > 0 && (!group || !!title.trim());
   return (
-    <dialog ref={ref} aria-labelledby="chatSettings" onClose={close}>
+    <dialog ref={ref} {...dismissOnBackdrop} aria-labelledby="chatSettings" onClose={close}>
       <form
         onSubmit={(e) => {
           e.preventDefault();

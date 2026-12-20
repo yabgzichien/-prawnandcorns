@@ -1,4 +1,5 @@
 "use client";
+import { dismissOnBackdrop } from "@/components/ui/dialogBackdrop";
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 
 import {
@@ -96,6 +97,18 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
   const currentTurn = useRef<AbortController | null>(null);
   const skipped = useRef(new Set<string>());
   const [drawer, open] = useState(false);
+  const mentionButton = useRef<HTMLButtonElement>(null);
+  const mentionList = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    function dismiss(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && !mentionList.current?.contains(target) &&
+          !mentionButton.current?.contains(target)) show(false);
+    }
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [menu]);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -376,6 +389,13 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
   return (
     <div className="teams-root" data-assistant-mode="fullscreen"><div className="teams-main" data-embedded={!!onHistory}
       onKeyDown={(e) => {
+        if (e.key === "Escape" && menu) {
+          e.preventDefault();
+          e.stopPropagation();
+          show(false);
+          input.current?.focus();
+          return;
+        }
         if (
           e.key === "Escape" &&
           !(e.target as HTMLElement).closest("dialog")
@@ -777,7 +797,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
               (choices.length > 0 ||
                 (team.length > 1 &&
                   "everyone".startsWith(match?.[1].toLowerCase() || ""))) && (
-                <div className="choices">
+                <div ref={mentionList} className="choices">
                   {team.length > 1 &&
                     "everyone".startsWith(match?.[1].toLowerCase() || "") && (
                       <button onClick={() => mention("everyone")}>
@@ -842,6 +862,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
             />
             <div className="row">
               <button
+                ref={mentionButton}
                 className="mention"
                 aria-expanded={menu}
                 aria-label="Mention agent"
@@ -890,7 +911,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
           </div>
         </div>
       </section>
-      <dialog ref={dialog} aria-labelledby="editor">
+      <dialog ref={dialog} {...dismissOnBackdrop} aria-labelledby="editor">
         <form
           onSubmit={(e) => {
             e.preventDefault();

@@ -1,4 +1,5 @@
 "use client";
+import { dismissOnBackdrop } from "@/components/ui/dialogBackdrop";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTeamSession } from "@/components/teams/TeamSession";
@@ -372,7 +373,7 @@ export function ConversationHistoryPanel({
       </div>
 
       <dialog
-        ref={deleteDialogRef}
+        ref={deleteDialogRef} {...dismissOnBackdrop}
         aria-labelledby="delete-chat-title"
         onClose={handleDialogClose}
         className="m-auto w-[min(92vw,360px)] rounded-2xl border border-sep bg-surface p-5 text-label shadow-lg"

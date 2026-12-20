@@ -1,4 +1,5 @@
 "use client";
+import { dismissOnBackdrop } from "@/components/ui/dialogBackdrop";
 
 import Link from "next/link";
 import { ClassDirections } from "../map/ClassDirections";
@@ -123,7 +124,7 @@ function WeekGrid({ classes, days }: { classes: readonly ClassSession[]; days: s
   const session = classes.find(c => c.id === selected && c.status !== "cancelled");
   return (
     <div className="card overflow-x-auto">
-      <dialog ref={details} aria-label="Class location" className="fixed inset-0 m-auto w-[min(460px,92vw)] rounded-2xl bg-surface p-4 text-label backdrop:bg-black/40">
+      <dialog ref={details} {...dismissOnBackdrop} aria-label="Class location" className="fixed inset-0 m-auto w-[min(460px,92vw)] rounded-2xl bg-surface p-4 text-label backdrop:bg-black/40">
         {session && <>
           <h3 className="t-headline">{COURSE_BY_ID[session.courseId].title}</h3>
           <p className="t-sub mb-3">{days[session.day]} {session.start} to {session.end}, {session.room}</p>

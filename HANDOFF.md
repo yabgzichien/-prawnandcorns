@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Dismiss menus and centered dialogs from outside
+
+- TeamChat now closes mentions on outside pointer presses and Escape without losing the draft. TeamChat, ChatSettings, ConversationHistoryPanel and TimetableView use ui/dialogBackdrop.ts to cancel native dialogs only on clicks that start and finish outside.
+- Expanded tests/teams/integration.mjs to cover group and agent settings, inside padding, mention dismissal and selection. Fixed the initial test selector to include the agent role. The rerun passed at 1440, 1280 and 390 pixels. The other three Teams scripts passed with intercepted replies. Local Chromium checks confirmed deletion cancellation and class dialog dismissal in separate sessions after the open assistant covered the timetable in a shared session.
+- Build passed with the existing xr-overlay warning. npm test passed 827 with 3 skipped. Lint reported 9 warnings and no errors. Nine targeted UI tests passed. Physical devices and real model output were not tested.
+
 ### 20 Dec 2026, New chat shortcut in History
 
 - AgentPanel.tsx and ConversationHistoryPanel.tsx now reuse the normal New chat action on the right of Today, even before the first message. Mobile closes the drawer. The header action remains unchanged.
