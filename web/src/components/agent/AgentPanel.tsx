@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { lookupService, readAfterSync } from "@/lib/sync-read";
 import type { SystemId } from "@/lib/world/types";
 import { LiveTour, useLiveTour } from "./LiveTour";
@@ -18,10 +18,12 @@ import { createWorkspaceTask, getWorkspaceTask, workspaceContextReply, isRepairE
 import { getMailTask, requestMailEdit, isMailEditRequest, hasMailTaskConsent, clearMailTasks } from "@/lib/mail-task";
 import {
   AlertCircle, ArrowDown, ArrowUp, Phone, Check, ChevronDown, ChevronLeft, ChevronRight,
-  Eraser, EyeOff, History, ImagePlus, Loader2, Maximize2, Minimize2, Mic, MicOff,
-  PanelLeft, PanelRight, Pencil, Plus, SquarePen, RotateCcw, Square, X,
+  Eraser, EyeOff, History, FileText, Loader2, Maximize2, Minimize2, Mic, MicOff,
+  PanelLeft, PanelRight, Pencil, SquarePen, RotateCcw, Square, X,
   Settings2,
 } from "lucide-react";
+import { AttachmentMenu } from "./AttachmentMenu";
+import { readDocument } from "@/lib/read-document";
 import { runPictureCheck } from "@/lib/eventfit/picture-client";
 import { runAgent, type AgentCard, type AgentContext, type AgentEvent } from "@/lib/agent";
 import { handbookQuestion } from "@/lib/knowledge/scope";
@@ -342,53 +344,6 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
-  const composerMenuId = useId();
-  const composerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const composer = composerRef.current;
-    if (!composer) return;
-    const menus = [document.getElementById(composerMenuId)];
-    const position = () => {
-      const rect = composer.getBoundingClientRect();
-      const viewportWidth = document.documentElement.clientWidth;
-      const viewportHeight = window.innerHeight;
-      for (const menu of menus) {
-        if (!menu) continue;
-        const props = ["position", "inset", "margin", "position-area", "position-try-fallbacks", "width", "max-width", "max-height", "border-radius", "padding", "overflow-y"];
-        const width = Math.min(224, rect.width, viewportWidth - 16);
-        const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8));
-        const above = Math.max(0, rect.top - 16);
-        const below = Math.max(0, viewportHeight - rect.bottom - 16);
-        const preferAbove = above >= 112 || above >= below;
-        Object.assign(menu.style, {
-          position: "fixed",
-          inset: `${preferAbove ? "auto" : `${rect.bottom + 8}px`} auto ${preferAbove ? `${viewportHeight - rect.top + 8}px` : "auto"} ${left}px`,
-          margin: "0",
-          width: `${width}px`,
-          maxWidth: `${viewportWidth - 16}px`,
-          maxHeight: `${Math.min(160, preferAbove ? above : below)}px`,
-          borderRadius: "16px",
-          padding: "6px",
-          overflowY: "auto",
-        });
-        menu.style.setProperty("position-area", "none");
-        menu.style.setProperty("position-try-fallbacks", "none");
-      }
-    };
-    const observer = new ResizeObserver(position);
-    observer.observe(composer);
-    menus.forEach(menu => menu?.addEventListener("beforetoggle", position));
-    window.addEventListener("resize", position);
-    window.addEventListener("scroll", position, true);
-    position();
-    return () => {
-      observer.disconnect();
-      menus.forEach(menu => menu?.removeEventListener("beforetoggle", position));
-      window.removeEventListener("resize", position);
-      window.removeEventListener("scroll", position, true);
-    };
-  }, [composerMenuId, isInline, isOpen]);
-
   useEffect(() => { const clear = () => { clearMailTasks(); clearWorkspaceTasks(); }; window.addEventListener("compass:reset", clear); return () => window.removeEventListener("compass:reset", clear); }, []);
   const searchStr = useSyncExternalStore(subscribeLocationSearch, readLocationSearch, serverLocationSearch);
   const hubSection = pathname === "/hub" ? new URLSearchParams(searchStr).get("section") : null;
@@ -396,10 +351,15 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   const [helpOpen, setHelpOpen] = useState(false);
   const [input, setInput] = useState("");
   const [replyDraft, setReplyDraft] = useState<{ conversationId: string; reference: ReplyReference } | null>(null);
-  // An attached poster or screenshot. Held in memory only, never saved.
-  const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
+  type Attachment = { file: File; owner: string; url?: string; document?: { text: string; truncated: boolean } };
+  const [pendingFile, setPendingFile] = useState<Attachment | null>(null);
+  const picture = pendingFile?.owner === activeConv.id ? pendingFile : null;
+  const reading = !!picture && !picture.url && !picture.document;
   const [pictureError, setPictureError] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const url = pendingFile?.url;
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [pendingFile]);
   const [running, setRunning] = useState(false);
   const [liveConversationId, setLiveConversationId] = useState<string | null>(null);
   const [voiceMinimized, setVoiceMinimized] = useState(false);
@@ -905,6 +865,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     guidedCompletion?: { request: GuidedCommunication; answers: GuidedAnswer[] },
     modelContinuation?: string,
     quotedMessage?: ReplyReference,
+    documentData?: Attachment["document"],
   ) => {
     const text = rawPrompt.trim();
     if (!text) return;
@@ -925,9 +886,9 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     setShowJumpLatest(false);
 
     const attachmentMeta = attachFile
-      ? { kind: "image" as const, name: attachFile.name.slice(0, 60) || "picture", sizeBytes: attachFile.size }
+      ? { kind: documentData ? "document" as const : "image" as const, name: attachFile.name.slice(0, 60) || "picture", sizeBytes: attachFile.size }
       : undefined;
-    const attachment = attachmentMeta ? { kind: "image" as const, name: attachmentMeta.name } : undefined;
+    const attachment = attachmentMeta && !documentData ? { kind: "image" as const, name: attachmentMeta.name } : undefined;
 
     const uid = ++idRef.current;
     const aid = ++idRef.current;
@@ -1001,7 +962,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const userMsg: PersistedChatMessage = {
       id: uid,
       role: "user",
-      text: attachmentMeta ? `${text}\n\nPicture: ${attachmentMeta.name}` : text,
+      text: attachmentMeta ? `${text}\n\n${documentData ? "File" : "Picture"}: ${attachmentMeta.name}` : text,
       createdAt: nowIso,
       ...(attachmentMeta ? { attachmentMeta } : {}),
       ...(reply ? { replyTo: reply } : {}),
@@ -1160,7 +1121,18 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               m.role === "user" && m.id > (targetConv.memoryClearedThroughId ?? 0)).slice(-6))
             ?? (serviceLookup && readAfterSync(serviceLookup, text, campus.data, campus.snapshot, submitted, []))
           : undefined;
-        if (facts) {
+        if (documentData) {
+          const response = await fetch("/api/agent", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ kind: "document", prompt: text, model, ...documentData }),
+            signal: ac.signal,
+          });
+          if (!response.ok) throw Error("Unable to read the file. Attach it again and retry.");
+          const result = await response.json();
+          if (typeof result.text !== "string" || !result.text.trim()) throw Error("No answer. Attach the file again.");
+          streamedText = result.text;
+          patchCurrentAgent(m => ({ ...m, text: streamedText, done: true }));
+        } else if (facts) {
           streamedText = facts.text;
           if (facts.card) streamedCards.push(facts.card);
           const row: ChatToolRow = facts.tool === "find_demo_room" && (facts.card?.kind === "room" || facts.card?.kind === "destination")
@@ -1230,6 +1202,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       } catch (error) {
         if (ac.signal.aborted) {
           finalStatus = "stopped";
+        } else if (documentData) {
+          throw Error("File analysis failed. Reattach the file to try again.");
         } else if (effectiveMode === "gemini") {
           if (textTimer !== null) { clearTimeout(textTimer); textTimer = null; }
           streamedText = "";
@@ -1313,8 +1287,18 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
   }, [agentProfile.name, studentFirst, cancelDictation, cancelReactionFeedback, campus, submitted, commitConversation, geminiConfigured, mode, model, serverModel, setWidgets]);
 
   const run = useCallback(async (prompt: string, includeReply = false) => {
-    const pic = picture;
-    const text = prompt.trim() || (pic ? "Can I go to the event in this picture?" : "");
+    // Only an explicit composer send can transmit a pending attachment.
+    const pic = includeReply ? picture : null;
+    if (pic && !pic.url && !pic.document) return;
+    if (pic?.document && (mode !== "gemini" || geminiConfigured !== "ready")) {
+      setPictureError("File analysis needs an available AI model. Your file has not been sent.");
+      return;
+    }
+    if (pic?.document && prompt.trim().length > 1200) {
+      setPictureError("Shorten your question to 1,200 characters.");
+      return;
+    }
+    const text = prompt.trim() || (pic?.document ? "Summarize the key points of this file." : pic ? "Can I go to the event in this picture?" : "");
     if (!text) return;
     const current = activeConvRef.current;
     const reference = includeReply && !pic && replyDraft?.conversationId === current.id ? replyDraft.reference : undefined;
@@ -1341,13 +1325,14 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       openToolRef.current?.(section);
       return;
     }
-    if (pic) { URL.revokeObjectURL(pic.url); setPicture(null); setPictureError(null); }
+    if (pic) setPendingFile(null);
+    setPictureError(null);
     setInput("");
     setPrefillHint(null);
     setSessionNotice(null);
     setReplyDraft(null);
-    await executePromptOnConv(current, text, pic?.file, undefined, undefined, undefined, reference);
-  }, [executePromptOnConv, picture, replyDraft, running, liveConversationId, commitConversation]);
+    await executePromptOnConv(current, text, pic?.file, undefined, undefined, undefined, reference, pic?.document);
+  }, [executePromptOnConv, mode, geminiConfigured, picture, replyDraft, running, liveConversationId, commitConversation]);
 
   const attachPicture = useCallback((file: File | null | undefined) => {
     if (!file) return;
@@ -1355,9 +1340,25 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (file.size > 15_000_000) { setPictureError("That picture is over 15 MB. Crop it to the event details."); return; }
     if (replyReference) { setPictureError("Cancel your reply before attaching a photo."); return; }
     setPictureError(null);
-    setPicture((old) => { if (old) URL.revokeObjectURL(old.url); return { file, url: URL.createObjectURL(file) }; });
+    setPendingFile({ file, owner: activeConvRef.current.id, url: URL.createObjectURL(file) });
     focusDesktopComposer(messageInput.current);
   }, [replyReference]);
+
+  async function attachDocument(file: File) {
+    if (replyReference) { setPictureError("Cancel your reply before attaching a file."); return; }
+    const pending = { file, owner: activeConvRef.current.id };
+    setPictureError(null);
+    setPendingFile(pending);
+    try {
+      const document = await readDocument(file);
+      setPendingFile(current => current === pending ? { ...pending, document } : current);
+      if (activeConvRef.current.id === pending.owner) focusDesktopComposer(messageInput.current);
+    } catch (error) {
+      setPendingFile(current => current === pending ? null : current);
+      if (activeConvRef.current.id === pending.owner)
+        setPictureError(error instanceof Error ? error.message : "Unable to read file.");
+    }
+  }
 
   // The first-run handoff inserts an assistant message, never a synthetic user prompt.
   useEffect(() => {
@@ -1730,6 +1731,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     const agentMsg = curr.messages[idx];
     if (!userMsg || userMsg.role !== "user" || agentMsg.role !== "agent") return;
 
+    if (userMsg.attachmentMeta?.kind === "document") {
+      setInput(previous => previous || userMsg.text.split("\n\nFile:")[0]);
+      setSessionNotice("Reattach the file to retry. Compass does not keep the original file.");
+      return;
+    }
     const hadSavedCard = Object.values(agentMsg.cardStates ?? {}).some((s) => s.status === "saved" || s.status === "applied");
     setSessionNotice(
       hadSavedCard
@@ -2920,6 +2926,11 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                             <button
                               type="button"
                               onClick={() => {
+                                if (m.attachmentMeta?.kind === "document") {
+                                  setInput(previous => previous || m.text.split("\n\nFile:")[0]);
+                                  setSessionNotice("Reattach the file before sending your edited question.");
+                                  return;
+                                }
                                 setEditingMsgId(m.id);
                                 setEditDraft(m.text.replace(/\n\nPicture:\s*.*$/i, ""));
                               }}
@@ -3037,17 +3048,21 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               </>
             )}
             {picture && (
-              <div className="mb-2 flex items-center gap-3 rounded-2xl bg-surface px-2.5 py-2 ring-1 ring-sep" aria-label="Attached picture">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, never uploaded */}
-                <img src={picture.url} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+              <div className="mb-2 flex items-center gap-3 rounded-2xl bg-surface px-2.5 py-2 ring-1 ring-sep" aria-label={picture.url ? "Attached picture" : "Attached file"}>
+                {picture.url ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- local preview
+                  <img src={picture.url} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                ) : <FileText size={20} strokeWidth={1.75} className="shrink-0 text-accent" />}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[0.85rem] font-semibold">
                     {picture.file.name || "Picture"}
                     {picture.file.size ? <span className="ml-1.5 font-normal text-label-3">({formatBytes(picture.file.size)})</span> : null}
                   </p>
-                  <p className="text-[0.74rem] leading-snug text-label-2">{mode === "gemini" && geminiConfigured === "ready" ? "The configured AI provider reads this image for event details. Use a fictional poster. Not saved. Raw image is never saved." : "Stays in this browser. Demo mode cannot read pictures, so you will type the date and time. Raw image is never saved."}</p>
+                  <p className="text-[0.74rem] leading-snug text-label-2">{!picture.url
+                    ? reading ? "Reading on this device…" : (picture.document?.truncated ? "Only the first 10,000 characters" : "Extracted text") + " will go to AI when you send. Use fictional data only."
+                    : mode === "gemini" && geminiConfigured === "ready" ? "The configured AI provider reads this image for event details. Use a fictional poster. Not saved. Raw image is never saved." : "Stays in this browser. Demo mode cannot read pictures, so you will type the date and time. Raw image is never saved."}</p>
                 </div>
-                <button type="button" onClick={() => { URL.revokeObjectURL(picture.url); setPicture(null); }} aria-label="Remove picture" className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-label-2"><X size={15} /></button>
+                <button type="button" onClick={() => { setPendingFile(null); setPictureError(null); }} aria-label={picture.url ? "Remove picture" : "Remove file"} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-label-2"><X size={15} /></button>
               </div>
             )}
             {pictureError && <p role="alert" className="mb-2 px-2 text-[0.77rem] text-red">{pictureError}</p>}
@@ -3063,8 +3078,8 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 </button>
               </div>
             )}
-            <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { attachPicture(e.target.files?.[0]); e.target.value = ""; }} />
-            <div ref={composerRef} style={activeConv.temporary ? { borderStyle: "dashed", backgroundColor: "var(--surface)", borderColor: "var(--sep)" } : undefined} className="chat-composer relative flex flex-col gap-1 rounded-[24px] border border-sep bg-surface p-2 focus-within:border-label-3">
+
+            <div style={activeConv.temporary ? { borderStyle: "dashed", backgroundColor: "var(--surface)", borderColor: "var(--sep)" } : undefined} className="chat-composer relative flex flex-col gap-1 rounded-[24px] border border-sep bg-surface p-2 focus-within:border-label-3">
               {replyReference && <ReplyPreview reference={replyReference} onCancel={() => { setReplyDraft(null); setPictureError(null); }} />}
               <textarea
                 ref={messageInput}
@@ -3094,10 +3109,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
               />
               <div role="group" aria-label="Message actions" className="flex items-center gap-1">
                 {dictation === "listening" ? <DictationWaveform analyser={meter} /> : <>
-                <button type="button" popoverTarget={composerMenuId} aria-label="Add attachments or tools" title="Add attachments or tools" disabled={running} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full text-label hover:bg-surface-2 disabled:opacity-40"><Plus size={21} strokeWidth={1.8} /></button>
-                <div id={composerMenuId} popover="auto" aria-label="Attachments" className="composer-menu-popover compass-assistant-surface">
-                  <button type="button" onClick={() => { document.getElementById(composerMenuId)?.hidePopover(); fileInput.current?.click(); }} aria-label="Attach an event poster or screenshot" className="press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-surface-2"><ImagePlus size={18} /> Add photo</button>
-                </div>
+                <AttachmentMenu disabled={running || reading} onSelect={(file, photo) => {
+                  if (photo) attachPicture(file);
+                  else void attachDocument(file);
+                }} />
                 {/* once the chat has started, the campus tools stay in reach beside the add button */}
                 {msgs.length > 0 && !split && <CampusTools bar onOpen={openTool} current={lastAgentMsg?.cards.find((c) => c.kind === "tool")?.section} />}
                 <span className="flex-1" />
@@ -3130,7 +3145,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 onClick={composerAction === "stop" ? stop : composerAction === "live" ? openCall : undefined}
                 aria-label={composerAction === "stop" ? "Stop" : composerAction === "live" ? liveConversationId ? "Return to voice call" : "Open live conversation" : "Send"}
                 title={composerAction === "live" ? liveConversationId ? "Return to voice call" : "Start voice call" : undefined}
-                disabled={composerAction === "send" && ((!input.trim() && !picture) || dictationBusy)}
+                disabled={composerAction === "send" && (reading || (!input.trim() && !picture) || dictationBusy)}
                 data-composer-action={composerAction}
                 className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-30 ${composerAction === "stop" ? "bg-label text-bg" : "bg-accent text-accent-fg"}`}
               >

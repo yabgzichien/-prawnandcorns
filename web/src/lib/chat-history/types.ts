@@ -33,7 +33,7 @@ export type PersistedUserMessage = {
   reactionAt?: never;
   text: string;
   createdAt: string;
-  attachmentMeta?: { kind: "image"; name: string; sizeBytes?: number };
+  attachmentMeta?: { kind: "image" | "document"; name: string; sizeBytes?: number };
 };
 
 export type PersistedAgentMessage = {

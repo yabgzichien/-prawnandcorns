@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Personal chat attachments
+
+- Reproduced the photo popup at (0, 0) after leaving a group. AttachmentMenu now measures the mounted composer on open. AgentPanel supports one pending file in personal or temporary chat. History types and helpers retain document metadata, not the uploaded document.
+- read-document.ts extracts PDF text (up to 50 pages), DOCX body paragraphs, UTF-8 TXT, CSV and Markdown in the browser. The package manifests declare the existing fflate version directly. Documents are limited to 5 MB. The preview warns before sending an excerpt over 10,000 characters. No OCR. The agent route and document-answer.ts send only the question and extracted text with a truncation flag to the configured model, without campus tools.
+- Added document.test.mjs and teams/attachments.mjs. Fixed a PDF word split and scoped the mobile answer check to the visible conversation. All five formats passed at 1440 and 390 with intercepted requests. The four group scripts and 13 focused Playwright cases passed. Build passed with existing xr-overlay warnings. Node tests passed 25, npm test passed 827 with 3 skipped, lint had 8 warnings and no errors. Physical phones and paid provider replies were not tested.
+
 ### 20 Dec 2026, Dismiss menus and centered dialogs from outside
 
 - TeamChat now closes mentions on outside pointer presses and Escape without losing the draft. TeamChat, ChatSettings, ConversationHistoryPanel and TimetableView use ui/dialogBackdrop.ts to cancel native dialogs only on clicks that start and finish outside.

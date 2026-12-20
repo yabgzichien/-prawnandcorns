@@ -281,13 +281,13 @@ function sanitizeMessage(raw: unknown, fallbackIdx: number): PersistedChatMessag
     const text = cleanInline(m.text, 2000);
     const replyTo = sanitizeReplyReference(m.replyTo);
     if (!text) return null;
-    let attachmentMeta: { kind: "image"; name: string; sizeBytes?: number } | undefined;
+    let attachmentMeta: { kind: "image" | "document"; name: string; sizeBytes?: number } | undefined;
     if (m.attachmentMeta && typeof m.attachmentMeta === "object" && !Array.isArray(m.attachmentMeta)) {
       const a = m.attachmentMeta as Record<string, unknown>;
       const name = cleanTitle(a.name, 80);
-      if (a.kind === "image" && name) {
+      if ((a.kind === "image" || a.kind === "document") && name) {
         attachmentMeta = {
-          kind: "image",
+          kind: a.kind,
           name,
           ...(typeof a.sizeBytes === "number" && Number.isFinite(a.sizeBytes) ? { sizeBytes: Math.max(0, Math.round(a.sizeBytes)) } : {}),
         };

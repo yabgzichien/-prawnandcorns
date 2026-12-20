@@ -1,3 +1,4 @@
+import { answerDocument } from "@/lib/document-answer";
 import { sanitizeAddressName, sanitizeAgentName } from "@/lib/agent-profile";
 import { isSocialReactionCandidate, sanitizeInteractionContext, sanitizeReactionFeedback } from "@/lib/chat-history/interactions";
 import { reviewOneMail } from "@/lib/security/mail";
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 // Study sessions, reminders, change ids, event ids and bounded session memory fit inside this.
+const documentBudget = createReactionBudget();
 const mailBudget = createReactionBudget();
 const MAX_BODY = 48_000;
 
@@ -81,6 +83,19 @@ export async function POST(request: Request) {
     if (prompt.length < 1 || prompt.length > 1200) return Response.json({ error: "Enter a question of at most 1200 characters." }, { status: 400, headers });
     const resolved = resolveRequestModelAndFallback(body.model, config);
     if (resolved === null) return Response.json({ error: "Unsupported Gemini model selection." }, { status: 400, headers });
+    if (body.kind === "document") {
+      if (typeof body.text !== "string" || !body.text.trim() || body.text.length > 10000 || typeof body.truncated !== "boolean")
+        return Response.json({ error: "Invalid document text." }, { status: 400, headers });
+      const release = documentBudget.acquire();
+      if (!release) return Response.json({ error: "Try again shortly." }, {status:429, headers});
+      try {
+        const text = await answerDocument({
+          question: prompt, text: body.text, truncated: body.truncated, model: resolved.model,
+          provider: config.provider, apiKey: config.apiKey, signal: request.signal,
+        });
+        return Response.json({ text, saved: false }, {headers});
+      } finally { release(); }
+    }
     const { context, memoryContext, discardedMemory } = prepareDemoMemoryContext(body.context);
     context.campus = { ...context.campus, custom: [] };
     const originalPrompt = typeof body.originalPrompt === "string" ? body.originalPrompt.trim() : "";
