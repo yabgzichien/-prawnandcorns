@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  isGreeting,
   dispatch,
   makePrompt,
   validTeam,
@@ -24,7 +25,7 @@ test("unique handles including Chinese", () => {
   );
 });
 test("direct mentions replace a queued broadcast and target the new message", () => {
-  const all = dispatch({ ...user, text: "Hello" }, roster, [], [], new Map());
+  const all = dispatch({ ...user, text: "Plan our demo" }, roster, [], [], new Map());
   assert.equal(all.length, 3);
   assert.deepEqual(dispatch(user, roster, [], [], new Map()), [
     { name: "Alex", target: 1 },
@@ -33,7 +34,7 @@ test("direct mentions replace a queued broadcast and target the new message", ()
     dispatch(
       m,
       roster,
-      [{ ...user, text: "Hello" }, m],
+      [{ ...user, text: "Plan our demo" }, m],
       all.slice(1),
       new Map(),
     ),
@@ -123,4 +124,20 @@ test("no claims of real Moodle or AC connections in the agent instructions", () 
     instructions,
     /Moodle and Academic Centre \(AC\) are disconnected/,
   );
+});
+
+test("greetings do not start assignments, reuse claims or hand off", () => {
+  const root = { ...user, text: "@Alex hi!" };
+  for (const text of [root.text, "hi team", "你好！", "👋", "Hello"]) assert(isGreeting(text));
+  assert(!isGreeting("Hi, plan the run"));
+  const history = [{...m, id:0, text:"Room 3B"}, root];
+  const turn = { name:"Alex", target:1 };
+  const prompt = makePrompt(roster, history, turn, false);
+  assert.doesNotMatch(JSON.stringify(prompt), /Room 3B|Ryan|decision/);
+  assert.equal(parseTurn({text:"Hi!",mention:"Ryan"}, roster, history, turn).text, "Hi!");
+  assert.deepEqual(dispatch(m, roster, [{...user,text:"hi"}, m], [], new Map()), []);
+});
+test("explicit recipients get one turn in user order", () => {
+  assert.deepEqual(tags("@Maya @Alex @maya", roster), ["Maya", "Alex"]);
+  assert.doesNotMatch(makePrompt([roster[0]], [user], {name:"Alex",target:1}, true).instructions, /Ryan/);
 });

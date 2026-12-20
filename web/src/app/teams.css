@@ -594,7 +594,6 @@
 .teams-root .group,
 .teams-root .cluster,
 .teams-root .find,
-.teams-root .typing,
 .teams-root .day {
   display: flex;
   align-items: center;
@@ -778,10 +777,6 @@
 }
 .teams-root .status {
   min-height: 34px;
-}
-.teams-root .typing {
-  color: var(--accent);
-  gap: 8px;
 }
 .teams-root .latest {
   position: absolute;
@@ -1061,17 +1056,69 @@
   overflow: auto;
   white-space: nowrap;
 }
-.teams-root .status button {
-  font-size: 14px;
-  gap: 5px;
-}
-.teams-root .status .queued {
+.teams-root .replyProgress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   color: var(--muted);
-  font-weight: 500;
+  font-size: 14px;
+  padding-block: 8px;
 }
-.teams-root .status .typing {
-  flex-shrink: 0;
+.teams-root .replyProgress > span:last-child {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
 }
+.teams-root .replyProgress i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .teams-root .replyProgress i { animation: compassPulse 1.2s ease-in-out infinite; }
+  .teams-root .replyProgress i:nth-child(2) { animation-delay: 140ms; }
+  .teams-root .replyProgress i:last-child { animation-delay: 280ms; }
+}
+@keyframes compassPulse {
+  0%, 70%, 100% { opacity: .4; }
+  35% { opacity: 1; }
+}
+.teams-root .replyControls {
+  position: relative;
+  margin-left: auto;
+}
+.teams-root .replyControls summary {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.teams-root .replyControls summary::-webkit-details-marker { display: none; }
+.teams-root .replyControls summary:hover,
+.teams-root .replyControls[open] summary { background: var(--tint); }
+.teams-root .replyControls > div {
+  display: grid;
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-width: 160px;
+  width: max-content;
+  max-width: min(60vw, 260px);
+  max-height: 40dvh;
+  overflow: auto;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--sep);
+  border-radius: 14px;
+  box-shadow: 0 4px 18px #0002;
+}
+.teams-root .replyControls button { justify-content: flex-start; overflow-wrap: anywhere; }
+.teams-root .replyControls + .send { margin-left: 0; }
 .teams-root .retry {
   color: var(--accent);
   font-size: 14px;

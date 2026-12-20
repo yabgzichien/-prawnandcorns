@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   ArrowDown, ArrowLeft, ArrowRight,
   Search,
-  MessagesSquare,
+  Ellipsis,
   Copy,
   Check,
   AtSign,
@@ -20,6 +20,7 @@ import {
 import {
   dispatch,
   directed,
+  isGreeting,
   contextFor,
   limit,
   tags,
@@ -128,7 +129,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
     const root = contextFor(messages, retryId).findLast(
       (m) => m.from === "You",
     )!;
-    const restricted = retryId !== undefined || directed(root, team);
+    const restricted = retryId !== undefined || isGreeting(root.text) || directed(root, team);
     let thread = messages;
     let queue = first;
     let attempts = 0;
@@ -142,7 +143,6 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
       attempts++;
       const base = {
         id: retryId ?? thread.at(-1)!.id + 1,
-        at: eventTime(),
         from: task.name,
         role: team.find((a) => a.name === task.name)?.role,
         reply: task.target,
@@ -185,12 +185,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
           }),
         });
         if (controller.signal.aborted) return;
-        if (res.status === 401) {
-          location.reload();
-          stop();
-          return;
-        }
-        if (!res.ok) throw Error();
+        if (!res.ok) throw Error(String(res.status));
         const result = await res.json();
         if (
           turn.signal.aborted ||
@@ -204,16 +199,20 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
           text: result.text,
           reply: result.reply ?? task.target,
         };
-      } catch {
+      } catch (error) {
         if (controller.signal.aborted) return;
         const stopped = turn.signal.aborted || skipped.current.has(task.name);
         msg = {
           ...base,
           issue: stopped ? "stopped" : "failed",
-          text: stopped ? "Reply stopped" : "Couldn’t generate a reply",
+          text: stopped ? "Reply stopped"
+            : error instanceof Error && error.message === "429" ? "Service busy. Retry shortly."
+            : error instanceof Error && error.name === "TimeoutError" ? "Reply timed out"
+            : "Couldn’t generate a reply",
         };
       }
       if (controller.signal.aborted) return;
+      msg.at = eventTime();
       thread =
         retryId === undefined
           ? [...thread, msg]
@@ -723,6 +722,13 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
               </div>
             );
           })}
+          {busy && !search && (
+            <div className="replyProgress" role="status" aria-label={busy + " is responding"}>
+              <Avatar name={busy} />
+              {busy}
+              <span aria-hidden="true"><i /><i /><i /></span>
+            </div>
+          )}
           {plan && (
             <section className="handoff" aria-label="Compass event draft">
               <strong>{plan.name || "Club event"}</strong>
@@ -765,36 +771,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
             <small>Demo campus data. Use fictional details only.</small>
           </div>
           {warning && <p role="alert">{warning}</p>}
-          <div className="status" role="status">
-            {busy ? (
-              <span className="typing">
-                <MessagesSquare size={16} />
-                {busy} is typing…
-              </span>
-            ) : (
-              status
-            )}
-            {busy && (
-              <button onClick={() => stopOne(busy)} aria-label={"Stop " + busy}>
-                <Square size={16} />
-                Stop {busy}
-              </button>
-            )}
-            {queued.map((name) => (
-              <button
-                className="queued"
-                key={name}
-                aria-label={"Skip " + name}
-                onClick={() => stopOne(name)}
-              >
-                {name} queued
-                <X size={16} />
-              </button>
-            ))}
-            {busy && queued.length > 0 && (
-              <button onClick={stop}>Stop all</button>
-            )}
-          </div>
+          <div className="status" role="status">{!busy && status}</div>
           <div className="composer">
             {menu &&
               (choices.length > 0 ||
@@ -872,17 +849,43 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
               >
                 <AtSign />
               </button>
-              <button
-                aria-label={busy ? "Interrupt & send" : "Send"}
-                title={busy ? "Interrupt & send" : "Send"}
-                className="primary send"
-                disabled={
-                  !loaded || !draft.trim() || !model || model === "Unavailable"
-                }
-                onClick={send}
-              >
-                <ArrowUp />
-              </button>
+              {busy && (
+                <details className="replyControls" key={busy}
+                  onBlur={e => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === "Escape") {
+                      e.currentTarget.open = false;
+                      e.currentTarget.querySelector("summary")?.focus();
+                      e.stopPropagation();
+                    }
+                  }}>
+                  <summary aria-label="Reply controls" title="Reply controls"><Ellipsis /></summary>
+                  <div>
+                    <button onClick={() => stopOne(busy)}>Stop {busy}</button>
+                    {queued.map(name => (
+                      <button key={name} onClick={() => stopOne(name)}>Skip {name}</button>
+                    ))}
+                    {draft.trim() && <button onClick={stop}>Stop all</button>}
+                  </div>
+                </details>
+              )}
+              {busy && !draft.trim() ? (
+                <button aria-label="Stop all" title="Stop all" className="primary send" onClick={stop}>
+                  <Square size={16} fill="currentColor" />
+                </button>
+              ) : (
+                <button
+                  aria-label={busy ? "Interrupt & send" : "Send"}
+                  title={busy ? "Interrupt & send" : "Send"}
+                  className="primary send"
+                  disabled={!loaded || !draft.trim() || !model || model === "Unavailable"}
+                  onClick={send}
+                >
+                  <ArrowUp />
+                </button>
+              )}
             </div>
           </div>
         </div>

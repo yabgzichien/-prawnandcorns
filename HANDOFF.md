@@ -407,6 +407,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Quieter group replies and greeting routing
+
+- Updated TeamChat and teams.css to show the active speaker in the thread. The composer holds stop and skip controls. Replies now show arrival time. A failed request no longer reloads the conversation.
+- Updated team.ts and team-campus.ts to respect mention order and keep simple greetings out of campus checks, role assignments and follow-up turns. Updated routing, campus and groups tests. Delayed Mei, then checked Alex and Maya in a four-person chat.
+- Home integration caught React error 418 when the build minute differed from the browser minute. DailyBriefing now waits for hydration before showing Smart Breaks time.
+- Production build passed with the existing xr-overlay warning. npm test passed 827 with 3 skipped. Node mjs tests passed 22. Lint reported 9 warnings and no errors. All four Teams browser scripts and 9 focused chat Playwright checks passed locally after the time fix. Model responses were intercepted. Real provider output and physical devices remain unverified.
+
 ### 20 Dec 2026, Ask Compass group chats in the competition app
 
 - Applied only the group chat changes on top of fda384a. The shared History panel handles New group and the Running Club preset. Personal New chat, Live, the tour and calendar keep their existing paths. The group composer has no exit icon. Clearing temporary chats requires confirmation under Session settings.

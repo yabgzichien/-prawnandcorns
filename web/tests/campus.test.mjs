@@ -24,6 +24,7 @@ test("preset has no campus answers and AC is limited to sample week",async()=>{
  const msg=makePrompt([{name:"Aisha",role:input.role,job:"Lead"}],[{id:1,from:"You",text:kickoff}],{name:"Aisha",target:1},false,checks);
  assert.match(msg.prompt,/unconfirmed.*CST1101/);
  assert.doesNotMatch(msg.instructions,/CST1101/);
+ assert.deepEqual(await campusChecks({...input,text:"hi"}),[]);
  assert.deepEqual(await campusChecks({...input,running:false,text:"Hello"}),[]);
 });
 test("venue checks use current chat headcount and live demo decisions",async()=>{

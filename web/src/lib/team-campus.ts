@@ -4,7 +4,7 @@ import { parseEventRequest } from "./events/request.ts";
 import type { Decisions, EventApplication } from "./events/types.ts";
 import { briefingRooms, count, kickoff } from "./run-committee.ts";
 import { atDay, dateShort, timeOf, WEEK_START } from "./time.ts";
-import type { CampusCheck } from "./team.ts";
+import { isGreeting, type CampusCheck } from "./team.ts";
 
 type Source = CampusCheck["source"];
 type Inputs = {
@@ -13,6 +13,7 @@ type Inputs = {
 };
 
 export async function campusChecks({ previous = [], text, role, running, direct, env, submitted, all, decisions }: Inputs): Promise<CampusCheck[]> {
+  if (isGreeting(text)) return [];
   const sources = new Set<Source>();
   if (running) {
     if (role === "Run director") sources.add("AC");

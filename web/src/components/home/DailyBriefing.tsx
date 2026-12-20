@@ -97,7 +97,7 @@ export function DailyBriefing() {
     } catch { /* Local storage is optional. */ }
     return [];
   }, [localHidden, storedPreferences]);
-  const { studySessions, personalEvents, todos, bookings, submitted, toast, saveEntry, deleteEntry, setTodoDone } = useApp();
+  const { hydrated, studySessions, personalEvents, todos, bookings, submitted, toast, saveEntry, deleteEntry, setTodoDone } = useApp();
   const campus = useCampus();
 
   const briefing = useMemo(
@@ -140,6 +140,8 @@ export function DailyBriefing() {
     { title: "Next Class", value: next ? timeOf(new Date(next.start)) : "All clear", lines: next ? [next.title, next.location].filter(Boolean) : ["No more classes today"] },
     { title: "Deadlines", value: `${overdue}\u00a0overdue, ${urgent}\u00a0urgent`, lines: priority.length ? priority.map(a => a.title) : [deadlines.length ? `${deadlines.length} upcoming deadlines` : "No outstanding deadlines"] },
     { title: "To-do", value: remaining ? `${remaining} left today` : "All clear today", lines: todayTodos.filter(t => !t.done).map(t => t.title) },
+    // Build time and browser time can differ even on the same day.
+    !hydrated ? { title: "Smart Breaks", value: "Calculating…", lines: [] } :
     { title: "Smart Breaks", value: gap ? `${gap.minutes} min` : "No gap", lines: gap ? [`${gap.start} to ${gap.end}`, briefing.urgentTask?.title ?? "Take a break or study"] : ["No free window found today"] },
     { title: "On Campus", value: `${campusEvents.length} upcoming`, lines: campusEvents.length ? campusEvents.slice(0, 2).map(event => event.title) : ["No upcoming events listed"] },
   ];

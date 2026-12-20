@@ -37,6 +37,10 @@ await page.route("**/api/teams", async (route) => {
     await new Promise((r) => setTimeout(r, 1200));
   const { task, history } = req.postDataJSON();
   const root = history.findLast((m) => m.from === "You").text;
+  if (root === "hi") {
+    if (task.name === "Mei") await page.waitForTimeout(850);
+    return route.fulfill({json:{text:"Hi!",reply:task.target}});
+  }
   if (root.includes("network test") && task.name === "Alex" && !failed) {
     failed = true;
     return route.fulfill({ status: 502, json: {} });
@@ -182,8 +186,11 @@ try {
   assert.equal(await page.locator("article").count(), 5);
   await input.fill("@Alex @Ryan @Maya stop test");
   await click("Send");
-  await button("Stop Alex").waitFor();
+  await button("Stop all").waitFor();
   await screen("queue");
+  assert.doesNotMatch(await page.locator("body").innerText(), /is typing|queued/i);
+  await page.getByLabel("Reply controls").click();
+  await button("Skip Maya").waitFor();
   await click("Stop Alex");
   await page.locator("#msg9").waitFor();
   await button("Retry Alex").waitFor();
@@ -199,6 +206,24 @@ try {
   assert.deepEqual(await page.locator("#msg8,#msg9").allInnerTexts(), siblings);
   assert.equal(requests.length, start + 8);
   await screen("recovered");
+  await input.fill("@Maya @Alex hi");
+  await click("Send");
+  await page.locator("#msg12").waitFor();
+  assert.deepEqual(requests.slice(start + 8).map(r => r.task.name), ["Maya", "Alex"]);
+  assert(requests.slice(start + 8).every(r => r.last && !r.checks.length));
+  await click("New chat");
+  await page.getByLabel("Chat name").fill("Run team");
+  for (const n of ["Aisha","Mei","Alex","Maya"]) await click("Select " + n);
+  await click("Create group");
+  const beforeGreeting = requests.length;
+  await input.fill("hi");
+  await click("Send");
+  await page.getByLabel("Mei is responding").waitFor();
+  await screen("greeting");
+  await page.locator("#msg5").waitFor();
+  await screen("alex");
+  assert.deepEqual(requests.slice(beforeGreeting).map(r => r.task.name), ["Aisha","Mei","Alex","Maya"]);
+  assert(requests.slice(beforeGreeting).every(r => r.last && !r.checks.length && r.task.target === 1));
   await click("Open Exam week");
   await page.setViewportSize({ width: 390, height: 844 });
   await click("Open chats");
