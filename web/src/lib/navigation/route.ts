@@ -223,7 +223,8 @@ export function bridgeProgress(point: EN, tolerance = 0.05): number | null {
 
 export type MapWalk = { route: WalkRoute | null; fix: Fix | null; remainingPath?: EN[] };
 
-export type WalkRoute = { points: EN[]; metres: number; usesBridge: boolean; roadPreview?: boolean; approximateStart?: string };
+// Only the 2D preview connects building centers to the measured outdoor path.
+export type WalkRoute = { preview?: { points: EN[]; origin?: string }; points: EN[]; metres: number; usesBridge: boolean; roadPreview?: boolean; approximateStart?: string };
 type Source = { kind: "waypoint"; stop: Waypoint } | { kind: "position"; fix: Fix };
 export type WalkResult = { ok: true; route: WalkRoute } | { ok: false; reason: "missing_path" | "fix" | "off_path" | "disconnected" };
 

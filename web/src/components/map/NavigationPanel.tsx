@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { animate, useReducedMotion, type MotionValue } from "motion/react";
 import { RotateCcw, Camera, ChevronDown, LocateFixed, Route, Volume2, VolumeX, X } from "lucide-react";
 import { useMediaQuery } from "@/lib/hooks";
+import { PLACE_BY_ID, placeCenter } from "@/lib/data/campus";
 import { canViewInside } from "@/lib/data/interiors";
 import { routeCue } from "@/lib/navigation/camera-guidance";
 import {
-  approximateRouteWalk, fixIssue, isOffWalkingRoute, mapLocationFix, remainingWalkingPath, resolveWalkStop, routeWalk, walkingProgress, walkingLegs, WALK_STOPS,
+  distance as metresBetween, approximateRouteWalk, fixIssue, isOffWalkingRoute, mapLocationFix, remainingWalkingPath, resolveWalkStop, routeWalk, walkingProgress, walkingLegs, WALK_STOPS,
   type Fix, type MapWalk, type WalkRoute,
 } from "@/lib/navigation/route";
 import { CameraDirections } from "./CameraDirections";
@@ -100,7 +101,17 @@ export function NavigationPanel({ guide, show2d, in3d, from, to, startWithLocati
     if (!start || !destination) return null;
     const source = { kind: "waypoint", stop: start } as const;
     const pedestrian = routeWalk(source, destination, 0);
-    if (pedestrian.ok) return pedestrian;
+    if (pedestrian.ok) {
+      const { points } = pedestrian.route;
+      const origin = start.building;
+      const target = destination.stop.building;
+      if (points.length > 1 && (origin || target)) {
+        const first = origin ? placeCenter(PLACE_BY_ID[origin]) : points[0];
+        const last = target ? placeCenter(PLACE_BY_ID[target]) : points.at(-1)!;
+        pedestrian.route.preview = { points: [first, ...points, last], origin };
+      }
+      return pedestrian;
+    }
     const preview = routeWalk(source, destination, 0, true);
     return preview.ok ? preview : pedestrian;
   }, [destination, manualStart]);
@@ -180,19 +191,26 @@ export function NavigationPanel({ guide, show2d, in3d, from, to, startWithLocati
   }
   useEffect(() => {
     if (!playing) return;
-    const total = legs.reduce((sum, leg) => sum + leg.metres, 0);
+    const points = playing.route.preview?.points;
+    const lead = points ? metresBetween(points[0], points[1]) : 0;
+    const tail = points ? metresBetween(points.at(-2)!, points.at(-1)!) : 0;
+    const total = playing.route.metres + lead + tail;
     if (!total) return;
     // Give short opening turns time to read before tracing the longer stretches.
     const pace = Math.min(0.024, 12 / total);
     let elapsed = 0, travelled = 0, index = 0;
-    const ends = legs.map(leg => {
-      elapsed += Math.max(1.35, leg.metres * pace);
-      travelled += leg.metres;
+    const ends = legs.map((leg, i) => {
+      const length = leg.metres + (i === 0 ? lead : 0) + (i === legs.length - 1 ? tail : 0);
+      elapsed += Math.max(1.35, length * pace);
+      travelled += length;
       return { time: elapsed, fraction: travelled / total };
     });
     guide.set(0);
+    // Ramp speed over the first and last 8% of the trip.
+    const ramp = 0.08;
+    const accelerate = (t: number) => t * t / (2 * ramp * (1 - ramp));
     const animation = animate(0, elapsed, {
-      duration: elapsed, delay: 0.55, ease: "linear",
+      duration: elapsed, delay: 0.85, ease: t => t < ramp ? accelerate(t) : t > 1 - ramp ? 1 - accelerate(1 - t) : (t - ramp / 2) / (1 - ramp),
       onUpdate(t) {
         while (index < ends.length - 1 && t >= ends[index].time) setActive(++index);
         const start = ends[index - 1] ?? { time: 0, fraction: 0 };
@@ -216,6 +234,9 @@ export function NavigationPanel({ guide, show2d, in3d, from, to, startWithLocati
           {route && !arrived && distance > 0 && <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-label-2 tabular-nums">
             <strong className="text-xl font-semibold text-accent">{Math.max(1, Math.ceil(distance / 72))} min</strong>
             <span>{distance} m{progress && <span className="max-[359px]:sr-only"> remaining</span>}</span>
+          </p>}
+          {playing && legs[active] && <p data-preview-step="" aria-hidden="true" className="text-sm font-semibold text-accent lg:hidden">
+            {legs[active].text}
           </p>}
         </div>
         {live && walking && <button type="button" onClick={voice.toggle} aria-label="Voice" title={voice.enabled ? "Mute directions" : "Enable voice directions"} aria-pressed={voice.enabled} className={iconButton}>
@@ -274,13 +295,14 @@ export function NavigationPanel({ guide, show2d, in3d, from, to, startWithLocati
                 <Camera size={16} strokeWidth={1.75} aria-hidden />{manualStart ? "Demo AR" : "AR"}
               </button>}
             {walking && route.points.length > 1 &&
-              <button type="button" className={routeAction} data-live-control={stepsOpen ? "hide_steps" : "walking_steps"} aria-label="Walking steps" aria-expanded={stepsOpen} onClick={() => { if (stepsOpen) setPreview(null); else play(); setStepsOpen(!stepsOpen); }}>
+              <button type="button" className={routeAction} data-live-control={stepsOpen ? "hide_steps" : "walking_steps"} aria-label="Walking steps" aria-expanded={stepsOpen} onClick={() => { if (stepsOpen) { setPreview(null); if (playing) onOverview(route); } else play(); setStepsOpen(!stepsOpen); }}>
                 <span className="hidden sm:inline">Walking steps</span><span className="sm:hidden">Steps</span>
                 <ChevronDown size={16} strokeWidth={1.75} className={stepsOpen ? "rotate-180" : ""} aria-hidden />
               </button>}
           </div>}
           {stepsOpen && walking && route.points.length > 1 &&
             <>
+              {route.preview && <p className="pb-2 text-xs text-label-2">Dashed lines link buildings to the mapped path.</p>}
               <ol data-live-steps className="list-decimal space-y-1 pl-6 pb-2">{legs.map((step, index) =>
                 <li key={index} aria-current={playing && active === index ? "step" : undefined}
                   className="rounded-lg px-2 py-1 aria-[current=step]:bg-accent-soft aria-[current=step]:font-semibold aria-[current=step]:text-accent">{step.text}</li>)}</ol>

@@ -194,10 +194,11 @@ export function MapView({ embedded = false, initialFocus, initialWalk, onDestina
   const inset = useCallback(() => (desktop ? { right: 400, bottom: 0 } : { top: 12, bottom: 24 }), [desktop]);
 
   const fitWalk = useCallback((route: WalkRoute, live = false) => {
-    const east = route.points.map(([e]) => e);
-    const north = route.points.map(([, n]) => n);
+    const points = route.preview?.points ?? route.points;
+    const east = points.map(([e]) => e);
+    const north = points.map(([, n]) => n);
     const point: EN = [(Math.min(...east) + Math.max(...east)) / 2, (Math.min(...north) + Math.max(...north)) / 2];
-    const radius = Math.max(22, ...route.points.map(([e, n]) => Math.hypot(e - point[0], n - point[1])));
+    const radius = Math.max(22, ...points.map(([e, n]) => Math.hypot(e - point[0], n - point[1])));
     setWalkFocus({ point, radius });
     if (!live) canvas.current?.focus(point, radius, desktop ? { right: 400, top: 12, bottom: 12 } : { top: 12, bottom: 24 }, {
       width: Math.max(...east) - Math.min(...east), height: Math.max(...north) - Math.min(...north),

@@ -413,6 +413,13 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 - live-client.ts keeps the same room offer across those reads and only prepares a fresh readback if the model uses an unselected search option. live-tasks.ts, live-intents.ts and AgentPanel.tsx prepare one exact proposal for a direct booking request and retire a suggestion when the student picks from the same results. live-protocol.ts accepts a shortened quote only when both sides are complete affirmatives. Existing identity, interruption, availability, calendar and persistence checks stay in place.
 - Added tests in live-protocol.test.ts and live-conversation.spec.ts. Four new browser cases failed before and passed after, including refusal of qualified consent, a new reply, duplicate prevention and reload. Passed 12 selected desktop Chromium cases, 830 TypeScript tests (3 skipped), 28 JavaScript tests, copy, types, lint (8 existing warnings) and production build (existing xr-overlay warnings). Used a simulated microphone and provider. No real audio or phone validation.
 
+### 20 Dec 2026, Follow walking previews between campus buildings
+
+- CampusCanvas, MapView, NavigationPanel and navigation/route.ts join manual 2D previews to building markers with dashed links. Walking steps follow the marker and return to overview. Keep the measured path and GPS guidance separate. See docs/ux/DECISIONS.md and tests-e2e/live-conversation.spec.ts.
+- On 46852a8 plus the map change, copy, 829 unit tests (3 skipped), lint (8 warnings) and production build passed. Chromium phone gestures and reduced motion passed. The desktop A3 to LY3 test timed out during a traced run and passed on retry without tracing. The wider browser run was incomplete. Two failures in academic-workspace also reproduced on the previous production site, including duplicate A3-601 text.
+- Rebased over the unrelated group attachment change a9c670d. Production checks, remaining browser tests, physical GPS, Safari and hardware remain unverified at commit time. Local evidence in guide-proof/release-map.
+
+
 ### 20 Dec 2026, Agent group chat attachments
 
 - AttachmentMenu, TeamChat and teams.css reuse the composer picker and existing document and photo processing. One attachment per turn. All responding members and individual retries receive that same source. Reply to the original message to reuse it. New messages do not automatically forward it. Group replies remain visible to the group.

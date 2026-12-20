@@ -5,14 +5,14 @@ import { animate, useMotionValue, useMotionValueEvent, useReducedMotion, type Mo
 import { forwardRef, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BOUNDS, CAMPUS_BOUNDARY, GEO, type EN } from "@/lib/data/campus-geo";
 import { CONSTRUCTION_ZONES } from "@/lib/data/construction";
-import { PLACES, footprintOf, placeCenter, placeRadius, type Place, type PlaceKind } from "@/lib/data/campus";
+import { PLACE_BY_ID, PLACES, footprintOf, placeCenter, placeRadius, type Place, type PlaceKind } from "@/lib/data/campus";
 import { LAKE_FOOTBRIDGE } from "@/lib/campus-trip";
 import { SHADOW_PER_M, courtMarkings, courtyardRoof, heightOf, hipRoof, niceScale, pitchStripes, roofKindOf, scaleRing, shadowRings, tieredRoof, trackMarkings, type RoofKind } from "@/lib/campus-map-2d";
 import { rubberband } from "@/lib/hooks";
 
 /* World → SVG: x = east (m), y = −north (m). All geometry is in metres; the <g> carries a scale in px/m. */
 // Progress is a fraction of the actual SVG path. Keep the marker fixed in screen pixels.
-function WalkGuide({ line, progress, scale }: { line: string; progress: MotionValue<number>; scale: MotionValue<number> }) {
+function WalkGuide({ line, links, progress, scale }: { line: string; links?: string; progress: MotionValue<number>; scale: MotionValue<number> }) {
   const trail = useRef<SVGPathElement>(null);
   const marker = useRef<SVGGElement>(null);
   useLayoutEffect(() => {
@@ -34,6 +34,7 @@ function WalkGuide({ line, progress, scale }: { line: string; progress: MotionVa
   }, [line, progress, scale]);
   return <g pointerEvents="none" aria-hidden>
     <path ref={trail} d={line} fill="none" stroke="#00776e" strokeLinecap="round" strokeLinejoin="round" />
+    {links && <path d={links} fill="none" stroke="white" strokeWidth={5} strokeDasharray="4 7" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
     <g ref={marker} data-walk-guide="">
       <circle r={16} fill="#00776e" fillOpacity={0.2} />
       <circle r={9} fill="#00776e" stroke="white" strokeWidth={3} />
@@ -355,7 +356,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
         const vw = Math.max(1, w - (inset.right ?? 0)), vh = Math.max(1, h - (inset.bottom ?? 0) - (inset.top ?? 0));
         // Fit the path to the unobstructed map, leaving room above it for the destination pin.
         const fitScale = routeBounds
-          ? Math.min(vw * 0.59 / Math.max(44, routeBounds.width), vh * 0.49 / Math.max(44, routeBounds.height))
+          ? Math.min(vw * 0.59 / Math.max(44, routeBounds.width), vh * (vh > 440 ? 0.66 : 0.49) / Math.max(44, routeBounds.height))
           : Math.min(vw, vh) / (radius * 3.4);
         const s = Math.min(MAX_PX * 0.8, Math.max(MIN_PX, fitScale));
         springTo(vw / 2 - center[0] * s, (inset.top ?? 0) + vh * (routeBounds ? 0.55 : 0.5) + center[1] * s, s, 0.75);
@@ -371,6 +372,40 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
     },
     reset() { refitRoute.current = null; fitView(true); },
   }));
+
+  useEffect(() => {
+    if (!guide || reduceMotion || !walk?.route || walk.fix) return;
+    const path = svg.current?.querySelector<SVGPathElement>('[data-walk-route="2d"]');
+    if (!path) return;
+    const length = path.getTotalLength();
+    let arrival: number | undefined;
+    const track = (fraction: number) => {
+      window.clearTimeout(arrival);
+      // Pan, pinch and zoom all release the current route fit.
+      if (fraction < 0 || !refitRoute.current) return;
+      const { right = 0, top = 0, bottom = 0 } = insetRef.current ?? {};
+      const width = size.current.w - right, height = size.current.h - top - bottom;
+      if (width <= 0 || height <= 0) return;
+      const scale = Math.min(MAX_PX * 0.8, Math.max(MIN_PX, Math.min(width, height) / 148));
+      // Look a little ahead and soften corners without moving the dot off the path.
+      const d = fraction * length;
+      const span = Math.min(12, d, (length - d) / 2);
+      const behind = path.getPointAtLength(d - span);
+      const ahead = path.getPointAtLength(d + 2 * span);
+      const point = path.getPointAtLength(d);
+      const x = width / 2 - scale * (behind.x + 2 * point.x + ahead.x) / 4;
+      const y = top + height * 0.54 - scale * (behind.y + 2 * point.y + ahead.y) / 4;
+      if (fraction === 0) springTo(x, y, scale, 0.8);
+      else {
+        stopAnims();
+        tx.set(x); ty.set(y); sc.set(scale);
+        if (fraction === 1) arrival = window.setTimeout(() => refitRoute.current?.(), 950);
+      }
+    };
+    const unsubscribe = guide.on("change", track);
+    if (guide.get() === 0) track(0);
+    return () => { unsubscribe(); window.clearTimeout(arrival); };
+  }, [guide, reduceMotion, walk?.route, walk?.fix, springTo, sc, tx, ty]);
 
   // until the user moves the map, keep it fitted to whatever space the floating UI leaves free
   const insetKey = `${inset?.right ?? 0}/${inset?.bottom ?? 0}/${inset?.top ?? 0}`;
@@ -526,6 +561,10 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
 
   /* ── scene ── */
   const places = useMemo(() => PLACES.map((p) => ({ p, fp: footprintOf(p), c: placeCenter(p), r: placeRadius(p) })), []);
+  const preview = walk?.route?.preview;
+  const line = D(preview?.points ?? walk?.route?.points ?? []);
+  const origin = preview?.origin ? PLACE_BY_ID[preview.origin] : null;
+  const links = preview && D(preview.points.slice(0, 2)) + D(preview.points.slice(-2));
   const dim = (k: PlaceKind) => (kinds.has(k) ? 1 : 0.22);
   // a hidden kind keeps a faint roof so the campus still reads, the rest stay full strength
   const dimRoof = (k: PlaceKind) => (kinds.has(k) ? 1 : 0.35);
@@ -570,7 +609,7 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
           {/* the walking route sits on the paths, under the buildings, with a light casing so it reads on any ground */}
           {walk?.route && walk.route.points.length > 1 && <path d={D(walk.route.points)} fill="none" stroke="#ffffff" strokeOpacity={0.9} strokeWidth={7.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           {walk?.route && walk.route.points.length > 1 && (
-            <path data-walk-route="2d" d={D(walk.route.points)} fill="none" stroke={walk.route.roadPreview ? "#d97706" : walk.remainingPath ? "#94a3b8" : "#146ada"} strokeDasharray={walk.route.roadPreview || walk.route.approximateStart ? "7 5" : undefined} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+            <path data-walk-route="2d" d={line} fill="none" stroke={walk.route.roadPreview ? "#d97706" : walk.remainingPath ? "#94a3b8" : "#146ada"} strokeDasharray={walk.route.roadPreview || walk.route.approximateStart ? "7 5" : undefined} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
           {walk?.remainingPath && walk.remainingPath.length > 1 && <path data-walk-remaining="2d" d={D(walk.remainingPath)} fill="none" stroke="#146ada" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           {/* sun shadows: length from each building's approximate height, direction from the 3D map's day sun */}
@@ -601,14 +640,18 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
               </g>
             );
           })}
+          {links && <g fill="none" pointerEvents="none">
+            <path d={links} stroke="white" strokeWidth={7} vectorEffect="non-scaling-stroke" />
+            <path d={links} stroke="var(--accent)" strokeWidth={4} vectorEffect="non-scaling-stroke" />
+          </g>}
           {guide && walk?.route && !walk.fix && !walk.route.roadPreview &&
-            <WalkGuide line={D(walk.route.points)} progress={guide} scale={sc} />}
+            <WalkGuide line={line} links={links} progress={guide} scale={sc} />}
           {walk?.fix && <circle pointerEvents="none" cx={walk.fix.point[0]} cy={-walk.fix.point[1]} r={walk.fix.accuracy} fill="#449cff" fillOpacity={0.19} stroke="#146ada" strokeOpacity={0.6} vectorEffect="non-scaling-stroke" strokeDasharray={walk.fix.accuracy > 35 ? "4 4" : undefined} />}
         </g>
 
         {/* labels: constant on-screen size, positioned in world space */}
         <g aria-hidden>
-          {places.filter((x) => showLabel(x.p) && kinds.has(x.p.kind) && !pins.some((q) => q.place === x.p.id)).map(({ p, c }) => (
+          {places.filter((x) => x.p.id !== preview?.origin && showLabel(x.p) && kinds.has(x.p.kind) && !pins.some((q) => q.place === x.p.id)).map(({ p, c }) => (
             <g key={"l" + p.id} data-world={`${c[0]},${-c[1]}`} style={{ pointerEvents: "none" }}>
               <PlaceLabel text={labelOf(p)} kind={p.kind} large={p.kind === "teaching"} selected={selected === p.id} />
             </g>
@@ -618,8 +661,12 @@ export const CampusCanvas = forwardRef<CanvasHandle, Props>(function CampusCanva
               <ConstructionLabel text={zone.label} />
             </g>
           ))}
+          {preview && origin && <g data-walk-origin={origin.id} data-world={`${preview.points[0][0]},${-preview.points[0][1]}`} pointerEvents="none">
+            <circle r={6} stroke="white" strokeWidth={3} fill="var(--accent)" />
+            <g transform="translate(0 23)"><PlaceLabel text={labelOf(origin)} kind={origin.kind} large selected /></g>
+          </g>}
           {pins.map((pin, i) => (
-            <g key={pin.id} data-world={`${pin.at[0]},${-pin.at[1]}`} style={{ pointerEvents: "none" }}>
+            <g key={pin.id} data-map-pin={pin.place} data-world={`${pin.at[0]},${-pin.at[1]}`} style={{ pointerEvents: "none" }}>
               <Marker label={pin.label} tone={pin.tone ?? "accent"} delay={i * 0.06} />
             </g>
           ))}
