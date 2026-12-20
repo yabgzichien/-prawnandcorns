@@ -143,6 +143,14 @@ export class LiveTasks {
     if (typeof people !== "number" || !validParty(people)) return problem(PARTY_ERROR);
     if (!isDate(date) || !bookableDates().includes(date))
       return problem("Check the group size and choose a date from " + bookableDates().join(", "));
+    if (Array.isArray(a.starts) && a.starts.length === 1 && typeof a.starts[0] === "string" && isTime(a.starts[0])) {
+      const requested = a.starts[0];
+      if (!SLOTS.some(s => s.start === requested)) {
+        const next = SLOTS.find(s => s.start > requested);
+        return problem(requested + " is not a valid start. Rooms use fixed two-hour slots. " +
+          (next ? "Check availability from " + next.start + " to " + next.end + " with find_live_rooms." : "No later slot today. Ask for another date."));
+      }
+    }
     if ((roomId !== undefined && (typeof roomId !== "string" || !Object.hasOwn(LIBRARY_ROOM_BY_ID, roomId)))
       || (category !== undefined && (typeof category !== "string" || !Object.hasOwn(CATEGORY_INFO, category)))
       || !Array.isArray(starts) || starts.some(t => !SLOTS.some(s => s.start === t))) return problem("Check room, category and start times.");

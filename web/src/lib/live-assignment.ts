@@ -45,11 +45,11 @@ export function liveAssignment(words: string, ctx: AgentContext, prior?: Assignm
   const named = byTitle.length ? byTitle : byCourse.length ? byCourse : byKeyword;
   const fresh = /\b(new|latest|recent|just got|just received|posted|released|added)\b/.test(t);
   const assignment = /\b(assignment|homework|coursework|worksheet|essay|moodle task)\b/.test(t);
-  const planning = /\b(plan|schedule|fit|estimate|set aside|block|make time|find|when (can|should) i|work on)\b/.test(t);
+  const planning = /\b(plan|schedule|arrange|allocate|carve out|fit|estimate|set aside|block|make time|find|when (can|should) i|work on)\b/.test(t);
   const start = (assignment || named.length) && (planning || (fresh && !/^(what|which|when|show|list|is|do)\b/.test(t)));
   const follow = prior && (named.length || /estimate|not sure|don't know|no idea|you decide|you choose|work on it|plan it|how long/.test(t) || (minutes !== undefined && !/book|room|meeting|remind/.test(t)));
   if (!start && !follow) return;
-  if (/\b(?:do not|don.t|never) (?:plan|schedule|book)|\b(?:remind me|email my|book a room)\b/.test(t)) return;
+  if (/\b(?:do not|don.t|never) (?:plan|schedule|book)|\b(?:remind me|email my|(?:book|reserve|find)\b.*\broom)\b/.test(t)) return;
   if (ctx.campus?.failed.some(f => f.system === "moodle")) return { answer: "Moodle sync failed. I can't verify the latest deadline yet." };
   const explicit = minutes ?? (follow && !fresh ? prior?.minutes : undefined);
   const open = assignments.filter(a => !ctx.submitted.includes(a.id) && ["todo", "progress"].includes(a.status) && Date.parse(a.due) > now.getTime());

@@ -23,6 +23,15 @@ test("announcement alone and the original request use latest publication, not ne
     assert.ok(r.proposal!.sessions.every(s => Date.parse(s.start) >= +now && Date.parse(s.end) <= Date.parse(slides.due)));
   }
 });
+test("rehearsal slang uses the Moodle deadline and keeps it on revision", () => {
+  const r = run("Yeah sure, can you maybe um arrange some of my time to cook with the slides?");
+  assert.equal(length(r), 180);
+  assert.match(r.answer, /23:59/);
+  const edit = liveAssignment("I think around 2 hours.", ctx, r.context, now)!;
+  assert.equal(length(edit), 120);
+  assert.match(edit.answer, /23:59/);
+  assert.equal(liveAssignment("I will cook the assignment inside your library. Can you book a silent room?", ctx, edit.context, now), undefined);
+});
 test("uncertainty and revisions keep the assignment and explicit effort", () => {
   const r = run(original);
   const next = liveAssignment("I don't know how to estimate. Shouldn't you estimate it?", ctx, r.context, now)!;

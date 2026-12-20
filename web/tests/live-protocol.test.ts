@@ -169,3 +169,12 @@ test("a complete yes okay quote can vary in pronunciation but cannot drop a cond
   }
   assert.equal(spokenDecision("Yeah. Okay.", { ...approval, decision: "unclear" }), "unclear");
 });
+
+test("a complete proceed reply confirms only the matching room proposal", () => {
+  const approve = { decision: "approve", reply: "Yes. Proceed." };
+  assert.equal(roomDecision("Yes. Proceed.", approve), "approve");
+  assert.equal(roomDecision("Yes. Proceed.", { ...approve, reply: "Yes" }), "unclear");
+  for (const reply of ["Craig", "Yes, proceed?", "Yes, proceed if free", "Yes, proceed but later"]) {
+    assert.equal(roomDecision(reply, { ...approve, reply }), "unclear");
+  }
+});
