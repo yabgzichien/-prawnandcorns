@@ -109,6 +109,17 @@ test("Live can inspect and navigate the screen without permission to click arbit
   for (const action of ["click", "submit", "cancel_booking", "save", "location", "camera"]) assert.ok(!actions.includes(action));
 });
 
+test("a shorter room quote only matches a complete, unconditional spoken yes", () => {
+  for (const reply of ["Yes", "Yeah, sure.", "Sure", "Yes. Yes."]) {
+    for (const heard of ["Yeah, sure.", "Yes. Yes."]) {
+      assert.equal(roomDecision(heard, { decision: "approve", reply }), "approve");
+    }
+    for (const heard of ["Sure?", "Yes, if it's free", "Yeah, sure, but later", "Yes. No.", "Yes, Yashu", ""]) {
+      assert.equal(roomDecision(heard, { decision: "approve", reply }), "unclear");
+    }
+  }
+});
+
 test("room consent rejects short names even when the model approves them", () => {
   for (const reply of ["야수", "Yashu", "Ya shu", "Alex", "Yes?", "Just help me to change to another classroom", "Yes but tomorrow", "换一间吧"]) {
     assert.equal(roomDecision(reply, { decision: "approve", reply }), "unclear");

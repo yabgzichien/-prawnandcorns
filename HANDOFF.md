@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Live room approval during timetable checks
+
+- Reproduced two N201 failures on the production site with simulated voice frames. A read of the timetable or bookings could invalidate the room offer, and a category search could ask for approval without a proposal. The lecture conflict remains visible.
+- live-client.ts keeps the same room offer across those reads and only prepares a fresh readback if the model uses an unselected search option. live-tasks.ts, live-intents.ts and AgentPanel.tsx prepare one exact proposal for a direct booking request and retire a suggestion when the student picks from the same results. live-protocol.ts accepts a shortened quote only when both sides are complete affirmatives. Existing identity, interruption, availability, calendar and persistence checks stay in place.
+- Added tests in live-protocol.test.ts and live-conversation.spec.ts. Four new browser cases failed before and passed after, including refusal of qualified consent, a new reply, duplicate prevention and reload. Passed 12 selected desktop Chromium cases, 830 TypeScript tests (3 skipped), 28 JavaScript tests, copy, types, lint (8 existing warnings) and production build (existing xr-overlay warnings). Used a simulated microphone and provider. No real audio or phone validation.
+
 ### 20 Dec 2026, Follow walking previews between campus buildings
 
 - CampusCanvas, MapView, NavigationPanel and navigation/route.ts join manual 2D previews to building markers with dashed links. Walking steps follow the marker and return to overview. Keep the measured path and GPS guidance separate. See docs/ux/DECISIONS.md and tests-e2e/live-conversation.spec.ts.

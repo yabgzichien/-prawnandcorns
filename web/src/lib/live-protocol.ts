@@ -184,8 +184,10 @@ export function roomDecision(transcript: string, args?: Record<string, unknown>)
   // Restating an intent or asking for different details is not a decision
   // about the specific room the app offered.
   if (/\b(another|different|nothing|instead|not|never|unless|but|if|except|wait|maybe|cancel|no|later|earlier|help me)\b|另一|别的|再换|不要|不确定|如果|但是|换一间|换个/u.test(heard)) return "unclear";
-  if (/^(yes|yeah) (yes|yeah)$/.test(heard) && /^(yes|yeah)( (yes|yeah))?$/.test(words(args.reply)) &&
-      !/[?？]/u.test(args.reply)) return "approve";
+  // Gemini sometimes quotes just one word from a complete "Yeah, sure" or
+  // "Yes. Yes." Only accept complete affirmative phrases on both channels.
+  const simpleYes = /^(?:(?:yes|yeah)(?: (?:yes|yeah|sure))?|sure)$/;
+  if (simpleYes.test(heard) && simpleYes.test(words(args.reply))) return "approve";
   const affirmative = /^(?:yes|yeah) (please|sure)$/;
   const match = heard.match(affirmative);
   if (match && match[1] === words(args.reply).match(affirmative)?.[1]) return "approve";

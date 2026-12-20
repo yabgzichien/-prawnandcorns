@@ -41,6 +41,7 @@ export class LiveClient {
   private assistant = "";
   private interrupted = false;
   private reviewableOfferId?: string;
+  private roomOptions = new Map<string, string>();
   private messages = Promise.resolve();
   private turn = 0;
   private activeOffer?: { roomId?: string; previewing?: boolean; id: string; turn: number; tool: string; summary: string; repeated?: boolean };
@@ -199,11 +200,17 @@ export class LiveClient {
         const turn = this.turn;
         const offer = this.offer;
         // Only review a lapsed offer. Its first reply can never execute it.
-        const review = call.name === "confirm_campus_action" && !offer && !this.interrupted &&
+        const confirming = call.name === "confirm_campus_action";
+        const review = confirming && !offer && !this.interrupted &&
           this.reviewableOfferId !== undefined && this.reviewableOfferId === call.args?.actionId;
-        // The clock is a read-only helper Gemini may call during confirmation.
-        // Leave the original turn, id, interruption and cancellation checks intact.
-        if (call.name !== "get_malaysia_clock") {
+        // A search result is never approval. If the model skipped selection,
+        // turn its current option into a readback and require a new reply.
+        const select = confirming && !offer && !this.interrupted && !this.reviewableOfferId &&
+          call.args?.decision === "approve" && !call.args.cancel && typeof call.args.actionId === "string"
+          ? this.roomOptions.get(call.args.actionId) : undefined;
+        const roomRead = offer?.roomId && (call.name === "get_demo_timetable" || call.name === "get_live_bookings");
+        if (call.name !== "get_malaysia_clock" && !roomRead) {
+          if (call.name !== "get_demo_timetable" && call.name !== "get_live_bookings") this.roomOptions.clear();
           // A context lookup can interrupt consent. Keep only a readback reference.
           this.reviewableOfferId = call.name === "confirm_campus_action" ? undefined : offer?.id ?? this.reviewableOfferId;
           this.offer = undefined;
@@ -212,7 +219,7 @@ export class LiveClient {
           if (call.name === "end_call") {
             this.hangup = { id: call.id, turnComplete: false };
             response = { ok: true, instruction: "Say a short farewell now. The client will disconnect after playback." };
-          } else if (call.name === "confirm_campus_action" && !review) {
+          } else if (confirming && !review && !select) {
             // Allow late transcription fragments, including corrections, to arrive.
             await new Promise(resolve => setTimeout(resolve, 450));
             if (signal.aborted) continue;
@@ -242,12 +249,21 @@ export class LiveClient {
             const roomId = call.args?.roomId ?? offer?.roomId;
             const args = call.name === "run_campus_agent" || call.name === "find_live_rooms" ? { ...call.args, transcript: this.user.trim() }
               : preview ? { ...call.args, roomId } : call.args;
-            response = review
+            response = select
+              ? await this.callbacks.onTool?.("choose_live_room", { optionId: select }, signal) ?? response
+              : review
               ? await this.callbacks.onTool?.("review_action", { actionId: call.args?.actionId }, signal) ?? response
               : await this.callbacks.onTool?.(call.name, args, signal) ?? response;
             const pending = (response as { pendingAction?: { actionId: string; summary: string } }).pendingAction;
+            if (!pending && call.name === "find_live_rooms" && !signal.aborted && turn === this.turn && !this.interrupted) {
+              const choices = (response as {availableRooms?: {optionId: string; roomId: string}[]}).availableRooms ?? [];
+              for (const option of choices) {
+                this.roomOptions.set(option.optionId, option.optionId);
+                if (choices.filter(r => r.roomId === option.roomId).length === 1) this.roomOptions.set(option.roomId, option.optionId);
+              }
+            }
             if (pending && !signal.aborted && turn === this.turn && !this.interrupted) {
-              if (review) response = { ...response, ok: false, feedback: "Nothing changed. Read this proposal again and ask for fresh confirmation." };
+              if (review || select) response = { ...response, ok: false, feedback: "Nothing saved yet. Read this exact proposal including any conflict. Ask for fresh confirmation and use its actionId." };
               const bookingRoomId = (response as { bookingRoomId?: string }).bookingRoomId;
               this.reviewableOfferId = undefined;
               this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary,

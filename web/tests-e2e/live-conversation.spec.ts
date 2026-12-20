@@ -1203,6 +1203,71 @@ test.describe("A3 voice panorama", () => {
   });
 });
 
+for (const scenario of ["fresh approval", "second approval", "direct request", "late selection"]) test("N201 lecture conflict with " + scenario, async ({ page }, info) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.clock.setFixedTime(new Date("2026-12-20T10:15:00+08:00"));
+  const { responses, send } = await mockLiveTools(page);
+  await openAssistant(page);
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  await expect.poll(() => responses.schedule?.classes).toBeTruthy();
+  const input = (text: string) => send({ serverContent: { inputTranscription: { text } } });
+  const end = (text: string) => send({ serverContent: { outputTranscription: { text }, turnComplete: true } });
+  const call = async (id: string, name: string, args: object = {}) => {
+    send({ toolCall: { functionCalls: [{ id, name, args }] } });
+    await expect.poll(() => responses[id], { timeout: 12000 }).toBeTruthy();
+    return responses[id];
+  };
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("xmum-compass:v1") ?? "{}").bookings ?? []);
+  input(scenario === "direct request" ? "Book a silent study room for two people tomorrow at 5 PM." : "Show silent rooms for two tomorrow at 5 PM.");
+  const found = await call("list", "find_live_rooms", { people: 2, category: "silent", date: "2026-12-21", starts: ["17:00"] });
+  const [room] = found.availableRooms as { roomId: string; optionId: string; conflict: string }[];
+  expect(room.roomId).toBe("N201");
+  expect(room.conflict).toMatch(/ENG1101/);
+  const question = "December 21st, from 5:00 PM to 7:00 PM, in silent study room N201, which overlaps your ENG1101 Lecture from 4:00 PM to 6:00 PM. Would you like to book it anyway?";
+  if (scenario !== "direct request") expect(found.pendingAction).toBeUndefined();
+  if (scenario === "late selection") {
+    end(question);
+    input("Yeah, sure.");
+    const missing = await call("missing", "confirm_campus_action", { actionId: room.optionId, decision: "approve", reply: "Yeah, sure." });
+    expect(missing.ok).toBe(false);
+    expect(await saved()).toHaveLength(0);
+    expect(missing.pendingAction, JSON.stringify(missing)).toBeTruthy();
+  }
+  const choice = scenario === "late selection" ? responses.missing : scenario === "direct request" ? found :
+    await call("pick", "choose_live_room", { optionId: room.optionId });
+  expect(choice.pendingAction, JSON.stringify(choice)).toBeTruthy();
+  const {actionId, summary} = choice.pendingAction as {actionId: string; summary: string};
+  expect(summary).toMatch(/N201.*17:00 to 19:00.*ENG1101/);
+  end(question);
+  await page.screenshot({ path: info.outputPath("offer.png") });
+  expect(await saved()).toHaveLength(0);
+  if (scenario === "second approval") {
+    input("Yes, but later.");
+    const mixed = await call("mixed", "confirm_campus_action", {actionId, decision: "approve", reply: "Yes"});
+    expect(mixed.pendingAction).toEqual(choice.pendingAction);
+    expect(await saved()).toHaveLength(0);
+    end("Should I reserve room N201 for tomorrow, December 21st, from 5:00 PM to 7:00 PM, even though it conflicts with your lecture?");
+  }
+  input(scenario === "fresh approval" ? "Yeah, sure." : "Yes. Yes.");
+  await call("clock", "get_malaysia_clock");
+  await call("checkSchedule", "get_demo_timetable");
+  await call("checkBookings", "get_live_bookings");
+  const result = await call("confirm", "confirm_campus_action", { actionId, decision: "approve", reply: "Yes" });
+  await info.attach("Room confirmation", { body: JSON.stringify(result), contentType: "application/json" });
+  expect(result.ok, JSON.stringify(result)).toBe(true);
+  end(String(result.feedback));
+  await expect(page.getByLabel("Saved on this day")).toContainText("N201");
+  await page.getByRole("button", { name: "Expand voice call" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Room N201 booked" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("confirmed.png") });
+  input("Yes. Yes.");
+  const duplicate = await call("again", "confirm_campus_action", {actionId, decision: "approve", reply: "Yes. Yes."});
+  expect(duplicate.ok).toBe(false);
+  await page.reload({waitUntil: "networkidle"});
+  expect(await saved()).toMatchObject([{roomId: "N201", date: "2026-12-21", slot: 4, people: 2}]);
+  await page.screenshot({ path: info.outputPath("reloaded.png") });
+});
+
 for (const scenario of ["spoken consent", "interrupted room", "repeated room question", "revised evening slot"]) test("Sunday slides with " + scenario, async ({ page }, info) => {
   await page.clock.setFixedTime(new Date("2026-12-20T00:30:00+08:00"));
   const { responses, ask, send } = await mockLiveTools(page);
