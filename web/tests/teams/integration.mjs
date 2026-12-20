@@ -75,6 +75,21 @@ for(const width of [1440,1280,390]){
  await click("Close chats");
  await click("Back to Ask Compass");
  assert.equal(await ask.inputValue(),"Personal draft");
+ await click("Temporary chat");
+ const temporary=page.getByRole("button",{name:"Temporary chat",exact:true}).first();
+ assert.equal(await temporary.getAttribute("aria-pressed"),"true");
+ await click("Toggle conversation history");
+ const today=page.getByRole("region",{name:"Today",exact:true}).filter({has:page.getByRole("button",{name:"New chat with Compass"})});
+ const shortcut=today.getByRole("button",{name:"New chat with Compass"});
+ await shortcut.waitFor();
+ const title=await today.getByRole("heading",{name:"Today",exact:true}).boundingBox();
+ const action=await shortcut.boundingBox();
+ assert(action.x>title.x+title.width && Math.abs(action.y+action.height/2-title.y-title.height/2)<3);
+ await shortcut.click();
+ if(width===390)await shortcut.waitFor({state:"hidden"});
+ await ask.waitFor();
+ assert.equal(await temporary.getAttribute("aria-pressed"),"false");
+ assert.equal(await ask.inputValue(),"Personal draft");
  assert.deepEqual(errors,[]);
  console.log("PASS",width,base);
  } catch(e){failures++;await shot("failed");console.log(width,errors,String(e).slice(0,700), (await page.locator("body").innerText()).slice(-370))}

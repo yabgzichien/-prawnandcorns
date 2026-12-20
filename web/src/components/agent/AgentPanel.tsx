@@ -2466,6 +2466,10 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     if (id) setWorkspace(w=>({...w,active:id}));
     setShowTeams(true);
   }
+  function startPersonalChat() {
+    if (mobileHistory) setHistoryOpen(false);
+    newChat({ temporary: false });
+  }
   function startGroup() {
     if (teamsBlocked) return;
     setHistoryOpen(false);
@@ -2556,7 +2560,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
         {mobileHistory ? <>
           <motion.div aria-hidden="true" className="mobile-history-scrim" style={{ opacity: historyMotion.scrimOpacity, visibility: historyOpen ? "visible" : historyMotion.visibility, pointerEvents: historyOpen ? "auto" : "none" }} onClick={() => setHistoryOpen(false)} />
           <motion.div data-history-drawer className="mobile-history-drawer" style={{ x: historyMotion.drawerX, visibility: historyOpen ? "visible" : historyMotion.visibility }} inert={!historyOpen} aria-hidden={!historyOpen}>
-          <ConversationHistoryPanel onTeams={teamsBlocked ? undefined : openTeams} onCreateGroup={startGroup} activeGroup={showTeams ? workspace.active : undefined}
+          <ConversationHistoryPanel onNewChat={startPersonalChat} onTeams={teamsBlocked ? undefined : openTeams} onCreateGroup={startGroup} activeGroup={showTeams ? workspace.active : undefined}
             conversations={conversations}
             activeId={showTeams ? "" : preview?.id ?? activeConv.id}
             isTemporary={Boolean(activeConv.temporary)}
@@ -2583,7 +2587,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
                 exit={isInline || split ? { x: "-100%" } : { width: 0, opacity: 0 }}
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
               >
-                <ConversationHistoryPanel onTeams={teamsBlocked ? undefined : openTeams} onCreateGroup={startGroup} activeGroup={showTeams ? workspace.active : undefined}
+                <ConversationHistoryPanel onNewChat={startPersonalChat} onTeams={teamsBlocked ? undefined : openTeams} onCreateGroup={startGroup} activeGroup={showTeams ? workspace.active : undefined}
                   conversations={conversations}
                   activeId={showTeams ? "" : preview?.id ?? activeConv.id}
                   isTemporary={Boolean(activeConv.temporary)}

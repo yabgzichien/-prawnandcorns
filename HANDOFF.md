@@ -407,6 +407,11 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, New chat shortcut in History
+
+- AgentPanel.tsx and ConversationHistoryPanel.tsx now reuse the normal New chat action on the right of Today, even before the first message. Mobile closes the drawer. The header action remains unchanged.
+- tests/teams/integration.mjs checks placement, leaving temporary mode and preserving unsent text. All four Teams scripts passed locally with intercepted responses. The shortcut was tested in Chromium at 1440, 1280 and 390 pixels. Nine focused Playwright tests passed. The production build passed with the existing xr-overlay warning. npm test passed 827 with 3 skipped. Lint had 9 warnings and no errors. Physical devices were not tested.
+
 ### 20 Dec 2026, Quieter group replies and greeting routing
 
 - Updated TeamChat and teams.css to show the active speaker in the thread. The composer holds stop and skip controls. Replies now show arrival time. A failed request no longer reloads the conversation.

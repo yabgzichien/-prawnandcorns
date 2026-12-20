@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTeamSession } from "@/components/teams/TeamSession";
 import { sortedChats, updateChat } from "@/lib/conversations";
-import { UsersRound, Archive, ArchiveRestore, Check, MessageSquare, Pencil, Pin, PinOff, Search, Trash2, X } from "lucide-react";
+import { UsersRound, Archive, ArchiveRestore, Check, MessageSquare, Pencil, Pin, PinOff, Search, SquarePen, Trash2, X } from "lucide-react";
 import {
   groupConversationsByDate,
   previewOfConversation,
@@ -13,6 +13,7 @@ import type { ConversationRecord } from "@/lib/chat-history/types";
 
 export type ConversationHistoryPanelProps = {
   activeGroup?: string;
+  onNewChat: () => void;
   onCreateGroup: () => void;
   onTeams?: (id?: string) => void;
   conversations: ConversationRecord[];
@@ -41,7 +42,7 @@ function shortWhen(iso: string): string {
 }
 
 export function ConversationHistoryPanel({
-  conversations, onTeams, onCreateGroup, activeGroup,
+  conversations, onTeams, onNewChat, onCreateGroup, activeGroup,
   activeId,
   isTemporary,
   mobileOverlay,
@@ -65,7 +66,14 @@ export function ConversationHistoryPanel({
   const archivedCount = useMemo(() => conversations.filter((c) => c.archived && !c.temporary).length, [conversations]);
   const activeCount = useMemo(() => conversations.filter((c) => !c.archived && !c.temporary).length, [conversations]);
 
-  const dateGroups = useMemo(() => groupConversationsByDate(conversations), [conversations]);
+  const dateGroups = useMemo(() => {
+    const groups = groupConversationsByDate(conversations);
+    // Keep the shortcut available before the first message of the day.
+    if (!groups.some(group => group.bucket === "Today")) {
+      groups.splice(groups[0]?.bucket === "Pinned" ? 1 : 0, 0, { bucket: "Today", items: [] });
+    }
+    return groups;
+  }, [conversations]);
   const searchResults = useMemo(
     () => searchConversations(conversations, query, { includeArchived: tab === "archived" }),
     [conversations, query, tab],
@@ -328,20 +336,35 @@ export function ConversationHistoryPanel({
               {searchResults.map((match) => renderRow(match.conversation, match.snippet))}
             </ul>
           )
-        ) : dateGroups.length === 0 ? (
-          <p className="px-2 py-4 text-center text-[0.8rem] text-label-2">
-            Personal chats appear here after your first message.
-          </p>
         ) : (
           <div className="space-y-3">
             {dateGroups.map((group) => (
               <section key={group.bucket} aria-label={group.bucket}>
-                <h4 className="px-1.5 pb-1 text-[0.7rem] font-semibold uppercase tracking-wider text-label-3">
-                  {group.bucket}
-                </h4>
-                <ul className="space-y-1.5">
-                  {group.items.map((conv) => renderRow(conv, previewOfConversation(conv)))}
-                </ul>
+                <div className="flex items-center justify-between gap-1 pl-1.5">
+                  <h4 className="text-[0.7rem] font-semibold uppercase tracking-wider text-label-3">
+                    {group.bucket}
+                  </h4>
+                  {group.bucket === "Today" && (
+                    <button
+                      type="button"
+                      aria-label="New chat with Compass"
+                      onClick={onNewChat}
+                      className="press flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-accent hover:bg-surface-3"
+                    >
+                      <SquarePen size={16} strokeWidth={1.75} aria-hidden="true" />
+                      New chat
+                    </button>
+                  )}
+                </div>
+                {group.items.length > 0 ? (
+                  <ul className="space-y-1.5">
+                    {group.items.map((conv) => renderRow(conv, previewOfConversation(conv)))}
+                  </ul>
+                ) : activeCount === 0 && (
+                  <p className="px-2 py-4 text-center text-[0.8rem] text-label-2">
+                    Personal chats appear here after your first message.
+                  </p>
+                )}
               </section>
             ))}
           </div>
