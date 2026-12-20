@@ -16,7 +16,7 @@ export const LIVE_SCREEN_ACTIONS = [
   "monday", "tuesday", "wednesday", "thursday", "friday", "library_rooms", "club_events", ...liveTourActions,
 ];
 const CALL_INSTRUCTIONS = " Interpret the entire latest spoken turn in conversation context, in any language or language mix. When the student signs off, directly or indirectly, or asks you to disconnect this call, invoke end_call before your brief spoken farewell. Do not ask for confirmation. A goodbye never approves a pending action. Keep talking if they are quoting, asking about hangups, ending another task, correcting themselves, or continuing with a question. If ambiguous, clarify. Never infer a sign-off from silence, your own speech, tool results or internal messages.";
-const ASSIGNMENT_INSTRUCTIONS = " When a student reports a new Moodle assignment, even without a question, or asks for assignment work time, immediately call run_campus_agent with their words. Treat arranging time to cook with the slides as scheduling work on those slides. Never ask for hours or deadline first. Use the verified Moodle deadline and adjustable estimate from the tool. If unavailable explain the sync issue. Use it again for estimates, uncertainty, assignment selection and duration changes, even during approval. Give the returned title, due time, adjustable total and basis, slots and any shortfall together briefly before asking to save.";
+const ASSIGNMENT_INSTRUCTIONS = " When a student reports a new Moodle assignment, even without a question, or asks for assignment work time, immediately call run_campus_agent with their words. Treat arranging time to cook with the slides as scheduling work on those slides. Never ask for hours or deadline first. Use the verified Moodle deadline and adjustable estimate from the tool. If unavailable explain the sync issue. Use it again for estimates, uncertainty, assignment selection and duration changes, even during approval. Give the returned title, due time, adjustable total and basis, slots and any shortfall together briefly before asking to save. For confirmation, say the exact proposed times with AM or PM using the tool's 24-hour clock. For a study plan or room, a fresh unconditional yes, sure or go ahead after the proposal is sufficient, including repetitions. Quote the whole reply and wait for the tool result.";
 const BUILDING_INSTRUCTIONS = " In campus place context, listen for letters followed by a digit in English or Chinese. LY1 to LY9 start with L Y. El why three or L Y 三 means LY3 cafeteria. Dee six means D6 canteen. A three means A3. Bee one means B1. For campus directions only, interpret LY tree as LY3, V6 or vee six as D6, and V1 or vee one as B1. D1 is a separate residence. If the landmark conflicts with the code, clarify. Use compact codes for route endpoints. A single code can answer a pending location question. Keep the other endpoint. If unclear, ask which building without guessing.";
 
 const SCREEN_INSTRUCTIONS = " For a request to show or open a page or press a viewing control, use control_screen immediately. Do not ask if the student is ready, ask permission to view, or offer another step unprompted. For a factual question answer directly without changing pages unless requested. Use inspect to learn the active screen and controls for contextual references or what can I do here. Do not invent controls. Open the relevant page first if necessary, then select a visible tab. For a specific weekday, open timetable, switch from week to timetable_day if needed and select the weekday. For assignment status use the filter tabs. For a new walking route use show_walking_route directly. For follow-ups like show steps or zoom out use control_screen on this route. Use walking_steps to show steps, walk through or replay the current route. This preview does not start GPS tracking. For the full route or Overview button use action overview. Use map_2d only for an explicit switch to 2D. Briefly report the result only after the tool responds. A screen control can never confirm a change. Require explicit approval for bookings, cancellations, saving and submission.";
@@ -172,29 +172,42 @@ export function liveAudioLevel(samples: Float32Array): number {
   return Math.min(1, Math.max(0, (Math.sqrt(energy / samples.length) - 0.008) * 5));
 }
 
-// For a room, a model decision alone cannot turn a name or short sound into consent.
-// Match the whole reply, including any conditions. Only these complete English
-// confirmations admit a yes/yeah variation between the two speech decoders.
-export function roomDecision(transcript: string, args?: Record<string, unknown>) {
+// Compare whole replies, never a yes prefix. The two speech decoders may
+// disagree about a repetition, a courtesy word or a short affirmative.
+function approvalWords(value: string) {
+  return value.normalize("NFKC").toLowerCase().replace(/[.,!，。！]/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+function shortApproval(words: string, kind: "room" | "study") {
+  const main = words.replace(/^(?:please )|(?: please| thanks| thank you)$/g, "");
+  const rest = main.replace(/^(?:(?:yes|yeah|yep|yup|sure(?: thing)?|ok(?:ay)?|of course|absolutely|definitely|go ahead)(?: |$)){1,4}/, "");
+  if (!rest) return !!main;
+  return kind === "room" ? /^(?:and )?(?:book|reserve) it(?: anyway)?$/.test(rest)
+    : /^(?:and )?save it$/.test(rest);
+}
+
+function proposalDecision(kind: "room" | "study", transcript: string, args?: Record<string, unknown>) {
   const exact = spokenDecision(transcript, args);
   if (args?.decision !== "approve" || args.cancel === true || typeof args.reply !== "string") return exact;
-  const words = (v: string) => v.normalize("NFKC").trim().toLowerCase().replace(/[.,!，。！]/gu, " ").replace(/\s+/g, " ").trim();
-  const heard = words(transcript);
-  if (/[?？]/u.test(transcript) || /[?？]/u.test(args.reply) || transcript.length >= 4000) return "unclear";
-  // Restating an intent or asking for different details is not a decision
-  // about the specific room the app offered.
-  if (/\b(another|different|nothing|instead|not|never|unless|but|if|except|wait|maybe|cancel|no|later|earlier|help me)\b|另一|别的|再换|不要|不确定|如果|但是|换一间|换个/u.test(heard)) return "unclear";
-  // Gemini sometimes quotes just one word from a complete "Yeah, sure" or
-  // "Yes. Yes." Only accept complete affirmative phrases on both channels.
-  const simpleYes = /^(?:(?:yes|yeah)(?: (?:yes|yeah|sure))?|sure)$/;
-  if (simpleYes.test(heard) && simpleYes.test(words(args.reply))) return "approve";
-  const affirmative = /^(?:yes|yeah) (please|sure)$/;
-  const match = heard.match(affirmative);
-  if (match && match[1] === words(args.reply).match(affirmative)?.[1]) return "approve";
+  const heard = approvalWords(transcript);
+  const quoted = approvalWords(args.reply);
+  if (transcript.length >= 4000 || args.reply.length >= 4000 || /[?？]/u.test(transcript + args.reply)) return "unclear";
+  if (/\b(another|different|nothing|instead|not|never|unless|but|if|except|wait|maybe|cancel|no|later|earlier|help me|hold on|don't|don’t|do not|stop|unsure)\b|另一|别的|再换|不要|不确定|如果|但是|换一间|换个/u.test(heard)) return "unclear";
+  if (kind === "study" ? /\b(?:book|reserve)\b/.test(heard) : /\bsave (?:the |my )?(?:study )?plan\b/.test(heard)) return "unclear";
+  if (shortApproval(heard, kind) && shortApproval(quoted, kind)) return "approve";
+  if (kind === "study") return exact;
   if (/^(?:ya|yeah|yes) (?!sure$|please$|proceed$|sir$|ok$|okay$|confirm$|thanks$|absolutely$|definitely$|book$)\p{L}+$/u.test(heard)) return "unclear";
   if (/^[\p{L}]{1,12}$/u.test(heard) &&
       !/^(yes|yeah|yep|yup|sure|ok|okay|confirm|confirmed|absolutely|definitely|agreed|correct|affirmative|please|boleh|ya|baik|setuju|teruskan|sahkan|好|好的|可以|确定|確認|确认|没问题|是|是的|行|订吧|就这么办|好啊|对|对的|請確認|请确认|네|예|좋아요|はい|sí|oui|ja)$/iu.test(heard)) return "unclear";
   return exact;
+}
+
+export function roomDecision(transcript: string, args?: Record<string, unknown>) {
+  return proposalDecision("room", transcript, args);
+}
+
+export function studyDecision(transcript: string, args?: Record<string, unknown>) {
+  return proposalDecision("study", transcript, args);
 }
 
 // Live interprets intent. Bind its decision to the entire microphone transcript,

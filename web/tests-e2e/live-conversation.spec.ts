@@ -1203,7 +1203,7 @@ test.describe("A3 voice panorama", () => {
   });
 });
 
-for (const scenario of ["fresh approval", "second approval", "direct request", "late selection"]) test("N201 lecture conflict with " + scenario, async ({ page }, info) => {
+for (const scenario of ["fresh approval", "second approval", "direct request", "late selection", "preview and go ahead"]) test("N201 lecture conflict with " + scenario, async ({ page }, info) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.clock.setFixedTime(new Date("2026-12-20T10:15:00+08:00"));
   const { responses, send } = await mockLiveTools(page);
@@ -1248,11 +1248,23 @@ for (const scenario of ["fresh approval", "second approval", "direct request", "
     expect(await saved()).toHaveLength(0);
     end("Should I reserve room N201 for tomorrow, December 21st, from 5:00 PM to 7:00 PM, even though it conflicts with your lecture?");
   }
-  input(scenario === "fresh approval" ? "Yeah, sure." : "Yes. Yes.");
+  const preview = scenario === "preview and go ahead";
+  if (preview) {
+    input("Can I see the room in 360?");
+    await call("preview", "control_screen", { action: "tour_silent_study", roomId: "N201" });
+    end("Same room type, photographed in N206. " + question);
+    await expect(page.locator('[data-tool-page="panorama"]')).toBeVisible();
+    input("Close the tour.");
+    await call("close", "control_screen", { action: "tour_close" });
+    end(question);
+    await expect(page.locator('[data-tool-page="panorama"]')).toHaveCount(0);
+    expect(await saved()).toHaveLength(0);
+  }
+  input(preview ? "Sure, go ahead." : scenario === "fresh approval" ? "Yeah, sure." : "Yes. Yes.");
   await call("clock", "get_malaysia_clock");
   await call("checkSchedule", "get_demo_timetable");
   await call("checkBookings", "get_live_bookings");
-  const result = await call("confirm", "confirm_campus_action", { actionId, decision: "approve", reply: "Yes" });
+  const result = await call("confirm", "confirm_campus_action", { actionId, decision: "approve", reply: preview ? "Sure" : "Yes" });
   await info.attach("Room confirmation", { body: JSON.stringify(result), contentType: "application/json" });
   expect(result.ok, JSON.stringify(result)).toBe(true);
   end(String(result.feedback));
@@ -1268,7 +1280,7 @@ for (const scenario of ["fresh approval", "second approval", "direct request", "
   await page.screenshot({ path: info.outputPath("reloaded.png") });
 });
 
-for (const scenario of ["spoken consent", "interrupted room", "repeated room question", "revised evening slot"]) test("Sunday slides with " + scenario, async ({ page }, info) => {
+for (const scenario of ["spoken consent", "short consent", "interrupted room", "repeated room question", "revised evening slot"]) test("Sunday slides with " + scenario, async ({ page }, info) => {
   await page.clock.setFixedTime(new Date("2026-12-20T00:30:00+08:00"));
   const { responses, ask, send } = await mockLiveTools(page);
   await openAssistant(page);
@@ -1289,6 +1301,22 @@ for (const scenario of ["spoken consent", "interrupted room", "repeated room que
   const slides = responses.slides.pendingAction as { actionId: string; summary: string };
   expect(slides.summary).toMatch(/180 minutes.*09:00 to 11:00.*09:00 to 10:00/);
   end(slides.summary + " Shall I add that?");
+  if (scenario === "short consent") {
+    input("Yes, but wait.");
+    const paused = await call("pause", "confirm_campus_action", { actionId: slides.actionId, decision: "approve", reply: "Yes, but wait." });
+    expect(paused.ok).toBe(false);
+    expect((await saved()).studySessions ?? []).toHaveLength(0);
+    end(slides.summary + " Shall I save it?");
+    input("Yeah, sure. Go ahead.");
+    const result = await call("save", "confirm_campus_action", { actionId: slides.actionId, decision: "approve", reply: "Go ahead" });
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    end(String(result.feedback));
+    await expect(page.getByLabel("Saved on this day")).toContainText("Group Presentation Slides");
+    await page.screenshot({ path: info.outputPath("confirmed-study.png") });
+    await page.reload({waitUntil: "networkidle"});
+    expect((await saved()).studySessions).toHaveLength(2);
+    return;
+  }
   if (scenario === "spoken consent") {
     input("Yeah, that that works for me. Go ahead and save it.");
     await call("beforeSave", "get_malaysia_clock", {});
