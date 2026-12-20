@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Keep Live connected during short 3D audio bursts
+
+- live-client.ts allows a transient socket queue to drain for up to 500 ms after rendering stalls. An excessive queue or sustained congestion still ends audio. No change to confirmation rules, microphone settings or the map.
+- live-conversation.spec.ts reproduced the early disconnect before the change and passed after it. With desktop Chromium at 7x CPU slowdown, a local WebSocket and generated silent audio, the old client disconnected at 256404 queued bytes. The new client stayed in listening mode at 373458 bytes and kept the A3 to A1 route in 3D. Six targeted browser tests passed, including sustained congestion, mute and preview confirmation.
+- Copy checks, 832 TypeScript tests (3 skipped), 28 JavaScript tests, type checking, lint (8 warnings) and production build passed. The previous consent release passed all six targeted production browser simulations. No post-change real Gemini call, physical microphone, Safari or mobile test. The two original calls did not log socket queue sizes.
+
 ### 20 Dec 2026, Natural replies to Live study and library offers
 
 - live-protocol.ts compares whole short affirmations in the transcript and tool reply, including repetitions and go ahead. AgentPanel.tsx and live-client.ts scope this to the current study plan or room. Questions, conditions, stale offers and other actions retain confirmation checks. The study readback prompt requests AM or PM after a morning slot was spoken as tonight.

@@ -1449,3 +1449,33 @@ test("phone walking preview yields to dragging and respects reduced motion", asy
   await expect(dot).toBeHidden();
   await expect(page.locator("[data-replay-walk]")).toHaveCount(0);
 });
+test("Live survives a short 3D audio backlog and still disconnects on a stalled socket", async ({ page }) => {
+  const { responses, connections } = await mockLiveTools(page);
+  await openAssistant(page);
+  await page.evaluate(() => {
+    const Original = window.WebSocket;
+    window.WebSocket = class extends Original {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        if (!String(url).includes("BidiGenerateContent")) return;
+        Object.defineProperty(this, "bufferedAmount", { get() {
+          const bytes = Reflect.get(window, "testQueueBytes") ?? 0;
+          if (bytes) Reflect.set(window, "testHighReads", (Reflect.get(window, "testHighReads") ?? 0) + 1);
+          return bytes;
+        } });
+      }
+    };
+  });
+  await page.getByRole("button", { name: "Open live conversation" }).click();
+  await expect.poll(() => responses.schedule?.classes).toBeTruthy();
+  const backlog = (bytes: number) => page.evaluate(n => Reflect.set(window, "testQueueBytes", n), bytes);
+  await backlog(256404);
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "testHighReads"))).toBeGreaterThan(0);
+  await backlog(0);
+  await page.waitForTimeout(650);
+  await expect(page.locator('[data-phase="listening"]')).toBeVisible({timeout: 1500});
+  expect(connections()).toBe(1);
+  await backlog(300000);
+  await expect(page.getByText(/Connection too slow for live audio/)).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, "testVoiceCapture"))).toEqual([1, "ended"]);
+});
