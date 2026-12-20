@@ -1,5 +1,5 @@
 import { readJsonBodyWithinLimit, RequestBodyTooLargeError } from "@/lib/request-body";
-import { connection, authorize, cloudTurn } from "@/lib/cloud";
+import { connection, authorize, cloudTurn, validSource } from "@/lib/cloud";
 import {
   validTeam,
   makePrompt,
@@ -26,11 +26,16 @@ export async function POST(req: Request) {
   if (status !== 200) return new Response(null, { status });
   let body: unknown;
   try {
-    body = await readJsonBodyWithinLimit(req, 100000);
+    body = await readJsonBodyWithinLimit(req, 1_600_000);
   } catch (error) {
     return new Response(null, {status: error instanceof RequestBodyTooLargeError ? 413 : 400});
   }
-  const data = body as { checks?: import("@/lib/team").CampusCheck[]; team?: Member[] };
+  const data = body as { source?: unknown; checks?: import("@/lib/team").CampusCheck[]; team?: Member[] };
+  const source = data?.source;
+  if (source !== undefined && !validSource(source)) return new Response(null, {status:400});
+  // Preserve the original budget for chat context, separate from the bounded file.
+  if (new TextEncoder().encode(JSON.stringify(data, (key, value) => key === "source" ? undefined : value)).length > 100000)
+    return new Response(null, {status:413});
   const { team, history, task, last } = (data ?? {}) as {
     team: Member[];
     history: Msg[];
@@ -66,7 +71,7 @@ export async function POST(req: Request) {
   active++;
   try {
     const prompt = makePrompt(team, history, task, last, data.checks);
-    const turn = await cloudTurn(prompt, state.config, req.signal);
+    const turn = await cloudTurn(prompt, state.config, req.signal, fetch, source);
     return Response.json(parseTurn(turn, team, history, task));
   } catch {
     return new Response(null, { status: 502 });

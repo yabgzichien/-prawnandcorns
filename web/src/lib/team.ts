@@ -1,6 +1,13 @@
 export type Member = { name: string; role: string; job: string };
 export type CampusCheck = { source: "AC" | "Moodle" | "Venues"; detail: string };
+export type TeamSource =
+  | { kind: "document"; text: string; truncated: boolean }
+  | { kind: "photo"; url: string };
+// Symbol keys are omitted from JSON. Only the selected turn sends its source.
+export const teamSource = Symbol("teamSource");
 export type Msg = {
+  [teamSource]?: TeamSource;
+  fileName?: string;
   checks?: CampusCheck[];
   id: number;
   from: string;

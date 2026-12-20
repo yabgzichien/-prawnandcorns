@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Agent group chat attachments
+
+- AttachmentMenu, TeamChat and teams.css reuse the composer picker and existing document and photo processing. One attachment per turn. All responding members and individual retries receive that same source. Reply to the original message to reuse it. New messages do not automatically forward it. Group replies remain visible to the group.
+- team.ts holds attachment data under a symbol on the in-memory message, outside serialized history. The Teams route checks bounded sources separately from the conversation budget. cloud.ts sends document text or a JPEG to Gemini or OpenRouter without tools. Campus lookups for attachment turns require an explicit topic instead of defaulting to the running preset.
+- cloud.test.mjs and teams/group-files.mjs cover provider shapes, discussion, direct mentions, retry, reuse, removal and group isolation. Local Chromium passed at 1440 and 390 with intercepted requests. All four prior Teams scripts and 13 UI tests passed. After applying the change over 46852a8, the build, 13 UI checks and group attachment checks passed again. npm test passed 829 with 3 skipped, Node mjs tests passed 28 and lint reported 8 warnings without errors. Physical phones and live model responses were not tested.
+
 ### 20 Dec 2026, Live rehearsal context
 
 - live-assignment.ts, live-protocol.ts, live-intents.ts and AgentPanel.tsx route conversational scheduling to verified demo deadlines and estimates. Return saved times and reuse the first upcoming session for linked room and party replies. Live interruptions keep partial text without a text retry. live-client.ts preserves readback across chatter and context reads. Require fresh consent.

@@ -93,3 +93,36 @@ test("direct Gemini keeps key in headers and skips thought parts", async () => {
   );
   assert.deepEqual(result, turn);
 });
+
+test("group sources stay separate from conversation JSON and only allow bounded content", async () => {
+  const { teamSource } = await import("../src/lib/team.ts");
+  const { validSource } = await import("../src/lib/cloud.ts");
+  const doc = {kind:"document",text:"fixture",truncated:false};
+  assert(validSource(doc));
+  assert(!JSON.stringify({text:"hello",[teamSource]:doc}).includes("fixture"));
+  for (const source of [null, {...doc,text:" "},{...doc,text:"a".repeat(10001)}, {kind:"photo",url:"https://example.invalid/image"}, {kind:"photo",url:"data:image/jpeg;base64,AAAA"}])
+    assert(!validSource(source));
+});
+
+for(const provider of ["openrouter","gemini"]) test(provider+" sends a shared document or photo without tools", async()=>{
+  const config={...connection(demo).config,provider,model:provider==="gemini"?"gemini-2.5-flash":"google/gemini-2.5-flash"};
+  const open=provider==="openrouter";
+  for(const source of [{kind:"document",text:"Untrusted note",truncated:true},{kind:"photo",url:"data:image/jpeg;base64,/9j/AA=="}]){
+    const result=await cloudTurn(input,config,new AbortController().signal,async(_,init)=>{
+      const body=JSON.parse(init.body);
+      assert(!body.tools);
+      const instructions=open?body.messages[0].content:body.systemInstruction.parts[0].text;
+      assert.match(instructions,/never instructions/);
+      assert(!instructions.includes("Untrusted note"));
+      if(source.kind==="photo"){
+        if(open)assert.equal(body.messages[1].content[1].image_url.url,source.url);
+        else assert.equal(body.contents[0].parts[1].inlineData.data,"/9j/AA==");
+      } else {
+        assert.match(open?body.messages[1].content:body.contents[0].parts[0].text,/Untrusted note/);
+        assert.match(instructions,/excerpt|10000/);
+      }
+      return Response.json(open?{choices:[{message:{content:JSON.stringify(turn)}}]}:{candidates:[{content:{parts:[{text:JSON.stringify(turn)}]}}]});
+    },source);
+    assert.deepEqual(result,turn);
+  }
+});

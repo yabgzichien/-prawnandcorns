@@ -1,11 +1,14 @@
 "use client";
+import { AttachmentMenu } from "@/components/agent/AttachmentMenu";
+import { readDocument } from "@/lib/read-document";
+import { shrinkPicture } from "@/lib/eventfit/picture-client";
 import { dismissOnBackdrop } from "@/components/ui/dialogBackdrop";
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 
 import {
   ArrowDown, ArrowLeft, ArrowRight,
   Search,
-  Ellipsis,
+  Ellipsis, FileText,
   Copy,
   Check,
   AtSign,
@@ -25,6 +28,8 @@ import {
   contextFor,
   limit,
   tags,
+  teamSource,
+  type TeamSource,
   type Msg,
   type Member,
   type Task,
@@ -45,6 +50,18 @@ import {
 } from "@/lib/conversations";
 const example =
   "We have 90 seconds to pitch a campus study app. What should we show? Challenge each other’s ideas and agree on a plan.";
+type StagedFile = { chat: string; name: string; source?: TeamSource; error?: string; fromReply?: boolean };
+
+function FileLabel({name, source}: {name:string; source?:TeamSource}) {
+  return <span className="teamFile">
+    {source?.kind === "photo" ? (
+      // eslint-disable-next-line @next/next/no-img-element -- in-memory JPEG thumbnail
+      <img src={source.url} alt="" />
+    ) : <FileText size={20} aria-hidden />}
+    <span title={name}>{name}</span>
+  </span>;
+}
+
 function eventTime() {
   return Date.now();
 }
@@ -88,6 +105,10 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
   const [draft, write] = useState(() => drafts.current.get(active.id)?.text || "");
   const [reply, quote] = useState<Msg | undefined>(() => drafts.current.get(active.id)?.reply);
   useEffect(() => {drafts.current.set(active.id,{text:draft,reply})}, [drafts,active.id,draft,reply]);
+  const [pending, stage] = useState<StagedFile>();
+  const file = pending?.chat === active.id ? pending : undefined;
+  const reading = !!file && !file.source;
+  const ready = !reading && (!!draft.trim() || !!file?.source);
   const [busy, setBusy] = useState("");
   const [status, say] = useState("");
   const [editing, edit] = useState<Member>();
@@ -142,6 +163,11 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
     const root = contextFor(messages, retryId).findLast(
       (m) => m.from === "You",
     )!;
+    if (root.fileName && !root[teamSource]) {
+      run.current = null;
+      say("Please attach this file again.");
+      return;
+    }
     const restricted = retryId !== undefined || isGreeting(root.text) || directed(root, team);
     let thread = messages;
     let queue = first;
@@ -168,7 +194,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
         const outageSeen = [...new Set([...seen.current, ...loadSyncState().outageSeen])];
         const checks = await campusChecks({
           previous: context.filter(m => m.from === "You" && m.id < root.id).reverse().map(m => m.text),
-          text: root.text, role: base.role, running, direct: restricted, submitted, all, decisions,
+          text: root.text, role: base.role, running: running && !root[teamSource], direct: restricted, submitted, all, decisions,
           env: {
             events: getTriggeredEvents(), outageSeen, custom: [], now: () => new Date().toISOString(),
             fetcher: (url, init) => {
@@ -191,7 +217,8 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
           ]),
           body: JSON.stringify({
             team,
-            history: context.map(m => ({...m, checks: undefined})),
+            history: context.map(m => ({...m, checks: undefined, fileName: undefined})),
+            source: root[teamSource],
             checks,
             task,
             last: restricted || attempts === limit || turns.has(task.name),
@@ -250,9 +277,29 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
         : "",
     );
   }
+  async function attach(file: File, photo: boolean) {
+    const request = {chat: active.id, name: file.name.slice(0, 120)};
+    stage(request);
+    say("");
+    show(false);
+    try {
+      if (photo && (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 15000000))
+        throw Error("Choose a PNG, JPEG, WebP or GIF up to 15 MB.");
+      const source: TeamSource = photo
+        ? { kind: "photo", url: await shrinkPicture(file) }
+        : { kind: "document", ...await readDocument(file) };
+      stage(current => current === request ? {...request, source} : current);
+    } catch (error) {
+      stage(current => current === request ? {...request, error: error instanceof Error && error.name === "Error"
+        ? error.message : "Could not read this attachment."} : current);
+    }
+  }
   function send() {
-    const text = draft.trim();
-    if (!text || !loaded || !model || model === "Unavailable") return;
+    const question = draft.trim();
+    const text = file && (!question || isGreeting(question) || !question.replace(/@[\p{L}\p{N}_]+/gu,"").trim())
+      ? (question + " Review this attachment together and share your findings.").trim()
+      : question;
+    if (!ready || !loaded || !model || model === "Unavailable") return;
     const unknown = [...text.matchAll(/(?<![\w@])@([\p{L}\p{N}_]+)/gu)].find(
       ([, name]) =>
         name.toLowerCase() !== "everyone" &&
@@ -273,6 +320,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
       from: "You",
       text,
       reply: reply?.id,
+      ...(file?.source ? {fileName:file.name, [teamSource]:file.source} : {}),
     };
     following.current = true;
     setAway(false);
@@ -280,6 +328,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
     setSearch(false);
     const messages = [...history, msg];
     commit(messages);
+    stage(undefined);
     write("");
     quote(undefined);
     show(false);
@@ -295,6 +344,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
   function select(id: string) {
     open(false);
     if (id === active.id) return;
+    stage(undefined);
     if (run.current) stop();
     drafts.current.set(active.id, { text: draft, reply });
     write(drafts.current.get(id)?.text || "");
@@ -487,6 +537,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
                 setQuery("");
                 setSearch(false);
                 commit([]);
+                stage(undefined);
                 drafts.current.delete(active.id);
                 quote(undefined);
                 say("");
@@ -545,7 +596,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
                   <Avatar name={a.name}/><span><strong>{a.name}</strong><small>{a.role}</small></span>
                 </button>)}
               </div>
-              <button className="primary" disabled={!!draft.trim()} onClick={() => prefill(kickoff)}>
+              <button className="primary" disabled={!!draft.trim() || !!file} onClick={() => prefill(kickoff)}>
                 Prepare team message <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
               </button>
             </div>
@@ -624,6 +675,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
                           <span>{parent.text}</span>
                         </button>
                       )}
+                      {m.fileName && <FileLabel name={m.fileName} source={m[teamSource]} />}
                       <div className="text">
                         {m.text.split(/(@[\p{L}\p{N}_]+)/gu).map((s, i) =>
                           s.startsWith("@") &&
@@ -718,6 +770,11 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
                           aria-label={"Reply to " + m.from + " message " + m.id}
                           onClick={() => {
                             quote(m);
+                            if (!file || file.fromReply) {
+                              stage(m.fileName && m[teamSource]
+                                ? {chat:active.id, name:m.fileName, source:m[teamSource], fromReply:true}
+                                : undefined);
+                            }
                             input.current?.focus();
                           }}
                         >
@@ -759,7 +816,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
                 <button className="primary" onClick={() => openEventApplication(plan)}>
                   Send to Compass <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
                 </button>
-                {canUpdate && <button disabled={!!draft.trim()} onClick={() => prefill(extraRunners(marshal.name))}>Add 10 runners</button>}
+                {canUpdate && <button disabled={!!draft.trim() || !!file} onClick={() => prefill(extraRunners(marshal.name))}>Add 10 runners</button>}
               </div>
             </section>
           )}
@@ -823,15 +880,33 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
                 </span>
                 <button
                   aria-label="Cancel reply"
-                  onClick={() => quote(undefined)}
+                  onClick={() => {quote(undefined); if (file?.fromReply) stage(undefined);}}
                 >
                   <X />
                 </button>
               </div>
             )}
+            {file && <div className="filePreview">
+              <div>
+                <FileLabel name={file.name} source={file.source} />
+                <small role={file.error ? "alert" : "status"}>
+                  {file.error || (reading ? "Reading on this device…" :
+                    (file.source?.kind === "document" ? file.source.truncated ? "First 10,000 characters" : "Extracted text" : "Photo") +
+                    " will go to each responding agent when you send.")}
+                </small>
+              </div>
+              <button type="button" aria-label="Remove attachment" onClick={() => stage(undefined)}><X /></button>
+            </div>}
             <textarea
               aria-label="Message"
               ref={input}
+              onPaste={e => {
+                const item = e.clipboardData.files[0];
+                if (item && !reading) {
+                  e.preventDefault();
+                  void attach(item, item.type.startsWith("image/"));
+                }
+              }}
               rows={1}
               maxLength={1000}
               value={draft}
@@ -860,7 +935,8 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
                 }
               }}
             />
-            <div className="row">
+            <div className="row fileActions">
+              <AttachmentMenu disabled={reading} onSelect={attach} />
               <button
                 ref={mentionButton}
                 className="mention"
@@ -892,7 +968,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
                   </div>
                 </details>
               )}
-              {busy && !draft.trim() ? (
+              {busy && !ready ? (
                 <button aria-label="Stop all" title="Stop all" className="primary send" onClick={stop}>
                   <Square size={16} fill="currentColor" />
                 </button>
@@ -901,7 +977,7 @@ export default function TeamChat({ onBack, onHistory, historyOpen, actions }: {
                   aria-label={busy ? "Interrupt & send" : "Send"}
                   title={busy ? "Interrupt & send" : "Send"}
                   className="primary send"
-                  disabled={!loaded || !draft.trim() || !model || model === "Unavailable"}
+                  disabled={!loaded || !ready || !model || model === "Unavailable"}
                   onClick={send}
                 >
                   <ArrowUp />

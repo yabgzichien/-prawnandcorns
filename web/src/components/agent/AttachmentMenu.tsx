@@ -16,7 +16,7 @@ export function AttachmentMenu({ disabled, onSelect }: {
   useLayoutEffect(() => {
     const button = trigger.current!;
     const popup = menu.current!;
-    const composer = button.closest(".chat-composer") ?? button;
+    const composer = button.closest(".chat-composer, .composer") ?? button;
     const viewport = window.visualViewport;
     function position() {
       const rect = composer.getBoundingClientRect();

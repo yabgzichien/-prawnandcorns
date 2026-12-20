@@ -1284,3 +1284,29 @@
   .teams-root .runMembers small { display: none; }
   .teams-root .runMembers .avatar { width: 26px; height: 26px; }
 }
+
+.teams-root .composer .fileActions { justify-content: flex-start; gap: 4px; }
+.teams-root .fileActions > .mention + .send { margin-left: auto; }
+.teams-root .fileActions .composer-menu-popover button {
+  justify-content: flex-start;
+  font-size: 14px;
+  font-weight: 500;
+}
+.teams-root .fileActions .composer-menu-popover small { font-size: 12px; }
+.teams-root .filePreview, .teams-root .teamFile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.teams-root .filePreview {
+  padding: 8px 4px 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.teams-root .filePreview > div { min-width: 0; flex: 1; }
+.teams-root .filePreview small { font-size: 12px; }
+.teams-root .teamFile { font-weight: 600; font-size: 14px; }
+.teams-root .teamFile > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.teams-root .teamFile > img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+.teams-root .bubble .teamFile { margin-bottom: 6px; }
