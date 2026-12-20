@@ -3,7 +3,7 @@ import { hasSilentTour, silentRoomPreview } from "./live-tour";
 import { modelJSON } from "./security/external.ts";
 import type { RoomOption } from "./library/search";
 import type { LivePreferences } from "./agent-profile";
-import { roomDecision, spokenDecision, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
+import { roomDecision, studyDecision, spokenDecision, appendLiveText, decodePcm16, LIVE_ALLOWED_TOOLS, LIVE_SESSION_MS, LIVE_SOCKET_ENDPOINT, liveSetup, liveAudioLevel, pcm16, type LiveFrame, type LiveTurn } from "./live-protocol";
 import { micMessage } from "./mic-message";
 
 export type LiveStatus = "connecting" | "listening" | "speaking" | "ended" | "error";
@@ -44,7 +44,7 @@ export class LiveClient {
   private roomOptions = new Map<string, string>();
   private messages = Promise.resolve();
   private turn = 0;
-  private activeOffer?: { roomId?: string; previewing?: boolean; id: string; turn: number; tool: string; summary: string; repeated?: boolean };
+  private activeOffer?: { studyPlan?: boolean; roomId?: string; previewing?: boolean; id: string; turn: number; tool: string; summary: string; repeated?: boolean };
   private get offer() { return this.activeOffer; }
   private set offer(next: typeof this.activeOffer) {
     this.activeOffer = next;
@@ -223,7 +223,7 @@ export class LiveClient {
             // Allow late transcription fragments, including corrections, to arrive.
             await new Promise(resolve => setTimeout(resolve, 450));
             if (signal.aborted) continue;
-            const decide = /demo (?:library room|booking from)/i.test(offer?.summary ?? "") ? roomDecision : spokenDecision;
+            const decide = offer?.studyPlan ? studyDecision : offer?.roomId ? roomDecision : spokenDecision;
             // A misquoted ID cannot approve or decline any queued action.
             const matches = offer?.id === call.args?.actionId;
             const decision = matches ? decide(this.user, call.args) : "unclear";
@@ -254,7 +254,7 @@ export class LiveClient {
               : review
               ? await this.callbacks.onTool?.("review_action", { actionId: call.args?.actionId }, signal) ?? response
               : await this.callbacks.onTool?.(call.name, args, signal) ?? response;
-            const pending = (response as { pendingAction?: { actionId: string; summary: string } }).pendingAction;
+            const pending = (response as { pendingAction?: { actionId: string; summary: string; studyPlan?: boolean } }).pendingAction;
             if (!pending && call.name === "find_live_rooms" && !signal.aborted && turn === this.turn && !this.interrupted) {
               const choices = (response as {availableRooms?: {optionId: string; roomId: string}[]}).availableRooms ?? [];
               for (const option of choices) {
@@ -267,7 +267,7 @@ export class LiveClient {
               const bookingRoomId = (response as { bookingRoomId?: string }).bookingRoomId;
               this.reviewableOfferId = undefined;
               this.offer = { id: pending.actionId, turn: turn + 1, tool: call.id, summary: pending.summary,
-                roomId: bookingRoomId };
+                roomId: bookingRoomId, studyPlan: pending.studyPlan };
             } else if (hasSilentTour && offer?.roomId && offer.turn === turn && this.turn === turn &&
                 !signal.aborted && !this.interrupted && !this.cancelledTools.has(offer.tool) &&
                 (response as {ok?: boolean}).ok &&
@@ -344,8 +344,8 @@ export class LiveClient {
     this.nextAudio = 0;
   }
 
-  sendProposal(pendingAction: { actionId: string; summary: string }) {
-    this.offer = { id: pendingAction.actionId, turn: this.turn + 1, tool: "guided", summary: pendingAction.summary };
+  sendProposal(pendingAction: { actionId: string; summary: string; studyPlan?: boolean }) {
+    this.offer = { id: pendingAction.actionId, turn: this.turn + 1, tool: "guided", studyPlan: pendingAction.studyPlan, summary: pendingAction.summary };
     this.sendText("The campus agent returned " + JSON.stringify({ pendingAction }) + ". Ask for spoken confirmation.");
   }
 

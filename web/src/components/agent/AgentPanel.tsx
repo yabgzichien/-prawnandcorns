@@ -1966,7 +1966,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
       if (!action) return [];
       if (action.card.kind === "study-plan" && studySummary) action.summary = studySummary;
       voiceActions.current.set(actionId, action);
-      return [{ actionId, summary: action.summary }];
+      return [{ actionId, summary: action.summary, ...(card.kind === "study-plan" && { studyPlan: true }) }];
     });
     if (replace && proposals.length) voiceActions.current.delete(replace);
     const pendingAction = proposals.length === 1 && (voiceActions.current.size === 1 || choice?.selected) ? proposals[0] : undefined;
@@ -2016,7 +2016,7 @@ export function AgentPanel({ inline = false, followUps = [] }: { inline?: boolea
     }
     if (name === "review_action") {
       if (!action) return { ok: false, error: "Proposal no longer active.", pendingActions: pendingActions() };
-      return { bookingRoomId: action.booking?.roomId, pendingAction: { actionId, summary: action.summary }, pendingActions: pendingActions() };
+      return { bookingRoomId: action.booking?.roomId, pendingAction: { actionId, summary: action.summary, ...(action.card.kind === "study-plan" && { studyPlan: true }) }, pendingActions: pendingActions() };
     }
     if (name === "confirm_campus_action") {
       if (!action || signal?.aborted) {

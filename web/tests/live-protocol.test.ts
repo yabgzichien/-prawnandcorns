@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { roomDecision, spokenDecision, appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
+import { roomDecision, studyDecision, spokenDecision, appendLiveText, decodePcm16, liveAudioLevel, issueLiveToken, liveKey, liveModel, liveSetup, pcm16, tokenRequest } from "../src/lib/live-protocol.ts";
 
 test("Live uses only a direct Gemini credential and leaves OpenRouter independent", () => {
   assert.equal(liveKey({ OPENROUTER_API_KEY: "router" }), "");
@@ -188,4 +188,34 @@ test("a complete proceed reply confirms only the matching room proposal", () => 
   for (const reply of ["Craig", "Yes, proceed?", "Yes, proceed if free", "Yes, proceed but later"]) {
     assert.equal(roomDecision(reply, { ...approve, reply }), "unclear");
   }
+});
+test("room confirmations accept whole short replies across speech decoders", () => {
+  for (const heard of ["Yes", "Yes. Yes.", "Yeah, sure.", "Sure thing!", "Yep", "Of course", "OK", "Yeah, go ahead", "Sure, go ahead.", "Go ahead, please.", "Please go ahead", "Yes please", "Yes, book it anyway.", "Go ahead and book it."]) {
+    for (const reply of ["Yes", "Sure", "Go ahead"]) {
+      assert.equal(roomDecision(heard, { decision: "approve", reply }), "approve", heard + " / " + reply);
+    }
+  }
+  for (const heard of ["Yes, but wait", "Sure?", "Not sure", "Go ahead if it's free", "Yes. Actually no.", "Go ahead and save it", "Yes, book N202", "Sure, go ahead later", "Go ahead and cancel it", "Yes, go ahead?"]) {
+    for (const [text, reply] of [[heard, "Yes"], ["Sure", heard]]) {
+      assert.equal(roomDecision(text, { decision: "approve", reply }), "unclear", heard);
+    }
+  }
+  for (const decision of ["decline", "unclear", undefined]) {
+    assert.equal(roomDecision("Sure, go ahead", { decision, reply: "Sure" }), "unclear");
+  }
+  assert.equal(roomDecision("Sure", {decision:"approve", reply:"Go ahead", cancel:true}), "unclear");
+  assert.equal(spokenDecision("Sure, go ahead", {decision:"approve", reply:"Sure"}), "unclear");
+});
+
+test("study confirmation allows short consent but keeps changes and questions pending", () => {
+  for (const text of ["Yes.", "Yeah, sure.", "Yes, yes", "Sure thing", "Sure, go ahead!", "OK, please", "Go ahead", "Yes, go ahead and save it."]) {
+    for (const reply of ["Sure", "Yes", "Go ahead"]) {
+      assert.equal(studyDecision(text, {decision: "approve", reply}), "approve", text);
+    }
+  }
+  for (const text of ["Go ahead?", "Sure, but wait", "Not sure", "Yes if possible", "No. Yes.", "Yes, later.", "Go ahead and book it", "Yes, but make it 45 minutes"]) {
+    assert.equal(studyDecision(text, {decision: "approve", reply: "Yes"}), "unclear");
+    assert.equal(studyDecision(text, {decision: "approve", reply: text}), "unclear");
+  }
+  assert.equal(studyDecision("No", {decision: "decline", reply: "No"}), "decline");
 });

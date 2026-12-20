@@ -407,6 +407,12 @@ Decision: `docs/ux/DECISIONS.md` UX-ADR-007. Light theme screenshots: `docs/ux/e
 
 ## 15. Change log (newest first, add an entry for every change)
 
+### 20 Dec 2026, Natural replies to Live study and library offers
+
+- live-protocol.ts compares whole short affirmations in the transcript and tool reply, including repetitions and go ahead. AgentPanel.tsx and live-client.ts scope this to the current study plan or room. Questions, conditions, stale offers and other actions retain confirmation checks. The study readback prompt requests AM or PM after a morning slot was spoken as tonight.
+- live-protocol.test.ts and live-conversation.spec.ts cover abbreviated quotes, hesitation, a silent room preview, the original N201 conflict, duplicate prevention and reload. The new quote test failed before the change. Passed copy, 832 TypeScript tests (3 skipped), 28 JavaScript tests, type checking, lint (8 warnings), production build and 11 targeted Chromium tests with simulated voice events.
+- Two production rehearsals before this change saved both study sessions and N201. Both lost the Live connection during the 3D finale. Local loopback audio stayed connected. No further Gemini calls, hardware microphone tests, mobile or Safari verification for this patch.
+
 ### 20 Dec 2026, Live room approval during timetable checks
 
 - Reproduced two N201 failures on the production site with simulated voice frames. A read of the timetable or bookings could invalidate the room offer, and a category search could ask for approval without a proposal. The lecture conflict remains visible.
