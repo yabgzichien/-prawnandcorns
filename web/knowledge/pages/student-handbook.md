@@ -5,20 +5,14 @@ url: https://www.xmu.edu.my/campus-life/student-handbook
 scope: campus-life
 owner: Student Affairs Office
 office: affairs
-fetchedOn: 2026-12-08
-hash: d5a06527729f20f2cdf063a23621362e3614621a38f1850fc22e61d6b5eaea6c
+fetchedOn: 2026-12-22
+hash: c0cc4029eaf55e27d853b4de1cebf41f860cbe90a4a533c389c3c7f7ffc888f8
 ---
-## Student Handbook 2027
+## Student Handbook 2026 (December 2026 Semester)
 
-Xmum Student Book 2027 FA.pdf (PDF, 28.57 MB)
+SFS Student Handbook 2026 _December 2026_.pdf (PDF, 1.57 MB)
 
-LAST UPDATED: 2026-09-07
-
-## Foundation Student Handbook 2026
-
-SFS Student Handbook 2026 (August 2026 Semester).pdf (PDF, 1.57 MB)
-
-LAST UPDATED: 2026-11-04
+LAST UPDATED: 2026-12-18
 
 ## International Student Handbook (Updated 10032025)
 
